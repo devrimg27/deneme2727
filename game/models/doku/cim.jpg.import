@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ci631jbjitb8p"
-path="res://.godot/imported/meydan.hdr-4261e00e576e0770c3b5f58202397cb3.ctex"
+uid="uid://k0dbwcr614d3"
+path="res://.godot/imported/cim.jpg-b07f2128587f1058c4d2c0cbb25640b8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://env/meydan.hdr"
-dest_files=["res://.godot/imported/meydan.hdr-4261e00e576e0770c3b5f58202397cb3.ctex"]
+source_file="res://models/doku/cim.jpg"
+dest_files=["res://.godot/imported/cim.jpg-b07f2128587f1058c4d2c0cbb25640b8.ctex"]
 
 [params]
 

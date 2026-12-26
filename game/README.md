@@ -1,15 +1,17 @@
 # Al Sat Usta
 
-Telefon için ikinci el araba alıp satma oyunu (Godot 4.5.1). İsimler, arabalar ve metinler özgündür.
+Telefon için ikinci el araba alıp satma oyunu (Godot 4.5.1). İsimler ve metinler özgündür; arabaların kaynakları `models/LISANS.md` dosyasında.
 
 - `scripts/game.gd`: kurallar ve kayıt
 - `scripts/data.gd`: arabalar, kusurlar, karakterler, metinler
 - `scripts/main.gd`: ekranlar ve dokunma
-- `scripts/car.gd`, `scripts/world.gd`: koddan üretilen 3D modeller
+- `scripts/car.gd`, `scripts/car_meta.gd`: arabaların kurulması (modeller `tools/convert_cars.py` ile hazırlanır)
+- `scripts/car_physics.gd`, `scripts/pad.gd`: sürüş fiziği ve dokunmatik direksiyon
+- `scripts/world.gd`: garaj, sokaklar, sürülebilen mahalle, mezat deposu
 
 ## Test
     godot --headless --path game res://tests/tests.tscn
-    SHOTS=/klasor sh game/tests/shots.sh
+    SHOTS=/klasor sh game/tests/shots.sh        # PART=1, 2 ya da 3 ile parçalar aynı anda koşabilir
 
 ## Android
     godot --headless --path game --export-release Android build/al-sat-usta.apk

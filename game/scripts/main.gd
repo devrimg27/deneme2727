@@ -97,7 +97,7 @@ func _scene() -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
-	photo_sky.panorama = load("res://env/meydan.hdr")
+	photo_sky.panorama = load("res://env/site.hdr")
 	env.sky.sky_material = photo_sky
 	day_sky.sky_top_color = Color("4f86b8")
 	day_sky.sky_horizon_color = Color("c3d2d8")
@@ -155,7 +155,7 @@ func set_world(kind: String) -> void:
 	else:
 		world.street(kind.to_int())
 	sun.shadow_enabled = kind == "town"
-	sun.light_energy = 1.0 if kind == "town" else 0.35
+	sun.light_energy = 1.0 if kind == "town" else (0.35 if kind == "garage" else 0.75)
 	if kind == "town":
 		env.sky.sky_material = day_sky
 	else:

@@ -165,6 +165,20 @@ func _part_buy_drive() -> void:
 		q.pressed = false
 		Input.parse_input_event(q)
 	await frames(200)
+	# Kaldırıma dik dalınca yolda kalmalı, geri vitesle kurtulmalı.
+	var hit: Vector3 = m.world.town_pos(World.GARAGE.x - 1, World.GARAGE.y + 1)
+	m.drive.setup(c); m.drive.set_velocity(Vector2.ZERO); m.drive.angle = -PI / 2; m.drive.pos = Vector2(hit.x, hit.z)
+	m.pad.set_process(false); m.pad.set_process_input(false)
+	m.pad.gas = 1.0; m.pad.brake = 0.0; m.pad.steer = 0.0
+	await frames(240)
+	var stuck: Vector2 = m.drive.pos
+	expect(m.world.drivable(Vector3(stuck.x, 0, stuck.y)) and stuck.distance_to(Vector2(hit.x, hit.z)) < 40, "kaldırım arabayı tutar")
+	m.pad.gas = 0.0; m.pad.brake = 1.0
+	await frames(240)
+	expect(m.drive.pos.distance_to(stuck) > 2, "geri vitesle kurtulur")
+	m.pad.brake = 0.0
+	m.pad.set_process(true); m.pad.set_process_input(true)
+	m.drive_acc = 0.0
 	c.fuel = 40
 	var at: Vector3 = m.world.town_pos(World.STATION.x, World.STATION.y - 1)
 	m.drive.setup(c); m.drive.set_velocity(Vector2.ZERO); m.drive.angle = 0; m.drive.pos = Vector2(at.x, at.z + 3)
@@ -240,6 +254,13 @@ func _part_garage() -> void:
 
 func _part_worlds() -> void:
 	close()
+	var sc := Game.make_car()
+	sc.model = "karayel"; sc.defects = []; sc.color = "Beyaz"
+	for i in World.STREETS.size():
+		sc.id = i
+		m.go("inspect", sc)
+		close()
+		await snap("30_sokak%d" % i)
 	for k in ["poyraz", "kervan", "firtina"]:
 		var x := Game.make_car()
 		x.model = k; x.defects = []; x.color = "Turkuaz" if k == "poyraz" else "Hardal"

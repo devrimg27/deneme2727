@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bbsey3v3thlkk"
-path="res://.godot/imported/sahil.hdr-72961c47deb87bbf420ebb58f00a86cf.ctex"
+uid="uid://lqy81wt8t3nb"
+path="res://.godot/imported/site.jpg-abdb9ee01d3e89c2f3fb7b52792c5319.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://env/sahil.hdr"
-dest_files=["res://.godot/imported/sahil.hdr-72961c47deb87bbf420ebb58f00a86cf.ctex"]
+source_file="res://env/site.jpg"
+dest_files=["res://.godot/imported/site.jpg-abdb9ee01d3e89c2f3fb7b52792c5319.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

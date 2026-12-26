@@ -5,7 +5,9 @@ extends Node3D
 var walls := []
 
 ## Fotoğraf ortamları: görüntü jpg, ışık ve yansıma hdr.
-const STREETS := ["meydan", "sahil"]
+const STREETS := ["site", "cadde", "park"]
+## Fotoğraftaki yakın nesneler kadraja girmesin diye çevirme payı (tur).
+const TURN := {"park": 0.3}
 var photo := ""
 
 func _photo(id: String, height := 1.6, radius := 30.0, gain := 1.0) -> void:
@@ -16,6 +18,7 @@ func _photo(id: String, height := 1.6, radius := 30.0, gain := 1.0) -> void:
 	m.set_shader_parameter("height", height)
 	m.set_shader_parameter("radius", radius)
 	m.set_shader_parameter("gain", gain)
+	m.set_shader_parameter("turn", TURN.get(id, 0.0))
 	var s := SphereMesh.new()
 	s.radius = 60
 	s.height = 120
@@ -38,6 +41,15 @@ func garage() -> World:
 	var props: Node3D = load("res://models/garaj.glb").instantiate()
 	add_child(props)
 	for m in props.get_children():
+		# Duvara asılı olanlar fotoğrafın önünde havada kalıyordu.
+		if String(m.name) in ["back_5", "back_7", "left_11", "left_12", "right_9", "right_10"]:
+			m.queue_free()
+			continue
+		for k in m.mesh.get_surface_count():
+			var mt: Material = m.mesh.surface_get_material(k)
+			if mt is BaseMaterial3D:
+				mt.metallic = minf(mt.metallic, 0.3)
+				mt.albedo_color = Color(1.7, 1.7, 1.7) * mt.albedo_color
 		m.reparent(by[String(m.name).get_slice("_", 0)])
 	return self
 
@@ -82,6 +94,10 @@ func _tile(id: String, x: float, z: float, turn := 0) -> void:
 
 ## Aynı parçaları tek çizimde toplar.
 func _flush() -> void:
+	var skin := ShaderMaterial.new()
+	skin.shader = preload("res://scripts/town.gdshader")
+	for q in [["colors", "sehir/Textures/colormap.png"], ["asphalt", "doku/asfalt.jpg"], ["brick", "doku/tugla.jpg"], ["plaster", "doku/siva.jpg"], ["grass", "doku/cim.jpg"], ["concrete", "doku/beton.jpg"]]:
+		skin.set_shader_parameter(q[0], load("res://models/" + q[1]))
 	for id in tiles:
 		var src: Node = load("res://models/sehir/%s.glb" % id).instantiate()
 		var mm := MultiMesh.new()
@@ -93,6 +109,10 @@ func _flush() -> void:
 			mm.set_instance_transform(i, tiles[id][i])
 		var n := MultiMeshInstance3D.new()
 		n.multimesh = mm
+		n.material_override = skin
+		if id.begins_with("building"):
+			n.material_override = skin.duplicate()
+			n.material_override.set_shader_parameter("house", 1.0)
 		add_child(n)
 	tiles.clear()
 
@@ -206,11 +226,17 @@ var units := []
 
 ## Mezat günü içerisi: yan yana depolar, her birinin kepengi ayrı açılır.
 func depot(lots: Array) -> World:
-	_photo("garaj", 1.7, 34.0)
-	photo = "garaj"
-	Car.box(self, Vector3(70, 0.1, 30), Vector3(12, -0.06, 3), Car.mat(Color("6f6c66"), 0.7))
-	var wall := Car.mat(Color("8b867b"), 0.95)
-	var dark := Car.mat(Color("4a4743"), 1.0)
+	_photo("depo", 1.7, 34.0)
+	var floor_m := Car.mat(Color("d8d4cc"), 0.8)
+	floor_m.albedo_texture = load("res://models/doku/beton.jpg")
+	floor_m.uv1_triplanar = true
+	floor_m.uv1_scale = Vector3.ONE * 0.3
+	Car.box(self, Vector3(70, 0.1, 30), Vector3(12, -0.06, 3), floor_m)
+	var wall := Car.mat(Color("c2bbab"), 0.95)
+	wall.albedo_texture = load("res://models/doku/siva.jpg")
+	wall.uv1_triplanar = true
+	wall.uv1_scale = Vector3.ONE * 0.4
+	var dark := Car.mat(Color("8d877c"), 1.0)
 	for i in lots.size():
 		var l: Dictionary = lots[i]
 		var u := Node3D.new()
@@ -223,6 +249,13 @@ func depot(lots: Array) -> World:
 		_text(u, str(l.n), Vector3(0, 3.65, 0.22), 0.007, Color("17262b"))
 		var inside := Node3D.new()
 		u.add_child(inside)
+		# Depo lambası: içerisi kepenk açılınca seçilsin.
+		var lamp := OmniLight3D.new()
+		lamp.position = Vector3(0, 3.4, -1.6)
+		lamp.omni_range = 8
+		lamp.light_energy = 2.2
+		lamp.light_color = Color("ffe2b8")
+		inside.add_child(lamp)
 		var r := RandomNumberGenerator.new()
 		r.seed = l.n
 		if not l.car.is_empty():

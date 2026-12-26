@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dsf1ngo54rtf3"
-path="res://.godot/imported/meydan.jpg-56381e0c8bca3d044d0d67519b088957.ctex"
+uid="uid://oktqyc1mucrx"
+path="res://.godot/imported/park.hdr-dc5130394ba822aa16c1b4ca157e286e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://env/meydan.jpg"
-dest_files=["res://.godot/imported/meydan.jpg-56381e0c8bca3d044d0d67519b088957.ctex"]
+source_file="res://env/park.hdr"
+dest_files=["res://.godot/imported/park.hdr-dc5130394ba822aa16c1b4ca157e286e.ctex"]
 
 [params]
 

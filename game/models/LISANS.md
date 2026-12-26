@@ -14,6 +14,6 @@ parçalar birleştirildi, boya oyunun kendi malzemesiyle değiştirildi (`tools/
 | fistik, ruzgar, yayla, karayel, kafile, atmaca, bozkir, kasirga | "Generic passenger car pack" https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5 | Comrade1280 (https://sketchfab.com/comrade1280) |
 | garaj | "Garage" https://sketchfab.com/3d-models/garage-c7a6f6ac23ba4f90abf778ffeb44b7a9 | EugeneUA (https://sketchfab.com/EugeneUA) |
 
-CC0 (atıf gerekmez): `sehir/` Kenney, Starter Kit City Builder (renkleri değiştirildi). `../env/` Poly Haven fotoğraf ortamları.
+CC0 (atıf gerekmez): `sehir/` Kenney, Starter Kit City Builder (renkleri değiştirildi). `../env/` ve `doku/` Poly Haven (https://polyhaven.com) fotoğraf ortamları ve yüzey dokuları.
 
 Sürüş modeli (`scripts/car_physics.gd`), Marco Monster'ın "Car Physics for Games" yazısını ve spacejack/carphysics2d (MIT) çalışmasını temel alır.

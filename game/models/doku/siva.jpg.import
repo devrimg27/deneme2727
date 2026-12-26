@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dscgtcmvyruoe"
-path="res://.godot/imported/sahil.jpg-bd868c37f287cfbccb2dc760ea8dbab0.ctex"
+uid="uid://dh4jspnau0fog"
+path="res://.godot/imported/siva.jpg-a56aab06734e52a39e02b5d9f3688bc7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://env/sahil.jpg"
-dest_files=["res://.godot/imported/sahil.jpg-bd868c37f287cfbccb2dc760ea8dbab0.ctex"]
+source_file="res://models/doku/siva.jpg"
+dest_files=["res://.godot/imported/siva.jpg-a56aab06734e52a39e02b5d9f3688bc7.ctex"]
 
 [params]
 
