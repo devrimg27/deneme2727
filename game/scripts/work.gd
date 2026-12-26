@@ -282,6 +282,9 @@ func stop() -> void:
 func quit() -> void:
 	var sprayed := kind == "spray"
 	stop()
+	if m.stage != Vector3.ZERO:
+		m.leave_wash()
+		return
 	m.go("garage", c)
 	if sprayed:
 		m.toast("Kalanını çırak boyadı.")
@@ -379,7 +382,10 @@ func _finish() -> void:
 		Game.repair(c, "fog")
 	stop()
 	m.play("good")
-	m.go("garage", c)
+	if m.stage != Vector3.ZERO:
+		m.leave_wash()
+	else:
+		m.go("garage", c)
 	m.toast({"water": "Pırıl pırıl oldu!", "polish": "Farlar cam gibi!", "spray": "Tertemiz %s oldu!" % String(c.color).to_lower()}[was])
 
 # --- Alt panel ---

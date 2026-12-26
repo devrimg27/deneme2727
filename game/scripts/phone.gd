@@ -79,7 +79,7 @@ func _mine() -> void:
 			m.label("İlanda: " + Data.money(c.listed) if c.listed > 0 else "İlanda değil", 34, m.GREEN if c.listed > 0 else m.MUTED, true)])
 		var b: Button
 		if c.listed > 0:
-			b = m.button("%d teklif var" % c.buyers.size() if c.buyers.size() > 0 else "Teklif bekleniyor", func(): m.go("buyers", c), m.GREEN)
+			b = m.button("%d alıcı var" % c.buyers.size() if c.buyers.size() > 0 else "Alıcı bekleniyor", func(): m.go("buyers", c), m.GREEN)
 		else:
 			b = m.button("İlan ver", func():
 				m.offer_val = 0

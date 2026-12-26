@@ -71,12 +71,16 @@ const TOWN := [
 const GARAGE := Vector2(6, 4)
 const STATION := Vector2(4, 9)
 const DEPOT := Vector2(7, 10)
+const WASH := Vector2(5, 9)
 ## Satıcıların yerleri: sütun, satır, yön (0: doğu batı, 1: kuzey güney), yolun yanı, adres.
 const PARK := [[4, 2, 0, -1, "Fırın Sokak"], [8, 2, 0, 1, "Çarşı Caddesi"], [10, 3, 1, 1, "Bağ Sokak"], [2, 4, 1, -1, "Dere Sokak"],
 	[10, 7, 1, -1, "Okul Caddesi"], [8, 8, 0, 1, "Pazar Yolu"], [2, 9, 1, -1, "Değirmen Sokak"], [10, 10, 1, 1, "Sanayi Sokak"],
 	[5, 11, 0, 1, "İskele Sokak"], [6, 7, 1, 1, "Çeşme Meydanı"], [3, 13, 0, 1, "Sahil Yolu"], [4, 5, 0, -1, "Park Karşısı"]]
 var posts: Array[Vector3] = []
 var _grid: PackedByteArray
+
+static func new_pos(col: float, row: float) -> Vector3:
+	return Vector3(col - 6, 0, row - 7) * T
 
 func town_pos(col: float, row: float) -> Vector3:
 	return Vector3(col - 6, 0, row - 7) * T

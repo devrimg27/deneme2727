@@ -14,6 +14,16 @@ parçalar birleştirildi, boya oyunun kendi malzemesiyle değiştirildi (`tools/
 | fistik, ruzgar, yayla, karayel, kafile, atmaca, bozkir, kasirga | "Generic passenger car pack" https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5 | Comrade1280 (https://sketchfab.com/comrade1280) |
 | garaj | "Garage" https://sketchfab.com/3d-models/garage-c7a6f6ac23ba4f90abf778ffeb44b7a9 | EugeneUA (https://sketchfab.com/EugeneUA) |
 
-CC0 (atıf gerekmez): `insan/` MakeHuman temel modeli ve şekil verileri (https://github.com/makehumancommunity/makehuman), `tools/make_people.py` ile giydirildi. `sehir/` Kenney, Starter Kit City Builder (renkleri değiştirildi). `../env/` ve `doku/` Poly Haven (https://polyhaven.com) fotoğraf ortamları ve yüzey dokuları.
+`insan/`: Microsoft Rocketbox Avatar Library (https://github.com/microsoft/Microsoft-Rocketbox), MIT. Kumaş renkleri ve dokular değiştirildi, çokgenler azaltıldı (`tools/make_people.py`). Aynı yerden alınan hareketler de MIT.
+
+> MIT License. Copyright (c) Microsoft Corporation.
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+CC0 (atıf gerekmez): `sehir/`, `doku/` ve `../env/` içindeki yüzey dokuları, sokak eşyaları, ağaç kabuğu ve gökyüzü Poly Haven'dan (https://polyhaven.com). Binalar, yollar ve tabelalar bu proje için üretildi (`tools/make_town.py`, `tools/make_town_art.py`, `tools/make_props.py`); tabelalardaki adlar hayalîdir.
 
 Sürüş modeli (`scripts/car_physics.gd`), Marco Monster'ın "Car Physics for Games" yazısını ve spacejack/carphysics2d (MIT) çalışmasını temel alır.

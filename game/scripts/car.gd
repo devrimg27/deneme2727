@@ -675,14 +675,35 @@ func _smoke(pos: Vector3) -> void:
 	smoke.initial_velocity_max = 1.0
 	smoke.scale_amount_min = 0.6
 	smoke.scale_amount_max = 1.6
-	var sm := SphereMesh.new()
-	sm.radius = 0.12
-	sm.height = 0.24
-	sm.radial_segments = 8
-	sm.rings = 4
-	var smat := mat(Color(0.5, 0.62, 0.85, 0.35), 1.0)
+	# Yumuşak kenarlı, kameraya dönük duman; büyüyüp dağılır.
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.35))
+	grow.add_point(Vector2(1, 1))
+	smoke.scale_amount_curve = grow
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 0.5))
+	fade.set_color(1, Color(1, 1, 1, 0))
+	smoke.color_ramp = fade
+	var g := GradientTexture2D.new()
+	g.gradient = Gradient.new()
+	g.gradient.set_color(0, Color(1, 1, 1, 0.8))
+	g.gradient.set_color(1, Color(1, 1, 1, 0))
+	g.gradient.add_point(0.45, Color(1, 1, 1, 0.38))
+	g.fill = GradientTexture2D.FILL_RADIAL
+	g.fill_from = Vector2(0.5, 0.5)
+	g.fill_to = Vector2(1, 0.5)
+	g.width = 64
+	g.height = 64
+	var sm := QuadMesh.new()
+	sm.size = Vector2(0.5, 0.5)
+	var smat := StandardMaterial3D.new()
+	smat.albedo_color = Color(0.62, 0.68, 0.8)
+	smat.albedo_texture = g
+	smat.vertex_color_use_as_albedo = true
 	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	smat.billboard_keep_scale = true
 	sm.material = smat
 	smoke.mesh = sm
 	add_child(smoke)

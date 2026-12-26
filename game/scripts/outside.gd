@@ -235,7 +235,7 @@ func _context() -> void:
 	elif pos.distance_to(at_garage()) < 3.5:
 		t = "Garaja gir"
 		act_do = func(): m.go("garage")
-	elif not Game.s.lots.is_empty() and pos.distance_to(m.world.town_pos(World.DEPOT.x, World.DEPOT.y)) < 10:
+	elif not Game.s.lots.is_empty() and pos.distance_to(m.world.town_pos(World.DEPOT.x, World.DEPOT.y)) < 15:
 		t = "Mezata gir"
 		act_do = func():
 			m.lot_i = 0

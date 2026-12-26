@@ -223,7 +223,6 @@ func _part_buy_drive() -> void:
 	await frames(110)
 	expect(m.screen == "drive", "kapıdan binip yola çıkılır")
 	close()
-	m.town.city.traffic.clear()
 	m.cabin = false
 	await frames(20)
 	await snap("21_surus")
@@ -260,7 +259,8 @@ func _part_buy_drive() -> void:
 		Input.parse_input_event(q)
 	await frames(200)
 	# Kaldırıma çıkılır, duvara vurunca sac göçer ve araba durur, geri vitesle kurtulunur.
-	var hit: Vector3 = m.world.town_pos(3, 5)
+	var hit: Vector3 = m.world.town_pos(5, 8)
+	m.town.city.traffic.clear()
 	m.drive.setup(c, m.car_node.base); m.drive.set_velocity(Vector2.ZERO); m.drive.angle = PI / 2; m.drive.pos = Vector2(hit.x, hit.z)
 	m.pad.set_process(false); m.pad.set_process_input(false)
 	m.pad.gas = 1.0; m.pad.brake = 0.0; m.pad.steer = 0.0
@@ -350,11 +350,80 @@ func _part_garage() -> void:
 	await snap("12_ilan_ver")
 	await press("Dürüstçe yaz")
 	await press("Günü bitir")
+	c.buyers = [{"name": "Pazarcı Sultan", "line": "Son ne olur? Nakit elimde.", "max": c.listed * 0.93, "seen": ["oil", "brakes", "hood"], "offer": int(c.listed * 0.8 / 1000) * 1000, "mood": 2}]
 	await press("Güne başla")
-	await press("Alıcılar")
-	await snap("13_alicilar")
-	await press("Sat")
+	await snap("13_kapida")
+	await press("Karşıla")
+	close()
+	expect(m.screen == "visit" and m.visit.man != null, "alıcı yürüyerek gelir")
+	await frames(330)
+	await snap("60_geliyor")
+	var shot := false
+	var held := 0
+	while m.screen == "visit" and held < 3600:
+		held += 1
+		await frames(1)
+		if not shot and m.visit.line == Visit.SAY.brakes:
+			shot = true
+			await frames(30)
+			await snap("61_bakiyor")
+	expect(m.screen == "deal" and shot, "arabaya bakar, kusuru yüzüne söyler, pazarlığa oturur (%d kare)" % held)
+	await frames(60)
+	await snap("62_pazarlik")
+	await press("Cevap ver")
+	await frames(30)
+	m.offer_val = c.listed
+	await press("Bunu iste")
+	expect(m.visit.phase == "talk" and c.buyers[0].mood == 1, "fazla isteyince direnir")
+	await frames(30)
+	var cash: int = Game.s.cash
+	await press("El sıkış")
+	await frames(330)
+	await snap("63_gidiyor")
+	for i in 600:
+		if m.modal.visible:
+			break
+		await frames(1)
 	await snap("14_satildi")
+	expect(Game.s.cash > cash and not c in Game.s.garage, "alıcı parayı verir, binip gider")
+	await press("Bereket")
+	await frames(3)
+	expect(m.screen == "garage" and not m.visit.busy(), "sahne toplanır")
+	# Sokakta duran araba da satılır; beklemeden konuşulur, vazgeçilir, sonra satılır.
+	for i in [8, 2]:
+		var d := Game.make_car()
+		d.id = 950 + i
+		d.model = "poyraz"; d.defects = ["fog"]; d.known = ["fog"]
+		var q := City.spot(i)
+		d["out"] = [q.pos.x, q.pos.z, q.angle]
+		Game.s.garage = [d]
+		Game.list_car(d, 200000, true)
+		d.buyers = [{"name": "Baba Kemal", "line": "Aile arabası bakıyorum.", "max": 190000.0, "seen": ["fog"], "offer": 170000, "mood": 2}]
+		m.go("buyers", d)
+		await press("Karşıla")
+		close()
+		await frames(200)
+		await snap("64_sokakta_%d" % i)
+		await press("Beklemeden")
+		await frames(90)
+		expect(m.screen == "deal", "sokaktaki arabada pazarlık: " + q.name)
+		await press("Vazgeç")
+		await frames(5)
+		expect(m.screen == "walk" and d in Game.s.garage and d.has("out"), "vazgeçince araba yerinde kalır")
+		m.go("buyers", d)
+		await press("Tekrar konuş")
+		for k in 900:
+			if m.screen == "deal":
+				break
+			await frames(1)
+		await press("El sıkış")
+		for k in 900:
+			if m.modal.visible:
+				break
+			await frames(1)
+		await press("Bereket")
+		await frames(5)
+		expect(m.screen == "walk" and Game.s.garage.is_empty(), "sokakta satılır")
 
 func _part_worlds() -> void:
 	close()
@@ -445,7 +514,7 @@ func rub(a: Vector2, b: Vector2, steps := 6) -> void:
 func scrub_all(name_: String, shot_at := 6) -> void:
 	var k: String = m.work.kind
 	for n in 70:
-		var mid: float = m.screen_at(Vector3(0, 0.6, 0)).y
+		var mid: float = m.screen_at(m.stage + Vector3(0, 0.6, 0)).y
 		var y: float = mid - 260 + (n * 97) % 520
 		await rub(Vector2(60, y), Vector2(1020, y + 40), 10)
 		if n == shot_at:
@@ -493,12 +562,28 @@ func _part_hands() -> void:
 		expect(n.opened.get(q, false), "dokununca açılır: " + q)
 	await frames(35)
 	await snap("41_acik")
-	await press("Yıka")
-	await frames(40)
+	await press("Yıkamaya götür")
+	await press("Kendim götüreyim")
+	await frames(190)
+	expect(m.screen == "drive" and m.outside.goal != null, "yıkamaya sürülür")
+	close()
+	var w: Vector3 = m.wash_at()
+	m.drive.pos = Vector2(w.x, w.z)
+	m.drive.set_velocity(Vector2.ZERO)
+	await frames(30)
+	await snap("49_yikama_yeri")
+	await press("Arabayı yıka")
+	await press("Kendim yıkarım")
+	close()
+	await frames(50)
 	await scrub_all("42_kopuk")
 	expect(m.work.kind == "water", "köpükten sonra su gelir")
 	await scrub_all("43_su", 5)
 	expect(not "dirt" in c.defects, "yıkayınca kir gider")
+	expect(m.screen == "drive", "yıkamadan sonra arabayla çıkılır")
+	await frames(40)
+	await snap("49_temiz")
+	m.go("garage", c)
 	await press("Parlat")
 	await frames(40)
 	expect(m.cam.position.distance_to(m.car_node.lamp_spots()[m.work.lamp]) < 2, "far cilasında kamera farın dibinde")

@@ -3,7 +3,7 @@ extends Node3D
 ## Mahallenin canlı kısmı: satıcılar ve arabaları, senin dışarıda bıraktığın arabalar, trafik, yayalar.
 ## Uzaktakiler kurulmaz, yaklaşınca belirir.
 
-const NEAR := 62.0
+const NEAR := 54.0
 const LOOP := 28.0 # trafik lambasının bir turu (sn)
 const LOOKS := ["riza", "cengiz", "mert", "nurten", "haydar", "bekir"]
 var world: World
@@ -92,6 +92,9 @@ func _people() -> void:
 			folk.append({"pos": p, "turn": a + (PI if k else 0.0), "look": "y%d" % ((n * 3 + k * 4) % 10 + 1), "pose": "" if pair else ["mesaj", "ara", "bekle"][n % 3], "chat": n + k if pair else -1, "car": null, "man": null})
 		n += 1
 
+	var y := world.town_pos(World.WASH.x, World.WASH.y)
+	folk.append({"pos": y + Vector3(4.6, 0, -3.9), "turn": PI + 0.3, "look": "yikamaci", "pose": "bekle", "chat": -1, "car": null, "man": null})
+
 func _sit(p: Vector3, turn: float, n: int) -> void:
 	folk.append({"pos": p, "turn": turn, "look": "y%d" % (n * 7 % 10 + 1), "pose": "otur", "chat": -1, "car": null, "man": null})
 
@@ -140,7 +143,13 @@ func sleep() -> void:
 	_clear()
 
 func man_spot(q: Dictionary) -> Vector3:
-	return q.pos + Vector3(0.5, 0, 2.05).rotated(Vector3.UP, q.angle)
+	var p := Vector3.ZERO
+	# Direğe, ağaca denk gelirse arabanın yanında biraz kayar.
+	for x in [0.5, -0.1, 1.1, -0.7, 1.7, -1.3]:
+		p = q.pos + Vector3(x, 0, 2.05).rotated(Vector3.UP, q.angle)
+		if not world.blocked(p, 0.3):
+			return p
+	return p
 
 func _build(q: Dictionary) -> void:
 	q.car = Car.new().build(q.c)

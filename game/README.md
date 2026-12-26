@@ -10,15 +10,19 @@ Telefon için ikinci el araba alıp satma oyunu (Godot 4.5.1). İsimler ve metin
 - `scripts/work.gd`: elle yapılan işler (köpük, su, boya tabancası, far cilası, somun sökme, parça takma)
 - `scripts/dials.gd`, `scripts/foam.gd`: göstergeler ve tabanca görüntüsü
 - `scripts/world.gd`: garaj, mahalle (zemin yüksekliği, duvarlar, yol tarifi), mezat deposu
-- `scripts/city.gd`: satıcılar, park hâlindeki arabalar, trafik, yayalar
+- `scripts/city.gd`: satıcılar, park hâlindeki arabalar, trafik, ışıklar, kazalar, yayalar
 - `scripts/outside.gd`, `scripts/stick.gd`, `scripts/minimap.gd`: yaya gezme, arabayı yerinde inceleme, bulgular, yüz yüze pazarlık
 - `scripts/phone.gd`: ilan sitesi, mesajlaşma, şasi sorgu
 - `scripts/human.gd`: insanların yürüme ve konuşma hareketi (modeller `tools/make_people.py` ile üretilir)
-- `scripts/town_grid.gd`: çarpışma ızgarası (`tools/make_grid.gd` üretir)
+- `scripts/visit.gd`: alıcının gelip arabaya bakması, yüz yüze satış
+- `scripts/town_data.gd`: çarpışma ızgarası ve eşya yerleri (`tools/make_town.py` şehirle birlikte üretir)
+- `scripts/*.gdshader`: yol, duvar, cam, yaprak, deniz görünümü
 
 ## Test
     godot --headless --path game res://tests/tests.tscn   # PART=kurallar, mezat, dikkatli, dikkatsiz
     SHOTS=/klasor sh game/tests/shots.sh        # PART=1..6 ile parçalar aynı anda koşabilir
+
+    godot --headless --path game res://tests/traffic.tscn  # 10 dakikalık trafik: üst üste binme, yoldan çıkma, tıkanma
 
 ## Android
     godot --headless --path game --export-release Android build/al-sat-usta.apk

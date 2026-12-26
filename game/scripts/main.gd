@@ -37,6 +37,9 @@ var modal: Control
 var screen := "garage"
 var cur := {}
 var offer_val := 0
+var visit: Visit
+## Oto yıkamada arabanın durduğu yer; sıfırsa garajdayız.
+var stage := Vector3.ZERO
 var work: Work
 ## Kameranın baktığı parça (Vector3) ya da null.
 var focus = null
@@ -74,7 +77,7 @@ var phone: Phone
 var outside: Outside
 ## "in": garajda, "out": sokakta.
 var where := "in"
-const OUT := ["walk", "haggle", "market", "ad", "chat", "vin", "sell", "buyers"]
+const OUT := ["walk", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal"]
 var town: World
 var squeal: AudioStreamPlayer
 var screech: AudioStreamPlayer
@@ -102,6 +105,9 @@ func _ready() -> void:
 		p.stream = load("res://audio/%s.wav" % n)
 		add_child(p)
 		sounds[n] = p
+	visit = Visit.new()
+	visit.m = self
+	add_child(visit)
 	work = Work.new()
 	work.m = self
 	add_child(work)
@@ -199,6 +205,11 @@ func set_world(kind: String) -> void:
 			town = World.new()
 			add_child(town)
 			town.town()
+			town.city.banged.connect(func(at: Vector3):
+				var d := cam.global_position.distance_to(at)
+				if d < 90 and where == "out":
+					sounds.carpma.volume_db = lerpf(0, -26, d / 90)
+					play("carpma"))
 		town.visible = true
 		world = town
 	else:
@@ -283,7 +294,10 @@ func _process(dt: float) -> void:
 		_pins()
 		return
 	if where == "out" and screen in OUT:
-		outside.step(dt)
+		if visit.busy():
+			visit.step(dt)
+		else:
+			outside.step(dt)
 		_place(ui.size)
 		_pins()
 		return
@@ -291,6 +305,9 @@ func _process(dt: float) -> void:
 		_auction_step(dt)
 	if screen == "job":
 		work.step(dt)
+		if stage != Vector3.ZERO:
+			_wash_view(dt)
+			return
 	elif auto_turn:
 		yaw += dt * 0.16
 	var vs := ui.size
@@ -502,6 +519,9 @@ func back() -> void:
 		go("garage" if screen == "work" else "work")
 	elif screen == "haggle":
 		outside.leave_talk()
+	elif screen in ["visit", "deal"]:
+		if visit.phase in ["look", "talk"]:
+			visit.end()
 	elif screen in ["ad", "sell", "buyers"] and (where == "out" or screen == "ad"):
 		go("market")
 	elif screen == "chat":
@@ -774,6 +794,12 @@ func names(list: Array) -> String:
 func _s_walk() -> void:
 	sheet.visible = false
 
+func _s_visit() -> void:
+	visit.draw_visit()
+
+func _s_deal() -> void:
+	visit.draw_deal()
+
 func _s_ad() -> void:
 	phone.ad()
 
@@ -1034,7 +1060,7 @@ func _s_garage() -> void:
 		var q: Dictionary = Data.DEFECTS[d]
 		var b: Button
 		if q.has("game"):
-			b = button("Yıka" if q.game == "wash" else "Parlat", func(): work.surface("foam" if q.game == "wash" else "polish", c), YELLOW)
+			b = button("Yıkamaya götür", func(): _to_wash(c), YELLOW) if q.game == "wash" else button("Parlat", func(): work.surface("polish", c), YELLOW)
 		elif q.fix < 0:
 			b = button("Tamiri yok", Callable(), PETROL, false)
 		else:
@@ -1057,7 +1083,79 @@ func _s_garage() -> void:
 			rows.append(button("Kendin yap: %s" % Data.money(Game.part_cost(c, d, false)), func(): work.unbolt(q.job, c), YELLOW))
 		body.add_child(card(rows))
 	nav("garage")
-	tip("garage", "Necati Usta", "Arabaya dokun: kapı, kaput, bagaj açılır, teker sökülür. Bagaja bir bak, bazen içinde bir şey unuturlar.\n\nİki parmağınla yakınlaşabilirsin. Yıkamak ve far parlatmak bedava. Kendin takarsan işçilik cebinde kalır. Tamirin fiyatını değere etkisiyle karşılaştır, her masraf kâr getirmez.")
+	tip("garage", "Necati Usta", "Arabaya dokun: kapı, kaput, bagaj açılır, teker sökülür. Bagaja bir bak, bazen içinde bir şey unuturlar.\n\nİki parmağınla yakınlaşabilirsin. Araba benzinliğin yanındaki oto yıkamada yıkanır, far parlatmak bedava. Kendin takarsan işçilik cebinde kalır. Tamirin fiyatını değere etkisiyle karşılaştır, her masraf kâr getirmez.")
+
+# --- Oto yıkama ---
+func _to_wash(c: Dictionary) -> void:
+	ask("Oto yıkama", "Yıkama yeri benzinliğin yanında. Kendin götürüp yıkarsan jeton %s. İstersen yıkamacı gelip alır, yıkayıp getirir." % Data.money(Game.JETON), [
+		["Kendim götüreyim", func():
+			enter_car(func():
+				start_drive(c)
+				outside.set_goal(wash_at(), "Oto Yıkama"))],
+		["Yıkamacı alsın: %s" % Data.money(Game.WASH * 2), func(): _washed(c, Game.WASH * 2)],
+		["Kalsın", Callable()]])
+
+func wash_at() -> Vector3:
+	return World.new_pos(World.WASH.x, World.WASH.y) + Vector3(0, 0, -5.4)
+
+func _washed(c: Dictionary, price: int) -> void:
+	if not Game.pay(price):
+		toast("Paran yetmiyor.")
+		return
+	Game.repair(c, "dirt")
+	play("good")
+	car_node.refresh(c)
+	draw_screen()
+	toast("Pırıl pırıl oldu!")
+
+## Yıkama yerine gelince: jetonla kendin yıka ya da yıkamacıya bırak.
+func _wash_here() -> void:
+	if not "dirt" in cur.defects:
+		toast("Araba zaten temiz.")
+		return
+	drive.set_velocity(Vector2.ZERO)
+	ask("Oto yıkama", "Hoş geldin abi! Jeton at kendin yıka, ya da bana bırak.", [
+		["Kendim yıkarım: %s" % Data.money(Game.JETON), func():
+			if not Game.pay(Game.JETON):
+				toast("Paran yetmiyor.")
+				return
+			engine.stop()
+			stage = wash_at()
+			show_car(cur)
+			car_node.cockpit(false)
+			car_node.lights(false, false)
+			car_node.position = stage
+			work.surface("foam", cur)],
+		["Sen yıka usta: %s" % Data.money(Game.WASH), func(): _washed(cur, Game.WASH)],
+		["Kalsın", Callable()]])
+
+## Araba döner tablada, kamera yoldan yıkamaya bakar.
+func _wash_view(dt: float) -> void:
+	_place(ui.size)
+	town.city.hazards = [stage, stage + Vector3(0, 0, -8)]
+	town.city.step(dt, stage)
+	car_node.position = stage
+	car_node.position.y = 0.09
+	car_node.rotation = Vector3(0, yaw, 0)
+	if not is_instance_valid(plate):
+		plate = Car.cyl(town, 2.75, 0.1, stage + Vector3(0, 0.04, 0), Car.mat(Color("34393c"), 0.75, 0.2), -1.0, 40)
+	cam.fov = lerpf(cam.fov, 50, minf(1, dt * 5))
+	var need := (maxf(car_node.half, 2.2) + 0.35) / tan(atan(tan(deg_to_rad(cam.fov / 2)) * ui.size.x / maxf(ui.size.y, 1)))
+	var p := stage + Vector3(sin(0.25), 0.34 + pitch * 0.25, -cos(0.25)) * need
+	cam.global_position = p if cam.global_position.distance_to(p) > 20 else cam.global_position.lerp(p, minf(1, dt * 5))
+	cam.look_at(stage + Vector3(0, 0.55, 0))
+	cam.v_offset = -tan(deg_to_rad(cam.fov / 2)) * need * clampf(sheet.size.y / maxf(ui.size.y, 1), 0, 0.75) * 0.86
+
+var plate: MeshInstance3D
+
+func leave_wash() -> void:
+	var p := stage
+	stage = Vector3.ZERO
+	if is_instance_valid(plate):
+		plate.queue_free()
+	Game.commit()
+	yaw = 0.65
+	start_drive(cur, [p.x, p.z - 0.6, 0.0])
 
 # --- Özelleştirme ---
 func _s_work() -> void:
@@ -1208,9 +1306,11 @@ func _drive_near() -> String:
 	if trip == "test":
 		return ""
 	var p := Vector3(drive.pos.x, 0, drive.pos.y)
-	for k in [["garage", World.GARAGE], ["fuel", World.STATION], ["depot", World.DEPOT]]:
-		if p.distance_to(world.town_pos(k[1].x, k[1].y)) < 15.5:
-			return "" if k[0] == "depot" and Game.s.lots.is_empty() else k[0]
+	for k in [["garage", World.GARAGE], ["wash", World.WASH], ["fuel", World.STATION], ["depot", World.DEPOT]]:
+		if p.distance_to(world.town_pos(k[1].x, k[1].y)) < {"wash": 8.2, "fuel": 11.5}.get(k[0], 15.5):
+			if k[0] == "depot" and Game.s.lots.is_empty() or k[0] == "wash" and not "dirt" in cur.defects:
+				continue
+			return k[0]
 	return ""
 
 func _drive_step(dt: float) -> void:
@@ -1299,7 +1399,7 @@ func _drive_step(dt: float) -> void:
 		y += 92
 	var near := _drive_near()
 	act.visible = near != "" and v < 25
-	act.text = {"garage": "Garaja gir", "fuel": "Benzin doldur: %s" % Data.money((100 - float(c.fuel)) * Game.FULL_TANK / 100.0), "depot": "Mezata gir", "": ""}[near]
+	act.text = {"garage": "Garaja gir", "fuel": "Benzin doldur: %s" % Data.money((100 - float(c.fuel)) * Game.FULL_TANK / 100.0), "depot": "Mezata gir", "wash": "Arabayı yıka", "": ""}[near]
 	act.size = Vector2(620, 110)
 	act.position = Vector2(ui.size.x / 2 - 310, ui.size.y - 560)
 	if c.fuel <= 0 and v < 1 and not modal.visible and trip == "test":
@@ -1393,6 +1493,8 @@ func _drive_act() -> void:
 		"fuel":
 			play("cash")
 			toast("Depo doldu: " + Data.money(Game.refuel(cur)))
+		"wash":
+			_wash_here()
 		"depot":
 			outside.get_out()
 			lot_i = 0
@@ -1570,53 +1672,16 @@ func _s_buyers() -> void:
 	if c.buyers.is_empty():
 		body.add_child(label("Şu an alıcı yok. Günü bitir, yarın arayan çıkar.", 36))
 	for b in c.buyers:
-		var k := Game.profit_at(c, b.offer)
-		var items := [row([label(b.name, 38, INK, true), _right(label(Data.money(b.offer), 42, GREEN if k >= 0 else RED, true))]),
-			label("“%s”" % b.line, 31)]
-		var caught: Array = b.seen.filter(func(d): return not c.disclosed and Data.DEFECTS[d].spot != "")
-		if not caught.is_empty():
-			items.append(label("Fark etti: " + names(caught), 31, RED))
-		items.append(label(("Kârın: " if k >= 0 else "Zararın: ") + Data.money(absi(k)), 31, MUTED))
-		var up: int = mini(int(round(b.offer * 1.05 / 1000.0) * 1000), c.listed)
-		var bs := [button("Sat", func(): do_sell(b), GREEN)]
-		if up > b.offer:
-			bs.append(button("%s iste" % Data.money(up), func(): ask_more(b, up), PETROL))
-		items.append(row(bs))
-		body.add_child(card(items))
+		var came: bool = b.get("came", false)
+		body.add_child(card([row([label(b.name, 38, INK, true), _right(label(Data.money(b.offer) if came else "Yolda", 40 if came else 32, GREEN if came and Game.profit_at(c, b.offer) >= 0 else (RED if came else MUTED), true))]),
+			label("“%s”" % b.line, 31),
+			button("Tekrar konuş" if came else "Karşıla, arabayı göster", func(): visit.begin(c, b), GREEN)]))
 	foot.add_child(button("Geri", back, PETROL))
 	foot.add_child(button("İlanı kaldır", func():
 		Game.unlist(c)
 		back(), Color("e6d9b8")))
 	if where == "in":
 		foot.add_child(button("Günü bitir", end_day, RED))
-
-func ask_more(b: Dictionary, up: int) -> void:
-	match Game.counter_buyer(cur, b, up):
-		"ok":
-			_sold(cur, b)
-		"left":
-			play("bad")
-			draw_screen()
-			toast(b.name + " vazgeçip gitti.")
-		"counter":
-			draw_screen()
-			toast("“%s veririm, daha çıkmam.”" % Data.money(b.offer))
-
-func do_sell(b: Dictionary) -> void:
-	Game.sell(cur, b)
-	_sold(cur, b)
-
-func _sold(c: Dictionary, b: Dictionary) -> void:
-	play("cash")
-	var k := Game.profit_at(c, b.offer)
-	cur = {}
-	if where == "in":
-		go("garage")
-	else:
-		town.city.sync()
-		go("market")
-	ask("Satıldı!", "%s, %s karşılığında %s aldı.\n\n%s" % [model_name(c), Data.money(b.offer), b.name,
-		("Kârın: " if k >= 0 else "Zararın: ") + Data.money(absi(k))], [["Bereket versin", Callable()]])
 
 func settings() -> void:
 	if modal.visible or screen == "job":
@@ -1663,4 +1728,13 @@ func end_day() -> void:
 	var lv := Game.level()
 	var news := Game.next_day()
 	go("garage")
-	ask("%d. gün" % Game.s.day, "\n".join(news) + ("\nSeviye atladın!" if Game.level() > lv else ""), [["Güne başla", Callable()]])
+	ask("%d. gün" % Game.s.day, "\n".join(news) + ("\nSeviye atladın!" if Game.level() > lv else ""), [["Güne başla", _knock]])
+
+## Gün başında kapıya gelen alıcı.
+func _knock() -> void:
+	for c in Game.s.garage:
+		if c.listed > 0 and not c.has("out"):
+			for b in c.buyers:
+				if not b.get("came", false):
+					ask("Kapıda alıcı var!", "%s geldi, %s için bakmak istiyor." % [b.name, model_name(c)], [["Karşıla", func(): visit.begin(c, b)], ["Sonra gelsin", Callable()]])
+					return

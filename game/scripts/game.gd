@@ -91,6 +91,16 @@ func real_value(c: Dictionary) -> float:
 func known_value(c: Dictionary) -> float:
 	return clean_value(c) * maxf(0.3, 1.0 - loss_of(c, c.known))
 
+const WASH := 2500 # yıkamacının ücreti
+const JETON := 300 # kendin yıkarsan
+
+func pay(n: int) -> bool:
+	if s.cash < n:
+		return false
+	s.cash -= n
+	commit()
+	return true
+
 func fix_cost(c: Dictionary, d: String) -> int:
 	return int(round(clean_value(c) * Data.DEFECTS[d].fix / 100.0) * 100)
 
@@ -189,7 +199,7 @@ func argue(c: Dictionary, d: String) -> Dictionary:
 	c.argued.append(d)
 	var told: bool = d in c.get("told", [])
 	var honest: float = Data.SELLERS[c.seller].honest
-	var cut := int(round(clean_value(c) * Data.DEFECTS[d].loss * (0.08 if told else 0.6) / 1000.0) * 1000)
+	var cut := int(round(clean_value(c) * Data.DEFECTS[d].loss * (0.08 if told else 0.5) / 1000.0) * 1000)
 	cut = mini(cut, int(maxf(0, c.floor - clean_value(c) * 0.2) / 1000.0) * 1000)
 	c.floor -= cut
 	if c.counter > 0:
@@ -654,6 +664,21 @@ func counter_buyer(c: Dictionary, b: Dictionary, price: int) -> String:
 	commit()
 	return "counter"
 
+## Alıcının gördüğü kusura cevap: itibarın iyiyse inanır, teklifini biraz yükseltir.
+func reassure(c: Dictionary, b: Dictionary, d: String) -> Dictionary:
+	b.get_or_add("answered", []).append(d)
+	var gap: float = clean_value(c) * Data.DEFECTS[d].loss * 0.4
+	if rng.randf() < 0.3 + s.rep / 220.0:
+		var up := int(minf(gap, maxf(0, c.listed - b.offer)) / 1000.0) * 1000
+		b.offer += up
+		b.max = maxf(b.max + gap * 0.5, b.offer)
+		commit()
+		return {"up": up, "text": ["Haklısın, o küçük iş. Biraz çıkayım.", "Dürüst adamsın, belli. Teklifimi artırıyorum.", "Tamam, onu ben hallederim."][int(c.id + b.answered.size()) % 3] if up > 0 else "Tamam, o konuda anlaştık."}
+	if b.mood > 1 and rng.randf() < 0.4:
+		b.mood -= 1
+	commit()
+	return {"up": 0, "text": ["Yok abi, ben anlarım bu işlerden.", "Bana masal anlatma ya!", "Sen öyle diyorsun ama usta öyle demez."][int(c.id + b.answered.size()) % 3]}
+
 func profit_at(c: Dictionary, price: int) -> int:
 	return price - int(c.paid) - int(c.spent)
 
@@ -730,6 +755,10 @@ func load_game() -> bool:
 	var i := 0
 	for c in s.garage + s.market + s.get("lots", []).map(func(l): return l.car).filter(func(x): return not x.is_empty()):
 		c.merge({"mods": {}, "fuel": 40, "argued": [], "chat": [], "loc": false, "vin": _vin(), "vin_known": false, "q": {}, "dents": [], "told": c.known.duplicate(), "spot": i % World.PARK.size()})
+		# Alıcıya gösterilirken kapanmışsa araba dükkâna döner.
+		if c.get("show", false):
+			c.erase("show")
+			c.erase("out")
 		i += 1
 	s.merge({"lots": []})
 	return true

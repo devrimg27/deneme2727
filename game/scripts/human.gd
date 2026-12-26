@@ -107,6 +107,11 @@ func step(dt: float) -> void:
 	else:
 		_play(pose if pose != "" else idle)
 	ap.advance(dt)
+	var hold := ap.current_animation in ["mesaj", "ara"]
+	if hold and handset == null:
+		_handset()
+	if handset:
+		handset.visible = hold
 	# Baş, konuştuğu kişiye döner; ağız ve göz kapakları oynar.
 	var to := 0.0
 	if look_at_me and is_instance_valid(look_at_me) and not phone:
@@ -120,7 +125,28 @@ func step(dt: float) -> void:
 		var up := g.basis.inverse() * Vector3.UP
 		sk.set_bone_pose_rotation(head, sk.get_bone_pose_rotation(head) * Quaternion(up.normalized(), yaw * 0.8))
 	if jaw >= 0:
-		var o := talking * (0.06 + 0.07 * sin(t * 13) + 0.05 * sin(t * 7.3))
+		var o := talking * (0.035 + 0.04 * sin(t * 13) + 0.03 * sin(t * 7.3))
 		sk.set_bone_pose_rotation(jaw, sk.get_bone_rest(jaw).basis.get_rotation_quaternion() * Quaternion(AX, maxf(0, o)))
+
+var handset: Node3D
+
+## Sağ elin avucundaki telefon.
+func _handset() -> void:
+	handset = BoneAttachment3D.new()
+	handset.bone_name = "Bip01 R Hand"
+	sk.add_child(handset)
+	var b := MeshInstance3D.new()
+	var x := BoxMesh.new()
+	x.size = Vector3(0.15, 0.075, 0.009)
+	var k := StandardMaterial3D.new()
+	k.albedo_color = Color("15181c")
+	k.roughness = 0.2
+	x.material = k
+	b.mesh = x
+	# Avuç, el kemiği ile orta parmağın arasındadır.
+	var f := sk.find_bone("Bip01 R Finger2")
+	var mid := sk.get_bone_rest(f).origin if f >= 0 else Vector3(0.09, 0, 0)
+	b.position = mid * 0.95 + Vector3(0, 0.03, 0)
+	handset.add_child(b)
 
 static var AX := Vector3(0, 0, 1)
