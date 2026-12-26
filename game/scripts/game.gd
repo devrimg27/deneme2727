@@ -51,7 +51,8 @@ func patience_max() -> int:
 # --- Araçlar ---
 func clean_value(c: Dictionary) -> float:
 	var base: float = Data.MODELS[c.model].base
-	return base * (0.55 + 0.45 * (c.year - 2000) / 16.0) * (1.15 - 0.35 * c.km / 400000.0)
+	var y: Array = Data.MODELS[c.model].get("years", [2000, 2016])
+	return base * (0.55 + 0.45 * (c.year - y[0]) / float(y[1] - y[0])) * (1.15 - 0.35 * c.km / 400000.0)
 
 func loss_of(c: Dictionary, only: Array) -> float:
 	var t := 0.0
@@ -71,8 +72,10 @@ func fix_cost(c: Dictionary, d: String) -> int:
 
 func make_car() -> Dictionary:
 	var keys: Array = Data.MODELS.keys().filter(func(k): return Data.MODELS[k].level <= level())
+	var model: String = keys[rng.randi() % keys.size()]
+	var years: Array = Data.MODELS[model].get("years", [2000, 2016])
 	var cols: Array = Data.COLORS.keys()
-	var c := {"id": s.next_id, "model": keys[rng.randi() % keys.size()], "year": rng.randi_range(2000, 2016),
+	var c := {"id": s.next_id, "model": model, "year": rng.randi_range(years[0], years[1]),
 		"km": rng.randi_range(80, 380) * 1000, "color": cols[rng.randi() % cols.size()], "defects": [],
 		"known": [], "checked": [], "seller": rng.randi() % Data.SELLERS.size(), "listed": 0, "buyers": [],
 		"paid": 0, "spent": 0, "mood": 3, "gone": false, "counter": 0,

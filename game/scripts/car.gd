@@ -132,7 +132,79 @@ func paint(id: String) -> ShaderMaterial:
 	paints[id] = m
 	return m
 
+## Hazır 3D modelden araba. Boya, far ve plaka oyunun kendi sistemine bağlanır.
+func _build_scene(c: Dictionary) -> Car:
+	sh = {"front": 2.13, "back": -2.13, "a": 0.7, "lift": 0.0}
+	var n: Node3D = load(Data.MODELS[c.model].scene).instantiate()
+	n.scale = Vector3.ONE * 1.48
+	n.rotation.y = PI / 2
+	n.position.y = 0.387
+	add_child(n)
+	hood = Node3D.new()
+	add_child(hood)
+	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		var id := String(m.name)
+		if id.begins_with("body_body"):
+			var pm := paint("hood" if id.begins_with("body_body2") else "main")
+			var xf := Transform3D.IDENTITY
+			var q: Node = m
+			while q != self:
+				xf = q.transform * xf
+				q = q.get_parent()
+			pm.set_shader_parameter("to_car", Projection(xf))
+			m.material_override = pm
+		elif id.begins_with("body_lens"):
+			lamp_mat = m.mesh.surface_get_material(0).duplicate()
+			m.material_override = lamp_mat
+	_plate(self, Vector3(2.02, 0.56, 0), 1, String(c.plate))
+	_plate(self, Vector3(-2.1, 0.66, 0), -1, String(c.plate))
+	_smoke(Vector3(-2.15, 0.25, 0.4))
+	spots = {
+		"engine": Vector3(1.6, 0.95, 0.35), "hood": Vector3(1.2, 1.0, -0.4), "door": Vector3(-0.1, 0.65, 0.88),
+		"wheels": Vector3(-1.25, 0.33, 0.9), "under": Vector3(0.2, 0.2, 0.85), "exhaust": Vector3(-2.1, 0.28, 0.4),
+		"obd": Vector3(0.2, 1.35, -0.3), "seat": Vector3(-0.4, 1.1, 0.7)}
+	refresh(c)
+	return self
+
+func _smoke(pos: Vector3) -> void:
+	smoke = CPUParticles3D.new()
+	smoke.position = pos
+	smoke.amount = 26
+	smoke.lifetime = 1.6
+	smoke.emitting = false
+	smoke.direction = Vector3(-1, 0.5, 0)
+	smoke.gravity = Vector3(0, 0.5, 0)
+	smoke.initial_velocity_min = 0.5
+	smoke.initial_velocity_max = 1.0
+	smoke.scale_amount_min = 0.6
+	smoke.scale_amount_max = 1.6
+	var sm := SphereMesh.new()
+	sm.radius = 0.12
+	sm.height = 0.24
+	sm.radial_segments = 8
+	sm.rings = 4
+	var smat := mat(Color(0.5, 0.62, 0.85, 0.35), 1.0)
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.material = smat
+	smoke.mesh = sm
+	add_child(smoke)
+
+func _plate(parent: Node3D, pos: Vector3, side: int, text: String) -> void:
+	box(parent, Vector3(0.02, 0.11, 0.46), pos, mat(Color("f2f2ee")))
+	var t := Label3D.new()
+	t.text = text
+	t.font_size = 48
+	t.outline_size = 0
+	t.modulate = Color("16181a")
+	t.pixel_size = 0.0014
+	t.position = pos + Vector3(0.013 * side, 0, 0)
+	t.rotation.y = PI / 2 * side
+	parent.add_child(t)
+
 func build(c: Dictionary) -> Car:
+	if Data.MODELS[c.model].has("scene"):
+		return _build_scene(c)
 	kind = Data.MODELS[c.model].kind
 	sh = SHAPES[kind]
 	var body := Node3D.new()
@@ -200,28 +272,7 @@ func build(c: Dictionary) -> Car:
 	for wx in [WX, -WX]:
 		for z in [0.73, -0.73]:
 			_wheel(Vector3(wx, WR, z), black, chrome)
-	smoke = CPUParticles3D.new()
-	smoke.position = Vector3(sh.back - 0.05, 0.3 + sh.lift, 0.45)
-	smoke.amount = 26
-	smoke.lifetime = 1.6
-	smoke.emitting = false
-	smoke.direction = Vector3(-1, 0.5, 0)
-	smoke.gravity = Vector3(0, 0.5, 0)
-	smoke.initial_velocity_min = 0.5
-	smoke.initial_velocity_max = 1.0
-	smoke.scale_amount_min = 0.6
-	smoke.scale_amount_max = 1.6
-	var sm := SphereMesh.new()
-	sm.radius = 0.12
-	sm.height = 0.24
-	sm.radial_segments = 8
-	sm.rings = 4
-	var smat := mat(Color(0.5, 0.62, 0.85, 0.35), 1.0)
-	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sm.material = smat
-	smoke.mesh = sm
-	add_child(smoke)
+	_smoke(Vector3(sh.back - 0.05, 0.3 + sh.lift, 0.45))
 	var l: float = sh.lift
 	spots = {
 		"engine": Vector3(1.75, 1.0 + l, 0.5), "hood": Vector3(1.3, 1.05 + l, -0.6), "door": Vector3(0.4, 0.7 + l, 0.86),
@@ -246,16 +297,7 @@ func _details(body: Node3D, black: Material, chrome: Material, plate: String) ->
 		box(body, Vector3(0.08, 0.17, 0.24), Vector3(b + 0.02, 0.72, z), red)
 	for e in [[f, 1], [b, -1]]:
 		box(body, Vector3(0.16, 0.17, 1.44), Vector3(e[0] + 0.01 * e[1], 0.38, 0), black)
-		box(body, Vector3(0.02, 0.11, 0.46), Vector3(e[0] + 0.1 * e[1], 0.4, 0), mat(Color("f2f2ee")))
-		var t := Label3D.new()
-		t.text = plate
-		t.font_size = 48
-		t.outline_size = 0
-		t.modulate = Color("16181a")
-		t.pixel_size = 0.0014
-		t.position = Vector3(e[0] + 0.113 * e[1], 0.4, 0)
-		t.rotation.y = PI / 2 * e[1]
-		body.add_child(t)
+		_plate(body, Vector3(e[0] + 0.1 * e[1], 0.4, 0), e[1], plate)
 	for z in [-1, 1]:
 		box(body, Vector3(0.1, 0.1, 0.18), Vector3(sh.a - 0.17, 1.02, z * 0.86), black)
 		for x in [0.12, -0.82]:
@@ -290,6 +332,9 @@ func refresh(c: Dictionary, dirt := -1.0, fog := -1.0) -> void:
 		paints[id].set_shader_parameter("rust", float("rust" in c.defects))
 	var fg := fog if fog >= 0 else float("fog" in c.defects)
 	lamp_mat.albedo_color = Color("eef6fa").lerp(Color("a08a4c"), fg)
+	if Data.MODELS[c.model].has("scene"):
+		lamp_mat.albedo_color = Color.WHITE.lerp(Color("a08a4c"), fg)
+		return
 	lamp_mat.emission = Color("dfeaf0").lerp(Color("4a3c18"), fg) * 0.6
 	lamp_mat.roughness = lerpf(0.1, 0.9, fg)
 

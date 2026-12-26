@@ -3,6 +3,7 @@ shader_type spatial;
 uniform vec3 base : source_color = vec3(0.7, 0.2, 0.15);
 uniform float dirt : hint_range(0, 1) = 0.0;
 uniform float rust : hint_range(0, 1) = 0.0;
+uniform mat4 to_car = mat4(1.0);
 varying vec3 p;
 
 float hash(vec3 q) { q = fract(q * 0.3183099 + 0.1); q *= 17.0; return fract(q.x * q.y * q.z * (q.x + q.y + q.z)); }
@@ -11,7 +12,7 @@ float noise(vec3 x) {
 	return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
 		mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
-void vertex() { p = VERTEX; }
+void vertex() { p = (to_car * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	float n = noise(p * 4.0) * 0.6 + noise(p * 13.0) * 0.4;
 	float d = dirt * smoothstep(0.25, 0.75, n + 0.45 - p.y * 0.35);

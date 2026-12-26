@@ -44,6 +44,7 @@ var thumb_vp: SubViewport
 var thumb_busy := false
 var sounds := {}
 var top_pad := 24.0
+var catalog := 3
 
 func _ready() -> void:
 	get_tree().quit_on_go_back = false
@@ -208,7 +209,7 @@ func back() -> void:
 		end_game(false)
 	elif screen in ["inspect"]:
 		go("market")
-	elif screen in ["sell", "buyers", "market"]:
+	elif screen in ["sell", "buyers", "market", "catalog"]:
 		go("garage")
 	else:
 		ask("Oyundan çık", "Kaydın hazır, kaldığın yerden devam edersin.", [["Çık", func(): get_tree().quit()], ["Kal", Callable()]])
@@ -837,6 +838,8 @@ func settings() -> void:
 		return
 	ask("Ayarlar", "Al Sat Usta, sürüm " + str(ProjectSettings.get_setting("application/config/version")), [
 		["Kapat", Callable()],
+		["Araba kataloğu", func(): go("catalog")],
+		["Emeği geçenler", func(): ask("Emeği geçenler", Data.CREDITS, [["Kapat", Callable()]])],
 		["Sesi kapat" if Game.s.sound else "Sesi aç", func():
 			Game.s.sound = not Game.s.sound
 			Game.commit()],
@@ -848,6 +851,26 @@ func settings() -> void:
 				cur = {}
 				show_car({})
 				go("garage")]])]])
+
+## Bütün modelleri, açılmamış olanları da, garajda gösterir.
+func _s_catalog() -> void:
+	set_world("garage")
+	var keys: Array = Data.MODELS.keys()
+	var k: String = keys[posmod(catalog, keys.size())]
+	var q: Dictionary = Data.MODELS[k]
+	show_car({"id": -10 - posmod(catalog, keys.size()), "model": k, "color": Data.COLORS.keys()[posmod(catalog * 3, 8)],
+		"defects": [], "plate": "34 USTA 34"})
+	auto_turn = true
+	body.add_child(label(q.name, 48, INK, true))
+	body.add_child(label("Temiz fiyatı en çok " + Data.money(q.base * 1.08), 36))
+	body.add_child(label("Artık ilanlarda çıkıyor." if q.level <= Game.level() else "Seviye %d olunca ilanlarda çıkar." % q.level, 34, GREEN if q.level <= Game.level() else RED, true))
+	foot.add_child(button("Önceki", func():
+		catalog -= 1
+		go("catalog"), PETROL))
+	foot.add_child(button("Garaj", func(): go("garage"), YELLOW))
+	foot.add_child(button("Sonraki", func():
+		catalog += 1
+		go("catalog"), PETROL))
 
 func end_day() -> void:
 	var lv := Game.level()

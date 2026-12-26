@@ -5,6 +5,8 @@ const MODELS := {
 	"poyraz": {"name": "Poyraz 1.4", "kind": "hatch", "base": 330000, "level": 1},
 	"yoruk": {"name": "Yörük 1.6", "kind": "sedan", "base": 420000, "level": 1},
 	"bozkir": {"name": "Bozkır Kamyonet", "kind": "pickup", "base": 780000, "level": 2},
+	"firtina": {"name": "Fırtına GT", "kind": "coupe", "base": 950000, "level": 2, "years": [1979, 1985],
+		"scene": "res://models/firtina.glb"},
 }
 
 ## loss: temiz değere göre değer kaybı. fix: tamir bedeli oranı (-1: tamir edilemez).
@@ -24,6 +26,8 @@ const DEFECTS := {
 	"door": {"name": "Kapı değişen", "loss": 0.07, "fix": -1.0, "spot": "door", "p": 0.25},
 	"chassis": {"name": "Şase düzeltilmiş", "loss": 0.22, "fix": -1.0, "spot": "under", "p": 0.1},
 }
+
+const CREDITS := "Fırtına GT modeli: \"130\", mononofu (sketchfab.com/guest248), CC BY 4.0, değiştirilerek kullanıldı.\nYazı tipi: Baloo 2, SIL OFL.\nMotor: Godot."
 
 const SPOTS := {
 	"engine": {"name": "Yağ çubuğu", "ok": "Yağ temiz, rengi yerinde.", "bad": "Yağ kapağında süt gibi köpük var!"},

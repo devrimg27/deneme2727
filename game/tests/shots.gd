@@ -157,7 +157,7 @@ func _ready() -> void:
 	await snap("13_alicilar")
 	await press("Sat")
 	await snap("14_satildi")
-	for k in ["poyraz", "bozkir"]:
+	for k in ["poyraz", "bozkir", "firtina"]:
 		var x := Game.make_car()
 		x.model = k; x.defects = []; x.color = "Turkuaz" if k == "poyraz" else "Hardal"
 		Game.s.garage = [x]
@@ -165,6 +165,20 @@ func _ready() -> void:
 		m.go("garage", x)
 		close()
 		await snap("15_" + k)
+	var f: Dictionary = m.cur
+	f.defects = ["dirt", "fog", "hood"]
+	m.car_node.refresh(f)
+	await snap("16_kirli")
+	f.defects = []
+	m.yaw = 3.7
+	m.car_node.refresh(f)
+	await snap("17_arka")
+	m.go("inspect", f)
+	m.yaw = 0.65
+	close()
+	await snap("18_kontrol")
+	m.go("catalog")
+	await snap("19_katalog")
 	if OS.get_environment("ICON") != "":
 		RenderingServer.render_loop_enabled = true
 		var vp: SubViewport = m.thumb_vp
