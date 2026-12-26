@@ -110,6 +110,10 @@ func _ready() -> void:
 		await _part_buy_drive()
 	if part in ["", "2"]:
 		await _part_garage()
+	if part in ["", "5"]:
+		await _part_models()
+	if part in ["", "4"]:
+		await _part_hands()
 	if part in ["", "3"]:
 		await _part_worlds()
 	print("ARAYÜZ TURU TAMAM ", part)
@@ -140,8 +144,21 @@ func _part_buy_drive() -> void:
 	await press("Teklif ver")
 	await snap("7_alindi")
 	await press("Kendim süreyim")
+	await frames(75)
+	await snap("31_binis")
+	await frames(110)
+	expect(m.screen == "drive", "kapıdan binip yola çıkılır")
 	close()
 	await snap("21_surus")
+	m.cabin = true
+	await snap("32_iceriden")
+	m.cabin = false
+	await frames(3)
+	m.set_process(false)
+	m.car_node.lights(true, true)
+	await snap("33_fren")
+	m.set_process(true)
+	m.car_node.refresh(m.cur)
 	var p0: Vector2 = m.drive.pos
 	Input.emulate_touch_from_mouse = false
 	var g: Vector2 = m.pad.pedal(1).get_center()
@@ -224,22 +241,9 @@ func _part_garage() -> void:
 	Game.s.cash = 800000
 	close()
 	await snap("8_garaj")
-	await press("Yıka")
-	await frames(3)
-	for i in 400:
-		if m.game_mode == "":
-			break
-		var e := InputEventMouseMotion.new()
-		e.button_mask = MOUSE_BUTTON_MASK_LEFT
-		e.position = m.cam.unproject_position(Vector3(0, 0.7, 0)) + Vector2(sin(i) * 150, cos(i) * 60)
-		e.relative = Vector2(60, 20)
-		m._unhandled_input(e)
-		if i == 45:
-			await snap("9_yikama")
-	assert(not "dirt" in c.defects)
-	await press("Parlat")
-	await snap("10_far")
-	m.end_game(true)
+	Game.repair(c, "dirt")
+	Game.repair(c, "fog")
+	m.draw_screen()
 	await snap("11_temiz")
 	await press("Satışa çıkar")
 	close()
@@ -331,3 +335,154 @@ func _part_worlds() -> void:
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		await frames(4)
 		vp.get_texture().get_image().save_png(OS.get_environment("ICON"))
+
+
+## Parmak gibi basıp sürükler.
+func rub(a: Vector2, b: Vector2, steps := 6) -> void:
+	m.work.press(a)
+	for i in steps:
+		m.work.drag(a.lerp(b, float(i + 1) / steps), (b - a) / steps)
+	m.work.release()
+	await frames(1)
+
+func scrub_all(name_: String, shot_at := 6) -> void:
+	var k: String = m.work.kind
+	for n in 70:
+		var mid: float = m.screen_at(Vector3(0, 0.6, 0)).y
+		var y: float = mid - 260 + (n * 97) % 520
+		await rub(Vector2(60, y), Vector2(1020, y + 40), 10)
+		if n == shot_at:
+			m.foam.jet = Vector2(480, mid)
+			await snap(name_)
+		if m.work.kind != k:
+			print("    ", k, " ", n + 1, " sürtmede bitti")
+			return
+		if n % 8 == 7:
+			m.work.turn += PI / 3
+			await frames(30)
+	print("    ", k, " kapsama ", m.work.prog)
+
+func nut_taps() -> void:
+	var ph: String = m.work.phase
+	for i in 12:
+		if m.work.phase != ph:
+			return
+		for q in m.work.nuts:
+			if q.in == (ph == "loosen"):
+				m.work.press(m.screen_at(m.work.node.get_parent().to_global(q.at)))
+				await frames(3)
+				break
+
+func _part_hands() -> void:
+	close()
+	var c := Game.make_car()
+	c.id = 900
+	c.model = "poyraz"; c.color = "Beyaz"; c.defects = ["dirt", "fog", "lamp", "bumper", "oil", "tires", "brakes"]; c.known = c.defects.duplicate()
+	c["mastered"] = true
+	c.fuel = 60
+	Game.s.garage = [c]
+	Game.s.cash = 900000
+	Game.s.day = 1
+	m.go("garage", c)
+	close()
+	m.auto_turn = false
+	m.yaw = 0.75
+	await snap("40_garaj")
+	# Parçaya gerçek dokunuş.
+	var n: Car = m.car_node
+	for q in ["doorr", "hood"]:
+		var b: AABB = n.parts[q].get_meta("box")
+		await m.tap_part(m.screen_at(n.parts[q].to_global(b.get_center() + (Vector3(0.1, -0.2, 0) if q == "doorr" else Vector3(0, b.size.y * 0.4, 0.2)))))
+		expect(n.opened.get(q, false), "dokununca açılır: " + q)
+	await frames(35)
+	await snap("41_acik")
+	await press("Yıka")
+	await frames(40)
+	await scrub_all("42_kopuk")
+	expect(m.work.kind == "water", "köpükten sonra su gelir")
+	await scrub_all("43_su", 5)
+	expect(not "dirt" in c.defects, "yıkayınca kir gider")
+	await press("Parlat")
+	await frames(40)
+	for i in 110:
+		if m.work.kind == "":
+			break
+		var l: Vector2 = m.screen_at(m.car_node.parts["lampl" if i % 2 else "lampr"].global_position)
+		await rub(l + Vector2(-30, 0), l + Vector2(35, 5))
+	expect(not "fog" in c.defects, "ovunca far açılır")
+	for job in [["wheel", "brakes"], ["lamp", "lamp"], ["bumper", "bumper"], ["engine", "oil"]]:
+		m.work.unbolt(job[0], c)
+		close()
+		await frames(50)
+		await snap("50_%s" % job[0])
+		await nut_taps()
+		expect(m.work.phase == "pull", job[0] + ": somunlar sökülür")
+		await frames(20)
+		m.work.press(Vector2.ZERO)
+		await frames(40)
+		await snap("51_%s" % job[0])
+		var cash: int = Game.s.cash
+		await press("Sıfır")
+		expect(not job[1] in c.defects and Game.s.cash < cash, job[0] + ": yeni parça kusuru giderir")
+		if job[0] == "wheel":
+			await press("Türbin")
+			expect(c.rim == "turbin", "jant değişir")
+		else:
+			await press("Parçayı yerine tak")
+		await frames(50)
+		await nut_taps()
+		expect(m.screen == "garage" and m.work.kind == "", job[0] + ": iş biter")
+		await frames(25)
+	await snap("44_bitti")
+	c.color = "Beyaz"
+	await press("Özelleştir")
+	close()
+	await press("Boya ve renk")
+	m.set_meta("col", "Gece mavisi"); m.set_meta("matte", false); m.draw_screen()
+	await press("Gece mavisi boya")
+	await frames(40)
+	await scrub_all("45_boya", 5)
+	expect(m.screen == "garage" and c.color == "Gece mavisi", "tabancayla boyanır")
+	await snap("46_boyandi")
+	# Test sürüşü
+	var t := Game.make_car()
+	t.model = "yoruk"; t.id = 901; t.defects = ["gearbox"]; t.known = []; t.patience = 4
+	m.go("inspect", t)
+	close()
+	await press("Test sürüşü")
+	await frames(180)
+	expect(m.screen == "drive" and m.trip == "test" and t.patience == 2, "test sürüşü başlar")
+	close()
+	m.trip_m = 100
+	await frames(2)
+	expect("gearbox" in t.known, "yolda şanzıman kendini belli eder")
+	m._drive_quit()
+	await snap("47_test_sonu")
+	expect(m.screen == "inspect", "satıcıya dönülür")
+
+## Diğer modellerde her sökme işi: kadraj ve bitiş.
+func _part_models() -> void:
+	close()
+	Game.s.cash = 900000
+	for id in ["cekirge", "yoruk", "lodos", "kervan"]:
+		var c := Game.make_car()
+		c.id = 800 + hash(id) % 90
+		c.model = id; c.defects = ["lamp", "bumper"]; c.known = ["lamp", "bumper"]; c["mastered"] = true
+		Game.s.garage = [c]
+		m.go("garage", c)
+		for job in ["wheel", "lamp", "bumper", "engine"]:
+			if not Work.can(m.car_node, job):
+				continue
+			m.work.unbolt(job, c)
+			close()
+			await frames(50)
+			await snap("6_%s_%s" % [id, job])
+			await nut_taps()
+			expect(m.work.phase == "pull", id + " " + job + ": somunlar ekranda ve sökülür")
+			m.work.quit()
+			await frames(25)
+		m.auto_turn = false
+		m.car_node.open_part("rearr" if id == "kervan" else "trunk", true)
+		m.yaw = 2.6
+		await frames(40)
+		await snap("6_%s_x" % id)

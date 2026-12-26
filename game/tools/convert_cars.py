@@ -92,6 +92,74 @@ def meta(name,parts):
     if parts['hood'][0]: a,b=box(parts['hood'][0]); d['hood']=[r(a[0]),r(b[1])]
     META[name]=d; return d
 
+# Kapı çizgisi (x,y), saat yönünün tersine dışbükey çokgen. Modelde kapı ayrı parça olmadığı için buradan kesilir.
+DOORS=dict(cekirge=[(-.15,.27),(.79,.27),(.79,.74),(.47,1.22),(-.13,1.22)],
+    poyraz=[(-.55,.27),(.72,.27),(.72,.82),(.45,1.06),(.1,1.26),(-.25,1.33),(-.52,1.33)],
+    yoruk=[(-.17,.25),(.86,.25),(.87,.65),(.76,.9),(.28,1.29),(-.26,1.29)],
+    lodos=[(-.17,.28),(.97,.28),(1.09,.93),(.72,1.19),(.36,1.36),(-.25,1.42)],
+    kervan=[(1.36,1.0),(2.55,1.0),(2.66,1.3),(2.46,2.12),(1.36,2.12)])
+
+def cut(x,nrm,d):
+    """Öğeyi nrm.v>=d düzlemiyle ikiye böler: (içeride, dışarıda)."""
+    A=np.c_[x['v'],x['n'],x['uv']][x['i'].reshape(-1,3)]; h=A[:,:,:3]@nrm-d; I=[A[(h>=0).all(1)]]; O=[A[(h<0).all(1)]]
+    for t,k in zip(A,h):
+        if (k>=0).all() or (k<0).all(): continue
+        for keep,out in((k>=0,I),(k<0,O)):
+            p=[]
+            for a in range(3):
+                b=(a+1)%3
+                if keep[a]: p.append(t[a])
+                if keep[a]!=keep[b]: p.append(t[a]+(t[b]-t[a])*(k[a]/(k[a]-k[b])))
+            out.append(np.array([[p[0],p[j],p[j+1]] for j in range(1,len(p)-1)]))
+    def mk(l):
+        q=np.concatenate([z.reshape(-1,3,8) for z in l]).reshape(-1,8)
+        if not len(q): return None
+        u,inv=np.unique(q.round(6),axis=0,return_inverse=True); return dict(x,v=u[:,:3],n=u[:,3:6],uv=u[:,6:],i=inv.ravel().astype(np.uint32))
+    return mk(I),mk(O)
+
+def door(items,poly,sd,z):
+    """Çokgenin içinde ve |z|>z kalan kısmı kapıya ayırır."""
+    inn,rest=[],[]
+    P=[(np.array([0,0,sd],float),z)]
+    for (ax,ay),(bx,by) in zip(poly,poly[1:]+poly[:1]):
+        n=np.array([ay-by,bx-ax,0],float); P.append((n,n[0]*ax+n[1]*ay))
+    for x in items:
+        for n,d in P:
+            if x is None: break
+            x,o=cut(x,n,d)
+            if o: rest.append(o)
+        if x: inn.append(x)
+    return inn,rest
+
+def groups(parts,name):
+    """paint/glass/trim... kovalarını oynayan parçalara böler: grup_malzeme."""
+    side=max(np.abs(x['v'][:,2]).max() for x in parts['paint'][0]); out={}; hinge={}
+    if name=='kervan': side=1.0
+    for k,(it,tx,m) in parts.items():
+        if k in('wheel',): out[k]=(it,tx,m); continue
+        G={}
+        for x in it:
+            n=x['name'].split('|')[0].lower(); g=''
+            if '_hood_' in n: g='hood'
+            elif 'reardoor' in n: g='rear'+('l' if (x['v'][:,2].min()+x['v'][:,2].max())<0 else 'r')
+            elif 'trunk' in n: g='trunk'
+            elif 'bumper' in n: g='bumperf' if x['v'][:,0].mean()>0 else 'bumperr'
+            elif 'steering' in n or 'steernig' in n: g='steer'
+            elif 'brakelights' in n or 'backlights' in n: g='brake'
+            elif 'reverse' in n: g='reverse'
+            elif k=='lamp':
+                for q,sd in zip(cut(x,np.array([0,0,1.]),0),'rl'):
+                    if q: G.setdefault('lamp'+sd,[]).append(q)
+                continue
+            G.setdefault(g,[]).append(x)
+        if k in('paint','glass','trim','interior'):
+            for g,sd in(('doorr',1),('doorl',-1)):
+                a,b=door(G.get('',[]),DOORS[name],sd,side-dict(paint=.36,glass=.36,trim=.3,interior=.2)[k]); G['']=b
+                if a: G[g]=a
+        for g,l in G.items():
+            if l: out[(g+'_' if g else '')+('paint' if k=='hood' else k)]=(l,tx,m)
+    return out
+
 def zhabotinsky(src,name):
     s=Src(src); P={k:[] for k in('paint','hood','glass','lamp','trim','interior','wheel')}; T={}; plates=[]
     for x in s.items:
@@ -113,7 +181,8 @@ def zhabotinsky(src,name):
     sz=dict(glass=1024,lamp=1024,trim2=1024,trim=1024,interior=512,wheel=512); tx={k:save(s.img(v[1]),sz[k],'tex') for k,v in T.items() if k in sz}
     parts=dict(paint=(P['paint'],body,pbr(.3)),hood=(P['hood'],body,pbr(.3)),glass=(P['glass'],tx.get('glass'),glassy(.8)),lamp=(P['lamp'],tx.get('lamp'),pbr(.1)),
         trim2=(P.get('trim2',[]),tx.get('trim2'),pbr(.2)),trim=(P['trim'],tx.get('trim'),pbr(.55,.1)),interior=(P['interior'],tx.get('interior'),pbr(.9)),wheel=(P['wheel'],tx.get('wheel'),pbr(.6,.1)))
-    d=meta(name,parts); write(name,wheels(parts)); pl=[]
+    d=meta(name,parts); st=[x for x in P['interior'] if 'Steer' in x['name'].split('|')[0]][0]['v']; c=(st.min(0)+st.max(0))/2; ax=np.linalg.svd(st-st.mean(0),full_matrices=False)[2][2]; ax=ax*np.sign(ax[0])
+    d['steer']=[round(float(q),3) for q in (*c,*ax)]; G=groups(parts,name); write(name,wheels(G)); print(sorted(G)); pl=[]
     for x in plates:
         a,b=box([x]); c=(a+b)/2; f=c[0]>0; pl.append([round(float(b[0]+.012 if f else a[0]-.012),3),round(float(c[1]),3),1 if f else -1])
     d['plates']=pl; print(name,d)

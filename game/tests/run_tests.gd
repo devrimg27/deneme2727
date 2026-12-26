@@ -35,6 +35,26 @@ func _ready() -> void:
 	var o: int = c.buyers[0].offer
 	Game.sell(c, c.buyers[0])
 	check(Game.s.cash == cash + o and Game.s.garage.is_empty() and Game.s.complaints.is_empty(), "dürüst satış")
+	# Elle yapılan işler
+	c = Game.make_car()
+	c.defects = ["brakes", "lamp", "oil"]; c.known = ["brakes"]; c.patience = 3
+	Game.s.cash = 5000000
+	check(Game.part_cost(c, "brakes", true) < Game.part_cost(c, "brakes", false) and Game.part_cost(c, "brakes", false) < Game.fix_cost(c, "brakes"), "çıkma < sıfır < usta")
+	check(Game.hand_fix(c, "brakes", false) == "ok" and not "brakes" in c.defects, "sıfır parça hep sağlam")
+	var tries := 0
+	while "lamp" in c.defects and tries < 40:
+		Game.hand_fix(c, "lamp", true)
+		tries += 1
+	check(not "lamp" in c.defects and Game.hand_fix(c, "lamp", true) == "cash", "çıkma parça sonunda tutar")
+	Game.s.cash = 0
+	check(Game.hand_fix(c, "oil", false) == "cash" and not Game.set_rim(c, "pist"), "parasız parça yok")
+	Game.s.cash = 5000000
+	check(Game.set_rim(c, "turbin") and Game.mods_cost(c) >= Game.rim_cost(c, "turbin"), "jant takılır")
+	check(Game.start_test(c) and c.patience == 1 and not Game.start_test(c), "test sürüşü bir kere, iki hak")
+	check(Game.feel(c) == "oil" and Game.feel(c) == "", "sürüş yağ yakmayı ele verir")
+	Game.trunk_find(c)
+	check(Game.trunk_find(c) == -2, "bagaja bir kere bakılır")
+	Game.s.cash = cash + o
 	# Kayıt gidiş dönüş
 	var snap := JSON.stringify(Game.s)
 	check(JSON.stringify(Game._ints(JSON.parse_string(snap))) == snap, "kayıt bozulmadan geri gelir")

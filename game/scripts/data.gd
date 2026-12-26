@@ -24,11 +24,13 @@ const DEFECTS := {
 	"dirt": {"name": "Çok kirli", "loss": 0.05, "fix": 0.0, "spot": "", "p": 0.75, "game": "wash"},
 	"fog": {"name": "Farlar sararmış", "loss": 0.05, "fix": 0.0, "spot": "", "p": 0.55, "game": "polish"},
 	"dent": {"name": "Kaporta ezik", "loss": 0.06, "fix": 0.03, "spot": "", "p": 0.0},
+	"lamp": {"name": "Far kırık", "loss": 0.05, "fix": 0.035, "spot": "", "p": 0.2, "job": "lamp"},
+	"bumper": {"name": "Tampon sökük", "loss": 0.06, "fix": 0.04, "spot": "", "p": 0.2, "job": "bumper"},
 	"rust": {"name": "Marşpiyeller çürük", "loss": 0.09, "fix": 0.04, "spot": "", "p": 0.25},
-	"oil": {"name": "Motor yağ yakıyor", "loss": 0.18, "fix": 0.09, "spot": "exhaust", "p": 0.22},
-	"gasket": {"name": "Conta yanık", "loss": 0.20, "fix": 0.10, "spot": "engine", "p": 0.16},
-	"brakes": {"name": "Balatalar bitik", "loss": 0.05, "fix": 0.02, "spot": "wheels", "p": 0.35},
-	"tires": {"name": "Lastikler kabak", "loss": 0.06, "fix": 0.03, "spot": "wheels", "p": 0.35},
+	"oil": {"name": "Motor yağ yakıyor", "loss": 0.18, "fix": 0.09, "spot": "exhaust", "p": 0.22, "job": "engine"},
+	"gasket": {"name": "Conta yanık", "loss": 0.20, "fix": 0.10, "spot": "engine", "p": 0.16, "job": "engine"},
+	"brakes": {"name": "Balatalar bitik", "loss": 0.05, "fix": 0.02, "spot": "wheels", "p": 0.35, "job": "wheel"},
+	"tires": {"name": "Lastikler kabak", "loss": 0.06, "fix": 0.03, "spot": "wheels", "p": 0.35, "job": "wheel"},
 	"gearbox": {"name": "Şanzıman vuruyor", "loss": 0.15, "fix": 0.08, "spot": "seat", "p": 0.18},
 	"electric": {"name": "Beyin arıza veriyor", "loss": 0.08, "fix": 0.03, "spot": "obd", "p": 0.28},
 	"km": {"name": "Kilometre düşürülmüş", "loss": 0.12, "fix": -1.0, "spot": "obd", "p": 0.2},
@@ -46,6 +48,15 @@ const TUNES := {
 	"tires": {"name": "Lastik", "steps": ["Spor lastik", "Yarış lastiği"], "cost": [0.02, 0.03]},
 	"brakes": {"name": "Fren", "steps": ["Delikli disk", "Dört piston kaliper"], "cost": [0.02, 0.03]},
 	"film": {"name": "Cam filmi", "steps": ["Koyu film"], "cost": [0.008]},
+}
+
+## Jant takımları. from: tekerleği alınan model.
+const RIMS := {
+	"stok": {"name": "Orijinal", "from": "", "cost": 0.0},
+	"yildiz": {"name": "Yıldız", "from": "poyraz", "cost": 0.025},
+	"klasik": {"name": "Klasik tel", "from": "yoruk", "cost": 0.03},
+	"turbin": {"name": "Türbin", "from": "lodos", "cost": 0.045},
+	"pist": {"name": "Pist", "from": "kasirga", "cost": 0.07},
 }
 
 ## Mezat rakipleri. nerve: bütçesinin ne kadarını zorlar, jump: büyük artırma huyu, late: son anda girer.

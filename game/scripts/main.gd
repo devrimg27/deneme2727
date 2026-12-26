@@ -37,8 +37,19 @@ var modal: Control
 var screen := "garage"
 var cur := {}
 var offer_val := 0
-var game_mode := ""
-var progress := 0.0
+var work: Work
+## Kameranın baktığı parça (Vector3) ya da null.
+var focus = null
+var focus_dist := 3.0
+var ride := {}
+var zoom := 9.0
+var cam_to := Vector3(0, 0.6, 0)
+var cabin := false
+var cabin_b: Button
+var dials: Dials
+var trip := "free"
+var trip_m := 0.0
+var press_at := Vector2.INF
 var thumbs := {}
 var thumb_vp: SubViewport
 var thumb_busy := false
@@ -53,7 +64,6 @@ var map_at := Vector3(0, 0, 0)
 var pad: Pad
 var act: Button
 var quit_b: Button
-var dash: Label
 var drive: CarPhysics
 var drive_cam := 0.0
 var drive_acc := 0.0
@@ -70,11 +80,14 @@ func _ready() -> void:
 	bold = _font(750)
 	_scene()
 	_layout()
-	for n in ["click", "good", "bad", "cash", "scrub", "engine"]:
+	for n in ["click", "good", "bad", "cash", "scrub", "engine", "door_open", "door_close", "ratchet", "clunk"]:
 		var p := AudioStreamPlayer.new()
 		p.stream = load("res://audio/%s.wav" % n)
 		add_child(p)
 		sounds[n] = p
+	work = Work.new()
+	work.m = self
+	add_child(work)
 	engine = AudioStreamPlayer.new()
 	add_child(engine)
 	Game.changed.connect(_hud)
@@ -177,9 +190,9 @@ func show_car(c: Dictionary) -> void:
 		if screen != "drive":
 			car_node.transform = Transform3D.IDENTITY
 			car_node.chassis.rotation = Vector3.ZERO
+			car_node.lights(false, false)
 		if screen != "inspect":
 			car_node.smoke.emitting = false
-			car_node.open_hood(false)
 		return
 	if car_node:
 		car_node.queue_free()
@@ -188,6 +201,10 @@ func show_car(c: Dictionary) -> void:
 	car_id = c.id
 
 func _process(dt: float) -> void:
+	if not ride.is_empty():
+		_ride_step(dt)
+		_place(ui.size)
+		return
 	if screen == "drive":
 		_drive_step(dt)
 		_place(ui.size)
@@ -195,7 +212,9 @@ func _process(dt: float) -> void:
 		return
 	if not auc.is_empty():
 		_auction_step(dt)
-	if auto_turn and game_mode == "":
+	if screen == "job":
+		work.step(dt)
+	elif auto_turn:
 		yaw += dt * 0.16
 	var vs := ui.size
 	_place(vs)
@@ -212,9 +231,15 @@ func _process(dt: float) -> void:
 		cam.position = cam_at + Vector3(-1.2, 2.0, 8.6)
 		cam.look_at(cam_at + Vector3(0, 1.5, -1))
 	else:
+		# Parçaya yaklaşma ve geri çekilme yumuşak olsun.
+		var to: Vector3 = focus if focus != null else Vector3(0, 0.6, 0)
+		zoom = lerpf(zoom, focus_dist if focus != null else dist, minf(1, dt * 5))
+		cam_to = cam_to.lerp(to, minf(1, dt * 5))
+		dist = zoom
 		var p := Vector3(cos(yaw) * cos(pitch), sin(pitch), sin(yaw) * cos(pitch)) * dist
-		cam.position = p + Vector3(0, 0.6, 0)
-		cam.look_at(Vector3(0, 0.6, 0))
+		cam.position = p + cam_to
+		cam.position.y = maxf(cam.position.y, 0.25)
+		cam.look_at(cam_to)
 	cam.v_offset = -tan(deg_to_rad(cam.fov / 2)) * dist * cover * 0.86
 	world.cull(cam.position)
 	_pins()
@@ -244,11 +269,21 @@ func _place(vs: Vector2) -> void:
 	toast_l.position = Vector2(50, hud.size.y + 24)
 
 func _unhandled_input(e: InputEvent) -> void:
-	if modal.visible:
+	if modal.visible or not ride.is_empty():
 		return
-	if e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
-		if game_mode != "":
-			_rub(e)
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		if screen == "job":
+			if e.pressed:
+				work.press(e.position)
+			else:
+				work.release()
+		elif e.pressed:
+			press_at = e.position
+		elif press_at.distance_to(e.position) < 22:
+			tap_part(e.position)
+	elif e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		if screen == "job":
+			work.drag(e.position, e.relative)
 		elif screen in ["depot", "drive"]:
 			pass
 		elif screen == "map":
@@ -258,6 +293,95 @@ func _unhandled_input(e: InputEvent) -> void:
 			auto_turn = false
 			yaw += e.relative.x * 0.006
 			pitch = clampf(pitch + e.relative.y * 0.004, 0.08, 0.95)
+
+## Dünya noktasının arayüz koordinatı ve tersi.
+func screen_at(w: Vector3) -> Vector2:
+	return cam.unproject_position(w) * ui.size / Vector2(get_viewport().get_visible_rect().size)
+
+## Ekrandaki noktanın altında arabanın hangi parçası var?
+func pick(p: Vector2) -> Dictionary:
+	if car_node == null:
+		return {}
+	var from := cam.project_ray_origin(p)
+	var q := PhysicsRayQueryParameters3D.create(from, from + cam.project_ray_normal(p) * 40)
+	var h := get_world_3d().direct_space_state.intersect_ray(q)
+	if h.is_empty() or not h.collider.has_meta("part"):
+		return {}
+	var inv := car_node.chassis.global_transform.affine_inverse()
+	return {"part": h.collider.get_meta("part"), "pos": inv * h.position, "normal": (inv.basis * h.normal).normalized()}
+
+## Parçaya dokununca o parça oynar: kapı, kaput, bagaj, far, teker.
+func tap_part(p: Vector2) -> void:
+	if not screen in ["garage", "inspect", "work", "sell"] or car_node == null:
+		return
+	car_node.solid()
+	await get_tree().physics_frame
+	var h := pick(p)
+	if h.is_empty() or car_node == null:
+		return
+	var part: String = h.part
+	if car_node.can_open(part):
+		var on: bool = not car_node.opened.get(part, false)
+		car_node.open_part(part, on)
+		play("door_open" if on else "door_close")
+		if on and car_node.is_luggage(part) and screen == "garage":
+			match Game.trunk_find(cur):
+				-2:
+					pass
+				-1:
+					toast("Bagaj boş, bir tek stepne var.")
+				var i:
+					play("cash")
+					toast("Bagajdan çıktı: %s! Sattın, %s." % [Data.LOOT[i][0].to_lower(), Data.money(Data.LOOT[i][1])], 3.2)
+	elif part.begins_with("lamp"):
+		var on: bool = not car_node.get_meta("beam", false)
+		car_node.headlights(on)
+		play("click")
+		if on and "lamp" in cur.defects:
+			toast("Farın biri yanmıyor, kırık.")
+	elif part.begins_with("wheel") and screen in ["garage", "work"]:
+		ask("Teker", "Krikoya alıp bu tekeri sökelim mi? Lastik, balata ve jant buradan değişir.", [["Sökelim", func(): work.unbolt("wheel", cur, part)], ["Kalsın", Callable()]])
+
+# --- Arabaya binme ---
+func enter_car(then: Callable) -> void:
+	if not car_node.parts.has("steer"):
+		play("engine")
+		then.call()
+		return
+	focus = null
+	car_node.close_all()
+	car_node.open_part("doorl", true)
+	play("door_open")
+	sheet.visible = false
+	for b in pins.get_children():
+		b.visible = false
+	ride = {"t": 0.0, "from": cam.global_transform, "then": then, "shut": false}
+
+func _ride_step(dt: float) -> void:
+	ride.t += dt
+	var s := car_node.eye()
+	var door := Transform3D(Basis.IDENTITY, Vector3(s.x - 0.35, s.y + 0.3, -car_node.extent.z - 1.5)).looking_at(s + Vector3(0.3, -0.3, 0))
+	var seat := Transform3D(Basis.IDENTITY, s).looking_at(s + Vector3(1, -0.12, 0))
+	var g := car_node.chassis.global_transform
+	cam.v_offset = lerpf(cam.v_offset, 0, minf(1, dt * 6))
+	if ride.t < 0.9:
+		cam.global_transform = ride.from.interpolate_with(g * door, smoothstep(0.0, 0.9, ride.t))
+	else:
+		cam.global_transform = (g * door).interpolate_with(g * seat, smoothstep(0.9, 1.7, ride.t))
+		cam.fov = lerpf(cam.fov, 70, minf(1, dt * 4))
+		car_node.glass.albedo_color.a = 0.12
+		car_node.cabin_light(true)
+	if ride.t > 1.6 and not ride.shut:
+		ride.shut = true
+		car_node.open_part("doorl", false, 0.35)
+		play("door_close")
+	if ride.t > 2.1 and not ride.has("on"):
+		ride["on"] = true
+		play("engine")
+	if ride.t > 2.7:
+		var cb: Callable = ride.then
+		ride = {}
+		cb.call()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
@@ -272,12 +396,14 @@ func back() -> void:
 		_drive_quit()
 	elif not auc.is_empty():
 		toast("Mezat sürüyor, çıkamazsın!")
+	elif not ride.is_empty():
+		pass
+	elif screen == "job":
+		work.quit()
 	elif screen in ["work", "paint"]:
 		go("garage" if screen == "work" else "work")
 	elif screen == "depot":
 		go("map")
-	elif game_mode != "":
-		end_game(false)
 	elif screen in ["inspect"]:
 		go("market")
 	elif screen in ["sell", "buyers", "market", "catalog", "map"]:
@@ -418,15 +544,21 @@ func _layout() -> void:
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pad.visible = false
 	ui.add_child(pad)
-	dash = label("", 40, CREAM, true)
-	dash.add_theme_stylebox_override("normal", style(Color(INK, 0.75), 30, 20))
-	dash.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	pad.add_child(dash)
 	act = button("", func(): _drive_act(), YELLOW)
 	pad.add_child(act)
 	quit_b = button("Çekici çağır", _drive_quit, PETROL)
 	quit_b.add_theme_font_size_override("font_size", 28)
 	pad.add_child(quit_b)
+	cabin_b = button("İçeriden bak", func():
+		cabin = not cabin
+		if not cabin:
+			car_node.refresh(cur), PETROL)
+	cabin_b.add_theme_font_size_override("font_size", 28)
+	pad.add_child(cabin_b)
+	dials = Dials.new()
+	dials.font = bold
+	dials.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad.add_child(dials)
 
 	toast_l = label("", 36, CREAM, true)
 	toast_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -496,8 +628,8 @@ func go(name: String, c := {}) -> void:
 	screen = name
 	if not c.is_empty():
 		cur = c
-	game_mode = ""
 	foam.dots.clear()
+	focus = focus if name == "job" else null
 	foam.queue_redraw()
 	toast_l.modulate.a = 0
 	pad.visible = name == "drive"
@@ -682,11 +814,15 @@ func _s_inspect() -> void:
 				draw_screen()
 			else:
 				toast("Paran yetmiyor."), Color("e6d9b8")))
+	if Game.can_test(c):
+		body.add_child(button("Test sürüşü (2 hak)", func():
+			if Game.start_test(c):
+				enter_car(func(): start_drive(c, World.PARK[int(c.id) % World.PARK.size()], "test")), PETROL))
 	foot.add_child(button("Vazgeç", func(): go("market"), PETROL))
 	foot.add_child(button("Pazarlık et", func():
 		offer_val = 0
 		go("haggle"), RED))
-	tip("inspect", "Necati Usta", "Sarı etiketlere dokunup arabayı kontrol et. Hakkın sınırlı, satıcı sıkılır!\n\nParmağınla sürükleyip arabanın etrafında dön. Kapıyla kaputun rengi tutuyor mu, iyi bak. Bulduğun her kusur fiyatı düşürür.")
+	tip("inspect", "Necati Usta", "Sarı etiketlere dokunup arabayı kontrol et. Hakkın sınırlı, satıcı sıkılır!\n\nParmağınla sürükleyip arabanın etrafında dön. Kapıyla kaputun rengi tutuyor mu, iyi bak. Bulduğun her kusur fiyatı düşürür.\n\nKapıya, kaputa, bagaja dokunursan açılır. Test sürüşünde de vites ve motor kendini belli eder.")
 
 func _pill() -> StyleBoxFlat:
 	var s := style(YELLOW, 33, 10)
@@ -707,6 +843,9 @@ func check_spot(sp: String) -> void:
 		return
 	if sp in ["engine", "hood"]:
 		car_node.open_hood(sp == "engine")
+	if sp in ["door", "seat"]:
+		car_node.open_part("doorr", true)
+		play("door_open")
 	if sp == "exhaust":
 		play("engine")
 		if not r.found.is_empty():
@@ -781,7 +920,7 @@ func make_offer() -> void:
 		"ok":
 			play("cash")
 			ask("Hayırlı olsun!", "%s artık senin: %s\n\nDepoda %%%d benzin var. Garaja nasıl götürelim? Kendin sürersen yolda sesini de dinlersin." % [model_name(c), Data.money(c.paid), roundi(c.fuel)],
-				[["Kendim süreyim", func(): start_drive(c, World.PARK[int(c.id) % World.PARK.size()])],
+				[["Kendim süreyim", func(): enter_car(func(): start_drive(c, World.PARK[int(c.id) % World.PARK.size()]))],
 				["Çekici çağır: %s" % Data.money(Game.TOW), func():
 					Game.tow()
 					go("garage", c)]])
@@ -827,7 +966,7 @@ func _s_garage() -> void:
 		body.add_child(row(tabs, 10))
 	body.add_child(row([label(model_name(c), 44, INK, true), _right(label(Data.money(roundf(Game.known_value(c) / 1000) * 1000), 42, GREEN, true))]))
 	body.add_child(label("%s   %d beygir   Benzin %%%d   Maliyetin: %s" % [km(c), roundi(Game.power(c)), roundi(c.fuel), Data.money(c.paid + c.spent)], 31, MUTED))
-	body.add_child(row([button("Sür", func(): start_drive(c), PETROL), button("Özelleştir", func(): go("work"), PETROL)]))
+	body.add_child(row([button("Arabaya bin", func(): enter_car(func(): start_drive(c)), PETROL), button("Özelleştir", func(): go("work"), PETROL)]))
 	if c.listed > 0:
 		body.add_child(button("Alıcılar (%d)   İlan: %s" % [c.buyers.size(), Data.money(c.listed)], func(): go("buyers"), GREEN))
 	else:
@@ -840,11 +979,11 @@ func _s_garage() -> void:
 		var q: Dictionary = Data.DEFECTS[d]
 		var b: Button
 		if q.has("game"):
-			b = button("Yıka" if q.game == "wash" else "Parlat", func(): start_game(q.game), YELLOW)
+			b = button("Yıka" if q.game == "wash" else "Parlat", func(): work.surface("foam" if q.game == "wash" else "polish", c), YELLOW)
 		elif q.fix < 0:
 			b = button("Tamiri yok", Callable(), PETROL, false)
 		else:
-			b = button(Data.money(Game.fix_cost(c, d)), func():
+			b = button("Usta: " + Data.money(Game.fix_cost(c, d)), func():
 				if Game.repair(c, d):
 					play("good")
 					toast(q.name + ": halledildi.")
@@ -858,9 +997,12 @@ func _s_garage() -> void:
 		t.add_theme_constant_override("separation", -4)
 		t.add_child(label(q.name, 36, INK, true))
 		t.add_child(label("Değere etkisi: -" + Data.money(roundf(Game.clean_value(c) * q.loss / 1000) * 1000), 29, MUTED))
-		body.add_child(card([row([t, b])]))
+		var rows := [row([t, b])]
+		if Work.can(car_node, q.get("job", "")):
+			rows.append(button("Kendin yap: %s" % Data.money(Game.part_cost(c, d, false)), func(): work.unbolt(q.job, c), YELLOW))
+		body.add_child(card(rows))
 	nav("garage")
-	tip("garage", "Necati Usta", "Yıkamak ve far parlatmak bedava, elinle yaparsın. Tamirin fiyatını değere etkisiyle karşılaştır, her masraf kâr getirmez.")
+	tip("garage", "Necati Usta", "Arabaya dokun: kapı, kaput, bagaj açılır, teker sökülür. Bagaja bir bak, bazen içinde bir şey unuturlar.\n\nYıkamak ve far parlatmak bedava. Kendin takarsan işçilik cebinde kalır. Tamirin fiyatını değere etkisiyle karşılaştır, her masraf kâr getirmez.")
 
 # --- Özelleştirme ---
 func _s_work() -> void:
@@ -872,6 +1014,8 @@ func _s_work() -> void:
 		set_meta("col", c.color)
 		set_meta("matte", c.get("matte", false))
 		go("paint"), YELLOW))
+	if Work.can(car_node, "wheel"):
+		body.add_child(button("Jant ve teker: %s" % Data.RIMS[c.get("rim", "stok")].name, func(): work.unbolt("wheel", c), YELLOW))
 	for id in Data.TUNES:
 		var q: Dictionary = Data.TUNES[id]
 		var at := Game.mod(c, id)
@@ -947,16 +1091,20 @@ func _s_paint() -> void:
 		draw_screen(), YELLOW if matte else Color("e6d9b8"))]))
 	foot.add_child(button("Vazgeç", func(): go("work"), PETROL))
 	foot.add_child(button("%s boya: %s" % [col, Data.money(Game.repaint_cost(c))], func():
+		var old := c.duplicate(true)
 		if Game.repaint(c, col, matte):
-			play("good")
+			play("cash")
 			thumbs.erase(c.id)
-			go("work")
-			toast("Tertemiz %s oldu!" % col.to_lower())
+			work.spray(c, old)
 		else:
 			toast("Paran yetmiyor."), GREEN))
 
 # --- Sürüş ---
-func start_drive(c: Dictionary, from := []) -> void:
+func start_drive(c: Dictionary, from := [], why := "free") -> void:
+	trip = why
+	trip_m = 0.0
+	if why == "test":
+		c.fuel = maxf(float(c.fuel), 15)
 	if float(c.fuel) <= 1:
 		ask("Depo boş", "Bu arabada benzin yok. Çekici benzinliğe götürüp doldursun mu?", [["Olur: %s" % Data.money(Game.TOW), func():
 			Game.tow()
@@ -984,7 +1132,12 @@ func start_drive(c: Dictionary, from := []) -> void:
 	engine.stream = w
 	if Game.s.sound:
 		engine.play()
-	set_meta("trip", "home" if not c.get("mastered", false) else "free")
+	quit_b.text = "Testi bitir" if why == "test" else "Çekici çağır"
+	cabin_b.visible = car_node.parts.has("steer")
+	cabin = cabin and cabin_b.visible
+	car_node.close_all()
+	car_node.refresh(c)
+	dials.top = maxf(160, ceilf((drive.hp + 110) / 40.0) * 20)
 	go("drive")
 	tip("drive", "Necati Usta", "Soldaki direksiyonu parmağınla kaydır, sağda gaz ve fren var. Durunca frene basılı tutarsan geri gider.\n\nBenzini takip et, biterse yolda kalırsın. Kaldırıma hızlı vurursan kaporta ezilir!")
 
@@ -998,6 +1151,8 @@ func _s_drive() -> void:
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func _drive_near() -> String:
+	if trip == "test":
+		return ""
 	var p := Vector3(drive.pos.x, 0, drive.pos.y)
 	for k in [["garage", World.GARAGE], ["fuel", World.STATION], ["depot", World.DEPOT]]:
 		if p.distance_to(world.town_pos(k[1].x, k[1].y)) < 15.5:
@@ -1016,11 +1171,22 @@ func _drive_step(dt: float) -> void:
 		drive.step(1.0 / 120, gas, brake, pad.steer)
 		_collide(old)
 	hit_wait -= dt
+	trip_m += absf(drive.vx) * dt
+	if trip == "test" and trip_m > 90:
+		trip_m = 0.0
+		var d := Game.feel(c)
+		if d != "":
+			play("bad")
+			toast({"gearbox": "Vites vuruyor! Şanzımanda iş var.", "oil": "Arkadan mavi duman geliyor, motor yağ yakıyor!", "brakes": "Fren gıcırdıyor, balatalar bitik!"}[d], 3)
+		elif not has_meta("felt%d" % int(c.id)):
+			set_meta("felt%d" % int(c.id), true)
+			toast("Yolda başka bir şey hissedilmiyor.")
 	c.fuel = maxf(0, float(c.fuel) - (absf(drive.vx) / 45.0 + gas * 0.12 * drive.hp / 100.0) * dt)
 	var v := drive.kmh()
 	car_node.position = Vector3(drive.pos.x, 0, drive.pos.y)
 	car_node.rotation.y = drive.angle
 	car_node.pose(drive, dt)
+	car_node.lights(brake > 0.1 and drive.gear >= 0, drive.gear < 0)
 	car_node.smoke.emitting = "oil" in c.defects and gas > 0.3
 	engine.pitch_scale = clampf(drive.rpm / 3000.0, 0.28, 2.3)
 	engine.volume_db = lerpf(-17, -7, gas) + Game.mod(c, "exhaust") * 2.0
@@ -1032,10 +1198,23 @@ func _drive_step(dt: float) -> void:
 	cam.v_offset = 0
 	cam.position = car_node.position - f * (car_node.half + 4.3 + v * 0.012 + tall * 2) + Vector3(0, 2.7 + tall * 1.4, 0)
 	cam.look_at(car_node.position + f * 3.5 + Vector3(0, 0.9 + tall, 0))
-	dash.text = "%d km/s   %s   %d devir\nBenzin %%%d" % [roundi(v), "R" if drive.gear < 0 else str(drive.gear + 1), roundi(drive.rpm / 50) * 50, ceili(c.fuel)]
-	dash.add_theme_color_override("font_color", RED.lightened(0.35) if c.fuel < 10 else CREAM)
-	dash.size = Vector2(520, 0)
-	dash.position = Vector2(ui.size.x / 2 - 260, hud.size.y + 24)
+	if cabin:
+		# Sürücü koltuğu: baş viraja hafifçe döner.
+		var s := car_node.eye()
+		cam.fov = 72
+		cam.global_transform = car_node.chassis.global_transform * Transform3D(Basis.IDENTITY, s).looking_at(s + Vector3(1, -0.14, drive.steer * 0.35))
+		car_node.glass.albedo_color.a = 0.1
+	car_node.cabin_light(cabin)
+	cam.near = 0.12 if cabin else 0.05
+	cabin_b.text = "Dışarıdan bak" if cabin else "İçeriden bak"
+	dials.kmh = v
+	dials.rpm = drive.rpm
+	dials.gear = "R" if drive.gear < 0 else str(drive.gear + 1)
+	dials.fuel = c.fuel
+	dials.position = Vector2(28, hud.size.y + 24)
+	dials.queue_redraw()
+	cabin_b.size = Vector2(230, 84)
+	cabin_b.position = Vector2(ui.size.x - 250, hud.size.y + 152)
 	quit_b.size = Vector2(230, 84)
 	quit_b.position = Vector2(ui.size.x - 250, hud.size.y + 30)
 	var near := _drive_near()
@@ -1043,7 +1222,10 @@ func _drive_step(dt: float) -> void:
 	act.text = {"garage": "Garaja gir", "fuel": "Benzin doldur: %s" % Data.money((100 - float(c.fuel)) * Game.FULL_TANK / 100.0), "depot": "Mezata gir", "": ""}[near]
 	act.size = Vector2(620, 110)
 	act.position = Vector2(ui.size.x / 2 - 310, ui.size.y - 560)
-	if c.fuel <= 0 and v < 1 and not modal.visible:
+	if c.fuel <= 0 and v < 1 and not modal.visible and trip == "test":
+		go("inspect", c)
+		toast("Benzin bitti, satıcı arabayı geri aldı.")
+	elif c.fuel <= 0 and v < 1 and not modal.visible:
 		play("bad")
 		ask("Benzin bitti!", "Yolda kaldın. Çekici seni garaja götürür.", [["Çekici çağır: %s" % Data.money(Game.TOW), func():
 			Game.tow()
@@ -1074,8 +1256,11 @@ func _collide(old: Vector2) -> void:
 			hit_wait = 1.0
 			play("bad")
 			if into > 7:
-				Game.dent(cur)
-				toast("Güm! Kaporta ezildi.")
+				if trip == "test":
+					toast("Güm! Satıcıya hasar parası verdin: " + Data.money(Game.test_crash(cur)), 3)
+				else:
+					Game.dent(cur)
+					toast("Güm! Kaporta ezildi.")
 			else:
 				toast("Kaldırıma vurdun, dikkat et!")
 		return
@@ -1095,6 +1280,9 @@ func _drive_act() -> void:
 			go("depot")
 
 func _drive_quit() -> void:
+	if trip == "test":
+		go("inspect", cur)
+		return
 	ask("Yolculuğu bitir", "Çekici arabayı garaja götürsün mü?", [["Çekici çağır: %s" % Data.money(Game.TOW), func():
 		Game.tow()
 		go("garage", cur)], ["Sürmeye devam", Callable()]])
@@ -1204,53 +1392,9 @@ func _sold_lot() -> void:
 	ask("Sattım! Depo %d senin" % l.n, "Ödediğin: %s\n\nKutulardan çıkıp satılanlar:\n%s\n\n%s" % [Data.money(l.price), "\n".join(list),
 		"Çekici %s aracını garajına bıraktı." % model_name(l.car) if not l.car.is_empty() else "Bu depoda araba yoktu."], [["Sıradaki depo", func(): go("depot")]])
 
-# --- Mini oyunlar ---
-func start_game(kind: String) -> void:
-	game_mode = kind
-	progress = 0
-	sheet.visible = false
-	auto_turn = false
-	yaw = 0.75 if kind == "wash" else 0.12
-	pitch = 0.3 if kind == "wash" else 0.12
-	for n in pins.get_children():
-		n.queue_free()
-	foam.tint = Color(0.94, 0.98, 1.0, 0.85) if kind == "wash" else Color(1.0, 0.93, 0.6, 0.6)
-	toast("Parmağınla arabayı ov!" if kind == "wash" else "Farların üstünü ov!", 2.5)
-
-func _rub(e: InputEventMouseMotion) -> void:
-	var hit := false
-	var pts := [Vector3(0, 0.7, 0), Vector3(1.4, 0.7, 0), Vector3(-1.4, 0.7, 0)]
-	if game_mode == "polish":
-		pts = [Vector3(2.1, 0.66, 0.55), Vector3(2.1, 0.66, -0.55)]
-	for p in pts:
-		if cam.unproject_position(p).distance_to(e.position) < (210 if game_mode == "wash" else 130):
-			hit = true
-	if not hit:
-		return
-	foam.add(e.position)
-	if not sounds.scrub.playing:
-		play("scrub")
-	progress += minf(e.relative.length(), 120) / (6500.0 if game_mode == "wash" else 4200.0)
-	var left := clampf(1 - progress, 0, 1)
-	if game_mode == "wash":
-		car_node.refresh(cur, left)
-	else:
-		car_node.refresh(cur, -1, left)
-	if progress >= 1:
-		end_game(true)
-
-func end_game(done: bool) -> void:
-	var d := "dirt" if game_mode == "wash" else "fog"
-	game_mode = ""
-	foam.dots.clear()
-	foam.queue_redraw()
-	yaw = 0.65
-	pitch = 0.27
-	if done:
-		Game.repair(cur, d)
-		play("good")
-		toast("Pırıl pırıl oldu!")
-	draw_screen()
+# --- Elle yapılan işler ---
+func _s_job() -> void:
+	work.draw()
 
 # --- Satış ---
 func _s_sell() -> void:
@@ -1349,7 +1493,7 @@ func _sold(c: Dictionary, b: Dictionary) -> void:
 		("Kârın: " if k >= 0 else "Zararın: ") + Data.money(absi(k))], [["Bereket versin", Callable()]])
 
 func settings() -> void:
-	if modal.visible or game_mode != "":
+	if modal.visible or screen == "job":
 		return
 	ask("Ayarlar", "Al Sat Usta, sürüm " + str(ProjectSettings.get_setting("application/config/version")), [
 		["Kapat", Callable()],

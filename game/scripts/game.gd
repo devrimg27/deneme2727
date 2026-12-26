@@ -57,7 +57,7 @@ func tune_cost(c: Dictionary, id: String, step: int) -> int:
 
 ## Takılı parçaların toplam bedeli.
 func mods_cost(c: Dictionary) -> int:
-	var t := 0
+	var t := rim_cost(c, String(c.get("rim", "stok")))
 	for id in c.get("mods", {}):
 		for i in mod(c, id):
 			t += tune_cost(c, id, i)
@@ -106,6 +106,9 @@ func make_car() -> Dictionary:
 		"plate": "%02d %s%s %d" % [rng.randi_range(1, 81), "ABCDEFGH"[rng.randi() % 8], "KLMNPRST"[rng.randi() % 8], rng.randi_range(100, 999)]}
 	s.next_id += 1
 	for d in Data.DEFECTS:
+		# Far ve tampon yalnızca sökülebilen modellerde bozulur.
+		if d in ["lamp", "bumper"] and not CarMeta.M.get(model, {}).has("steer"):
+			continue
 		if rng.randf() < Data.DEFECTS[d].p:
 			c.defects.append(d)
 	var honest: float = Data.SELLERS[c.seller].honest
@@ -227,6 +230,76 @@ func repair(c: Dictionary, d: String) -> bool:
 	commit()
 	return true
 
+## Kendi elinle takınca işçilik ödemezsin. Çıkma parça daha ucuz ama her dört parçadan biri bozuk çıkar.
+const BY_HAND := 0.6
+const USED := 0.3
+const USED_RISK := 0.25
+
+func part_cost(c: Dictionary, d: String, used: bool) -> int:
+	return int(round(fix_cost(c, d) * (USED if used else BY_HAND) / 100.0) * 100)
+
+func hand_fix(c: Dictionary, d: String, used: bool) -> String:
+	var cost := part_cost(c, d, used)
+	if not d in c.defects or s.cash < cost:
+		return "cash"
+	s.cash -= cost
+	c.spent += cost
+	s.xp += 8
+	var ok := not used or rng.randf() >= USED_RISK
+	if ok:
+		c.defects.erase(d)
+		c.known.erase(d)
+	commit()
+	return "ok" if ok else "bad"
+
+func rim_cost(c: Dictionary, id: String) -> int:
+	return int(round(Data.MODELS[c.model].base * Data.RIMS[id].cost / 500.0) * 500)
+
+func set_rim(c: Dictionary, id: String) -> bool:
+	if s.cash < rim_cost(c, id):
+		return false
+	s.cash -= rim_cost(c, id)
+	c.spent += rim_cost(c, id)
+	c["rim"] = id
+	commit()
+	return true
+
+## Bagaj ilk açıldığında bir kere bakılır: bazen eski sahibinden bir şey kalmıştır.
+func trunk_find(c: Dictionary) -> int:
+	if c.get("trunk", false):
+		return -2
+	c["trunk"] = true
+	var i := -1
+	if rng.randf() < 0.4:
+		i = rng.randi() % Data.LOOT.size()
+		if Data.LOOT[i][1] > 15000:
+			i = 7
+		s.cash += Data.LOOT[i][1]
+	commit()
+	return i
+
+## Test sürüşü: satıcının sabrından iki hak yer, yoldayken belli olan kusurları ele verir.
+const ROAD_FAULTS := ["gearbox", "oil", "brakes"]
+
+func can_test(c: Dictionary) -> bool:
+	return c.patience >= 2 and not c.get("tested", false)
+
+func start_test(c: Dictionary) -> bool:
+	if not can_test(c):
+		return false
+	c.patience -= 2
+	c["tested"] = true
+	commit()
+	return true
+
+func feel(c: Dictionary) -> String:
+	for d in ROAD_FAULTS:
+		if d in c.defects and not d in c.known:
+			_discover(c, d)
+			commit()
+			return d
+	return ""
+
 const REPAINT := 0.025
 const FULL_TANK := 2500
 const TOW := 2500
@@ -282,6 +355,14 @@ func refuel(c: Dictionary) -> int:
 func tow() -> void:
 	s.cash -= TOW
 	commit()
+
+## Test sürüşünde kaza: satıcı hasarı peşin alır ve biraz bozulur.
+func test_crash(c: Dictionary) -> int:
+	var cost := maxi(1000, fix_cost(c, "dent"))
+	s.cash -= cost
+	c.mood = maxi(1, c.mood - 1)
+	commit()
+	return cost
 
 func dent(c: Dictionary) -> void:
 	if not "dent" in c.defects:
