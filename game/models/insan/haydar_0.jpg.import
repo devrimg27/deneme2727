@@ -2,16 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://oktqyc1mucrx"
-path="res://.godot/imported/park.hdr-dc5130394ba822aa16c1b4ca157e286e.ctex"
+uid="uid://c2njxadfcicr6"
+path="res://.godot/imported/haydar_0.jpg-be56bb9bb3cdf9d646072cd28d823c88.ctex"
 metadata={
 "vram_texture": false
+}
+generator_parameters={
+"md5": "dae916f55c91125e0dbb47bb254c307e"
 }
 
 [deps]
 
-source_file="res://env/park.hdr"
-dest_files=["res://.godot/imported/park.hdr-dc5130394ba822aa16c1b4ca157e286e.ctex"]
+source_file="res://models/insan/haydar_0.jpg"
+dest_files=["res://.godot/imported/haydar_0.jpg-be56bb9bb3cdf9d646072cd28d823c88.ctex"]
 
 [params]
 

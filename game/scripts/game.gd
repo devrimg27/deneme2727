@@ -105,6 +105,7 @@ func make_car() -> Dictionary:
 		"paid": 0, "spent": 0, "mods": {}, "fuel": rng.randi_range(12, 60), "mood": 3, "gone": false, "counter": 0,
 		"plate": "%02d %s%s %d" % [rng.randi_range(1, 81), "ABCDEFGH"[rng.randi() % 8], "KLMNPRST"[rng.randi() % 8], rng.randi_range(100, 999)]}
 	s.next_id += 1
+	c.merge({"argued": [], "chat": [], "loc": false, "vin": _vin(), "vin_known": false, "q": {}, "dents": [], "spot": 0})
 	for d in Data.DEFECTS:
 		# Far ve tampon yalnızca sökülebilen modellerde bozulur.
 		if d in ["lamp", "bumper"] and not CarMeta.M.get(model, {}).has("steer"):
@@ -129,15 +130,27 @@ func make_car() -> Dictionary:
 	c["patience"] = patience_max()
 	return c
 
+func _vin() -> String:
+	var t := "NM2"
+	for i in 14:
+		t += "ABCDEFGHJKLMNPRSTUVWXYZ0123456789"[rng.randi() % 33] if i < 8 else str(rng.randi() % 10)
+	return t
+
+const LISTINGS := 8
+
 func _fill_market() -> void:
 	s.market = []
-	for i in 5:
+	for i in LISTINGS:
 		s.market.append(make_car())
 	# Oyuncunun parasının yettiği en az bir ilan her gün bulunsun.
 	for t in 40:
 		if s.market.any(func(m): return m.ask <= s.cash):
 			break
 		s.market[0] = make_car()
+	# Her satıcı mahallenin başka bir köşesinde bekler.
+	var free: Array = range(World.PARK.size())
+	for c in s.market:
+		c.spot = free.pop_at(rng.randi() % free.size())
 
 func find(id: int, list: String) -> Dictionary:
 	for c in s[list]:
@@ -147,6 +160,12 @@ func find(id: int, list: String) -> Dictionary:
 
 # --- Satın alma ---
 func inspect(c: Dictionary, spot: String) -> Dictionary:
+	if spot == "vin" and not spot in c.checked:
+		# Numarayı okumak satıcıyı sıkmaz.
+		c.checked.append(spot)
+		c.vin_known = true
+		commit()
+		return {"found": [], "text": "Şasi no: %s\nTelefondan sorgulatabilirsin." % c.vin}
 	if c.patience <= 0 or spot in c.checked:
 		return {}
 	c.patience -= 1
@@ -162,7 +181,108 @@ func inspect(c: Dictionary, spot: String) -> Dictionary:
 
 func _discover(c: Dictionary, d: String) -> void:
 	c.known.append(d)
-	c.floor -= clean_value(c) * Data.DEFECTS[d].loss * 0.6
+
+## Bulunan kusuru satıcının yüzüne söyle: fiyat o zaman iner. Her kusur bir kere işe yarar.
+func argue(c: Dictionary, d: String) -> Dictionary:
+	if c.gone or not d in c.known or d in c.argued:
+		return {}
+	c.argued.append(d)
+	var told: bool = d in c.get("told", [])
+	var honest: float = Data.SELLERS[c.seller].honest
+	var cut := int(round(clean_value(c) * Data.DEFECTS[d].loss * (0.08 if told else 0.6) / 1000.0) * 1000)
+	cut = mini(cut, int(maxf(0, c.floor - clean_value(c) * 0.2) / 1000.0) * 1000)
+	c.floor -= cut
+	if c.counter > 0:
+		c.counter -= cut
+	else:
+		c.ask -= cut
+	var n: String = Data.DEFECTS[d].name.to_lower()
+	var lines := ["Evet, “%s” diye söylemiştim zaten. Hadi hatırın için azıcık kırayım." % n]
+	if not told:
+		lines = (["“%s” mi? Vallahi haberim yoktu. Haklısın, düşeyim." % n, "Doğru diyorsun, bunu bilmiyordum. Masrafını düşelim."] if honest >= 0.5
+			else ["Yok ya, o ufak bir şey abi... Tamam tamam, düşüyorum.", "Kim demiş? Hmm... Gördün demek. Peki, biraz iner.", "Onu sana söyleyecektim valla! Hadi fiyattan düşelim."])
+	commit()
+	return {"cut": cut, "text": lines[int(c.id + c.argued.size()) % lines.size()]}
+
+# --- Mesajlaşma ve şasi sorgu ---
+func message(c: Dictionary, id: String) -> String:
+	var honest: float = Data.SELLERS[c.seller].honest
+	var r := ""
+	match id:
+		"var":
+			r = "Duruyor, buyur." if honest >= 0.5 else "Duruyor abi ama çok arayan var, elini çabuk tut."
+		"kusur":
+			var hidden: Array = c.told
+			if hidden.is_empty():
+				r = "Hatasız, boyasız. Gönül rahatlığıyla gel bak." if honest >= 0.5 else "Hatasız boyasız tramersiz, kusursuz abi. Tek kelimeyle bebek!"
+			else:
+				r = "Dürüst olayım: %s. Bildiğim bu kadar." % names(hidden) if honest >= 0.5 else "%s var, onun dışında tertemiz abi." % names(hidden)
+		"son":
+			var cut := int(round(c.ask * 0.02 / 1000.0) * 1000)
+			c.ask -= cut
+			r = "Telefonda pazarlık olmaz. Hadi %s olsun, gerisini gelince konuşuruz." % Data.money(c.ask)
+		"sasi":
+			if honest >= 0.5:
+				c.vin_known = true
+				r = "Tabii: %s" % c.vin
+			else:
+				r = "Telefonda vermem abi, gelince camın önünden okursun."
+		"konum":
+			c.loc = true
+			r = "Attım konumu: %s. Arabanın başındayım, bekliyorum." % World.PARK[c.spot][4]
+	r = r[0].to_upper() + r.substr(1)
+	c.chat.append([id, Data.ASKS[id], r])
+	commit()
+	return r
+
+func names(list: Array) -> String:
+	return ", ".join(list.map(func(d): return String(Data.DEFECTS[d].name).to_lower()))
+
+func query_cost(c: Dictionary, id: String) -> int:
+	return Data.QUERY_ALL if id == "hepsi" else Data.QUERIES[id].cost
+
+## Ücretli sorgu. Sonuç satırları c.q içinde kalır, çıkan kusurlar bulgulara eklenir.
+func query(c: Dictionary, id: String) -> bool:
+	if s.cash < query_cost(c, id) or c.q.has(id):
+		return false
+	s.cash -= query_cost(c, id)
+	for k in (Data.QUERIES.keys() if id == "hepsi" else [id]):
+		if c.q.has(k):
+			continue
+		for d in Data.QUERIES[k].finds:
+			if d in c.defects and not d in c.known and not _off_record(c, d):
+				_discover(c, d)
+		c.q[k] = _report(c, k)
+	commit()
+	return true
+
+## Kaput boyası sanayide yapıldıysa kayda girmez.
+func _off_record(c: Dictionary, d: String) -> bool:
+	return d == "hood" and int(c.id) % 2 == 0
+
+func _report(c: Dictionary, k: String) -> Array:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(c.vin + k)
+	var y: int = mini(2024, maxi(int(c.year) + 1, 2008))
+	var out := []
+	match k:
+		"hasar":
+			for q in [["door", "kapı değişimi"], ["hood", "kaput boyası"], ["chassis", "şase doğrultma"], ["heavy", "AĞIR HASAR, araç perte çıkmış"]]:
+				if q[0] in c.defects and not _off_record(c, q[0]):
+					out.append("%d: %s, %s" % [r.randi_range(y, 2025), q[1], Data.money(r.randi_range(8, 60) * 1000)])
+			if out.is_empty():
+				out.append("Kayıtlı hasar yok. Kayda girmeyen boya olabilir, gözünle de bak.")
+		"km":
+			var top: int = int(c.km) + (r.randi_range(70, 160) * 1000 if "km" in c.defects else -r.randi_range(4, 15) * 1000)
+			for i in 3:
+				out.append("%d muayenesi: %s km" % [2021 + i * 2 - (1 if i == 2 else 0), Data.money(top * [0.72, 0.87, 1.0][i]).trim_suffix(" TL")])
+			out.append("Bugün gösterge: %s km. %s" % [Data.money(c.km).trim_suffix(" TL"), "KİLOMETRE DÜŞÜRÜLMÜŞ!" if "km" in c.defects else "Kayıtlarla uyumlu."])
+		"haciz":
+			out.append("Trafik kaydında HACİZ var. Borç ödenmeden devir olmaz." if "lien" in c.defects else "Haciz, rehin, yakalama yok. Devre uygun.")
+		"sahip":
+			out.append("%d el değiştirmiş." % r.randi_range(2, 6))
+			out.append("%d ile %d arası TİCARİ TAKSİ olarak çalışmış!" % [y, y + r.randi_range(2, 5)] if "taxi" in c.defects else "Hep hususi kullanılmış.")
+	return out
 
 func expert_cost(c: Dictionary) -> int:
 	return int(round(c.ask * 0.03 / 100.0) * 100)
@@ -173,7 +293,7 @@ func expertise(c: Dictionary) -> bool:
 	s.cash -= expert_cost(c)
 	c["expert"] = true
 	for d in c.defects:
-		if not d in c.known:
+		if not d in c.known and Data.DEFECTS[d].spot != "vin":
 			_discover(c, d)
 	commit()
 	return true
@@ -226,6 +346,8 @@ func repair(c: Dictionary, d: String) -> bool:
 	c.spent += cost
 	c.defects.erase(d)
 	c.known.erase(d)
+	if d == "dent":
+		c["dents"] = []
 	s.xp += 5
 	commit()
 	return true
@@ -303,6 +425,7 @@ func feel(c: Dictionary) -> String:
 const REPAINT := 0.025
 const FULL_TANK := 2500
 const TOW := 2500
+const TAXI := 150
 const AUCTION_EVERY := 3
 
 func repaint_cost(c: Dictionary) -> int:
@@ -360,9 +483,30 @@ func tow() -> void:
 func test_crash(c: Dictionary) -> int:
 	var cost := maxi(1000, fix_cost(c, "dent"))
 	s.cash -= cost
+	if not "dent" in c.defects:
+		c.defects.append("dent")
+		c.known.append("dent")
+		c.told.append("dent")
+		c.argued.append("dent")
+		var cut := int(round(clean_value(c) * Data.DEFECTS.dent.loss / 1000.0) * 1000)
+		c.floor -= cut
+		c.ask -= cut
+		if c.counter > 0:
+			c.counter -= cut
 	c.mood = maxi(1, c.mood - 1)
 	commit()
 	return cost
+
+## Çarpma izi: arabanın kendi ekseninde yer ve derinlik. Aynı yere vurunca derinleşir.
+func add_dent(c: Dictionary, at: Vector3, depth: float) -> void:
+	var l: Array = c.get_or_add("dents", [])
+	for q in l:
+		if Vector3(q[0], q[1], q[2]).distance_to(at) < 0.35:
+			q[3] = minf(0.3, maxf(q[3], depth) + 0.03)
+			return
+	if l.size() >= 8:
+		l.pop_front()
+	l.append([snappedf(at.x, 0.01), snappedf(at.y, 0.01), snappedf(at.z, 0.01), snappedf(depth, 0.01)])
 
 func dent(c: Dictionary) -> void:
 	if not "dent" in c.defects:
@@ -583,8 +727,10 @@ func load_game() -> bool:
 	if typeof(d) != TYPE_DICTIONARY or not d.has("cash") or not d.has("market"):
 		return false
 	s = _ints(d)
-	for c in s.garage + s.market:
-		c.merge({"mods": {}, "fuel": 40})
+	var i := 0
+	for c in s.garage + s.market + s.get("lots", []).map(func(l): return l.car).filter(func(x): return not x.is_empty()):
+		c.merge({"mods": {}, "fuel": 40, "argued": [], "chat": [], "loc": false, "vin": _vin(), "vin_known": false, "q": {}, "dents": [], "told": c.known.duplicate(), "spot": i % World.PARK.size()})
+		i += 1
 	s.merge({"lots": []})
 	return true
 

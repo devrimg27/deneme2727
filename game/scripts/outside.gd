@@ -1,0 +1,477 @@
+class_name Outside
+extends Node
+## Açık dünya: yaya gezme, arabanın etrafında dolaşıp inceleme, satıcıyla yüz yüze pazarlık.
+
+var m: Node
+var me: Human
+var pos := Vector3.ZERO
+var face := 0.0
+var cyaw := 0.0
+var cpitch := 0.22
+var near := {}
+var talk := {}
+var goal = null
+var goal_name := ""
+var route := []
+var route_t := 0.0
+var peek := {}
+var step_t := 0.0
+var stick: Stick
+var map: MiniMap
+var panel: PanelContainer
+var list: VBoxContainer
+var act: Button
+var tel: Button
+var act_do := Callable()
+var sig := ""
+var line := ""
+var walk_v := 0.0
+
+func build(ui: Control) -> void:
+	stick = Stick.new()
+	stick.set_anchors_preset(Control.PRESET_FULL_RECT)
+	stick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(stick)
+	stick.tapped.connect(func(p): m.tap_part(p))
+	map = MiniMap.new()
+	map.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	map.size = Vector2(240, 240)
+	ui.add_child(map)
+	panel = PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", m.style(Color(m.INK, 0.86), 22, 20))
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	list = VBoxContainer.new()
+	list.add_theme_constant_override("separation", 8)
+	list.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(list)
+	ui.add_child(panel)
+	act = m.button("", func(): act_do.call(), m.YELLOW)
+	stick.add_child(act)
+	tel = m.button("Telefon", func(): m.go("market"), m.PETROL)
+	stick.add_child(tel)
+	stick.blockers = [act, tel, m.pins, m.hud, panel]
+	hide()
+
+func city() -> City:
+	return m.world.city if m.world else null
+
+## Yürümeye başlar. at boşsa garajın önüne çıkar.
+func enter(at = null, yaw := 0.0) -> void:
+	m.set_world("town")
+	if at != null:
+		pos = at
+		face = yaw
+		cyaw = yaw
+	elif pos == Vector3.ZERO:
+		door()
+	m.where = "out"
+	m.sun.directional_shadow_max_distance = 70
+	if me == null:
+		me = Human.new().build("oyuncu")
+		m.add_child(me)
+	m.show_car({})
+	city().skip = -1
+	city().sync()
+	m.go("walk")
+	m.tip("walk", "Necati Usta", "Sol alttaki yuvarlakla yürü, ekranı kaydırıp etrafına bak.\n\nTelefonunu aç, ilanlara bak, satıcıya mesaj atıp konumunu iste. Haritadaki mavi yol seni oraya götürür.")
+
+func door() -> void:
+	pos = m.world.town_pos(World.GARAGE.x, World.GARAGE.y) + Vector3(0, 0, 7.3)
+	face = 0.0
+	cyaw = 0.0
+
+func at_door() -> void:
+	m.set_world("town")
+	door()
+	enter()
+
+func reset() -> void:
+	pos = Vector3.ZERO
+	goal = null
+	talk = {}
+	near = {}
+
+## Ekran değişince yaya arayüzünü kapatır; gereken her karede yeniden açılır.
+func hide() -> void:
+	stick.visible = false
+	map.visible = false
+	panel.visible = false
+	set_meta("ps", "")
+	sig = ""
+	if me:
+		me.visible = false
+
+## Alınan araba olduğu yerde kalır, sahibi gider.
+func bought(c: Dictionary) -> void:
+	var q: Dictionary = talk
+	c["out"] = [q.pos.x, q.pos.z, q.angle]
+	c["mastered"] = false
+	Game.commit()
+	city().sync()
+
+func end_test() -> void:
+	var c: Dictionary = m.cur
+	var q := City.spot(c.spot)
+	city().give(c, m.car_node, q.pos, q.angle, false)
+	m.car_node = null
+	var side: Vector3 = q.pos + Vector3(1.9, 0, 2.7).rotated(Vector3.UP, q.angle)
+	enter(side, q.angle + PI)
+	m.toast("Arabayı satıcıya geri getirdin.")
+
+func at_garage() -> Vector3:
+	return m.world.town_pos(World.GARAGE.x, World.GARAGE.y) + Vector3(0, 0, 6.8)
+
+func set_goal(p, name_ := "") -> void:
+	goal = p
+	goal_name = name_
+	route = []
+	route_t = 0
+	sig = ""
+
+func free_at(p: Vector3) -> bool:
+	return not m.world.blocked(p, 0.3) and city().thing_at(p, 0.28).is_empty()
+
+func step(dt: float) -> void:
+	dt = minf(dt, 0.05)
+	me.visible = true
+	stick.visible = m.screen == "walk"
+	var walking: bool = m.screen == "walk" and not m.modal.visible and peek.is_empty()
+	var v := stick.vec if walking else Vector2.ZERO
+	if walking:
+		cyaw -= stick.look.x * 0.0055
+		cpitch = clampf(cpitch + stick.look.y * 0.004, -0.15, 0.9)
+	stick.look = Vector2.ZERO
+	walk_v = move_toward(walk_v, 0.0 if v == Vector2.ZERO else lerpf(1.2, 4.6, smoothstep(0.45, 1.0, v.length())), dt * 12)
+	if v != Vector2.ZERO:
+		var d := Vector3(v.x, 0, v.y).normalized().rotated(Vector3.UP, cyaw + PI)
+		face = lerp_angle(face, atan2(d.x, d.z), minf(1, dt * 10))
+		var go := d * walk_v * dt
+		# Sıkışmışsa çıkabilsin: zaten engelin içindeyse serbest bırak.
+		var stuck := not free_at(pos)
+		for q in [Vector3(go.x, 0, 0), Vector3(0, 0, go.z)]:
+			if stuck or free_at(pos + q):
+				pos += q
+		if not m.world.inside(pos):
+			pos -= go
+		step_t += walk_v * dt
+		if step_t > 0.85:
+			step_t = 0
+			m.play("adim")
+	pos.y = lerpf(pos.y, m.world.ground(pos), minf(1, dt * 15))
+	me.position = pos
+	me.rotation.y = face
+	me.speed = walk_v
+	me.phone = m.screen in ["market", "ad", "chat", "vin"]
+	me.step(dt)
+	city().hazards = [pos]
+	city().step(dt, pos)
+	_context()
+	if m.screen == "walk":
+		_hud(dt)
+	elif m.screen == "haggle":
+		draw_panel()
+	_camera(dt)
+
+func _camera(dt: float) -> void:
+	var cam: Camera3D = m.cam
+	cam.v_offset = 0
+	cam.near = 0.05
+	var to: Transform3D
+	if not peek.is_empty():
+		peek.t -= dt
+		var a: Vector3 = peek.at
+		var from: Vector3 = a + (pos + Vector3(0, 1.45, 0) - a).normalized() * minf(1.5, a.distance_to(pos))
+		from.y = maxf(from.y, m.world.ground(from) + 0.35)
+		to = Transform3D(Basis.IDENTITY, from).looking_at(a)
+		me.visible = false
+		if peek.t <= 0:
+			peek = {}
+	elif m.screen == "haggle" and not talk.is_empty() and talk.man:
+		var h: Vector3 = talk.man.position + Vector3(0, 1.55, 0)
+		var d: Vector3 = (pos - talk.man.position)
+		d.y = 0
+		d = d.normalized()
+		var side := d.cross(Vector3.UP)
+		to = Transform3D(Basis.IDENTITY, h + d * 2.1 + side * 0.25 + Vector3(0, 0.05, 0)).looking_at(h + side * 0.21 + Vector3(0, -0.5, 0))
+		me.visible = false
+	else:
+		var h := pos + Vector3(0, 1.6, 0)
+		var back := Vector3(-sin(cyaw) * cos(cpitch), sin(cpitch), -cos(cyaw) * cos(cpitch))
+		var far := 0.6
+		while far < 4.7:
+			var p := h + back * (far + 0.2)
+			if (m.world.blocked(p, 0.15) and p.y < 7) or p.y < m.world.ground(p) + 0.2:
+				break
+			far += 0.2
+		to = Transform3D(Basis.IDENTITY, h + back * far + back.cross(Vector3.UP).normalized() * -0.6).looking_at(h + Vector3(0, 0.05, 0) - back * 2)
+		if m.sheet.visible:
+			cam.v_offset = -0.9
+	var k := minf(1, dt * (14 if peek.is_empty() and m.screen == "walk" and not has_meta("ease") else 6))
+	if has_meta("ease"):
+		set_meta("ease", get_meta("ease") - dt)
+		if get_meta("ease") <= 0:
+			remove_meta("ease")
+	cam.global_transform = cam.global_transform.interpolate_with(to, k) if cam.global_position.distance_to(to.origin) < 25 else to
+	cam.fov = lerpf(cam.fov, 62.0 if m.screen != "haggle" else 48.0, minf(1, dt * 5))
+
+## Yakındaki şeye göre düğme.
+func _context() -> void:
+	if m.screen != "walk":
+		return
+	near = city().nearest(pos, 3.0)
+	act_do = Callable()
+	var t := ""
+	if not near.is_empty() and near.man and near.man.position.distance_to(pos) < 2.4:
+		t = "Satıcıyla konuş"
+		act_do = func(): start_talk(near)
+	elif not near.is_empty() and near.mine and city().nearest(pos, 1.6) == near:
+		t = "Arabaya bin"
+		var c: Dictionary = near.c
+		act_do = func(): ride_from(c)
+	elif pos.distance_to(at_garage()) < 3.5:
+		t = "Garaja gir"
+		act_do = func(): m.go("garage")
+	elif not Game.s.lots.is_empty() and pos.distance_to(m.world.town_pos(World.DEPOT.x, World.DEPOT.y)) < 10:
+		t = "Mezata gir"
+		act_do = func():
+			m.lot_i = 0
+			m.go("depot")
+	for q in city().stands.values():
+		if q.man:
+			q.man.look_at_me = me if q.pos.distance_to(pos) < 9 else null
+	act.text = t
+	act.visible = t != ""
+
+func _hud(dt: float) -> void:
+	var vs: Vector2 = m.ui.size
+	act.size = Vector2(420, 110)
+	act.position = Vector2(vs.x - 450, vs.y - 330)
+	tel.size = Vector2(260, 110)
+	tel.position = Vector2(vs.x - 290, vs.y - 190)
+	draw_map(pos, face, dt)
+	draw_panel()
+	# Etiketler yalnızca uzanabileceğin kadar yakındakiler için çıkar: arabanın etrafında dolaşman gerekir.
+	var key := "%d %s" % [near.c.id if not near.is_empty() and near.car else -1, goal_name]
+	if key != sig:
+		sig = key
+		m.pin_clear()
+		if not near.is_empty() and near.car and not near.mine:
+			for sp in near.car.spots:
+				if sp in Data.SPOTS and not sp in near.c.checked:
+					m._pin(Data.SPOTS[sp].name, near.car.to_global(near.car.spots[sp]), m.YELLOW, func(): look(sp))
+					m.pins.get_child(-1).set_meta("reach", 3.0)
+		if goal != null:
+			m._pin(goal_name, goal + Vector3(0, 3.2, 0), Color("2f6fd0"), Callable())
+			m.pins.get_child(-1).set_meta("edge", true)
+	if goal != null and pos.distance_to(goal) < 7:
+		m.toast("Geldin: " + goal_name)
+		set_goal(null)
+
+func draw_map(at: Vector3, f: float, dt: float) -> void:
+	map.visible = true
+	map.position = Vector2(m.ui.size.x - 262, m.hud.size.y + 22)
+	map.me = at
+	map.face = f
+	map.marks = [[at_garage(), Color("e8694f")]]
+	for q in city().stands.values():
+		if q.mine or q.c.get("loc", false):
+			map.marks.append([q.pos, Color("3f8f5c") if q.mine else Color("f5b81c")])
+	route_t -= dt
+	if goal != null and route_t <= 0:
+		route_t = 1.0
+		route = m.world.route(at, goal)
+	map.route = route if goal != null else []
+	map.queue_redraw()
+
+## Soldaki bulgular listesi. Pazarlıkta dokunulan bulgu satıcının yüzüne söylenir.
+func draw_panel() -> void:
+	var q: Dictionary = talk if m.screen == "haggle" else near
+	var on: bool = m.screen in ["walk", "haggle"] and not q.is_empty() and not q.mine and q.car != null and peek.is_empty()
+	panel.visible = on
+	if not on:
+		set_meta("ps", "")
+		return
+	var c: Dictionary = q.c
+	var key := "%s %d %s %s %d" % [m.screen, c.id, str(c.known), str(c.argued), c.patience]
+	panel.position = Vector2(16, m.hud.size.y + 22)
+	panel.size = Vector2(430, 0)
+	if get_meta("ps", "") == key:
+		return
+	set_meta("ps", key)
+	for n in list.get_children():
+		list.remove_child(n)
+		n.queue_free()
+	list.add_child(m.label("BULGULAR", 34, m.YELLOW, true))
+	if m.screen == "walk":
+		list.add_child(m.label("Satıcının sabrı: %d" % c.patience if c.patience > 0 else "Satıcı sıkıldı, baktırmıyor", 26, Color("c9d2d0")))
+	else:
+		list.add_child(m.label("Dokun, yüzüne söyle", 26, Color("c9d2d0")))
+	if c.known.is_empty():
+		list.add_child(m.label("Henüz bir şey bulmadın", 28, m.CREAM))
+	for d in c.known:
+		var t: String = Data.DEFECTS[d].name
+		if m.screen == "haggle":
+			var b: Button = m.button(("✓ " if d in c.argued else "") + t, func(): say(d), Color("8a867a") if d in c.argued else m.RED, not d in c.argued)
+			b.custom_minimum_size.y = 68
+			b.add_theme_font_size_override("font_size", 27)
+			for st in ["normal", "hover", "pressed", "disabled"]:
+				b.add_theme_stylebox_override(st, m.style(Color("6b6a60") if d in c.argued else m.RED, 16, 8))
+			if d in c.argued:
+				b.add_theme_color_override("font_disabled_color", Color(m.CREAM, 0.7))
+			list.add_child(b)
+		else:
+			list.add_child(m.label("• " + t, 29, Color("ff9d8a")))
+
+## Etikete dokunup o noktayı yakından inceler.
+func look(sp: String) -> void:
+	var q := near
+	if q.is_empty() or q.car == null or not peek.is_empty():
+		return
+	if sp != "vin" and q.c.patience <= 0:
+		m.toast("“Yeter gari, alacaksan al!” Satıcı artık baktırmıyor.")
+		return
+	peek = {"t": 1.7, "at": q.car.to_global(q.car.spots[sp])}
+	m.car_node = q.car
+	m.cur = q.c
+	m.check_spot(sp)
+	sig = ""
+
+# --- Satıcıyla konuşma ---
+func start_talk(q: Dictionary) -> void:
+	talk = q
+	q.man.talking = 0.0
+	m.cur = q.c
+	m.car_node = q.car
+	m.offer_val = 0
+	var d: Vector3 = pos - q.man.position
+	q.man.rotation.y = atan2(d.x, d.z)
+	line = Data.SELLERS[q.c.seller].line if q.c.argued.is_empty() and q.c.counter == 0 else "Hee, ne diyorsun?"
+	_speak(2.5)
+	m.go("haggle")
+
+func _speak(secs := 2.0) -> void:
+	if talk.is_empty() or talk.man == null:
+		return
+	var tw := create_tween()
+	tw.tween_property(talk.man, "talking", 1.0, 0.25)
+	tw.tween_interval(secs)
+	tw.tween_property(talk.man, "talking", 0.0, 0.4)
+
+func say(d: String) -> void:
+	var r := Game.argue(m.cur, d)
+	if r.is_empty():
+		return
+	line = r.text
+	m.offer_val = mini(m.offer_val, m.cur.counter)
+	m.play("good" if r.cut > 0 else "bad")
+	_speak()
+	m.draw_screen()
+	if r.cut > 0:
+		m.toast("Fiyat %s düştü" % Data.money(r.cut))
+
+func leave_talk() -> void:
+	if not talk.is_empty() and talk.man:
+		talk.man.talking = 0.0
+	talk = {}
+	enter()
+
+func draw_talk() -> void:
+	var c: Dictionary = m.cur
+	var target: int = c.counter if c.counter > 0 else c.ask
+	if m.offer_val == 0:
+		m.offer_val = int(round(target * 0.88 / 1000.0) * 1000)
+	m.offer_val = mini(m.offer_val, target)
+	var mood: String = ["", "Son sözü yakın", "Biraz gerildi", "Keyfi yerinde"][clampi(c.mood, 0, 3)]
+	m.body.add_child(m.row([m.label(Data.SELLERS[c.seller].name, 40, m.INK, true), m._right(m.label(mood, 30, m.MUTED))]))
+	m.body.add_child(m.card([m.label("“%s”" % line, 34)], Color.WHITE))
+	m.body.add_child(m.row([m.label("İstediği", 32, m.MUTED), m._right(m.label(Data.money(target), 44, m.RED, true))]))
+	var v: Label = m.label(Data.money(m.offer_val), 62, m.INK, true)
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var sl := HSlider.new()
+	sl.min_value = roundf(target * 0.5 / 1000) * 1000
+	sl.max_value = target
+	sl.step = 1000
+	sl.value = m.offer_val
+	m._slider(sl)
+	sl.value_changed.connect(func(x):
+		m.offer_val = int(x)
+		v.text = Data.money(x))
+	m.body.add_child(v)
+	m.body.add_child(m.row([m._small("-5.000", func(): sl.value -= 5000), sl, m._small("+5.000", func(): sl.value += 5000)]))
+	m.body.add_child(m.label("Sence değeri: %s" % Data.money(roundf(Game.known_value(c) / 1000) * 1000), 32, m.GREEN, true))
+	var more := []
+	if Game.can_test(c):
+		more.append(m.button("Test sürüşü", func():
+			if Game.start_test(c):
+				ride_from(c, "test"), m.PETROL))
+	if not c.get("expert", false):
+		more.append(m.button("Ekspertiz %s" % Data.money(Game.expert_cost(c)), func():
+			if Game.expertise(c):
+				m.play("good")
+				m.toast("Ekspertiz raporu geldi, bulgulara eklendi.")
+				m.draw_screen()
+			else:
+				m.toast("Paran yetmiyor."), Color("e6d9b8")))
+	if c.get("vin_known", false):
+		more.append(m.button("Şasi sorgula", func(): m.phone.open_vin(c), Color("e6d9b8")))
+	for b in more:
+		b.add_theme_font_size_override("font_size", 28)
+		b.custom_minimum_size.y = 92
+	if not more.is_empty():
+		m.body.add_child(m.row(more, 10))
+	m.foot.add_child(m.button("Ayrıl", leave_talk, m.PETROL))
+	m.foot.add_child(m.button("Teklif ver", m.make_offer, m.RED))
+	m.tip("haggle", "Necati Usta", "Soldaki bulgulara dokun, adamın yüzüne söyle. “Abi bunun balatası bitmiş” dedikçe fiyat iner.\n\nAma çok düşük teklif verirsen küser gider, arabayı kaçırırsın.")
+
+# --- Arabaya binme ve inme ---
+func ride_from(c: Dictionary, why := "free") -> void:
+	if why == "free" and float(c.fuel) <= 1:
+		m.ask("Depo boş", "Bu arabada benzin yok. Çekici garaja götürüp deposunu doldursun mu?", [["Olur: %s" % Data.money(Game.TOW), func():
+			Game.tow()
+			Game.refuel(c)
+			c.erase("out")
+			m.go("garage", c)], ["Kalsın", Callable()]])
+		return
+	var q: Dictionary = city().stands.get(int(c.id), {})
+	var at := [pos.x, pos.z, 0.0]
+	if not q.is_empty():
+		at = [q.pos.x, q.pos.z, q.angle]
+		var n := city().take(int(c.id))
+		m.adopt(n, c)
+	talk = {}
+	c.erase("out")
+	m.enter_car(func(): m.start_drive(c, at, why))
+
+## Arabadan iner, araba olduğu yerde kalır.
+func get_out() -> void:
+	var c: Dictionary = m.cur
+	var d: CarPhysics = m.drive
+	c["out"] = [d.pos.x, d.pos.y, d.angle]
+	var n: Car = m.car_node
+	var p := Vector3(d.pos.x, 0, d.pos.y)
+	var spot := p
+	for off in [Vector3(0.2, 0, -1.6), Vector3(0.2, 0, 1.6), Vector3(-3.4, 0, 0), Vector3(3.4, 0, 0)]:
+		spot = p + off.rotated(Vector3.UP, d.angle)
+		if not m.world.blocked(spot, 0.3):
+			break
+	m.play("door_close")
+	city().give(c, n, p, d.angle, true)
+	m.car_node = null
+	Game.commit()
+	enter(spot, d.angle + PI / 2)
+
+func taxi(p: Vector3, name_: String) -> void:
+	Game.s.cash -= Game.TAXI
+	Game.commit()
+	m.play("cash")
+	set_goal(null)
+	m.set_world("town")
+	# Hedefin yanındaki ilk boş kaldırım.
+	for r in [5.0, 6.5, 8.0]:
+		for i in 12:
+			var q: Vector3 = p + Vector3(cos(i * TAU / 12), 0, sin(i * TAU / 12)) * r
+			if m.world.inside(q) and m.world.ground(q) > 0.1 and not m.world.blocked(q, 0.4) and city().thing_at(q, 0.6).is_empty():
+				enter(q, atan2(p.x - q.x, p.z - q.z))
+				m.toast("Taksi bıraktı: " + name_)
+				return
+	enter(p + Vector3(0, 0, 5))

@@ -25,7 +25,7 @@ var loop: AudioStreamPlayer
 var hiss := 0.0
 
 const TITLES := {"foam": ["Köpükle", "Köpüğü bütün arabaya sık. Döndürüp her yanını kapla."], "water": ["Tazyikli su", "Şimdi suyu tut, köpükle birlikte kir de aksın."],
-	"spray": ["Boya tabancası", "Tabancayı gezdir, boş yer kalmasın."], "polish": ["Far cilası", "Farların üstünü ov, sarılık gitsin."]}
+	"spray": ["Boya tabancası", "Tabancayı gezdir, boş yer kalmasın."], "polish": ["Far cilası", "Parmağınla farın üstünü ov, sarılık gitsin."]}
 
 func _ready() -> void:
 	loop = AudioStreamPlayer.new()
@@ -59,8 +59,26 @@ func surface(k: String, car: Dictionary) -> void:
 	m.auto_turn = false
 	turn = 0.12 if k == "polish" else 0.75
 	m.pitch = 0.12 if k == "polish" else 0.3
+	if k == "polish":
+		done = [0.0, 0.0]
+		lamp = 0
+		# Kırık far cilayla açılmaz, onu atla.
+		if "lamp" in c.defects:
+			lamp = 0 if Car.lamp_side(c) == "lampr" else 1
+			done[1 - lamp] = 1.0
+		_look_lamp()
 	_tint()
 	m.go("job")
+
+var done := [0.0, 0.0]
+var lamp := 0
+
+## Kamera ovulacak farın dibine girer.
+func _look_lamp() -> void:
+	var n: Car = m.car_node
+	m.focus = n.lamp_spots()[lamp] + n.chassis.position
+	m.focus_dist = 1.35
+	turn = 0.3 if lamp == 1 else -0.3
 
 func _tint() -> void:
 	m.foam.tint = {"foam": Color(1, 1, 1, 0.85), "water": Color(0.75, 0.88, 1.0, 0.6), "polish": Color(1.0, 0.93, 0.6, 0.6)}.get(kind, Color(1, 1, 1, 0.5))
@@ -289,12 +307,19 @@ func drag(p: Vector2, rel: Vector2) -> void:
 		return
 	m.foam.add(p)
 	if kind == "polish":
-		if String(hit.part).begins_with("lamp") or m.car_node.lamps.has("lamp") and hit.pos.x > m.car_node.half * 0.8:
-			prog += minf(rel.length(), 120) / 4200.0
-			m.car_node.refresh(c, -1, clampf(1 - prog, 0, 1))
-			bar.value = prog
-			if prog >= 1:
-				_finish()
+		if hit.pos.distance_to(m.car_node.lamp_spots()[lamp]) < 0.42:
+			done[lamp] = minf(1, done[lamp] + minf(rel.length(), 120) / 3600.0)
+			m.car_node.refresh(c, -1, -1, [1 - done[0], 1 - done[1]])
+			bar.value = done[lamp]
+			if done[lamp] >= 1:
+				if done[1 - lamp] >= 1:
+					_finish()
+				else:
+					m.play("good")
+					lamp = 1 - lamp
+					_look_lamp()
+					m.toast("Bu far cam gibi oldu, sıra ötekinde.")
+					bar.value = done[lamp]
 		return
 	# Hızlı harekette aradaki yerler atlanmasın.
 	var steps := clampi(int(p.distance_to(last) / 70), 1, 4)
@@ -382,9 +407,14 @@ func draw() -> void:
 	m.body.add_child(m.label(TITLES[kind][0], 44, m.INK, true))
 	m.body.add_child(m.label(TITLES[kind][1], 32))
 	bar = m._bar(m.GREEN, 26)
-	bar.value = prog
+	bar.value = done[lamp] if kind == "polish" else prog
 	m.body.add_child(bar)
-	if kind != "polish":
+	if kind == "polish":
+		m.foot.add_child(m.button("Öteki far", func():
+			lamp = 1 - lamp
+			_look_lamp()
+			bar.value = done[lamp], m.PETROL))
+	else:
 		m.foot.add_child(m.button("Sola dön", func(): turn += PI / 3, m.PETROL))
 		m.foot.add_child(m.button("Sağa dön", func(): turn -= PI / 3, m.PETROL))
 	m.foot.add_child(m.button("Bırak", quit, Color("e6d9b8")))

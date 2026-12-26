@@ -14,6 +14,22 @@ func snap(n: String) -> void:
 		get_viewport().get_texture().get_image().save_png(out + "/" + n + ".png")
 	RenderingServer.render_loop_enabled = false
 
+## Parmağı basılı tutar.
+func hold(a: Vector2, b: Vector2, n: int) -> void:
+	var xf := get_viewport().get_screen_transform()
+	var e := InputEventScreenTouch.new()
+	e.index = 3; e.pressed = true; e.position = xf * a
+	Input.parse_input_event(e)
+	await frames(1)
+	var d := InputEventScreenDrag.new()
+	d.index = 3; d.position = xf * b
+	Input.parse_input_event(d)
+	await frames(n)
+	e = InputEventScreenTouch.new()
+	e.index = 3; e.position = xf * b
+	Input.parse_input_event(e)
+	await frames(2)
+
 func frames(n: int) -> void:
 	for i in n:
 		await get_tree().process_frame
@@ -80,17 +96,16 @@ func _touch_test() -> void:
 	await frames(60)
 	m.scroll.scroll_vertical = 0
 	await frames(3)
-	await tap("Gidip bak")
-	expect(m.screen == "inspect", "ilana dokununca araca gidilir")
-	await tap("Tamam usta")
-	var y0: float = m.yaw
-	await touch(Vector2(300, 1250), Vector2(700, 1250))
-	expect(absf(m.yaw - y0) > 0.5, "sürükleyince kamera döner")
-	var left: int = m.cur.patience
-	await tap("Aracın altı")
-	expect(m.cur.patience == left - 1, "etikete dokununca kontrol yapılır")
+	await tap("İlana bak")
+	expect(m.screen == "ad", "ilan sayfası açılır")
+	await tap("Mesaj at")
+	expect(m.screen == "chat", "satıcıya yazılır")
+	await tap(Data.ASKS.var)
+	await frames(70)
+	expect(m.cur.chat.size() == 1, "satıcı cevap verir")
 	m.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
-	expect(m.screen == "market", "geri tuşu çalışır")
+	expect(m.screen == "ad", "geri tuşu çalışır")
+	m.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
 	m.yaw = 0.65
 	Input.emulate_touch_from_mouse = false
 
@@ -116,6 +131,8 @@ func _ready() -> void:
 		await _part_hands()
 	if part in ["", "3"]:
 		await _part_worlds()
+	if part in ["", "6"]:
+		await _part_cabins()
 	print("ARAYÜZ TURU TAMAM ", part)
 	get_tree().quit(0)
 
@@ -124,31 +141,91 @@ func _part_buy_drive() -> void:
 	await _touch_test()
 	await snap("2_ilanlar")
 	var c: Dictionary = Game.s.market[0]
-	c.model = "yoruk"; c.defects = ["dirt", "fog", "oil", "brakes", "hood"]; c.known = ["dirt", "fog"]; c.color = "Kiremit"
-	await press("Gidip bak")
+	c.model = "yoruk"; c.defects = ["dirt", "fog", "oil", "brakes", "hood", "taxi"]; c.known = ["dirt", "fog"]; c.told = ["dirt", "fog"]; c.color = "Kiremit"
+	c.spot = 0; c.seller = 4; c.year = 1984; c.patience = 5
+	for q in Game.s.market:
+		if q != c and q.spot == 0:
+			q.spot = 11
+	m.go("ad", c)
+	await frames(20)
+	await snap("3_ilan")
+	await press("Mesaj")
+	for id in ["kusur", "sasi", "konum"]:
+		m.phone.send(c, id)
+		await frames(65)
+	await snap("4_mesaj")
+	await press("Yol tarifi")
+	expect(m.screen == "walk" and m.outside.goal != null, "yol tarifiyle sokağa çıkılır")
 	close()
-	await snap("3_kontrol")
-	await press("Çalıştır")
-	m.yaw = 2.4
-	await frames(40)
-	await snap("4_duman")
-	await press("Yağ çubuğu")
-	m.yaw = 0.8
+	await frames(20)
+	await snap("5_sokak")
+	# Sol topuzla yürü.
+	var a0: Vector3 = m.outside.pos
+	await hold(m.outside.stick.center(), m.outside.stick.center() + Vector2(0, -130), 60)
+	expect(m.outside.pos.distance_to(a0) > 2, "topuzla yürünür")
+	var yaw0: float = m.outside.cyaw
+	await touch(Vector2(700, 900), Vector2(400, 900))
+	expect(absf(m.outside.cyaw - yaw0) > 0.5, "sürükleyince etrafa bakılır")
+	m.go("chat", c)
+	await press("Taksiyle git")
+	expect(m.screen == "walk" and m.outside.pos.distance_to(City.spot(0).pos) < 9, "taksi satıcıya götürür")
 	await frames(30)
-	await snap("5_kaput")
-	await press("Pazarlık et")
+	var o: Outside = m.outside
+	var st: Dictionary = o.city().stands[int(c.id)]
+	expect(st.car != null and st.man != null, "satıcı arabasının başında")
+	o.pos = st.pos + Vector3(2.6, 0, 2.5).rotated(Vector3.UP, st.angle)
+	o.cyaw = atan2(st.pos.x - o.pos.x, st.pos.z - o.pos.z)
+	o.face = o.cyaw
+	await frames(50)
+	await snap("6_satici")
+	await press("Yağ çubuğu")
+	await frames(45)
+	await snap("7_yag")
+	expect("engine" in c.checked, "yakındaki etiket kontrol eder")
+	await frames(80)
+	o.pos = st.pos + Vector3(-3.1, 0, 1.4).rotated(Vector3.UP, st.angle)
+	o.cyaw = atan2(st.pos.x - o.pos.x, st.pos.z - o.pos.z)
+	await frames(30)
+	await press("Çalıştır")
+	await frames(110)
+	expect("oil" in c.known, "duman bulgulara yazılır")
+	o.pos = st.pos + Vector3(-1.2, 0, 1.9).rotated(Vector3.UP, st.angle)
+	await frames(30)
+	await press("Tekerlekler")
+	await frames(110)
+	m.phone.vin_from = "walk"
+	c.vin_known = true
+	m.go("vin", c)
+	await press("Hepsini sorgula")
+	await snap("8_sasi")
+	expect("taxi" in c.known, "şasi sorgu taksi çıkmasını bulur")
+	await press("Geri")
+	o.pos = o.city().man_spot(st) + Vector3(0.3, 0, 1.5).rotated(Vector3.UP, st.angle)
+	await frames(30)
+	await press("Satıcıyla konuş")
 	close()
-	await snap("6_pazarlik")
+	await frames(50)
+	await snap("9_pazarlik")
+	var ask1: int = c.ask
+	await press("Motor yağ yakıyor")
+	expect(c.ask < ask1 and "oil" in c.argued, "bulguyu söyleyince fiyat düşer")
+	await frames(20)
+	await snap("10_indirim")
 	Game.s.cash = 900000
 	m.offer_val = c.ask
 	await press("Teklif ver")
-	await snap("7_alindi")
-	await press("Kendim süreyim")
+	await frames(10)
+	await snap("11_alindi")
+	expect(c in Game.s.garage and c.has("out"), "araba alınır, olduğu yerde durur")
+	await press("Bin, kendim")
 	await frames(75)
 	await snap("31_binis")
 	await frames(110)
 	expect(m.screen == "drive", "kapıdan binip yola çıkılır")
 	close()
+	m.town.city.traffic.clear()
+	m.cabin = false
+	await frames(20)
 	await snap("21_surus")
 	m.cabin = true
 	await snap("32_iceriden")
@@ -182,17 +259,40 @@ func _part_buy_drive() -> void:
 		q.pressed = false
 		Input.parse_input_event(q)
 	await frames(200)
-	# Kaldırıma dik dalınca yolda kalmalı, geri vitesle kurtulmalı.
-	var hit: Vector3 = m.world.town_pos(World.GARAGE.x - 1, World.GARAGE.y + 1)
-	m.drive.setup(c); m.drive.set_velocity(Vector2.ZERO); m.drive.angle = -PI / 2; m.drive.pos = Vector2(hit.x, hit.z)
+	# Kaldırıma çıkılır, duvara vurunca sac göçer ve araba durur, geri vitesle kurtulunur.
+	var hit: Vector3 = m.world.town_pos(3, 5)
+	m.drive.setup(c, m.car_node.base); m.drive.set_velocity(Vector2.ZERO); m.drive.angle = PI / 2; m.drive.pos = Vector2(hit.x, hit.z)
 	m.pad.set_process(false); m.pad.set_process_input(false)
 	m.pad.gas = 1.0; m.pad.brake = 0.0; m.pad.steer = 0.0
-	await frames(240)
+	var high := 0.0
+	c.defects.erase("dent")
+	for i in 200:
+		await frames(1)
+		high = maxf(high, m.car_node.position.y)
+	expect(high > 0.12, "araba kaldırıma çıkar")
 	var stuck: Vector2 = m.drive.pos
-	expect(m.world.drivable(Vector3(stuck.x, 0, stuck.y)) and stuck.distance_to(Vector2(hit.x, hit.z)) < 40, "kaldırım arabayı tutar")
+	expect(not m._hit(stuck) and stuck.distance_to(Vector2(hit.x, hit.z)) < 14 and m.drive.kmh() < 8, "duvar arabayı durdurur")
+	expect("dent" in c.defects and c.dents.size() > 0 and m.car_node.dented.size() > 0, "çarpınca sac göçer")
 	m.pad.gas = 0.0; m.pad.brake = 1.0
-	await frames(240)
+	await frames(200)
 	expect(m.drive.pos.distance_to(stuck) > 2, "geri vitesle kurtulur")
+	m.set_process(false)
+	var cf: Transform3D = m.car_node.global_transform
+	m.cam.fov = 45
+	m.cam.global_transform = Transform3D(Basis.IDENTITY, cf * Vector3(5.6, 1.5, -1.6)).looking_at(cf * Vector3(1.6, 0.6, 0))
+	await snap("34_hasar")
+	m.set_process(true)
+	m.pad.gas = 0.0; m.pad.brake = 0.0
+	m.drive.set_velocity(Vector2.ZERO)
+	await frames(4)
+	await press("Arabadan in")
+	expect(m.screen == "walk" and c.has("out"), "arabadan inilir")
+	close()
+	await frames(30)
+	await snap("35_indi")
+	await press("Arabaya bin")
+	await frames(190)
+	expect(m.screen == "drive" and not c.has("out"), "yeniden binilir")
 	m.pad.brake = 0.0
 	m.pad.set_process(true); m.pad.set_process_input(true)
 	m.drive_acc = 0.0
@@ -258,13 +358,6 @@ func _part_garage() -> void:
 
 func _part_worlds() -> void:
 	close()
-	var sc := Game.make_car()
-	sc.model = "karayel"; sc.defects = []; sc.color = "Beyaz"
-	for i in World.STREETS.size():
-		sc.id = i
-		m.go("inspect", sc)
-		close()
-		await snap("30_sokak%d" % i)
 	for k in ["poyraz", "kervan", "firtina"]:
 		var x := Game.make_car()
 		x.model = k; x.defects = []; x.color = "Turkuaz" if k == "poyraz" else "Hardal"
@@ -281,17 +374,20 @@ func _part_worlds() -> void:
 	m.yaw = 3.7
 	m.car_node.refresh(f)
 	await snap("17_arka")
-	m.go("inspect", f)
-	m.yaw = 0.65
-	close()
-	await snap("18_kontrol")
 	Game.s.garage = []
 	Game.s.cash = 3000000
 	Game.s.day = 3
 	Game._make_lots()
+	for q in Game.s.market:
+		q.loc = true
 	m.go("map")
 	await snap("20_harita")
 	await press("MEZAT")
+	await press("Taksiyle git")
+	expect(m.screen == "walk", "mezata taksiyle gidilir")
+	close()
+	await frames(10)
+	await press("Mezata gir")
 	close()
 	await snap("26_mezat")
 	await press("Kepengi aç")
@@ -314,10 +410,11 @@ func _part_worlds() -> void:
 	close()
 	Game.s.lots = []
 	m.auc = {}
+	m.where = "in"
 	m.go("map")
 	var n0: int = Game.s.market.filter(func(q): return not q.gone).size()
 	await frames(3)
-	expect(m.pins.get_child_count() == n0 + 1, "haritada garaj ve bütün ilanlar var")
+	expect(m.pins.get_child_count() == n0 + 2, "haritada garaj ve bütün ilanlar var")
 	await tap("USTA GARAJ")
 	expect(m.screen == "garage", "haritadan garaja gidilir")
 	m.go("catalog")
@@ -404,11 +501,16 @@ func _part_hands() -> void:
 	expect(not "dirt" in c.defects, "yıkayınca kir gider")
 	await press("Parlat")
 	await frames(40)
+	expect(m.cam.position.distance_to(m.car_node.lamp_spots()[m.work.lamp]) < 2, "far cilasında kamera farın dibinde")
 	for i in 110:
 		if m.work.kind == "":
 			break
-		var l: Vector2 = m.screen_at(m.car_node.parts["lampl" if i % 2 else "lampr"].global_position)
-		await rub(l + Vector2(-30, 0), l + Vector2(35, 5))
+		if m.work.lamp == 1 and m.work.done[1] == 0:
+			await frames(40)
+		var l: Vector2 = m.screen_at(m.car_node.lamp_spots()[m.work.lamp])
+		await rub(l + Vector2(-60, 0), l + Vector2(70, 8))
+		if i == 14:
+			await snap("48_cila")
 	expect(not "fog" in c.defects, "ovunca far açılır")
 	for job in [["wheel", "brakes"], ["lamp", "lamp"], ["bumper", "bumper"], ["engine", "oil"]]:
 		m.work.unbolt(job[0], c)
@@ -447,18 +549,23 @@ func _part_hands() -> void:
 	# Test sürüşü
 	var t := Game.make_car()
 	t.model = "yoruk"; t.id = 901; t.defects = ["gearbox"]; t.known = []; t.patience = 4
-	m.go("inspect", t)
+	t.spot = 2
+	Game.s.market = [t]
+	m.outside.taxi(City.spot(2).pos, "deneme")
+	await frames(20)
+	m.outside.start_talk(m.outside.city().stands[901])
 	close()
 	await press("Test sürüşü")
-	await frames(180)
+	await frames(190)
 	expect(m.screen == "drive" and m.trip == "test" and t.patience == 2, "test sürüşü başlar")
 	close()
 	m.trip_m = 100
 	await frames(2)
 	expect("gearbox" in t.known, "yolda şanzıman kendini belli eder")
 	m._drive_quit()
+	await frames(20)
 	await snap("47_test_sonu")
-	expect(m.screen == "inspect", "satıcıya dönülür")
+	expect(m.screen == "walk" and m.outside.city().stands[901].man != null, "satıcıya dönülür")
 
 ## Diğer modellerde her sökme işi: kadraj ve bitiş.
 func _part_models() -> void:
@@ -486,3 +593,30 @@ func _part_models() -> void:
 		m.yaw = 2.6
 		await frames(40)
 		await snap("6_%s_x" % id)
+
+## İçi hazır olmayan modellerde sürücü gözü ve ezik.
+func _part_cabins() -> void:
+	close()
+	var i := 0
+	for id in ["fistik", "ruzgar", "yayla", "karayel", "bozkir", "firtina", "atmaca", "kafile", "kasirga"]:
+		var c := Game.make_car()
+		c.id = 700 + i
+		i += 1
+		c.model = id; c.defects = ["dent"]; c.known = ["dent"]; c["mastered"] = true; c.fuel = 50
+		Game.s.garage = [c]
+		m.cabin = true
+		m.start_drive(c)
+		close()
+		await frames(6)
+		await snap("7_%s_ic" % id)
+		m.set_process(false)
+		m.car_node.cockpit(false)
+		m.car_node.refresh(c)
+		var cf: Transform3D = m.car_node.global_transform
+		m.cam.fov = 45
+		m.cam.global_transform = Transform3D(Basis.IDENTITY, cf * Vector3(5.6, 1.8, 3.0)).looking_at(cf * Vector3(0.8, 0.6, 0))
+		await snap("7_%s_x" % id)
+		m.set_process(true)
+		m.go("garage", c)
+		close()
+		m.show_car({})

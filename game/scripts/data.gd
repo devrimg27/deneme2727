@@ -37,6 +37,27 @@ const DEFECTS := {
 	"hood": {"name": "Kaput boyalı", "loss": 0.05, "fix": -1.0, "spot": "hood", "p": 0.3},
 	"door": {"name": "Kapı değişen", "loss": 0.07, "fix": -1.0, "spot": "door", "p": 0.25},
 	"chassis": {"name": "Şase düzeltilmiş", "loss": 0.22, "fix": -1.0, "spot": "under", "p": 0.1},
+	"heavy": {"name": "Ağır hasar kayıtlı", "loss": 0.16, "fix": -1.0, "spot": "vin", "p": 0.07},
+	"taxi": {"name": "Taksi çıkması", "loss": 0.1, "fix": -1.0, "spot": "vin", "p": 0.09},
+	"lien": {"name": "Üstünde haciz var", "loss": 0.1, "fix": 0.05, "spot": "vin", "p": 0.08},
+}
+
+## Ücretli şasi sorguları. finds: kayıtta çıkabilen kusurlar.
+const QUERIES := {
+	"hasar": {"name": "Hasar kaydı", "about": "Kazalar, değişen parça, ağır hasar", "cost": 750, "finds": ["door", "chassis", "hood", "heavy"]},
+	"km": {"name": "Kilometre geçmişi", "about": "Muayene ve servis kayıtları", "cost": 500, "finds": ["km"]},
+	"haciz": {"name": "Haciz, rehin, borç", "about": "Satışa engel bir şey var mı", "cost": 300, "finds": ["lien"]},
+	"sahip": {"name": "Sahip ve kullanım", "about": "Kaç el değişti, taksi miydi", "cost": 400, "finds": ["taxi"]},
+}
+const QUERY_ALL := 1250
+
+## Satıcıya atılabilecek mesajlar.
+const ASKS := {
+	"var": "Merhaba, araç duruyor mu?",
+	"kusur": "Hatası, boyası, değişeni var mı?",
+	"son": "Son ne olur?",
+	"sasi": "Şasi numarasını atar mısın?",
+	"konum": "Gelip bakayım, konum atar mısın?",
 }
 
 ## Özelleştirme. cost: aracın temiz fiyatına oranla her kademe. power: toplam güç artışı.
@@ -74,7 +95,7 @@ const LOOT := [
 	["Halı ruloları", 8000], ["Eski televizyon", 900], ["Motor bloğu", 11000], ["Oyuncak araba koleksiyonu", 15000],
 ]
 
-const CREDITS := "Çekirge, Poyraz, Yörük, Lodos ve Kervan modelleri: Daniel Zhabotinsky (sketchfab.com/DanielZhabotinsky). Fıstık, Rüzgâr, Yayla, Karayel, Bozkır, Atmaca, Kafile, Kasırga: \"Generic passenger car pack\", Comrade1280. Fırtına GT: \"130\", mononofu (sketchfab.com/guest248). Garaj eşyaları: \"Garage\", EugeneUA. Hepsi CC BY 4.0, değiştirilerek kullanıldı.\n\nMahalle parçaları: Kenney (CC0). Fotoğraf ortamları: Poly Haven (CC0).\nSürüş modeli: Marco Monster ve spacejack/carphysics2d çalışmaları temel alındı.\nYazı tipi: Baloo 2, SIL OFL.\nMotor: Godot."
+const CREDITS := "Çekirge, Poyraz, Yörük, Lodos ve Kervan modelleri: Daniel Zhabotinsky (sketchfab.com/DanielZhabotinsky). Fıstık, Rüzgâr, Yayla, Karayel, Bozkır, Atmaca, Kafile, Kasırga: \"Generic passenger car pack\", Comrade1280. Fırtına GT: \"130\", mononofu (sketchfab.com/guest248). Garaj eşyaları: \"Garage\", EugeneUA. Hepsi CC BY 4.0, değiştirilerek kullanıldı.\n\nMahalle parçaları: Kenney (CC0). Fotoğraf ortamları: Poly Haven (CC0).\nİnsanlar: MakeHuman temel modeli (CC0).\nSürüş modeli: Marco Monster ve spacejack/carphysics2d çalışmaları temel alındı.\nYazı tipi: Baloo 2, SIL OFL.\nMotor: Godot."
 
 const SPOTS := {
 	"engine": {"name": "Yağ çubuğu", "ok": "Yağ temiz, rengi yerinde.", "bad": "Yağ kapağında süt gibi köpük var!"},
@@ -84,6 +105,7 @@ const SPOTS := {
 	"wheels": {"name": "Tekerlekler", "ok": "Lastik ve balatalar iyi durumda.", "bad": "Burada masraf var!"},
 	"under": {"name": "Aracın altı", "ok": "Şase düzgün, kaynak izi yok.", "bad": "Şasede kaynak ve çekiç izi var!"},
 	"obd": {"name": "Arıza cihazı", "ok": "Kayıtlı arıza yok, kilometre tutuyor.", "bad": "Cihaz bir şey buldu!"},
+	"vin": {"name": "Şasi no", "ok": "", "bad": ""},
 	"seat": {"name": "Vites", "ok": "Vitesler yağ gibi geçiyor.", "bad": "İkiye geçerken vuruntu yapıyor!"},
 }
 

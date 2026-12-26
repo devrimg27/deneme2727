@@ -128,17 +128,20 @@ func build(c: Dictionary) -> Car:
 	spots = {
 		"engine": Vector3(lerpf(a, d.front, 0.6), y, w * 0.45), "hood": Vector3(lerpf(a, d.front, 0.35), y + 0.02, -w * 0.5),
 		"door": Vector3(mid + 0.25, 0.65, w), "wheels": Vector3(d.axle_r, d.wheel, w), "under": Vector3(mid - 0.45, 0.18, w),
-		"exhaust": Vector3(d.back, 0.3, w * 0.45), "obd": Vector3(mid + 0.35, d.top - 0.02, -0.3), "seat": Vector3(mid - 0.3, d.top * 0.78, w * 0.8)}
+		"vin": Vector3(a - 0.05, y + 0.12, -w * 0.15), "exhaust": Vector3(d.back, 0.3, w * 0.45), "obd": Vector3(mid + 0.35, d.top - 0.02, -0.3), "seat": Vector3(mid - 0.3, d.top * 0.78, w * 0.8)}
 	if c.model == "cekirge":
 		# Motoru arkada: bagaj öndeki kaputun altındadır.
 		bay = "trunk"
 		spots.engine = parts.trunk.position + Vector3(-0.2, 0, -w * 0.45)
 	if c.model == "kervan":
+		spots.vin = Vector3(2.75, 1.45, 0.2)
 		spots.door = Vector3(1.9, 1.2, w)
 		spots.obd = Vector3(2.6, 1.9, -0.4)
 		spots.seat = Vector3(2.1, 1.7, w)
 		spots.engine = Vector3(2.9, 0.95, 0.5)
 		spots.hood = Vector3(2.85, 1.2, -0.5)
+	if not d.has("steer"):
+		_shield()
 	_masks()
 	refresh(c)
 	return self
@@ -368,8 +371,238 @@ func cabin_light(on: bool) -> void:
 
 ## Sürücünün göz noktası, arabanın kendi ekseninde.
 func eye() -> Vector3:
-	var s: Vector3 = parts.steer.get_meta("home")
-	return Vector3(s.x - 0.5, minf(s.y + 0.33, top - 0.2), s.z)
+	if parts.has("steer"):
+		var s: Vector3 = parts.steer.get_meta("home")
+		return Vector3(s.x - 0.5, minf(s.y + 0.33, top - 0.2), s.z)
+	return seat_at
+
+var seat_at := Vector3(-0.35, 1.08, -0.36)
+## Ön camın kapladığı kutu.
+var shield := AABB(Vector3(0.1, 0.86, -0.6), Vector3(0.55, 0.42, 1.2))
+
+func _shield() -> void:
+	var b = null
+	for m: MeshInstance3D in chassis.find_children("*", "MeshInstance3D", true, false):
+		if m.material_override != glass:
+			continue
+		var fs := m.mesh.get_faces()
+		for i in range(0, fs.size(), 3):
+			var n := (fs[i + 1] - fs[i]).cross(fs[i + 2] - fs[i])
+			if minf(fs[i].y, minf(fs[i + 1].y, fs[i + 2].y)) > top * 0.57 and fs[i].x > 0 and absf(n.normalized().x) > 0.12 and absf(n.normalized().z) < 0.7 and signf(n.x) == signf(n.y):
+				for k in 3:
+					b = AABB(fs[i + k], Vector3.ZERO) if b == null else b.expand(fs[i + k])
+	if b != null:
+		shield = b
+	seat_at = Vector3(shield.position.x - 0.2, shield.end.y - 0.13, -extent.z * 0.45)
+var cock: Node3D
+var inner: Node3D
+var cock_wheel: Node3D
+
+## İçi modellenmemiş arabalar için göğüs, direksiyon, saatler ve ayna.
+func cockpit(on: bool) -> void:
+	if parts.has("steer"):
+		return
+	if cock == null:
+		if not on:
+			return
+		cock = Node3D.new()
+		chassis.add_child(cock)
+		var e := eye()
+		var w := extent.z * 1.66
+		var dark := mat(Color("26282b"), 0.85)
+		var soft := mat(Color("3d3f43"), 0.9)
+		# Göğüs ön camın dibinden başlar, sürücüye kadar gelir.
+		var h := shield.position.y - 0.03
+		var x0 := shield.end.x + 0.03
+		var x1 := e.x + 0.62
+		box(cock, Vector3(x0 - x1, 0.12, w), Vector3((x0 + x1) / 2, h - 0.06, 0), soft)
+		box(cock, Vector3(0.3, 0.5, w), Vector3(x1 + 0.19, h - 0.36, 0), dark)
+		box(cock, Vector3(0.2, 0.09, 0.4), Vector3(x1 + 0.14, h + 0.02, e.z), dark)
+		box(cock, Vector3(0.02, 0.15, 0.24), Vector3(x1 + 0.03, h - 0.22, 0.02), mat(Color("14181b"), 0.2, 0.2))
+		for z in [-1, 1]:
+			box(cock, Vector3(0.02, 0.07, 0.17), Vector3(x1 - 0.004, h - 0.07, z * w * 0.4), dark)
+		for k in 2:
+			var g := mat(Color("4b4b45"), 0.6)
+			box(cock, Vector3(0.004, 0.035, 0.006), Vector3(x1 + 0.028, h + 0.012, e.z - 0.07 + k * 0.14), mat(Color("ff8a2a"), 0.5)).rotation.x = 0.7 - k * 0.5
+			cyl(cock, 0.05, 0.01, Vector3(x1 + 0.035, h - 0.0, e.z - 0.07 + k * 0.14), g).rotation.z = PI / 2
+		cock_wheel = Node3D.new()
+		cock_wheel.position = Vector3(e.x + 0.45, minf(h - 0.06, e.y - 0.3), e.z)
+		cock_wheel.rotation.z = 1.1
+		cock.add_child(cock_wheel)
+		var rim := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.158
+		tm.outer_radius = 0.186
+		rim.mesh = tm
+		var black := mat(Color("17181a"), 0.6)
+		rim.material_override = black
+		cock_wheel.add_child(rim)
+		cyl(cock_wheel, 0.05, 0.03, Vector3.ZERO, dark)
+		for a in [0.0, PI / 2, PI]:
+			box(cock_wheel, Vector3(0.03, 0.018, 0.13), Vector3(-sin(a) * 0.1, 0, cos(a) * 0.1), black).rotation.y = -a
+		cyl(cock, 0.025, 0.4, cock_wheel.position + Vector3(0.18, -0.09, 0), dark).rotation.z = 1.1
+		box(cock, Vector3(0.03, 0.07, 0.24), Vector3(shield.position.x + 0.1, shield.end.y - 0.08, 0.02), dark).rotation.y = 0.25
+		box(cock, Vector3(0.01, 0.055, 0.22), Vector3(shield.position.x + 0.08, shield.end.y - 0.08, 0.02), mat(Color("9db0bb"), 0.05, 0.9)).rotation.y = 0.25
+	cock.visible = on
+	if inner:
+		inner.visible = not on
+	# Modelin kaba göğsü ve direksiyonu, içerideyken görünmesin.
+	for id in paints:
+		paints[id].set_shader_parameter("cut", Vector4(eye().x - 1.6, shield.end.x - 0.1, eye().y - 0.02, extent.z * 0.72) if on else Vector4.ZERO)
+
+## Farların yeri: önce sol, sonra sağ.
+func lamp_spots() -> Array:
+	if parts.has("lampl"):
+		return [parts.lampl.position, parts.lampr.position]
+	var sum := [Vector3.ZERO, Vector3.ZERO]
+	var n := [0, 0]
+	for m: MeshInstance3D in chassis.find_children("*", "MeshInstance3D", true, false):
+		if not m.material_override in lamps.values():
+			continue
+		var xf := Transform3D.IDENTITY
+		var q: Node = m
+		while q != chassis:
+			xf = q.transform * xf
+			q = q.get_parent()
+		for v in m.mesh.get_faces():
+			var p: Vector3 = xf * v
+			if p.x > half * 0.55:
+				sum[int(p.z > 0)] += p
+				n[int(p.z > 0)] += 1
+	if n[0] == 0 or n[1] == 0:
+		return [Vector3(half - 0.1, 0.65, -extent.z * 0.65), Vector3(half - 0.1, 0.65, extent.z * 0.65)]
+	return [sum[0] / n[0], sum[1] / n[1]]
+
+# --- Gözle görülen hasar ---
+var dented := []
+
+static func _amp(v: Vector3, at: Vector3, r: float, depth: float) -> float:
+	var d := v.distance_to(at) / r
+	if d >= 1:
+		return 0.0
+	var k := 1.0 - d * d
+	return depth * k * k * (0.72 + 0.28 * sin(v.x * 17.0 + v.y * 23.0) * sin(v.z * 19.0 - v.y * 11.0))
+
+## Çarpılan yerin sacını içeri göçertir. Büyük üçgenler önce bölünür ki ezik yuvarlak dursun.
+func dents(list: Array) -> void:
+	if list == dented:
+		return
+	dented = list.duplicate(true)
+	var flat := PackedVector4Array()
+	for q in list:
+		flat.append(Vector4(q[0], q[1], q[2], 0.32 + q[3] * 1.4))
+	flat.resize(8)
+	for id in paints:
+		paints[id].set_shader_parameter("dents", flat)
+		paints[id].set_shader_parameter("dent_n", mini(8, list.size()))
+	for m: MeshInstance3D in chassis.find_children("*", "MeshInstance3D", true, false):
+		if m.has_meta("orig"):
+			m.mesh = m.get_meta("orig")
+		if not m.mesh is ArrayMesh or (cock and cock.is_ancestor_of(m)):
+			continue
+		var xf := Transform3D.IDENTITY
+		var q: Node = m
+		while q != chassis:
+			# Açık kapı eziği kaydırmasın: menteşenin durağan hâli esas.
+			xf = (Transform3D(Basis.IDENTITY, q.get_meta("home")) if q.has_meta("home") else q.transform) * xf
+			q = q.get_parent()
+		var box_ := xf * m.mesh.get_aabb()
+		var mine := list.filter(func(z): return box_.grow(0.75).has_point(Vector3(z[0], z[1], z[2])))
+		if not mine.is_empty():
+			if not m.has_meta("orig"):
+				m.set_meta("orig", m.mesh)
+			m.mesh = _crumple(m.mesh, xf, mine)
+
+func _crumple(src: ArrayMesh, xf: Transform3D, list: Array) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	var inv := xf.affine_inverse()
+	for s in src.get_surface_count():
+		var a := src.surface_get_arrays(s)
+		var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV] if a[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(vs.size()))
+		if uv.is_empty():
+			uv.resize(vs.size())
+		var ps := xf * vs
+		var keep := PackedInt32Array()
+		var todo := []
+		for i in range(0, ix.size(), 3):
+			var p0 := ps[ix[i]]
+			var p1 := ps[ix[i + 1]]
+			var p2 := ps[ix[i + 2]]
+			var near := false
+			for z in list:
+				var c := Vector3(z[0], z[1], z[2])
+				var r: float = 0.55 + z[3]
+				var lo := p0.min(p1).min(p2)
+				var hi := p0.max(p1).max(p2)
+				if c.clamp(lo, hi).distance_squared_to(c) < r * r:
+					near = true
+					break
+			if near:
+				todo.append([ix[i], ix[i + 1], ix[i + 2], 0])
+			else:
+				keep.append(ix[i])
+				keep.append(ix[i + 1])
+				keep.append(ix[i + 2])
+		var mids := {}
+		var fine := PackedInt32Array()
+		while not todo.is_empty():
+			var t: Array = todo.pop_back()
+			var l := 0.0
+			for k in 3:
+				l = maxf(l, ps[t[k]].distance_to(ps[t[(k + 1) % 3]]))
+			if l < 0.13 or t[3] >= 4 or vs.size() > 60000:
+				fine.append_array(PackedInt32Array([t[0], t[1], t[2]]))
+				continue
+			var h := []
+			for k in 3:
+				var i0: int = t[k]
+				var i1: int = t[(k + 1) % 3]
+				var key := Vector2i(mini(i0, i1), maxi(i0, i1))
+				if not mids.has(key):
+					mids[key] = vs.size()
+					vs.append((vs[i0] + vs[i1]) / 2)
+					ps.append((ps[i0] + ps[i1]) / 2)
+					ns.append((ns[i0] + ns[i1]).normalized())
+					uv.append((uv[i0] + uv[i1]) / 2)
+				h.append(mids[key])
+			var lv: int = t[3] + 1
+			todo.append([t[0], h[0], h[2], lv])
+			todo.append([h[0], t[1], h[1], lv])
+			todo.append([h[2], h[1], t[2], lv])
+			todo.append([h[0], h[1], h[2], lv])
+		var seen := {}
+		for i in fine:
+			if seen.has(i):
+				continue
+			seen[i] = true
+			var p := ps[i]
+			var n := (xf.basis * ns[i]).normalized()
+			for z in list:
+				var c := Vector3(z[0], z[1], z[2])
+				var r: float = 0.5 + z[3]
+				var amp := _amp(p, c, r, z[3])
+				if amp <= 0:
+					continue
+				# İçeri doğru: uçlarda boyuna, yanlarda enine.
+				var dir := Vector3(-signf(c.x), 0.12, 0) if absf(c.x) > half * 0.82 else Vector3(0, 0.05, -signf(c.z))
+				var g := Vector3(_amp(p + Vector3(0.01, 0, 0), c, r, z[3]) - amp, _amp(p + Vector3(0, 0.01, 0), c, r, z[3]) - amp, _amp(p + Vector3(0, 0, 0.01), c, r, z[3]) - amp) / 0.01
+				n = (n - g * dir.dot(n) / maxf(0.35, 1.0 + dir.dot(g))).normalized()
+				p += dir * amp
+			vs[i] = inv * p
+			ns[i] = (inv.basis * n).normalized()
+		keep.append_array(fine)
+		var b := []
+		b.resize(Mesh.ARRAY_MAX)
+		b[Mesh.ARRAY_VERTEX] = vs
+		b[Mesh.ARRAY_NORMAL] = ns
+		b[Mesh.ARRAY_TEX_UV] = uv
+		b[Mesh.ARRAY_INDEX] = keep
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b)
+		out.surface_set_material(s, src.surface_get_material(s))
+	return out
 
 ## Bu modelin parça adları farklı olduğu için ayrı kurulur.
 func _firtina(c: Dictionary) -> Car:
@@ -394,9 +627,16 @@ func _firtina(c: Dictionary) -> Car:
 				q = q.get_parent()
 			pm.set_shader_parameter("to_car", Projection(xf))
 			m.material_override = pm
+		elif id.begins_with("body_window"):
+			glass = m.mesh.surface_get_material(0).duplicate()
+			m.material_override = glass
+		elif id.begins_with("body_interior"):
+			inner = m
 		elif id.begins_with("body_lens"):
 			lamps["lamp"] = m.mesh.surface_get_material(0).duplicate()
 			m.material_override = lamps["lamp"]
+	shield = AABB(Vector3(0.1, 0.87, -0.6), Vector3(0.5, 0.32, 1.2))
+	seat_at = Vector3(-0.12, 1.07, -0.36)
 	_plate(chassis, Vector3(2.02, 0.56, 0), 1, String(c.plate))
 	_plate(chassis, Vector3(-2.1, 0.66, 0), -1, String(c.plate))
 	_blob(0.85)
@@ -404,7 +644,7 @@ func _firtina(c: Dictionary) -> Car:
 	spots = {
 		"engine": Vector3(1.6, 0.95, 0.35), "hood": Vector3(1.2, 1.0, -0.4), "door": Vector3(-0.1, 0.65, 0.88),
 		"wheels": Vector3(-1.25, 0.33, 0.9), "under": Vector3(0.2, 0.2, 0.85), "exhaust": Vector3(-2.1, 0.28, 0.4),
-		"obd": Vector3(0.2, 1.35, -0.3), "seat": Vector3(-0.4, 1.1, 0.7)}
+		"obd": Vector3(0.2, 1.35, -0.3), "seat": Vector3(-0.4, 1.1, 0.7), "vin": Vector3(0.75, 0.98, -0.1)}
 	_masks()
 	refresh(c)
 	return self
@@ -461,7 +701,7 @@ func _plate(parent: Node3D, pos: Vector3, side: int, text: String) -> void:
 	parent.add_child(t)
 
 ## Görünümü aracın kusurlarına göre günceller.
-func refresh(c: Dictionary, dirt := -1.0, fog := -1.0) -> void:
+func refresh(c: Dictionary, dirt := -1.0, fog := -1.0, fogs := []) -> void:
 	var col := Color(String(Data.COLORS[c.color]))
 	for id in paints:
 		var k := col
@@ -475,14 +715,18 @@ func refresh(c: Dictionary, dirt := -1.0, fog := -1.0) -> void:
 	var fg := fog if fog >= 0 else float("fog" in c.defects)
 	broken = lamp_side(c) if "lamp" in c.defects else ""
 	for id in lamps:
-		lamps[id].albedo_color = Color("17181a") if id == broken and broken != "" else Color.WHITE.lerp(Color("a08a4c"), fg)
-		lamps[id].roughness = lerpf(0.1, 0.9, fg)
+		# Cila sırasında her far ayrı açılır.
+		var k: float = fg if fogs.is_empty() else (fogs[int(id == "lampr")] if id in ["lampl", "lampr"] else (fogs[0] + fogs[1]) / 2)
+		lamps[id].albedo_color = Color("17181a") if id == broken and broken != "" else Color.WHITE.lerp(Color("a08a4c"), k)
+		lamps[id].roughness = lerpf(0.1, 0.9, k)
 	# Sökük tampon bir köşesinden sarkar.
 	if parts.has("bumperf") and not has_meta("busy"):
 		var low: bool = "bumper" in c.defects
 		parts.bumperf.rotation.x = 0.13 if low else 0.0
 		parts.bumperf.position = parts.bumperf.get_meta("home") + (Vector3(0.05, -0.05, 0) if low else Vector3.ZERO)
 	_rims(String(c.get("rim", "stok")))
+	var dl: Array = c.get("dents", [])
+	dents([[half, 0.55, extent.z * 0.55, 0.14]] if dl.is_empty() and "dent" in c.defects else dl)
 
 static func lamp_side(c: Dictionary) -> String:
 	return "lampr" if int(c.id) % 2 else "lampl"
@@ -537,6 +781,8 @@ func pose(p: CarPhysics, dt: float) -> void:
 		w.basis = Basis(Vector3.UP, -p.steer if w.position.x > 0 else 0.0) * Basis(Vector3(0, 0, 1), spin) * Basis.from_scale(Vector3.ONE * w.scale.x)
 	if parts.has("steer"):
 		parts.steer.basis = Basis(steer_axis, p.steer * 5.0)
+	elif cock:
+		cock_wheel.basis = Basis(Vector3.BACK, 1.1) * Basis(Vector3.UP, -p.steer * 5.0)
 
 func open_hood(open: bool) -> void:
 	open_part(bay, open)

@@ -2,16 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dvjcffjjciy4o"
-path="res://.godot/imported/park.jpg-89dd1707ea4332d9874d3094b97621f7.ctex"
+uid="uid://c3jwjls5e4hat"
+path="res://.godot/imported/bekir_0.jpg-51c2fbe35dafcd2053e9e6871b49958f.ctex"
 metadata={
 "vram_texture": false
+}
+generator_parameters={
+"md5": "e06432787901e1dce2f4f244eaf4dab7"
 }
 
 [deps]
 
-source_file="res://env/park.jpg"
-dest_files=["res://.godot/imported/park.jpg-89dd1707ea4332d9874d3094b97621f7.ctex"]
+source_file="res://models/insan/bekir_0.jpg"
+dest_files=["res://.godot/imported/bekir_0.jpg-51c2fbe35dafcd2053e9e6871b49958f.ctex"]
 
 [params]
 
@@ -23,7 +26,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

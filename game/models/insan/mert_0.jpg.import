@@ -2,16 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bi1fhpvgq277r"
-path="res://.godot/imported/cadde.hdr-3d4514a64484f50716bc246563ab2a36.ctex"
+uid="uid://bb6hsjgettqrs"
+path="res://.godot/imported/mert_0.jpg-4d44151940dbad7f182f737bded228b0.ctex"
 metadata={
 "vram_texture": false
+}
+generator_parameters={
+"md5": "8ebbaf5cab84c46ed85d1400640d9622"
 }
 
 [deps]
 
-source_file="res://env/cadde.hdr"
-dest_files=["res://.godot/imported/cadde.hdr-3d4514a64484f50716bc246563ab2a36.ctex"]
+source_file="res://models/insan/mert_0.jpg"
+dest_files=["res://.godot/imported/mert_0.jpg-4d44151940dbad7f182f737bded228b0.ctex"]
 
 [params]
 

@@ -2,16 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://lqy81wt8t3nb"
-path="res://.godot/imported/site.jpg-abdb9ee01d3e89c2f3fb7b52792c5319.ctex"
+uid="uid://bl23eaqrj45xt"
+path="res://.godot/imported/nurten_0.jpg-6fd841630fbddc7160077340cd4e5be5.ctex"
 metadata={
 "vram_texture": false
+}
+generator_parameters={
+"md5": "4c8720e79a910c4c2dccd6b23d75775a"
 }
 
 [deps]
 
-source_file="res://env/site.jpg"
-dest_files=["res://.godot/imported/site.jpg-abdb9ee01d3e89c2f3fb7b52792c5319.ctex"]
+source_file="res://models/insan/nurten_0.jpg"
+dest_files=["res://.godot/imported/nurten_0.jpg-6fd841630fbddc7160077340cd4e5be5.ctex"]
 
 [params]
 
@@ -23,7 +26,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

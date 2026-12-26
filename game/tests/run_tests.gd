@@ -9,18 +9,53 @@ func check(ok: bool, what: String) -> void:
 
 func _ready() -> void:
 	Game.autosave = false
+	# PART: kurallar, mezat, dikkatli, dikkatsiz. Bağımsızdır, aynı anda çalıştırılabilir. Boşsa hepsi.
+	var part := OS.get_environment("PART")
+	if part in ["", "mezat"]:
+		_auctions()
+	if part in ["", "dikkatli"]:
+		_simulate("dikkatli", true)
+	if part in ["", "dikkatsiz"]:
+		_simulate("dikkatsiz", false)
+	if not part in ["", "kurallar"]:
+		_end()
+		return
 	Game.rng.seed = 7
 	Game.new_game()
 	check(Data.money(1234567) == "1.234.567 TL" and Data.money(-500) == "-500 TL", "para biçimi")
-	check(Game.s.market.size() == 5, "beş ilan")
+	check(Game.s.market.size() == Game.LISTINGS, "sekiz ilan")
+	var where := {}
+	for x in Game.s.market:
+		where[x.spot] = true
+	check(where.size() == Game.LISTINGS, "her satıcı ayrı yerde")
 	var c: Dictionary = Game.s.market[0]
 	c.defects = ["gasket", "dirt"]; c.known = ["dirt"]; c.patience = 1
 	var fl: float = c.floor
-	check(Game.inspect(c, "engine").found == ["gasket"] and c.floor < fl, "kusur bulmak fiyatı düşürür")
+	c.told = ["dirt"]
+	var ask0: int = c.ask
+	check(Game.inspect(c, "engine").found == ["gasket"] and c.floor == fl and c.ask == ask0, "kusur bulgulara girer")
+	var big: int = Game.argue(c, "gasket").cut
+	check(big > 0 and c.floor < fl and c.ask == ask0 - big, "bulguyu söyleyince fiyat iner")
+	check(Game.argue(c, "gasket").is_empty() and Game.argue(c, "oil").is_empty(), "aynı bulgu iki kere, bulunmayan hiç söylenmez")
+	var small: int = Game.argue(c, "dirt").cut
+	check(small < big / 2, "ilanda yazan kusur az indirir")
+	check(not Game.inspect(c, "vin").is_empty() and c.vin_known and c.vin.length() == 17, "şasi numarası sabır yemeden okunur")
 	check(Game.inspect(c, "obd").is_empty(), "sabır bitince kontrol yok")
 	Game.s.cash = 5000000
 	check(Game.offer(c, 1000) == "counter" and c.counter <= c.ask, "düşük teklife karşı teklif")
 	check(Game.offer(c, 1000) == "left" and Game.offer(c, 9999999) == "gone", "satıcı küsüp gider")
+	# Şasi sorgu ve mesaj
+	c = Game.s.market[2]
+	c.defects = ["taxi", "lien", "km", "oil"]; c.known = []; c.told = []; c.q = {}
+	var cash0: int = Game.s.cash
+	check(Game.query(c, "km") and c.known == ["km"] and Game.s.cash == cash0 - Data.QUERIES.km.cost and not Game.query(c, "km"), "kilometre sorgusu parayla, bir kere")
+	check(Game.query(c, "hepsi") and "taxi" in c.known and "lien" in c.known and not "oil" in c.known and c.q.size() == Data.QUERIES.size(), "bütün kayıtlar açılır, motor arızası kayıtta yazmaz")
+	for id in Data.ASKS:
+		check(Game.message(c, id).length() > 5, "satıcı cevap verir: " + id)
+	check(c.loc and c.chat.size() == Data.ASKS.size(), "konum gelir, yazışma saklanır")
+	Game.add_dent(c, Vector3(2, 0.5, 0), 0.1)
+	Game.add_dent(c, Vector3(2, 0.5, 0.1), 0.2)
+	check(c.dents.size() == 1 and c.dents[0][3] > 0.2, "aynı yere vurunca ezik derinleşir")
 	c = Game.s.market[1]
 	var cash: int = Game.s.cash
 	var ask: int = c.ask
@@ -61,10 +96,17 @@ func _ready() -> void:
 	Game.save_game()
 	Game.s = {}
 	check(Game.load_game() and JSON.stringify(Game.s) == snap, "kayıt dosyadan geri yüklenir")
+	# Eski sürümün kaydı: yeni alanlar kendiliğinden eklenmeli.
+	for x in Game.s.market:
+		for k in ["argued", "chat", "loc", "vin", "vin_known", "q", "dents", "told", "spot"]:
+			x.erase(k)
+	Game.save_game()
+	check(Game.load_game() and Game.s.market.all(func(x): return x.vin.length() == 17) and Game.s.market[1].spot != Game.s.market[2].spot, "eski kayıt yeni sürümde açılır")
 	_physics()
-	_auctions()
-	_simulate("dikkatli", true)
-	_simulate("dikkatsiz", false)
+	_town()
+	_end()
+
+func _end() -> void:
 	print("SONUÇ: ", "HEPSİ GEÇTİ" if bad == 0 else "%d HATA" % bad)
 	get_tree().quit(bad)
 
@@ -83,6 +125,9 @@ func _simulate(label: String, careful: bool) -> void:
 				if careful:
 					for sp in ["engine", "exhaust", "under", "seat", "obd"]:
 						Game.inspect(c, sp)
+					Game.query(c, "hepsi")
+					for d in c.known:
+						Game.argue(c, d)
 					var limit: float = Game.known_value(c) * 0.93
 					for t in 3:
 						var want: int = int(minf(limit, (c.counter if c.counter > 0 else c.ask * 0.88)))
@@ -114,6 +159,27 @@ func _simulate(label: String, careful: bool) -> void:
 		check(ends[100] > Game.START_CASH * 1.5, "dikkatli oyuncu kazanır")
 	else:
 		check(ends[100] < Game.START_CASH * 1.2, "dikkatsiz oyuncu kolay kazanamaz")
+
+## Mahalle: her satıcının yeri boş, her yere yol var, kaldırıma çıkılır.
+func _town() -> void:
+	var w := World.new()
+	add_child(w)
+	w.town()
+	for i in World.PARK.size():
+		var q := City.spot(i)
+		var ok := true
+		for x in [-2.3, 0.0, 2.3]:
+			for z in [-0.8, 0.8]:
+				var p: Vector3 = q.pos + Vector3(x, 0, z).rotated(Vector3.UP, q.angle)
+				ok = ok and not w.blocked(p) and w.ground(p) < 0.1
+		var man := w.city.man_spot(q)
+		check(ok and not w.blocked(man, 0.3) and w.ground(man) > 0.1, "satıcı yeri uygun: " + q.name)
+		check(w.route(w.town_pos(World.GARAGE.x, World.GARAGE.y), q.pos).size() > 2, "yol tarifi var: " + q.name)
+	for i in 1500:
+		w.city.step(0.05, Vector3(1000, 0, 0))
+	check(w.city.traffic.all(func(a): return w.ground(a.pos) < 0.1 and not w.blocked(a.pos)), "trafik asfalttan çıkmaz")
+	check(w.city.walkers.all(func(a): return w.inside(a.pos)), "yayalar mahallede kalır")
+	w.queue_free()
 
 func _run(c: Dictionary, secs: float, gas: float, brake: float, wheel: float, p: CarPhysics = null) -> CarPhysics:
 	if p == null:
