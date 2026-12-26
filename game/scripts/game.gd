@@ -19,7 +19,7 @@ func _ready() -> void:
 
 func new_game() -> void:
 	s = {"cash": START_CASH, "day": 1, "xp": 0, "rep": 50, "next_id": 1, "debt": 0, "sold": 0,
-		"profit": 0, "market": [], "garage": [], "complaints": [], "tips": [], "sound": true}
+		"profit": 0, "market": [], "garage": [], "lots": [], "complaints": [], "tips": [], "sound": true}
 	_fill_market()
 	commit()
 
@@ -49,10 +49,34 @@ func patience_max() -> int:
 	return mini(4 + int(level() >= 2) + int(level() >= 4), 6)
 
 # --- Araçlar ---
+func mod(c: Dictionary, id: String) -> int:
+	return int(c.get("mods", {}).get(id, 0))
+
+func tune_cost(c: Dictionary, id: String, step: int) -> int:
+	return int(round(Data.MODELS[c.model].base * Data.TUNES[id].cost[step] / 500.0) * 500)
+
+## Takılı parçaların toplam bedeli.
+func mods_cost(c: Dictionary) -> int:
+	var t := 0
+	for id in c.get("mods", {}):
+		for i in mod(c, id):
+			t += tune_cost(c, id, i)
+	return t
+
+func power(c: Dictionary) -> float:
+	var k := 1.0
+	for id in ["engine", "turbo", "exhaust"]:
+		if mod(c, id) > 0:
+			k += Data.TUNES[id].power[mod(c, id) - 1]
+	return Data.MODELS[c.model].hp * k
+
 func clean_value(c: Dictionary) -> float:
+	return stock_value(c) + mods_cost(c) * 0.75
+
+func stock_value(c: Dictionary) -> float:
 	var base: float = Data.MODELS[c.model].base
-	var y: Array = Data.MODELS[c.model].get("years", [2000, 2016])
-	return base * (0.55 + 0.45 * (c.year - y[0]) / float(y[1] - y[0])) * (1.15 - 0.35 * c.km / 400000.0)
+	var y: Array = Data.MODELS[c.model].years
+	return base * (0.55 + 0.45 * clampf((c.year - y[0]) / float(y[1] - y[0]), 0, 1)) * (1.15 - 0.35 * c.km / 400000.0)
 
 func loss_of(c: Dictionary, only: Array) -> float:
 	var t := 0.0
@@ -73,12 +97,12 @@ func fix_cost(c: Dictionary, d: String) -> int:
 func make_car() -> Dictionary:
 	var keys: Array = Data.MODELS.keys().filter(func(k): return Data.MODELS[k].level <= level())
 	var model: String = keys[rng.randi() % keys.size()]
-	var years: Array = Data.MODELS[model].get("years", [2000, 2016])
+	var years: Array = Data.MODELS[model].years
 	var cols: Array = Data.COLORS.keys()
 	var c := {"id": s.next_id, "model": model, "year": rng.randi_range(years[0], years[1]),
 		"km": rng.randi_range(80, 380) * 1000, "color": cols[rng.randi() % cols.size()], "defects": [],
 		"known": [], "checked": [], "seller": rng.randi() % Data.SELLERS.size(), "listed": 0, "buyers": [],
-		"paid": 0, "spent": 0, "mood": 3, "gone": false, "counter": 0,
+		"paid": 0, "spent": 0, "mods": {}, "fuel": rng.randi_range(12, 60), "mood": 3, "gone": false, "counter": 0,
 		"plate": "%02d %s%s %d" % [rng.randi_range(1, 81), "ABCDEFGH"[rng.randi() % 8], "KLMNPRST"[rng.randi() % 8], rng.randi_range(100, 999)]}
 	s.next_id += 1
 	for d in Data.DEFECTS:
@@ -203,6 +227,161 @@ func repair(c: Dictionary, d: String) -> bool:
 	commit()
 	return true
 
+const REPAINT := 0.025
+const FULL_TANK := 2500
+const TOW := 2500
+const AUCTION_EVERY := 3
+
+func repaint_cost(c: Dictionary) -> int:
+	return int(round(Data.MODELS[c.model].base * REPAINT / 500.0) * 500)
+
+func repaint(c: Dictionary, color: String, matte: bool) -> bool:
+	if s.cash < repaint_cost(c):
+		return false
+	s.cash -= repaint_cost(c)
+	c.spent += repaint_cost(c)
+	c.color = color
+	c["matte"] = matte
+	c["resprayed"] = true
+	s.xp += 5
+	commit()
+	return true
+
+## Kademe kademe takılır. İkinci kademe 2., üçüncü kademe 4. seviyede açılır.
+func tune_lock(step: int) -> int:
+	return [1, 2, 4][step]
+
+func tune(c: Dictionary, id: String) -> String:
+	var step := mod(c, id)
+	if step >= Data.TUNES[id].steps.size():
+		return "max"
+	if level() < tune_lock(step):
+		return "level"
+	var cost := tune_cost(c, id, step)
+	if s.cash < cost:
+		return "cash"
+	s.cash -= cost
+	c.spent += cost
+	if not c.has("mods"):
+		c["mods"] = {}
+	c.mods[id] = step + 1
+	s.xp += 8
+	commit()
+	return "ok"
+
+func refuel(c: Dictionary) -> int:
+	var need := 100.0 - float(c.get("fuel", 30))
+	var part := minf(1.0, s.cash / maxf(1.0, need * FULL_TANK / 100.0))
+	var cost := int(ceilf(need * part * FULL_TANK / 100.0))
+	s.cash -= cost
+	c["fuel"] = float(c.get("fuel", 30)) + need * part
+	c.spent += cost
+	commit()
+	return cost
+
+func tow() -> void:
+	s.cash -= TOW
+	commit()
+
+func dent(c: Dictionary) -> void:
+	if not "dent" in c.defects:
+		c.defects.append("dent")
+		c.known.append("dent")
+		commit()
+
+# --- Depo mezadı ---
+func auction_in() -> int:
+	return posmod(-s.day, AUCTION_EVERY)
+
+func _make_lots() -> void:
+	s["lots"] = []
+	if auction_in() != 0:
+		return
+	for i in rng.randi_range(5, 6):
+		var l := {"n": 101 + i * 7, "car": {}, "loot": [], "done": false, "price": 0, "leader": "", "rivals": []}
+		if rng.randf() < 0.75:
+			l.car = make_car()
+			l.car.known = l.car.defects.filter(func(d): return Data.DEFECTS[d].spot == "")
+			if not "dirt" in l.car.defects:
+				l.car.defects.append("dirt")
+				l.car.known.append("dirt")
+			l.car["seller"] = 0
+		for k in rng.randi_range(1, 3) + int(l.car.is_empty()) * 2:
+			l.loot.append(rng.randi() % Data.LOOT.size())
+		var v := lot_value(l)
+		l.price = int(round(maxf(1000, v * rng.randf_range(0.1, 0.22)) / 500.0) * 500)
+		var order: Array = range(Data.RIVALS.size())
+		for k in 3:
+			var who: int = order.pop_at(rng.randi() % order.size())
+			# Her rakip malı kendi gözüyle değerler; bütçesi baştan bellidir, oyuncuya göre değişmez.
+			l.rivals.append({"id": who, "max": v * Data.RIVALS[who].nerve * rng.randf_range(0.72, 1.18)})
+		s.lots.append(l)
+
+func lot_value(l: Dictionary) -> float:
+	var v := 0.0
+	for i in l.loot:
+		v += Data.LOOT[i][1]
+	if not l.car.is_empty():
+		v += real_value(l.car)
+	return v
+
+## Kapıdan görünen kadarıyla tahmin aralığı.
+func lot_guess(l: Dictionary) -> Array:
+	var lo := 1000.0
+	var hi := 45000.0
+	if not l.car.is_empty():
+		lo += known_value(l.car) * 0.6
+		hi += known_value(l.car)
+	return [int(round(lo / 1000) * 1000), int(round(hi / 1000) * 1000)]
+
+func bid_step(l: Dictionary) -> int:
+	return maxi(500, int(round(l.price * 0.06 / 500.0) * 500))
+
+## Bir rakibin hamlesi. call: 0 yeni teklif, 1 "satıyorum", 2 "satıyorum" ikinci kez.
+func rival_bid(l: Dictionary, call: int) -> Dictionary:
+	var order: Array = range(l.rivals.size())
+	while not order.is_empty():
+		var q: Dictionary = l.rivals[order.pop_at(rng.randi() % order.size())]
+		var who: Dictionary = Data.RIVALS[q.id]
+		var next: int = l.price + bid_step(l)
+		if who.name == l.leader or next > q.max:
+			continue
+		if rng.randf() < (0.25 + who.late * 0.7 if call > 0 else 0.75 - who.late * 0.6):
+			if rng.randf() < who.jump:
+				next = mini(int(q.max), l.price + bid_step(l) * 3)
+			l.price = int(round(next / 500.0) * 500)
+			l.leader = who.name
+			return who
+	return {}
+
+## big: gözdağı. Fiyatı çok yükseltir ama rakiplerin gözünü korkutabilir.
+func my_bid(l: Dictionary, big: bool) -> bool:
+	var next: int = l.price + bid_step(l) * (3 if big else 1)
+	if next > s.cash or l.leader == "me" or s.garage.size() >= slots():
+		return false
+	l.price = next
+	l.leader = "me"
+	if big:
+		for q in l.rivals:
+			q.max *= rng.randf_range(0.86, 1.0)
+	return true
+
+func settle(l: Dictionary) -> Dictionary:
+	l.done = true
+	if l.leader != "me":
+		commit()
+		return {}
+	var got := 0
+	for i in l.loot:
+		got += Data.LOOT[i][1]
+	s.cash += got - l.price
+	if not l.car.is_empty():
+		l.car.paid = maxi(0, l.price - got)
+		s.garage.append(l.car)
+	s.xp += 15
+	commit()
+	return {"loot": got}
+
 func list_car(c: Dictionary, price: int, honest: bool) -> void:
 	c.listed = price
 	c["disclosed"] = honest
@@ -228,8 +407,10 @@ func _visit(c: Dictionary, tries := 0) -> void:
 			if c.disclosed or Data.DEFECTS[d].spot == "" or rng.randf() < b.eye:
 				seen.append(d)
 		var worth: float = clean_value(c) * maxf(0.3, 1.0 - loss_of(c, seen)) * b.mul * rng.randf_range(0.92, 1.03)
-		if c.listed > worth * 1.3 or c.buyers.any(func(x): return x.name == b.name):
+		if c.listed > (worth + mods_cost(c) * (b.tune - 0.75)) * 1.3 or c.buyers.any(func(x): return x.name == b.name):
 			continue
+		# Modifiyeyi herkes aynı görmez: meraklısı fazlasını verir, aile arabası arayan umursamaz.
+		worth += mods_cost(c) * (b.tune - 0.75)
 		var first := minf(c.listed, worth * rng.randf_range(0.86, 0.95))
 		c.buyers.append({"name": b.name, "line": b.line, "max": worth, "seen": seen,
 			"offer": int(round(first / 1000.0) * 1000), "mood": 2})
@@ -281,6 +462,9 @@ func next_day() -> Array:
 				s.rep = maxi(0, s.rep - 12)
 				news.append("%s sakladığın kusuru buldu (%s). Ödediğin tazminat: %s" % [k.who, k.car, Data.money(k.cost)])
 	_fill_market()
+	_make_lots()
+	if auction_in() == 0:
+		news.append("Bugün depo mezadı var! %d depo açılacak. Haritadan mezat deposuna git." % s.lots.size())
 	for c in s.garage:
 		if c.listed > 0:
 			var before: int = c.buyers.size()
@@ -318,6 +502,9 @@ func load_game() -> bool:
 	if typeof(d) != TYPE_DICTIONARY or not d.has("cash") or not d.has("market"):
 		return false
 	s = _ints(d)
+	for c in s.garage + s.market:
+		c.merge({"mods": {}, "fuel": 40})
+	s.merge({"lots": []})
 	return true
 
 ## JSON bütün sayıları ondalıklı okur, tam sayıları geri çevir.

@@ -41,6 +41,8 @@ func _ready() -> void:
 	Game.save_game()
 	Game.s = {}
 	check(Game.load_game() and JSON.stringify(Game.s) == snap, "kayıt dosyadan geri yüklenir")
+	_physics()
+	_auctions()
 	_simulate("dikkatli", true)
 	_simulate("dikkatsiz", false)
 	print("SONUÇ: ", "HEPSİ GEÇTİ" if bad == 0 else "%d HATA" % bad)
@@ -92,3 +94,82 @@ func _simulate(label: String, careful: bool) -> void:
 		check(ends[100] > Game.START_CASH * 1.5, "dikkatli oyuncu kazanır")
 	else:
 		check(ends[100] < Game.START_CASH * 1.2, "dikkatsiz oyuncu kolay kazanamaz")
+
+func _run(c: Dictionary, secs: float, gas: float, brake: float, wheel: float, p: CarPhysics = null) -> CarPhysics:
+	if p == null:
+		p = CarPhysics.new().setup(c)
+	for i in int(secs * 120):
+		p.step(1.0 / 120, gas, brake, wheel)
+	return p
+
+func _physics() -> void:
+	for k in Data.MODELS:
+		var c := {"model": k, "defects": [], "mods": {}}
+		var p := CarPhysics.new().setup(c)
+		var t := 0.0
+		while p.kmh() < 100 and t < 60:
+			p.step(1.0 / 120, 1, 0, 0)
+			t += 1.0 / 120
+		_run(c, 60, 1, 0, 0, p)
+		var top := p.kmh()
+		var from := p.pos
+		p.set_velocity(Vector2(cos(p.angle), -sin(p.angle)) * 100 / 3.6)
+		var u := 0.0
+		while p.vx > 0.1 and u < 20:
+			p.step(1.0 / 120, 0, 1, 0)
+			u += 1.0 / 120
+		var dist := from.distance_to(p.pos)
+		# Tam gaz ve tam direksiyon: savrulup takla atmamalı, yanal ivme lastiği aşmamalı.
+		p = _run(c, 6, 1, 0, 0)
+		_run(c, 5, 0.6, 0, 1, p)
+		print("  %-8s 0-100 %5.1f sn, son hız %3d km/s, 100-0 %3d m, virajda %.2f g" % [k, t, top, dist, absf(p.ay) / 9.81])
+		check(t > 3 and t < 45 and top > 95 and top < 330 and dist > 30 and dist < 70 and is_finite(p.ay) and absf(p.ay) < 11 and p.slide < 0.35, k + " gerçekçi sınırlarda")
+	var a := {"model": "poyraz", "defects": [], "mods": {}}
+	var b := {"model": "poyraz", "defects": [], "mods": {"engine": 3, "turbo": 2, "exhaust": 2, "tires": 2}}
+	check(_run(b, 8, 1, 0, 0).kmh() > _run(a, 8, 1, 0, 0).kmh() + 15, "modifiyeli araba belirgin hızlı")
+	check(_run(a, 4, 0, 1, 0).vx < -2, "fren basılı kalınca geri gider")
+	check(_run(a, 3, 0.5, 0, 1).angle < -0.3, "sağ direksiyon sağa döner")
+
+func _auctions() -> void:
+	Game.new_game()
+	Game.s.cash = 9000000
+	check(Game.auction_in() == 2 and Game.s.lots.is_empty(), "mezat günü bekleniyor")
+	Game.next_day()
+	Game.next_day()
+	check(Game.s.lots.size() in [5, 6], "mezat günü 5-6 depo açılır")
+	var c: Dictionary = Game.make_car()
+	c.mods = {}
+	var v0 := Game.clean_value(c)
+	check(Game.tune(c, "exhaust") == "ok" and Game.power(c) > Data.MODELS[c.model].hp and Game.clean_value(c) > v0, "egzoz gücü ve değeri artırır")
+	check(Game.tune(c, "exhaust") == "level", "ikinci kademe seviye ister")
+	c.fuel = 50
+	check(Game.refuel(c) == 1250 and c.fuel == 100, "yarım depo benzin 1.250 TL")
+	# Üç ayrı mezat oyuncusu: ölçülü olan kazanmalı, gözü kara olan kaybetmeli.
+	for limit in [0.65, 0.78, 1.15]:
+		var won := 0
+		var n := 0
+		var gain := 0.0
+		for run in 400:
+			Game.rng.seed = 5000 + run
+			Game.s.garage = []
+			Game.s.cash = 9000000
+			Game.s.day = 3
+			Game._make_lots()
+			for l in Game.s.lots:
+				n += 1
+				Game.s.garage = []
+				var top: float = Game.lot_guess(l)[1] * limit
+				var call := 0
+				while call < 3:
+					if l.leader != "me" and l.price + Game.bid_step(l) <= top and Game.my_bid(l, false):
+						call = 0
+					call = 0 if not Game.rival_bid(l, call).is_empty() else call + 1
+				var v := Game.lot_value(l)
+				if not Game.settle(l).is_empty():
+					won += 1
+					gain += v - l.price
+		print("  mezat, sınır %.2f: %d/%d depo aldı, depo başı kazanç %s" % [limit, won, n, Data.money(gain / maxf(1, won))])
+		if limit < 0.8:
+			check(gain > 0 and won > n * 0.05 and won < n * 0.95, "ölçülü mezatçı kazanır ama hepsini alamaz")
+		else:
+			check(gain / maxf(1, won) < 60000, "gözü kara mezatçı az kazanır ya da kaybeder")

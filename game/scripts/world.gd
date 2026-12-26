@@ -4,138 +4,276 @@ extends Node3D
 
 var walls := []
 
-func _wall(pos: Vector3, normal: Vector3, width: float, color: Color) -> Node3D:
-	var n := Node3D.new()
-	n.position = pos
-	add_child(n)
-	n.rotation.y = atan2(normal.x, normal.z)
-	Car.box(n, Vector3(width, 4.2, 0.1), Vector3(0, 2.1, -0.05), Car.mat(color, 0.95))
-	Car.box(n, Vector3(width, 1.1, 0.04), Vector3(0, 0.55, 0.02), Car.mat(Color("1f5a63"), 0.8))
-	Car.box(n, Vector3(width, 0.07, 0.05), Vector3(0, 1.13, 0.025), Car.mat(Color("f2b21b"), 0.7))
-	walls.append([n, normal])
-	return n
+## Fotoğraf ortamları: görüntü jpg, ışık ve yansıma hdr.
+const STREETS := ["meydan", "sahil"]
+var photo := ""
+
+func _photo(id: String, height := 1.6, radius := 30.0, gain := 1.0) -> void:
+	photo = id
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://scripts/photo.gdshader")
+	m.set_shader_parameter("photo", load("res://env/%s.jpg" % id))
+	m.set_shader_parameter("height", height)
+	m.set_shader_parameter("radius", radius)
+	m.set_shader_parameter("gain", gain)
+	var s := SphereMesh.new()
+	s.radius = 60
+	s.height = 120
+	var i := MeshInstance3D.new()
+	i.mesh = s
+	i.material_override = m
+	i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(i)
 
 func garage() -> World:
-	var floor_m := Car.mat(Color("6d6f6a"), 0.55)
-	Car.box(self, Vector3(60, 0.1, 60), Vector3(0, -0.05, 0), floor_m)
-	for i in 4:
-		Car.box(self, Vector3(11, 0.004, 0.03), Vector3(0, 0.003, -4.4 + i * 2.9), Car.mat(Color("6a6d6a")))
-	for z in [-1.35, 1.35]:
-		for i in 9:
-			Car.box(self, Vector3(0.3, 0.006, 0.1), Vector3(-2.4 + i * 0.6, 0.006, z), Car.mat(Color("f2b21b") if i % 2 == 0 else Color("22282a")))
-	var cream := Color("c9b995")
-	var back := _wall(Vector3(0, 0, -5.5), Vector3(0, 0, 1), 11, cream)
-	var left := _wall(Vector3(-5.5, 0, 0), Vector3(1, 0, 0), 11, cream)
-	var right := _wall(Vector3(5.5, 0, 0), Vector3(-1, 0, 0), 11, cream)
-	var front := _wall(Vector3(0, 0, 5.5), Vector3(0, 0, -1), 11, cream)
-	_shelf(back, -2.6)
-	_shelf(back, 2.7)
-	_sign(back, "USTA GARAJ", Vector3(0, 3.3, 0.12))
-	_tools(left)
-	_shelf(right, 0.0)
-	for k in 3:
-		_tires(right, Vector3(-3.4 + k * 0.8, 0, 0.5), 2 + k % 2 * 2)
-	_tires(left, Vector3(3.6, 0, 0.6), 4)
-	Car.box(front, Vector3(5, 3.2, 0.08), Vector3(0, 1.6, 0.05), Car.mat(Color("9aa5a8"), 0.6, 0.2))
-	for i in 9:
-		Car.box(front, Vector3(5, 0.03, 0.04), Vector3(0, 0.35 + i * 0.35, 0.1), Car.mat(Color("7b8689")))
+	_photo("garaj", 1.7, 22.0)
+	var by := {}
+	for w in [["back", Vector3(0, 0, -5.5), Vector3(0, 0, 1)], ["left", Vector3(-5.5, 0, 0), Vector3(1, 0, 0)],
+			["right", Vector3(5.5, 0, 0), Vector3(-1, 0, 0)], ["corner", Vector3(5, 0, -5), Vector3(-1, 0, 1).normalized()]]:
+		var n := Node3D.new()
+		n.position = w[1]
+		add_child(n)
+		by[w[0]] = n
+		walls.append([n, w[2]])
+	var props: Node3D = load("res://models/garaj.glb").instantiate()
+	add_child(props)
+	for m in props.get_children():
+		m.reparent(by[String(m.name).get_slice("_", 0)])
 	return self
 
-func _sign(p: Node3D, text: String, pos: Vector3) -> void:
-	Car.box(p, Vector3(3.6, 0.75, 0.08), pos, Car.mat(Color("c4402c"), 0.6))
+## Satıcının yeri; her ilan başka bir ortamda olabilir.
+func street(seed_: int) -> World:
+	_photo(STREETS[seed_ % STREETS.size()])
+	return self
+
+const T := 14.0
+const KIT := {"a": "building-small-a", "b": "building-small-b", "c": "building-small-c", "d": "building-small-d", "G": "building-garage",
+	"T": "grass-trees", "t": "grass-trees-tall", "g": "grass", "F": "pavement-fountain", "P": "pavement", "S": "pavement", "D": "pavement"}
+const TOWN := [
+	"tttTtttTttttt",
+	"tTcbcTbcbcTtT",
+	"Tb#########cT",
+	"tc#abaPcda#bt",
+	"Td#cTTGTTb#cT",
+	"tb#########dt",
+	"Ta#dab#cda#aT",
+	"tc#TgF#PTb#ct",
+	"Tb#########bT",
+	"td#aSc#bad#dt",
+	"Ta#TgT#Dgc#aT",
+	"tT#########Tt",
+	"PPPP#PPP#PPPP",
+	"P###########P",
+	"PPPPPPPPPPPPP",
+]
+const GARAGE := Vector2(6, 4)
+const STATION := Vector2(4, 9)
+const DEPOT := Vector2(7, 10)
+## Haritada ilan araçlarının durduğu yerler: sütun, satır, yön (0: doğu batı, 1: kuzey güney).
+const PARK := [[4, 2, 0], [10, 4, 1], [2, 4, 1], [8, 8, 0], [2, 9, 1], [10, 10, 1], [5, 11, 0]]
+var tiles := {}
+
+func _tile(id: String, x: float, z: float, turn := 0) -> void:
+	if not tiles.has(id):
+		tiles[id] = []
+	# Asfalt y=0. Kaldırım gerçek boyda (17 cm) kalsın diye yol parçası dikeyde basık, diğerleri biraz gömülü.
+	var road := id.begins_with("road")
+	tiles[id].append(Transform3D(Basis(Vector3.UP, turn * PI / 2).scaled(Vector3(T, T * (0.25 if road else 1.0), T)), Vector3(x, 0.0 if road else -0.525, z)))
+
+## Aynı parçaları tek çizimde toplar.
+func _flush() -> void:
+	for id in tiles:
+		var src: Node = load("res://models/sehir/%s.glb" % id).instantiate()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = src.find_children("*", "MeshInstance3D", true, false)[0].mesh
+		src.free()
+		mm.instance_count = tiles[id].size()
+		for i in mm.instance_count:
+			mm.set_instance_transform(i, tiles[id][i])
+		var n := MultiMeshInstance3D.new()
+		n.multimesh = mm
+		add_child(n)
+	tiles.clear()
+
+func town_pos(col: float, row: float) -> Vector3:
+	return Vector3(col - 6, 0, row - 7) * T
+
+func _road(col: int, row: int) -> bool:
+	return row >= 0 and row < TOWN.size() and col >= 0 and col < TOWN[row].length() and TOWN[row][col] == "#"
+
+## Kuş bakışı mahalle haritası.
+func town() -> World:
+	var dirs := [Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 1)]
+	for row in TOWN.size():
+		for col in TOWN[row].length():
+			var p := town_pos(col, row)
+			var k: String = TOWN[row][col]
+			var open := []
+			for i in 4:
+				if _road(col + dirs[i].x, row + dirs[i].y):
+					open.append(i)
+			if k != "#":
+				# Binanın kapısı (+z) komşu yola baksın.
+				var turn := 0
+				if k in "abcdG" and not 3 in open and not open.is_empty():
+					turn = open[0] + 1
+				_tile(KIT[k], p.x, p.z, turn % 4)
+				continue
+			var id := "road-intersection"
+			var base := [0, 1, 2, 3]
+			if open.size() == 3:
+				id = "road-split"
+				base = [0, 2, 3]
+			elif open.size() == 1:
+				id = "road-straight"
+				base = [1, 3]
+				open = [open[0] % 2, open[0] % 2 + 2]
+			elif open.size() == 2 and (open[0] + open[1]) % 2 == 0:
+				id = "road-straight"
+				base = [1, 3]
+				if (col + row) % 2:
+					_lamp(p, open[0])
+			elif open.size() == 2:
+				id = "road-corner"
+				base = [2, 3]
+			for t in 4:
+				var q := base.map(func(x): return (x + t) % 4)
+				q.sort()
+				if q == open:
+					_tile(id, p.x, p.z, t)
+					break
+	_flush()
+	Car.box(self, Vector3(700, 0.1, 400), Vector3(0, -0.6, -95), Car.mat(Color("67803f"), 1.0))
+	Car.box(self, Vector3(700, 0.1, 300), Vector3(0, -1.4, 254), Car.mat(Color("2c6f8c"), 0.12, 0.2))
+	for i in 9:
+		_boat(Vector3(-60 + i * 33 % 130, -1.3, 116 + i * 17 % 50), i)
+	_station(town_pos(STATION.x, STATION.y))
+	_storage(town_pos(DEPOT.x, DEPOT.y))
+	return self
+
+func _text(p: Node3D, t: String, pos: Vector3, px: float, c := Color.WHITE) -> Label3D:
 	var l := Label3D.new()
-	l.text = text
+	l.text = t
 	l.font = preload("res://fonts/Baloo2.ttf")
-	l.font_size = 110
-	l.pixel_size = 0.0045
+	l.font_size = 96
+	l.pixel_size = px
 	l.outline_size = 0
-	l.modulate = Color("fff3da")
-	l.position = pos + Vector3(0, 0, 0.05)
+	l.modulate = c
+	l.position = pos
 	p.add_child(l)
+	return l
 
-func _shelf(p: Node3D, x: float) -> void:
-	var wood := Car.mat(Color("8a5a33"))
-	var cols := ["c4402c", "f2b21b", "2b8f95", "3c4a4d", "d9d2c0", "2f6650"]
-	for y in [0.5, 1.3, 2.1]:
-		Car.box(p, Vector3(2.1, 0.07, 0.5), Vector3(x, y, 0.35), wood)
-		for i in 5:
-			var h := 0.2 + fmod(absf(x) * 3.7 + i * 1.7 + y, 0.35)
-			var m := Car.mat(Color(cols[(i + int(y * 3) + int(absf(x))) % 6]))
-			if (i + int(y * 2)) % 3 == 0:
-				Car.cyl(p, 0.13, h, Vector3(x - 0.8 + i * 0.4, y + 0.035 + h / 2, 0.35), m, -1, 14)
-			else:
-				Car.box(p, Vector3(0.3, h, 0.3), Vector3(x - 0.8 + i * 0.4, y + 0.035 + h / 2, 0.35), m)
-	for sx in [-1.05, 1.05]:
-		Car.box(p, Vector3(0.07, 2.4, 0.5), Vector3(x + sx, 1.2, 0.35), Car.mat(Color("3c4a4d")))
+## Benzinlik: sundurma, iki pompa ve büfe. Yola (-z) bakar.
+func _station(pos: Vector3) -> void:
+	var n := Node3D.new()
+	n.position = pos + Vector3(0, 0.3, 0)
+	n.rotation.y = PI
+	add_child(n)
+	var white := Car.mat(Color("e8e6df"), 0.5)
+	var red := Car.mat(Color("b8321f"), 0.45)
+	Car.box(n, Vector3(10.5, 0.7, 6.5), Vector3(0, 4.6, 1.6), white)
+	Car.box(n, Vector3(10.6, 0.35, 6.6), Vector3(0, 4.6, 1.6), red)
+	_text(n, "PETROL 27", Vector3(0, 4.62, 4.92), 0.008)
+	for x in [-3.2, 3.2]:
+		Car.cyl(n, 0.16, 4.3, Vector3(x, 2.1, 1.6), white)
+		Car.box(n, Vector3(1.4, 0.2, 3.2), Vector3(x, 0.1, 1.6), Car.mat(Color("8f9190")))
+		Car.box(n, Vector3(0.8, 1.7, 0.6), Vector3(x, 1.0, 2.5), red)
+		Car.box(n, Vector3(0.6, 0.5, 0.64), Vector3(x, 1.45, 2.5), Car.mat(Color("1a2226"), 0.1, 0.4))
+	Car.box(n, Vector3(9, 3.2, 3.6), Vector3(0, 1.6, -4.6), white)
+	Car.box(n, Vector3(6.5, 1.8, 0.1), Vector3(0, 1.4, -2.78), Car.mat(Color("22323a"), 0.06, 0.5))
+	_text(n, "MARKET", Vector3(0, 2.75, -2.76), 0.006, Color("b8321f"))
 
-func _tools(p: Node3D) -> void:
-	Car.box(p, Vector3(3.2, 1.3, 0.06), Vector3(-0.3, 2.2, 0.05), Car.mat(Color("c79a62")))
-	for i in 9:
-		var h := 0.35 + (i * 7 % 4) * 0.13
-		Car.box(p, Vector3(0.07, h, 0.04), Vector3(-1.65 + i * 0.34, 2.65 - h / 2, 0.1), Car.mat(Color("aab2b4"), 0.35, 0.6))
-		Car.box(p, Vector3(0.17, 0.12, 0.05), Vector3(-1.65 + i * 0.34, 2.62, 0.1), Car.mat(Color("c4402c") if i % 2 else Color("3c4a4d")))
-	Car.box(p, Vector3(2.8, 0.1, 0.8), Vector3(-0.3, 0.95, 0.5), Car.mat(Color("8a5a33")))
-	Car.box(p, Vector3(1.0, 0.8, 0.6), Vector3(-1.1, 0.45, 0.5), Car.mat(Color("c4402c"), 0.5))
-	for i in 3:
-		Car.box(p, Vector3(0.9, 0.03, 0.03), Vector3(-1.1, 0.25 + i * 0.24, 0.82), Car.mat(Color("d8dcdc"), 0.3, 0.6))
+func _shutter(p: Node3D, pos: Vector3, w: float, h: float) -> MeshInstance3D:
+	var d := Car.box(p, Vector3(w, h, 0.08), pos, Car.mat(Color("b5531f"), 0.5, 0.35))
+	for i in int(h / 0.28):
+		Car.box(d, Vector3(w, 0.05, 0.04), Vector3(0, -h / 2 + 0.2 + i * 0.28, 0.05), Car.mat(Color("8f3f16"), 0.5, 0.35))
+	return d
 
-func _tires(p: Node3D, pos: Vector3, n: int) -> void:
-	for i in n:
-		var t := MeshInstance3D.new()
-		var m := TorusMesh.new()
-		m.inner_radius = 0.17
-		m.outer_radius = 0.36
-		m.rings = 20
-		m.ring_segments = 8
-		t.mesh = m
-		t.material_override = Car.mat(Color("202325"), 0.9)
-		t.position = pos + Vector3(0, 0.1 + i * 0.19, 0)
-		p.add_child(t)
+## Haritadaki mezat deposu.
+func _storage(pos: Vector3) -> void:
+	var n := Node3D.new()
+	n.position = pos + Vector3(0, 0.3, 0)
+	n.rotation.y = -PI / 2
+	add_child(n)
+	Car.box(n, Vector3(13, 4, 7), Vector3(0, 2, -3), Car.mat(Color("a9a396"), 0.9))
+	Car.box(n, Vector3(13.4, 0.4, 7.6), Vector3(0, 4.1, -3), Car.mat(Color("4d5456"), 0.6, 0.4))
+	for i in 4:
+		_shutter(n, Vector3(-4.8 + i * 3.2, 1.4, 0.55), 2.7, 2.8)
+	_text(n, "DEPO MEZADI", Vector3(0, 3.4, 0.6), 0.008, Color("17262b"))
 
-func street() -> World:
-	Car.box(self, Vector3(60, 0.1, 60), Vector3(0, -0.12, 0), Car.mat(Color("77805a"), 1.0))
-	Car.box(self, Vector3(60, 0.1, 7), Vector3(0, -0.05, 0.5), Car.mat(Color("565b5e"), 0.95))
-	for i in 12:
-		Car.box(self, Vector3(1.4, 0.01, 0.12), Vector3(-22 + i * 4, 0.004, 2.2), Car.mat(Color("e9e6dc")))
-	for z in [-4.2, 5.2]:
-		Car.box(self, Vector3(60, 0.24, 2.4), Vector3(0, 0.0, z), Car.mat(Color("98917f"), 0.95))
-	var cols := ["d98b5f", "c9b17c", "6f9691", "b3543f", "c4b89f", "8d9870"]
-	for side in [-1, 1]:
-		for i in 7:
-			var h := 4.5 + float((i * 5 + side + 1) % 4) * 1.3
-			_house(Vector3(-18 + i * 6, 0, side * 17.0), h, Color(cols[(i * 2 + side + 1) % 6]), side, i)
-		for i in 6:
-			_tree(Vector3(-15.5 + i * 6.2, 0.1, 0.5 + side * 11.5))
+var units := []
+
+## Mezat günü içerisi: yan yana depolar, her birinin kepengi ayrı açılır.
+func depot(lots: Array) -> World:
+	_photo("garaj", 1.7, 34.0)
+	photo = "garaj"
+	Car.box(self, Vector3(70, 0.1, 30), Vector3(12, -0.06, 3), Car.mat(Color("6f6c66"), 0.7))
+	var wall := Car.mat(Color("8b867b"), 0.95)
+	var dark := Car.mat(Color("4a4743"), 1.0)
+	for i in lots.size():
+		var l: Dictionary = lots[i]
+		var u := Node3D.new()
+		u.position.x = i * 5.0
+		add_child(u)
+		Car.box(u, Vector3(0.5, 4.2, 7), Vector3(-2.5, 2.1, -3.5), wall)
+		Car.box(u, Vector3(5, 4.2, 0.2), Vector3(0, 2.1, -7), dark)
+		Car.box(u, Vector3(5, 0.2, 7), Vector3(0, 4.1, -3.5), dark)
+		Car.box(u, Vector3(5, 1.0, 0.3), Vector3(0, 3.7, 0.05), wall)
+		_text(u, str(l.n), Vector3(0, 3.65, 0.22), 0.007, Color("17262b"))
+		var inside := Node3D.new()
+		u.add_child(inside)
+		var r := RandomNumberGenerator.new()
+		r.seed = l.n
+		if not l.car.is_empty():
+			var c := Car.new().build(l.car)
+			c.rotation.y = -PI / 2
+			c.position = Vector3(0.1, 0, -3.3)
+			inside.add_child(c)
+		var brown := [Color("9b7447"), Color("86613a"), Color("ab8656")]
+		for k in l.loot.size() * 3:
+			var sz := r.randf_range(0.4, 0.75)
+			var x: float = r.randf_range(-1.9, 1.9) if l.car.is_empty() else (-1.85 if k % 2 else 1.85)
+			Car.box(inside, Vector3(sz, sz * 0.8, sz), Vector3(x, sz * 0.4, r.randf_range(-6.3, -0.9 if l.car.is_empty() else -4.0)), Car.mat(brown[k % 3], 1.0)).rotation.y = r.randf_range(-0.3, 0.3)
+		var d := _shutter(u, Vector3(0, 1.6, -0.1), 4.5, 3.2)
+		units.append({"door": d, "inside": inside})
+		inside.visible = false
+	Car.box(self, Vector3(0.5, 4.2, 7), Vector3(lots.size() * 5.0 - 2.5, 2.1, -3.5), wall)
 	return self
 
-func _house(pos: Vector3, h: float, c: Color, side: int, i: int) -> void:
-	var n := Node3D.new()
-	n.position = pos
-	n.rotation.y = PI if side > 0 else 0.0
-	add_child(n)
-	Car.box(n, Vector3(5.4, h, 5), Vector3(0, h / 2, 0), Car.mat(c, 0.95))
-	Car.box(n, Vector3(5.7, 0.25, 5.3), Vector3(0, h + 0.1, 0), Car.mat(Color("8f3f2d")))
-	Car.box(n, Vector3(4.2, 1.9, 0.08), Vector3(0, 1.1, 2.52), Car.mat(Color("2b3a40"), 0.2, 0.3))
-	Car.box(n, Vector3(4.8, 0.1, 1.1), Vector3(0, 2.3, 2.9), Car.mat(Color("c4402c") if i % 2 else Color("1f5a63")))
-	for y in range(1, int((h - 2.2) / 1.5) + 1):
-		for x in [-1.6, 0.0, 1.6]:
-			Car.box(n, Vector3(0.85, 0.95, 0.06), Vector3(x, 1.95 + y * 1.4, 2.52), Car.mat(Color("f3ecdc")))
-			Car.box(n, Vector3(0.68, 0.78, 0.08), Vector3(x, 1.95 + y * 1.4, 2.53), Car.mat(Color("35505a"), 0.15, 0.3))
+func open_unit(i: int, open := true) -> void:
+	var u: Dictionary = units[i]
+	u.inside.visible = true
+	var t := create_tween()
+	t.tween_property(u.door, "position:y", 4.75 if open else 1.6, 1.1).set_trans(Tween.TRANS_CUBIC)
+	if not open:
+		t.tween_callback(func(): u.inside.visible = false)
 
-func _tree(pos: Vector3) -> void:
-	Car.cyl(self, 0.11, 1.5, pos + Vector3(0, 0.75, 0), Car.mat(Color("6d4a30")), 0.08, 8)
-	for k in [[0, 2.1, 0, 0.85], [0.4, 1.8, 0.2, 0.55], [-0.35, 1.9, -0.25, 0.6]]:
-		var s := MeshInstance3D.new()
-		var m := SphereMesh.new()
-		m.radius = k[3]
-		m.height = k[3] * 1.8
-		m.radial_segments = 9
-		m.rings = 5
-		s.mesh = m
-		s.material_override = Car.mat(Color("55803f"), 1.0)
-		s.position = pos + Vector3(k[0], k[1], k[2])
-		add_child(s)
+## Nokta asfaltta mı? Kaldırıma ancak yan karo da yolsa taşılabilir.
+func drivable(p: Vector3) -> bool:
+	var col := int(roundf(p.x / T)) + 6
+	var row := int(roundf(p.z / T)) + 7
+	if not _road(col, row):
+		return false
+	var d := (p - town_pos(col, row)) / T
+	return (absf(d.x) < 0.39 or _road(col + int(signf(d.x)), row)) and (absf(d.z) < 0.39 or _road(col, row + int(signf(d.z))))
 
 func cull(cam: Vector3) -> void:
 	for w in walls:
 		w[0].visible = (cam - w[0].position).dot(w[1]) > 0
+
+func _lamp(p: Vector3, along: int) -> void:
+	var side := Vector3(5.9, 0, 0) if along == 1 else Vector3(0, 0, 5.9)
+	var m := Car.mat(Color("5b6366"), 0.4, 0.7)
+	Car.cyl(self, 0.09, 6.5, p + side + Vector3(0, 3.2, 0), m, 0.06, 8)
+	var arm := Car.box(self, Vector3(1.8, 0.1, 0.16), p + side * 0.86 + Vector3(0, 6.4, 0), m)
+	arm.rotation.y = 0.0 if along == 1 else PI / 2
+
+func _boat(pos: Vector3, i: int) -> void:
+	var n := Node3D.new()
+	n.position = pos
+	n.rotation.y = i * 1.3
+	add_child(n)
+	Car.box(n, Vector3(5, 1, 1.8), Vector3(0, 0.4, 0), Car.mat(Color("e9e4d8")))
+	Car.box(n, Vector3(5.1, 0.3, 1.9), Vector3(0, 0.7, 0), Car.mat(Color("8f3a2a") if i % 2 else Color("1f5a63")))
+	Car.box(n, Vector3(1.6, 1.1, 1.2), Vector3(-0.8, 1.3, 0), Car.mat(Color("e9e4d8")))

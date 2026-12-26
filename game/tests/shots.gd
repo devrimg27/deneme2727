@@ -71,7 +71,7 @@ func _touch_test() -> void:
 	Input.emulate_touch_from_mouse = true
 	await tap("Tamam usta")
 	expect(not m.modal.visible, "dokunma pencereyi kapatır")
-	await tap("İlanlar")
+	await tap("Telefon")
 	expect(m.screen == "market", "dokunma ekran değiştirir")
 	await tap("Tamam usta")
 	var mid: Vector2 = m.scroll.get_global_rect().get_center()
@@ -104,6 +104,18 @@ func _ready() -> void:
 	m = load("res://main.tscn").instantiate()
 	add_child(m)
 	m.auto_turn = false
+	# PART=1, 2 ya da 3: parçalar birbirinden bağımsızdır, aynı anda çalıştırılabilir. Boşsa hepsi.
+	var part := OS.get_environment("PART")
+	if part in ["", "1"]:
+		await _part_buy_drive()
+	if part in ["", "2"]:
+		await _part_garage()
+	if part in ["", "3"]:
+		await _part_worlds()
+	print("ARAYÜZ TURU TAMAM ", part)
+	get_tree().quit(0)
+
+func _part_buy_drive() -> void:
 	await snap("1_hosgeldin")
 	await _touch_test()
 	await snap("2_ilanlar")
@@ -127,7 +139,75 @@ func _ready() -> void:
 	m.offer_val = c.ask
 	await press("Teklif ver")
 	await snap("7_alindi")
-	await press("Garaja geç")
+	await press("Kendim süreyim")
+	close()
+	await snap("21_surus")
+	var p0: Vector2 = m.drive.pos
+	Input.emulate_touch_from_mouse = false
+	var g: Vector2 = m.pad.pedal(1).get_center()
+	var xf := get_viewport().get_screen_transform()
+	var e1 := InputEventScreenTouch.new()
+	e1.index = 1; e1.pressed = true; e1.position = xf * g
+	Input.parse_input_event(e1)
+	var e2 := InputEventScreenTouch.new()
+	e2.index = 0; e2.pressed = true; e2.position = xf * m.pad.track().get_center()
+	Input.parse_input_event(e2)
+	await frames(150)
+	expect(m.drive.kmh() > 15 and m.drive.pos.distance_to(p0) > 8, "gaz parmağıyla araba gider")
+	var d2 := InputEventScreenDrag.new()
+	d2.index = 0; d2.position = xf * (m.pad.track().get_center() + Vector2(200, 0))
+	Input.parse_input_event(d2)
+	await frames(4)
+	expect(m.pad.steer > 0.5 and m.pad.gas > 0.9, "iki parmak aynı anda çalışır")
+	await frames(25)
+	await snap("22_viraj")
+	for q in [e1, e2]:
+		q.pressed = false
+		Input.parse_input_event(q)
+	await frames(200)
+	c.fuel = 40
+	var at: Vector3 = m.world.town_pos(World.STATION.x, World.STATION.y - 1)
+	m.drive.setup(c); m.drive.set_velocity(Vector2.ZERO); m.drive.angle = 0; m.drive.pos = Vector2(at.x, at.z + 3)
+	await frames(90)
+	await snap("23_benzinlik")
+	await press("Benzin doldur")
+	expect(c.fuel == 100, "benzin dolar")
+	at = m.world.town_pos(World.GARAGE.x, World.GARAGE.y + 1)
+	m.drive.pos = Vector2(at.x, at.z)
+	await frames(10)
+	await press("Garaja gir")
+	expect(m.screen == "garage", "garaja sürerek girilir")
+	close()
+	m.modal.visible = false
+
+func _part_garage() -> void:
+	close()
+	var c := Game.make_car()
+	c.model = "yoruk"; c.defects = ["dirt", "fog", "oil", "brakes", "hood"]; c.known = c.defects.duplicate(); c.color = "Kiremit"
+	c["mastered"] = true
+	Game.s.garage = [c]
+	Game.s.day = 1
+	m.go("garage", c)
+	close()
+	await press("Özelleştir")
+	close()
+	Game.s.cash = 5000000
+	Game.s.xp = 2000
+	m.draw_screen()
+	for q in [["engine", 3], ["exhaust", 2], ["susp", 2], ["film", 1]]:
+		for i in q[1]:
+			await m._tune(q[0])
+	expect(Game.mod(c, "engine") == 3 and Game.power(c) > Data.MODELS[c.model].hp * 1.5, "motor yükseltilir")
+	m.yaw = 2.6
+	await snap("24_atolye")
+	await press("Boya ve renk")
+	m.set_meta("col", "Turkuaz"); m.set_meta("matte", true); m.draw_screen()
+	m.yaw = 0.7
+	await snap("25_boya")
+	await press("Vazgeç")
+	m.go("garage", c)
+	Game.s.xp = 200
+	Game.s.cash = 800000
 	close()
 	await snap("8_garaj")
 	await press("Yıka")
@@ -157,11 +237,14 @@ func _ready() -> void:
 	await snap("13_alicilar")
 	await press("Sat")
 	await snap("14_satildi")
-	for k in ["poyraz", "bozkir", "firtina"]:
+
+func _part_worlds() -> void:
+	close()
+	for k in ["poyraz", "kervan", "firtina"]:
 		var x := Game.make_car()
 		x.model = k; x.defects = []; x.color = "Turkuaz" if k == "poyraz" else "Hardal"
 		Game.s.garage = [x]
-		await press("Bereket" if k == "poyraz" else "Garaj")
+		close()
 		m.go("garage", x)
 		close()
 		await snap("15_" + k)
@@ -177,6 +260,41 @@ func _ready() -> void:
 	m.yaw = 0.65
 	close()
 	await snap("18_kontrol")
+	Game.s.garage = []
+	Game.s.cash = 3000000
+	Game.s.day = 3
+	Game._make_lots()
+	m.go("map")
+	await snap("20_harita")
+	await press("MEZAT")
+	close()
+	await snap("26_mezat")
+	await press("Kepengi aç")
+	await frames(90)
+	await snap("27_kepenk")
+	for k in 60:
+		var bb: Button = null
+		for q in m.foot.get_children():
+			if q.text.begins_with("+") and not q.disabled:
+				bb = q
+		if bb:
+			bb.pressed.emit()
+		await frames(40)
+		if k == 3:
+			await snap("28_artirma")
+		if m.modal.visible or m.auc.is_empty():
+			break
+	expect(Game.s.lots[0].done, "mezat sonuçlanır")
+	await snap("29_sonuc")
+	close()
+	Game.s.lots = []
+	m.auc = {}
+	m.go("map")
+	var n0: int = Game.s.market.filter(func(q): return not q.gone).size()
+	await frames(3)
+	expect(m.pins.get_child_count() == n0 + 1, "haritada garaj ve bütün ilanlar var")
+	await tap("USTA GARAJ")
+	expect(m.screen == "garage", "haritadan garaja gidilir")
 	m.go("catalog")
 	await snap("19_katalog")
 	if OS.get_environment("ICON") != "":
@@ -192,5 +310,3 @@ func _ready() -> void:
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		await frames(4)
 		vp.get_texture().get_image().save_png(OS.get_environment("ICON"))
-	print("ARAYÜZ TURU TAMAM")
-	get_tree().quit(0)

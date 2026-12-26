@@ -2,11 +2,20 @@ class_name Data
 ## Oyunun sabit verileri. Bütün isimler kurgusaldır, gerçek marka kullanma.
 
 const MODELS := {
-	"poyraz": {"name": "Poyraz 1.4", "kind": "hatch", "base": 330000, "level": 1},
-	"yoruk": {"name": "Yörük 1.6", "kind": "sedan", "base": 420000, "level": 1},
-	"bozkir": {"name": "Bozkır Kamyonet", "kind": "pickup", "base": 780000, "level": 2},
-	"firtina": {"name": "Fırtına GT", "kind": "coupe", "base": 950000, "level": 2, "years": [1979, 1985],
-		"scene": "res://models/firtina.glb"},
+	"cekirge": {"name": "Çekirge 1.2", "base": 190000, "level": 1, "years": [1974, 1988], "hp": 45, "kg": 760, "drive": "R"},
+	"fistik": {"name": "Fıstık 1.0", "base": 300000, "level": 1, "years": [2004, 2014], "hp": 65, "kg": 900, "drive": "F"},
+	"poyraz": {"name": "Poyraz 1.4", "base": 330000, "level": 1, "years": [1995, 2004], "hp": 75, "kg": 950, "drive": "F"},
+	"yoruk": {"name": "Yörük 2.5", "base": 420000, "level": 1, "years": [1978, 1988], "hp": 105, "kg": 1450, "drive": "R"},
+	"ruzgar": {"name": "Rüzgâr 1.6", "base": 480000, "level": 1, "years": [2006, 2016], "hp": 110, "kg": 1200, "drive": "F"},
+	"yayla": {"name": "Yayla SW", "base": 560000, "level": 2, "years": [2000, 2012], "hp": 125, "kg": 1450, "drive": "F"},
+	"karayel": {"name": "Karayel 1.8", "base": 620000, "level": 2, "years": [2000, 2012], "hp": 130, "kg": 1400, "drive": "F"},
+	"bozkir": {"name": "Bozkır Kamyonet", "base": 780000, "level": 2, "years": [2004, 2016], "hp": 240, "kg": 2100, "drive": "R"},
+	"firtina": {"name": "Fırtına GT", "base": 950000, "level": 2, "years": [1979, 1985], "hp": 145, "kg": 1250, "drive": "R"},
+	"atmaca": {"name": "Atmaca Turbo", "base": 1050000, "level": 3, "years": [1986, 1994], "hp": 205, "kg": 1350, "drive": "R"},
+	"lodos": {"name": "Lodos RS", "base": 1200000, "level": 3, "years": [2009, 2016], "hp": 200, "kg": 1300, "drive": "F"},
+	"kafile": {"name": "Kafile 8+1", "base": 1350000, "level": 3, "years": [2005, 2016], "hp": 140, "kg": 1800, "drive": "F"},
+	"kervan": {"name": "Kervan Kasa", "base": 1900000, "level": 4, "years": [2004, 2014], "hp": 150, "kg": 3500, "drive": "R"},
+	"kasirga": {"name": "Kasırga X", "base": 4500000, "level": 5, "years": [1996, 2004], "hp": 480, "kg": 1250, "drive": "R"},
 }
 
 ## loss: temiz değere göre değer kaybı. fix: tamir bedeli oranı (-1: tamir edilemez).
@@ -14,6 +23,7 @@ const MODELS := {
 const DEFECTS := {
 	"dirt": {"name": "Çok kirli", "loss": 0.05, "fix": 0.0, "spot": "", "p": 0.75, "game": "wash"},
 	"fog": {"name": "Farlar sararmış", "loss": 0.05, "fix": 0.0, "spot": "", "p": 0.55, "game": "polish"},
+	"dent": {"name": "Kaporta ezik", "loss": 0.06, "fix": 0.03, "spot": "", "p": 0.0},
 	"rust": {"name": "Marşpiyeller çürük", "loss": 0.09, "fix": 0.04, "spot": "", "p": 0.25},
 	"oil": {"name": "Motor yağ yakıyor", "loss": 0.18, "fix": 0.09, "spot": "exhaust", "p": 0.22},
 	"gasket": {"name": "Conta yanık", "loss": 0.20, "fix": 0.10, "spot": "engine", "p": 0.16},
@@ -27,7 +37,33 @@ const DEFECTS := {
 	"chassis": {"name": "Şase düzeltilmiş", "loss": 0.22, "fix": -1.0, "spot": "under", "p": 0.1},
 }
 
-const CREDITS := "Fırtına GT modeli: \"130\", mononofu (sketchfab.com/guest248), CC BY 4.0, değiştirilerek kullanıldı.\nYazı tipi: Baloo 2, SIL OFL.\nMotor: Godot."
+## Özelleştirme. cost: aracın temiz fiyatına oranla her kademe. power: toplam güç artışı.
+const TUNES := {
+	"engine": {"name": "Motor", "steps": ["Yazılım", "Kam mili ve piston", "Yarış motoru"], "cost": [0.05, 0.09, 0.15], "power": [0.12, 0.3, 0.55]},
+	"turbo": {"name": "Turbo", "steps": ["Küçük turbo", "Büyük turbo"], "cost": [0.08, 0.13], "power": [0.2, 0.4]},
+	"exhaust": {"name": "Egzoz", "steps": ["Spor egzoz", "Çift çıkış yarış egzozu"], "cost": [0.02, 0.035], "power": [0.04, 0.09]},
+	"susp": {"name": "Süspansiyon", "steps": ["Spor yay", "Basık coilover"], "cost": [0.02, 0.035]},
+	"tires": {"name": "Lastik", "steps": ["Spor lastik", "Yarış lastiği"], "cost": [0.02, 0.03]},
+	"brakes": {"name": "Fren", "steps": ["Delikli disk", "Dört piston kaliper"], "cost": [0.02, 0.03]},
+	"film": {"name": "Cam filmi", "steps": ["Koyu film"], "cost": [0.008]},
+}
+
+## Mezat rakipleri. nerve: bütçesinin ne kadarını zorlar, jump: büyük artırma huyu, late: son anda girer.
+const RIVALS := [
+	{"name": "Hurdacı Şeref", "nerve": 0.82, "jump": 0.1, "late": 0.1, "line": "Kilosuna bakarım ben!"},
+	{"name": "Galerici Cengiz", "nerve": 0.95, "jump": 0.35, "late": 0.2, "line": "Bu bana yazılmış abi."},
+	{"name": "Koleksiyoncu Aylin", "nerve": 1.04, "jump": 0.15, "late": 0.75, "line": "Ben biraz bekleyeyim."},
+	{"name": "Dayı Muharrem", "nerve": 0.92, "jump": 0.75, "late": 0.0, "line": "Artır artır, para bende!"},
+	{"name": "Antikacı Selma", "nerve": 0.9, "jump": 0.2, "late": 0.4, "line": "Kutularda bir şey var, eminim."},
+]
+
+const LOOT := [
+	["Eski plak koleksiyonu", 9000], ["Alet takımı", 12000], ["Çalışmayan buzdolabı", 1500], ["Bakır kazanlar", 7000], ["Antika saat", 26000],
+	["Bir kutu boş kaset", 300], ["Orijinal jant takımı", 18000], ["Bisiklet", 5000], ["Gazete yığını", 200], ["Kilitli kasa, içi dolu", 60000],
+	["Halı ruloları", 8000], ["Eski televizyon", 900], ["Motor bloğu", 11000], ["Oyuncak araba koleksiyonu", 15000],
+]
+
+const CREDITS := "Çekirge, Poyraz, Yörük, Lodos ve Kervan modelleri: Daniel Zhabotinsky (sketchfab.com/DanielZhabotinsky). Fıstık, Rüzgâr, Yayla, Karayel, Bozkır, Atmaca, Kafile, Kasırga: \"Generic passenger car pack\", Comrade1280. Fırtına GT: \"130\", mononofu (sketchfab.com/guest248). Garaj eşyaları: \"Garage\", EugeneUA. Hepsi CC BY 4.0, değiştirilerek kullanıldı.\n\nMahalle parçaları: Kenney (CC0). Fotoğraf ortamları: Poly Haven (CC0).\nSürüş modeli: Marco Monster ve spacejack/carphysics2d çalışmaları temel alındı.\nYazı tipi: Baloo 2, SIL OFL.\nMotor: Godot."
 
 const SPOTS := {
 	"engine": {"name": "Yağ çubuğu", "ok": "Yağ temiz, rengi yerinde.", "bad": "Yağ kapağında süt gibi köpük var!"},
@@ -55,11 +91,11 @@ const SELLERS := [
 ]
 
 const BUYERS := [
-	{"name": "Yeni ehliyetli Ece", "mul": 1.03, "eye": 0.2, "line": "İlk arabam olacak, çok heyecanlıyım!"},
-	{"name": "Baba Kemal", "mul": 1.0, "eye": 0.45, "line": "Aile için bakıyoruz, sağlam olsun yeter."},
-	{"name": "Pazarcı Sultan", "mul": 0.97, "eye": 0.5, "line": "Son ne olur? Nakit elimde."},
-	{"name": "Galerici Cengiz", "mul": 0.86, "eye": 0.9, "line": "Hemen alırım ama esnaf fiyatına."},
-	{"name": "Meraklı Tolga", "mul": 1.1, "eye": 0.75, "line": "Bunun temizini arıyordum, bir bakayım."},
+	{"name": "Yeni ehliyetli Ece", "tune": 0.6, "mul": 1.03, "eye": 0.2, "line": "İlk arabam olacak, çok heyecanlıyım!"},
+	{"name": "Baba Kemal", "tune": 0.45, "mul": 1.0, "eye": 0.45, "line": "Aile için bakıyoruz, sağlam olsun yeter."},
+	{"name": "Pazarcı Sultan", "tune": 0.5, "mul": 0.97, "eye": 0.5, "line": "Son ne olur? Nakit elimde."},
+	{"name": "Galerici Cengiz", "tune": 0.7, "mul": 0.86, "eye": 0.9, "line": "Hemen alırım ama esnaf fiyatına."},
+	{"name": "Meraklı Tolga", "tune": 1.35, "mul": 1.1, "eye": 0.75, "line": "Bunun temizini arıyordum, bir bakayım."},
 ]
 
 static func money(v: float) -> String:
