@@ -1,0 +1,25 @@
+shader_type spatial;
+render_mode cull_back, ambient_light_disabled, specular_disabled, depth_draw_never;
+// Aşınmış yol çizgisi.
+#include "sehir.gdshaderinc"
+uniform sampler2DArray col : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D glow : filter_linear;
+uniform sampler2D shade : filter_linear;
+
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
+}
+
+void fragment() {
+	vec2 g = (wp.xz + vec2(91.0, 105.0)) / vec2(182.0, 210.0);
+	sun = textureLod(shade, g, 0.0).r;
+	float w = texture(col, vec3(wp.xz / 3.1, 1.0)).g + texture(col, vec3(wp.xz / 13.0, 4.0)).g * 0.5;
+	ALBEDO = vec3(0.56, 0.55, 0.51);
+	EMISSION = ALBEDO * baked(textureLod(glow, g, 0.0).rgb);
+	ALPHA = smoothstep(0.05, 0.26, w) * 0.85;
+}
+
+void light() {
+	DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION * sun * LIGHT_COLOR / PI;
+}

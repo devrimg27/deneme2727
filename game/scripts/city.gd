@@ -4,6 +4,7 @@ extends Node3D
 ## Uzaktakiler kurulmaz, yaklaşınca belirir.
 
 const NEAR := 62.0
+const LOOP := 28.0 # trafik lambasının bir turu (sn)
 const LOOKS := ["riza", "cengiz", "mert", "nurten", "haydar", "bekir"]
 var world: World
 var stands := {} # araba no -> {c, pos, angle, mine, car, man}
@@ -15,16 +16,84 @@ var rng := RandomNumberGenerator.new()
 func setup(w: World) -> City:
 	world = w
 	rng.seed = 5
-	for i in 5:
-		var c := {"id": -100 - i, "model": ["fistik", "karayel", "yayla", "ruzgar", "bozkir"][i], "color": Data.COLORS.keys()[(i * 3 + 1) % Data.COLORS.size()],
-			"defects": [], "plate": "34 TR %d" % (210 + i * 37)}
-		traffic.append(_agent([[3, 5], [9, 5], [4, 8], [1, 9], [9, 11]][i], 2.3))
-		traffic[-1]["c"] = c
-	for i in 6:
-		walkers.append(_agent([[5, 5], [7, 5], [2, 2], [7, 8], [9, 9], [3, 11]][i], 6.5))
-		walkers[-1]["look"] = ["genc", "mert", "bekir", "nurten", "riza", "haydar"][i]
-		walkers[-1]["v"] = rng.randf_range(1.1, 1.5)
+	var ms := ["fistik", "karayel", "yayla", "ruzgar", "bozkir", "poyraz", "lodos", "cekirge", "yoruk", "kervan", "kafile", "atmaca"]
+	for i in 11:
+		var a := _agent([[3, 5], [9, 5], [4, 8], [2, 9], [9, 11], [5, 2], [6, 6], [10, 8], [4, 11], [7, 13], [8, 2]][i], 1.75)
+		a["c"] = _car(-100 - i, ms[i % ms.size()], i)
+		traffic.append(a)
+	for i in 14:
+		var a := _agent([[5, 5], [7, 5], [2, 2], [7, 8], [9, 9], [3, 11], [6, 6], [4, 2], [10, 6], [5, 8], [8, 11], [2, 6], [6, 13], [6, 9]][i], 6.6)
+		a["look"] = "y%d" % (i % 10 + 1)
+		a["pace"] = rng.randf_range(1.05, 1.45)
+		walkers.append(a)
+	_parked(ms)
+	_people()
+	_signals()
 	return self
+
+func _car(id: int, model: String, i: int) -> Dictionary:
+	return {"id": id, "model": model, "color": Data.COLORS.keys()[(i * 5 + 1) % Data.COLORS.size()], "defects": ["dirt"] if i % 4 == 0 else [], "plate": "34 %s%s %d" % [char(65 + i * 7 % 26), char(65 + i * 11 % 26), 210 + i * 37]}
+
+## Kaldırım kenarına bırakılmış arabalar.
+var parked := []
+
+func _parked(ms: Array) -> void:
+	var i := 0
+	for row in World.TOWN.size():
+		for col in World.TOWN[row].length():
+			if not world.is_road(Vector2i(col, row)):
+				continue
+			var ew := world.is_road(Vector2i(col - 1, row)) and world.is_road(Vector2i(col + 1, row))
+			var ns := world.is_road(Vector2i(col, row - 1)) and world.is_road(Vector2i(col, row + 1))
+			if ew == ns:
+				continue
+			for side in [-1.0, 1.0]:
+				if rng.randf() > 0.42:
+					continue
+				var o := world.town_pos(col, row) + (Vector3(rng.randf_range(-2, 2), 0, 4.2 * side) if ew else Vector3(4.2 * side, 0, rng.randf_range(-2, 2)))
+				# Önü yol ağzı olan yerlere (garaj, benzinlik) ve satıcıların yerine bırakılmaz.
+				var out := o + (Vector3(0, 0, side) if ew else Vector3(side, 0, 0)) * 1.8
+				if world.ground(out) < 0.1 or world.ground(out + (Vector3(3, 0, 0) if ew else Vector3(0, 0, 3))) < 0.1:
+					continue
+				var free := true
+				for k in World.PARK.size():
+					if spot(k).pos.distance_to(o) < 7.5:
+						free = false
+				if free:
+					parked.append({"c": _car(-300 - i, ms[(i * 5 + 3) % ms.size()], i + 3), "pos": o, "angle": (0.0 if side > 0 else PI) if ew else (PI / 2 if side > 0 else -PI / 2), "car": null, "man": null})
+					i += 1
+
+## Duran insanlar: bankta oturan, çay içen, sohbet eden, telefona bakan.
+var folk := []
+
+func _people() -> void:
+	var n := 0
+	var seats: Array = TownData.PLACES.bank
+	for i in seats.size():
+		if i % 4 == 1:
+			var b: Array = seats[i]
+			_sit(Vector3(b[0], b[1], b[2]) + Vector3(0.45 if i % 8 == 1 else -0.45, 0, 0).rotated(Vector3.UP, b[3]), b[3], n)
+			n += 1
+	for i in TownData.PLACES.masa.size():
+		if i % 7 == 2:
+			var b: Array = TownData.PLACES.masa[i]
+			for a in ([0.2, PI + 0.1] if i % 2 else [PI + 0.1]):
+				var d := Vector3(0, 0, -1).rotated(Vector3.UP, b[3] + a)
+				_sit(Vector3(b[0], b[1], b[2]) + d * 0.72, atan2(-d.x, -d.z), n)
+				n += 1
+	for q in [[3, 7, 5.0, 0.0], [8, 7, -4.5, 2.0], [4, 10, 3.0, -4.6], [8, 10, 4.6, 2.0], [4, 4, -4.0, 5.2], [9, 12, 2.0, -5.5], [2, 14, 3.0, -3.5], [6, 14, -2.0, -4.0]]:
+		var o := world.town_pos(q[0], q[1]) + Vector3(q[2], 0, q[3])
+		if world.blocked(o, 0.6) or world.ground(o) < 0.1:
+			continue
+		var a := rng.randf() * TAU
+		var pair: bool = n % 3 != 0
+		for k in (2 if pair else 1):
+			var p := o + Vector3(sin(a), 0, cos(a)) * (0.5 if k else -0.5)
+			folk.append({"pos": p, "turn": a + (PI if k else 0.0), "look": "y%d" % ((n * 3 + k * 4) % 10 + 1), "pose": "" if pair else ["mesaj", "ara", "bekle"][n % 3], "chat": n + k if pair else -1, "car": null, "man": null})
+		n += 1
+
+func _sit(p: Vector3, turn: float, n: int) -> void:
+	folk.append({"pos": p, "turn": turn, "look": "y%d" % (n * 7 % 10 + 1), "pose": "otur", "chat": -1, "car": null, "man": null})
 
 ## İlanın yeri: sütun, satır, yön ve yolun hangi tarafı.
 static func spot(i: int) -> Dictionary:
@@ -66,8 +135,9 @@ func _drop(q: Dictionary) -> void:
 		q[k] = null
 
 func sleep() -> void:
-	for q in stands.values() + traffic + walkers:
+	for q in stands.values() + traffic + walkers + parked + folk:
 		_drop(q)
+	_clear()
 
 func man_spot(q: Dictionary) -> Vector3:
 	return q.pos + Vector3(0.5, 0, 2.05).rotated(Vector3.UP, q.angle)
@@ -116,28 +186,154 @@ func step(dt: float, me: Vector3, cars_only := false) -> void:
 			_drop(q)
 		if q.man and d < 35:
 			q.man.step(dt)
+	var made := false
+	for q in parked:
+		var d: float = q.pos.distance_to(me)
+		if d > NEAR + 10 and q.car:
+			_drop(q)
+		elif d < NEAR and q.car == null and not made:
+			made = true
+			q.car = Car.new().build(q.c)
+			q.car.refresh(q.c)
+			add_child(q.car)
+			q.car.position = q.pos
+			settle(q.car, q.angle)
+	made = false
+	for q in folk:
+		var d: float = q.pos.distance_to(me)
+		if d > 45 and q.man:
+			_drop(q)
+		elif d < 38 and q.man == null and not made:
+			made = true
+			q.man = Human.new().build(q.look)
+			add_child(q.man)
+			q.man.position = q.pos
+			q.man.position.y = world.ground(q.pos)
+			q.man.rotation.y = q.turn
+			q.man.pose = q.pose
+		if q.man:
+			if q.chat >= 0:
+				q.man.talking = 1.0 if int(clock / 3.7) % 2 == q.chat % 2 else 0.0
+				if q.man.talking == 0:
+					q.man.pose = "dinle"
+			if d < 26 or Engine.get_process_frames() % 2 == 0:
+				q.man.step(dt if d < 26 else dt * 2)
+	clock += dt
+	_lamps()
 	for i in traffic.size():
 		_drive(traffic[i], i, dt, me)
 	for w in walkers:
 		_walk(w, dt, me)
+	_accident(dt, me)
+
+# --- Trafik lambaları ---
+var clock := 0.0
+var lit := {}
+var bulbs: MultiMesh
+
+static func has_light(c: Vector2i) -> bool:
+	for q in TownData.SIGNALS:
+		if q[0] == c.x and q[1] == c.y:
+			return true
+	return false
+
+## Kavşağa bu yönde giren için ışık: 0 kırmızı, 1 sarı, 2 yeşil. left: yeşilin bitmesine kalan süre.
+func light(c: Vector2i, dir: int) -> int:
+	var t := fposmod(clock + (c.x * 5 + c.y * 3) % 28 + (LOOP / 2 if dir % 2 else 0.0), LOOP)
+	return 2 if t < 10.5 else (1 if t < 12.5 else 0)
+
+func left(c: Vector2i, dir: int) -> float:
+	return 10.5 - fposmod(clock + (c.x * 5 + c.y * 3) % 28 + (LOOP / 2 if dir % 2 else 0.0), LOOP)
+
+func _signals() -> void:
+	var dark := Car.mat(Color("2b2f31"), 0.6, 0.3)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	bulbs = MultiMesh.new()
+	bulbs.transform_format = MultiMesh.TRANSFORM_3D
+	bulbs.use_colors = true
+	var ball := SphereMesh.new()
+	ball.radius = 0.095
+	ball.height = 0.1
+	ball.radial_segments = 12
+	ball.rings = 5
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.vertex_color_use_as_albedo = true
+	ball.material = glow
+	bulbs.mesh = ball
+	bulbs.instance_count = TownData.SIGNALS.size() * 6
+	var pole := CylinderMesh.new()
+	pole.top_radius = 0.05
+	pole.bottom_radius = 0.07
+	pole.height = 3.5
+	pole.radial_segments = 8
+	var head := BoxMesh.new()
+	head.size = Vector3(0.3, 0.86, 0.22)
+	var hood := BoxMesh.new()
+	hood.size = Vector3(0.24, 0.02, 0.16)
+	for i in TownData.SIGNALS.size():
+		var q: Array = TownData.SIGNALS[i]
+		var b := Basis(Vector3.UP, atan2(q[4], q[5])) # +z gelen arabaya bakar
+		var o := Vector3(q[2], World.KERB, q[3])
+		st.append_from(pole, 0, Transform3D(b, o + Vector3(0, 1.75, 0)))
+		# İki kafa: yüksekte sürücüye, alçakta duran ilk arabaya
+		for h in 2:
+			var k := 0.62 if h else 1.0
+			var hy := 1.75 if h else 3.35
+			st.append_from(head, 0, Transform3D(b.scaled(Vector3.ONE * k), o + Vector3(0, hy, 0) + b.z * 0.1))
+			for j in 3:
+				var p := o + Vector3(0, hy + (0.27 - j * 0.27) * k, 0) + b.z * (0.1 + 0.12 * k)
+				bulbs.set_instance_transform(i * 6 + h * 3 + j, Transform3D(b.scaled(Vector3.ONE * k), p))
+				bulbs.set_instance_color(i * 6 + h * 3 + j, Color.BLACK)
+				st.append_from(hood, 0, Transform3D(b.scaled(Vector3.ONE * k), p + Vector3(0, 0.11 * k, 0) + b.z * 0.07))
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	m.material_override = dark
+	add_child(m)
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = bulbs
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
+
+func _lamps() -> void:
+	for i in TownData.SIGNALS.size():
+		var q: Array = TownData.SIGNALS[i]
+		var s := light(Vector2i(q[0], q[1]), 0 if q[4] != 0 else 1)
+		if lit.get(i, -1) == s:
+			continue
+		lit[i] = s
+		for j in 3:
+			var on := j == s
+			for h in 2:
+				bulbs.set_instance_color(i * 6 + h * 3 + j, [Color(1.0, 0.09, 0.05), Color(1.0, 0.62, 0.05), Color(0.1, 1.0, 0.42)][j] if on else [Color(0.13, 0.02, 0.02), Color(0.13, 0.08, 0.02), Color(0.02, 0.1, 0.05)][j])
 
 # --- Yol izleyen araç ve yayalar ---
 const DIRS := [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
 
 func _agent(at: Array, lane: float) -> Dictionary:
-	var a := {"cell": Vector2i(at[0], at[1]), "dir": 0, "lane": lane, "t": 0.0, "v": 0.0, "car": null, "man": null, "wait": 0.0, "pos": Vector3.ZERO, "stop": 0.0}
+	var a := {"cell": Vector2i(at[0], at[1]), "dir": 0, "lane": lane, "t": rng.randf() * 0.4, "v": 0.0, "car": null, "man": null, "wait": 0.0, "crash": 0.0, "go": 0, "pos": Vector3.ZERO, "stop": 0.0, "side": 0.0, "blind": false, "dodge": 0.0}
 	for d in 4:
 		if world.is_road(a.cell - DIRS[d]):
 			a.dir = d
 	_next(a)
-	a.pos = _at(a, 0)
+	a.pos = _at(a, a.t)
 	return a
+
+func _arms(c: Vector2i) -> int:
+	var n := 0
+	for d in DIRS:
+		n += int(world.is_road(c + d))
+	return n
 
 func _next(a: Dictionary) -> void:
 	var out := []
 	for d in 4:
 		if d != (a.dir + 2) % 4 and world.is_road(a.cell + DIRS[d]):
 			out.append(d)
+	# Yaya kaldırımdan ayrılmaz: ya düz gider ya sağa döner.
+	if a.lane > 5 and out.size() > 1:
+		out.erase((a.dir + 3) % 4)
 	a["out"] = out[rng.randi() % out.size()] if not out.is_empty() else (a.dir + 2) % 4
 	var p := world.town_pos(a.cell.x, a.cell.y)
 	var i := Vector3(DIRS[a.dir].x, 0, DIRS[a.dir].y)
@@ -165,68 +361,341 @@ func _advance(a: Dictionary, m: float) -> Vector3:
 	a.pos = _at(a, a.t)
 	return a.pos - old
 
+func _way(a: Dictionary) -> Vector3:
+	return (_at(a, minf(1, a.t + 0.05)) - _at(a, a.t - 0.01)).normalized()
+
 ## Yolda duran engeller: oyuncu, arabası ve diğer trafik.
 var hazards := []
 
+## Kavşak -> içinden geçmeye hakkı olan arabalar.
+var claims := {}
+
+## Kavşağa girebilir mi? Işığa ve içerideki arabalara bakar.
+func _may_enter(a: Dictionary, c: Vector2i) -> bool:
+	if has_light(c) and (light(c, a.out) != 2 or (a.v < 2 and left(c, a.out) < 2)):
+		return false
+	for o in claims.get(c, []):
+		if o == a:
+			return true
+	# Aynı yönden gelenler peş peşe girer, diğerleri kavşağın boşalmasını bekler.
+	for o in claims.get(c, []):
+		if o.go != a.out and o.crash <= 0:
+			return false
+	claims.get_or_add(c, []).append(a)
+	a["go"] = a.out
+	return true
+
 func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
-	var f: Vector3 = (_at(a, minf(1, a.t + 0.05)) - a.pos).normalized()
+	if a.get("crash", 0.0) > 0:
+		return
+	a["crash"] = 0.0
+	var f := _way(a)
 	var free := 99.0
-	var list := hazards.duplicate()
-	for j in traffic.size():
-		if j != i:
-			list.append(traffic[j].pos)
-	for p in list:
-		var d: Vector3 = p - a.pos
+	var ahead_car := {}
+	var still := true
+	for q in hazards:
+		var d: Vector3 = q - a.pos
 		var ahead := d.dot(f)
-		if ahead > 0 and ahead < 14 and (d - f * ahead).length() < 2.1:
-			free = minf(free, ahead - 5.6)
+		if ahead > 0 and ahead < 15 and (d - f * ahead).length() < 2.0 and ahead - 5.4 < free:
+			free = ahead - 5.4
+	for j in traffic.size():
+		if j == i:
+			continue
+		var o: Dictionary = traffic[j]
+		var d: Vector3 = o.pos - a.pos
+		var ahead := d.dot(f)
+		if ahead > 0 and ahead < 17 and (d - f * ahead).length() < 1.9 and ahead - 5.4 < free:
+			# Yan yoldan çıkanla burun buruna gelip kilitlenmesinler: biri yol verir.
+			if _way(o).dot(f) < 0.3 and j > i and a.wait > 2.5:
+				continue
+			free = ahead - 5.4
+			ahead_car = o
+			still = o.crash > 0
+	for w in walkers + folk:
+		if w.man and w.get("cross", false):
+			var d: Vector3 = w.man.position - a.pos
+			var ahead := d.dot(f)
+			if ahead > 0 and ahead < 12 and (d - f * ahead).length() < 2.2:
+				free = minf(free, ahead - 4.2)
+				still = false
+	# Dur çizgisi: ışık ya da dolu kavşak.
+	var next: Vector2i = a.cell + DIRS[a.out]
+	var rest: float = (1.0 - a.t) * a.len
+	if _arms(next) >= 3 and rest > 4.0:
+		if rest < 15 and not (rest < 9 and _may_enter(a, next)):
+			free = minf(free, rest - 5.0)
+			still = false
+	elif _arms(a.cell) < 3 or a.t > 0.8:
+		if claims.has(a.cell):
+			claims[a.cell].erase(a)
 	a.stop = maxf(0, a.stop - dt)
-	var want := 0.0 if a.stop > 0 else clampf(free * 1.2, 0, 8.5 if a.dir == a.out else 5.0)
-	a.v = move_toward(a.v, want, dt * (9 if want < a.v else 2.5))
+	if a.dodge > 0 or (a.wait > 3.5 and still and free < 3 and _clear_side(a, i, f)):
+		# Yolu kapatan kazanın ya da bırakılmış arabanın yanından geçer.
+		a.dodge = 11.0 if a.dodge <= 0 else a.dodge - a.v * dt
+		free = maxf(free, 4.0)
+	a.side = lerpf(a.side, -3.3 if a.dodge > 1.5 else 0.0, minf(1, dt * 1.6))
+	var top := 8.8 if a.dir == a.out else 4.6
+	var want := 0.0 if a.stop > 0 else clampf(free * 1.1, 0, top)
+	if a.dodge > 0:
+		want = minf(want, 3.0)
+	if a.blind and not ahead_car.is_empty():
+		want = 8.5
+	a.v = move_toward(a.v, want, dt * (9.0 if want < a.v else 2.6))
 	a.wait = a.wait + dt if a.v < 0.3 else 0.0
-	var mv := _advance(a, a.v * dt)
-	var far: bool = a.pos.distance_to(me) > NEAR + 20
-	if far:
+	var old: Vector3 = a.pos
+	var was: Vector2i = a.cell
+	_advance(a, a.v * dt)
+	if a.cell != was:
+		if claims.has(was):
+			claims[was].erase(a)
+	a.pos += Vector3(-f.z, 0, f.x) * a.side
+	var mv: Vector3 = a.pos - old
+	if a.blind and not ahead_car.is_empty() and a.pos.distance_to(ahead_car.pos) < 4.5:
+		_bang(a, ahead_car)
+	if a.pos.distance_to(me) > NEAR + 20:
 		if a.car:
 			_drop(a)
+			a.c.erase("dents")
 		return
 	if a.car == null:
 		a.car = Car.new().build(a.c)
+		a.car.refresh(a.c)
 		add_child(a.car)
-	if mv.length() > 0.0005:
-		a["angle"] = lerp_angle(a.get("angle", atan2(-mv.z, mv.x)), atan2(-mv.z, mv.x), minf(1, dt * 10))
+		a["slow"] = false
+	if mv.length() > 0.004:
+		a["angle"] = lerp_angle(a.get("angle", atan2(-mv.z, mv.x)), atan2(-mv.z, mv.x), minf(1, dt * 7))
 	a.car.position = a.pos
 	a.car.rotation.y = a.get("angle", 0.0)
-	for w in a.car.wheels:
-		var s: float = wrapf(w.get_meta("spin", 0.0) - a.v * dt / 0.3, -PI, PI)
+	var slow: bool = a.v < 0.4 or want < a.v - 0.3
+	if slow != a.get("slow", false):
+		a["slow"] = slow
+		a.car.lights(slow, false)
+	_spin(a.car, a.v * dt)
+
+func _spin(car: Car, m: float) -> void:
+	for w in car.wheels:
+		var s: float = wrapf(w.get_meta("spin", 0.0) - m / 0.3, -PI, PI)
 		w.set_meta("spin", s)
 		w.basis = Basis(Vector3.BACK, s) * Basis.from_scale(Vector3.ONE * w.scale.x)
 
+## Karşı şerit boş mu?
+func _clear_side(a: Dictionary, i: int, f: Vector3) -> bool:
+	if _arms(a.cell) >= 3:
+		return false
+	for j in traffic.size():
+		var d: Vector3 = traffic[j].pos - a.pos
+		if j != i and traffic[j].crash <= 0 and d.dot(f) > 0 and d.length() < 26 and _way(traffic[j]).dot(f) < 0.3:
+			return false
+	return true
+
+# --- Kazalar ---
+var next_crash := 25.0
+var wreck := {}
+signal banged(at: Vector3)
+
+## Arada bir dalgın bir sürücü öndekine çarpar; inip tartışırlar, sonra yol açılır.
+func _accident(dt: float, me: Vector3) -> void:
+	if not wreck.is_empty():
+		_scene_of(dt, me)
+		return
+	next_crash -= dt
+	if next_crash > 0:
+		return
+	for a in traffic:
+		a.blind = false
+		if a.car == null or a.v < 4.5 or a.pos.distance_to(me) > 55 or a.pos.distance_to(me) < 9:
+			continue
+		var f := _way(a)
+		for o in traffic:
+			if o == a or o.car == null:
+				continue
+			var d: Vector3 = o.pos - a.pos
+			if d.dot(f) > 7 and d.dot(f) < 17 and (d - f * d.dot(f)).length() < 1.2 and _way(o).dot(f) > 0.95 and o.v < 2:
+				a.blind = true
+				return
+
+func _bang(a: Dictionary, o: Dictionary) -> void:
+	a.blind = false
+	for q in [a, o]:
+		q.v = 0.0
+		q.crash = 1.0
+		for c in claims.values():
+			c.erase(q)
+	wreck = {"a": a, "b": o, "t": 0.0, "men": [], "bits": null}
+	next_crash = rng.randf_range(60, 110)
+	banged.emit(a.pos)
+	if a.car == null or o.car == null:
+		return
+	for z in [-0.5, 0.0, 0.5]:
+		Game.add_dent(a.c, Vector3(a.car.half, 0.6, z), 0.24)
+		Game.add_dent(o.c, Vector3(-o.car.half, 0.62, z * 0.9), 0.16)
+	a.car.refresh(a.c)
+	o.car.refresh(o.c)
+	var f := _way(a)
+	var p := CPUParticles3D.new()
+	p.position = a.pos + f * a.car.half + Vector3(0, 0.6, 0)
+	p.one_shot = true
+	p.explosiveness = 1
+	p.amount = 40
+	p.lifetime = 1.4
+	p.spread = 80
+	p.direction = Vector3.UP
+	p.initial_velocity_min = 1.5
+	p.initial_velocity_max = 4.5
+	p.gravity = Vector3(0, -9.8, 0)
+	p.mesh = BoxMesh.new()
+	p.mesh.size = Vector3(0.05, 0.012, 0.035)
+	p.mesh.material = Car.mat(Color("c9d2d6"), 0.2, 0.5)
+	add_child(p)
+	# Radyatörden buhar
+	var s := CPUParticles3D.new()
+	s.position = p.position + Vector3(0, 0.25, 0) - f * 0.4
+	s.amount = 22
+	s.lifetime = 2.4
+	s.direction = Vector3.UP
+	s.spread = 12
+	s.gravity = Vector3(0.25, 0.4, 0)
+	s.initial_velocity_min = 0.5
+	s.initial_velocity_max = 0.9
+	s.scale_amount_min = 0.7
+	s.scale_amount_max = 2.2
+	var q := QuadMesh.new()
+	q.size = Vector2(0.55, 0.55)
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	var g := GradientTexture2D.new()
+	g.fill = GradientTexture2D.FILL_RADIAL
+	g.fill_from = Vector2(0.5, 0.5)
+	g.fill_to = Vector2(1.0, 0.5)
+	g.gradient = Gradient.new()
+	g.gradient.colors = PackedColorArray([Color(1, 1, 1, 0.34), Color(1, 1, 1, 0)])
+	m.albedo_texture = g
+	q.material = m
+	s.mesh = q
+	var fade := Gradient.new()
+	fade.colors = PackedColorArray([Color(0.9, 0.93, 0.95, 0.9), Color(0.85, 0.88, 0.9, 0)])
+	s.color_ramp = fade
+	add_child(s)
+	wreck.bits = [p, s]
+
+## Kaza yeri: dörtlüler yanar, sürücüler iner, bağrışır, sonra biner giderler.
+func _scene_of(dt: float, me: Vector3) -> void:
+	var w := wreck
+	w.t += dt
+	var gone: bool = w.a.pos.distance_to(me) > NEAR + 10
+	if w.t > 42 or gone:
+		_clear()
+		return
+	for q in [w.a, w.b]:
+		if q.car:
+			var on := int(w.t * 2.6) % 2 == 0
+			q.car.lights(on, false)
+			q.car.headlights(on)
+	if w.a.car == null or w.b.car == null:
+		return
+	var f := Vector3(cos(w.a.angle), 0, -sin(w.a.angle))
+	var side := Vector3(f.z, 0, -f.x) # sürücü tarafı (sol)
+	var meet: Vector3 = w.a.pos + f * (w.a.car.half + 0.2) + side * 1.75
+	if w.t > 1.6 and w.men.is_empty():
+		for k in 2:
+			var h := Human.new().build(["y6", "y4", "y7", "y8", "y5", "y10"][rng.randi() % 3 * 2 + k])
+			add_child(h)
+			var car: Dictionary = [w.a, w.b][k]
+			h.position = car.pos + side * 1.35 + f * 0.2
+			h.rotation.y = atan2(f.x, f.z)
+			w.men.append(h)
+	for k in w.men.size():
+		var h: Human = w.men[k]
+		var to: Vector3 = meet + f * (0.55 if k else -0.55)
+		var back: bool = w.t > 37
+		if back:
+			to = [w.a, w.b][k].pos + side * 1.35 + f * 0.2
+		var d: Vector3 = to - h.position
+		d.y = 0
+		if d.length() > 0.12:
+			h.speed = 1.6
+			h.talking = 0.0
+			h.position += d.normalized() * minf(d.length(), 1.6 * dt)
+			h.rotation.y = lerp_angle(h.rotation.y, atan2(d.x, d.z), minf(1, dt * 7))
+		else:
+			h.speed = 0.0
+			var look: Vector3 = f * (-1.0 if k else 1.0)
+			h.rotation.y = lerp_angle(h.rotation.y, atan2(look.x, look.z), minf(1, dt * 6))
+			h.pose = "sinir"
+			h.talking = 1.0 if int(w.t / 2.3) % 2 == k and not back else 0.0
+			if back and w.t > 39:
+				h.visible = false
+		h.position.y = world.ground(h.position)
+		h.step(dt)
+
+func _clear() -> void:
+	if wreck.is_empty():
+		return
+	for h in wreck.men + (wreck.bits if wreck.bits else []):
+		h.queue_free()
+	for q in [wreck.a, wreck.b]:
+		q.crash = 0.0
+		q.v = 0.0
+		if q.car:
+			q.car.lights(false, false)
+			q.car.headlights(false)
+	# Öndeki önce kalkar, arkadaki biraz bekler.
+	wreck.a.stop = 3.5
+	wreck = {}
+
 func _walk(a: Dictionary, dt: float, me: Vector3) -> void:
-	var mv := _advance(a, a.v * dt)
-	var far: bool = a.pos.distance_to(me) > 45
-	if far:
+	# Karşıya geçmeden önce ışığa ve gelen arabaya bakar.
+	var arm: Vector2i = a.cell + DIRS[(a.dir + 1) % 4]
+	var zebra: bool = a.dir == a.out and world.is_road(arm)
+	a["cross"] = zebra and a.t > 0.1 and a.t < 0.9
+	var go := true
+	if zebra and a.t > 0.04 and a.t < 0.12:
+		if has_light(a.cell):
+			go = left(a.cell, a.dir) > 3.0 and light(a.cell, a.dir) == 2
+		var mid := world.town_pos(a.cell.x, a.cell.y) + Vector3(DIRS[(a.dir + 1) % 4].x, 0, DIRS[(a.dir + 1) % 4].y) * 6.6
+		for o in traffic:
+			if o.pos.distance_to(mid) < 8 and o.v > 1.5:
+				go = false
+	a.v = move_toward(a.v, a.pace if go else 0.0, dt * 3)
+	var old: Vector3 = a.pos
+	_advance(a, a.v * dt)
+	var mv: Vector3 = a.pos - old
+	var far := Vector2(a.pos.x - me.x, a.pos.z - me.z).length()
+	if far > 48:
 		if a.man:
 			_drop(a)
 		return
 	if a.man == null:
 		a.man = Human.new().build(a.look)
 		add_child(a.man)
-	# Üstüne gelen arabadan kenara kaçar.
-	var side: Vector3 = a.get("side", Vector3.ZERO)
+		a.man.rotation.y = atan2(mv.x, mv.z)
+	# Direk, ağaç, insan ve üstüne gelen arabadan kenara kaçar.
+	var side: Vector3 = a.get("shift", Vector3.ZERO)
 	var push := Vector3.ZERO
 	for p in hazards:
 		var d: Vector3 = a.pos + side - p
-		if d.length() < 3.2:
-			push += d.normalized() * (3.2 - d.length())
-	side = side.lerp(push, minf(1, dt * 6))
-	a["side"] = side
+		d.y = 0
+		var r: float = 2.6 if hazard_car else 0.9
+		if d.length() < r:
+			push += d.normalized() * (r - d.length())
+	for l in world.posts:
+		var d := Vector3(a.pos.x - l.x, 0, a.pos.z - l.y)
+		if d.length() < l.z + 0.55:
+			push += (d.normalized() if d.length() > 0.05 else Vector3.RIGHT) * (l.z + 0.55 - d.length())
+	side = side.lerp(push, minf(1, dt * 5))
+	a["shift"] = side
 	a.man.position = a.pos + side
 	a.man.position.y = world.ground(a.man.position)
-	if mv.length() > 0.0005:
+	if mv.length() > 0.001:
 		a.man.rotation.y = lerp_angle(a.man.rotation.y, atan2(mv.x, mv.z), minf(1, dt * 6))
 	a.man.speed = a.v
-	a.man.step(dt)
+	if far < 26 or Engine.get_process_frames() % 2 == 0:
+		a.man.step(dt if far < 26 else dt * 2)
+
+var hazard_car := false
 
 # --- Çarpışma ---
 static func in_box(p: Vector3, at: Vector3, angle: float, hx: float, hz: float) -> bool:
@@ -240,9 +709,13 @@ func thing_at(p: Vector3, r: float, people := true) -> Dictionary:
 			return q
 		if people and q.man and Vector2(p.x - q.man.position.x, p.z - q.man.position.z).length() < 0.3 + r:
 			return q
-	for a in traffic:
+	for a in traffic + parked:
 		if a.car and in_box(p, a.pos, a.get("angle", 0.0), a.car.half + r, a.car.extent.z + r):
 			return a
+	if people:
+		for a in folk + walkers:
+			if a.man and Vector2(p.x - a.man.position.x, p.z - a.man.position.z).length() < 0.25 + r:
+				return a
 	return {}
 
 ## En yakın araba: {q, d} ya da boş. d: gövdeye uzaklık.

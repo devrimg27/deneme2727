@@ -1,0 +1,51 @@
+shader_type spatial;
+render_mode cull_back, ambient_light_disabled, specular_disabled;
+// Duvar, çatı ve zemin: fotoğraf katmanları + boya rengi + pişmiş ışık.
+#include "sehir.gdshaderinc"
+uniform sampler2DArray col : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2DArray nor : repeat_enable, filter_linear_mipmap;
+uniform sampler2D glow : source_color, filter_linear;
+uniform sampler2D shade : filter_linear;
+uniform bool ground = false;
+const vec3 PAL[24] = {vec3(1.000, 1.000, 1.000), vec3(0.852, 0.755, 0.547), vec3(0.774, 0.646, 0.442), vec3(0.718, 0.547, 0.349), vec3(0.681, 0.442, 0.313), vec3(0.563, 0.325, 0.247), vec3(0.612, 0.681, 0.612), vec3(0.401, 0.516, 0.456), vec3(0.456, 0.579, 0.681), vec3(0.279, 0.375, 0.456), vec3(0.832, 0.793, 0.718), vec3(0.547, 0.516, 0.456), vec3(0.755, 0.579, 0.516), vec3(0.349, 0.302, 0.237), vec3(0.893, 0.832, 0.456), vec3(0.218, 0.237, 0.218), vec3(0.056, 0.061, 0.066), vec3(0.112, 0.119, 0.126), vec3(0.349, 0.029, 0.020), vec3(0.023, 0.119, 0.218), vec3(0.029, 0.119, 0.056), vec3(0.531, 0.237, 0.006), vec3(0.893, 0.893, 0.852), vec3(0.106, 0.036, 0.011)};
+varying flat vec2 k;
+
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	k = floor(UV2 + 0.5);
+}
+
+void fragment() {
+	vec3 uv = vec3(UV, k.x);
+	vec3 c = texture(col, uv).rgb * PAL[int(k.y)];
+	float macro = texture(col, vec3(wp.xz / 41.0 + wp.y / 29.0, 4.0)).g;
+	c *= 0.72 + macro * 0.85;
+	vec3 n = normalize(wn);
+	vec3 m = texture(nor, uv).rgb * 2.0 - 1.0;
+	vec3 t = abs(n.y) > 0.7 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), n));
+	vec3 b = cross(n, t);
+	NORMAL = normalize((VIEW_MATRIX * vec4(t * m.x + b * m.y + n * max(m.z, 0.2), 0.0)).xyz);
+	vec3 e;
+	if (ground) {
+		vec2 g = (wp.xz + vec2(91.0, 105.0)) / vec2(182.0, 210.0);
+		vec3 q = textureLod(glow, g, 0.0).rgb;
+		e = baked(q);
+		sun = textureLod(shade, g, 0.0).r;
+		if (k.x < 0.5) {
+			// Asfalt: yamalar, lekeler, tekerlek izi
+			float p = texture(col, vec3(wp.xz / 17.0, 1.0)).g;
+			c = mix(c, vec3(0.21, 0.205, 0.2), 0.45) * mix(0.5, 0.78, smoothstep(0.1, 0.5, p));
+		}
+	} else {
+		e = baked(COLOR.rgb);
+		sun = COLOR.a;
+	}
+	ALBEDO = c;
+	ROUGHNESS = 1.0;
+	EMISSION = c * e * (0.8 + 0.2 * m.y);
+}
+
+void light() {
+	DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION * sun * LIGHT_COLOR / PI;
+}

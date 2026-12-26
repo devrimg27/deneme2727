@@ -58,7 +58,6 @@ var top_pad := 24.0
 var catalog := 8
 var env: Environment
 var photo_sky := PanoramaSkyMaterial.new()
-var day_sky := ProceduralSkyMaterial.new()
 var sun: DirectionalLight3D
 var map_at := Vector3(0, 0, 0)
 var pad: Pad
@@ -150,10 +149,6 @@ func _scene() -> void:
 	env.sky = Sky.new()
 	photo_sky.panorama = load("res://env/site.hdr")
 	env.sky.sky_material = photo_sky
-	day_sky.sky_top_color = Color("4f86b8")
-	day_sky.sky_horizon_color = Color("c3d2d8")
-	day_sky.ground_horizon_color = Color("a9aa9f")
-	day_sky.ground_bottom_color = Color("5f5d55")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
@@ -214,15 +209,19 @@ func set_world(kind: String) -> void:
 		else:
 			world.depot(Game.s.lots)
 	sun.shadow_enabled = kind == "town"
-	sun.light_energy = 1.0 if kind == "town" else (0.35 if kind == "garage" else 0.75)
 	if kind == "town":
-		env.sky.sky_material = day_sky
-	else:
-		env.sky.sky_material = photo_sky
-		photo_sky.panorama = load("res://env/%s.hdr" % world.photo)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR if kind == "town" else Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_color = Color("cfd3d6")
-	env.ambient_light_energy = 0.62 if kind == "town" else 1.0
+		World.daylight(env, sun)
+		photo_sky.panorama = load("res://env/gok.hdr")
+		return
+	photo_sky.panorama = load("res://env/%s.hdr" % world.photo)
+	env.sky_rotation = Vector3.ZERO
+	env.fog_enabled = false
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.0
+	env.background_energy_multiplier = 1.0
+	env.ambient_light_energy = 1.0
+	sun.rotation = Vector3(-0.95, 0.6, 0)
+	sun.light_energy = 0.35 if kind == "garage" else 0.75
 
 ## Sokaktaki bir arabayı devralır (binince).
 func adopt(n: Car, c: Dictionary) -> void:
@@ -1250,6 +1249,7 @@ func _drive_step(dt: float) -> void:
 			play("tumsek")
 			drive.vx *= 0.97
 	town.city.hazards = [car_node.position]
+	town.city.hazard_car = true
 	town.city.step(dt, car_node.position)
 	outside.draw_map(car_node.position, drive.angle + PI / 2, dt)
 	if outside.goal != null and car_node.position.distance_to(outside.goal) < 13:

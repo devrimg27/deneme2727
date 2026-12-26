@@ -164,6 +164,10 @@ func step(dt: float) -> void:
 	me.phone = m.screen in ["market", "ad", "chat", "vin"]
 	me.step(dt)
 	city().hazards = [pos]
+	city().hazard_car = false
+	for q in city().stands.values():
+		if q.mine:
+			city().hazards.append(q.pos)
 	city().step(dt, pos)
 	_context()
 	if m.screen == "walk":

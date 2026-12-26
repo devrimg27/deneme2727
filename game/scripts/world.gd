@@ -51,8 +51,6 @@ func garage() -> World:
 	return self
 
 const T := 14.0
-const KIT := {"a": "building-small-a", "b": "building-small-b", "c": "building-small-c", "d": "building-small-d", "G": "building-garage",
-	"T": "grass-trees", "t": "grass-trees-tall", "g": "grass", "F": "pavement-fountain", "P": "pavement", "S": "pavement", "D": "pavement"}
 const TOWN := [
 	"tttTtttTttttt",
 	"tTcbcTbcbcTtT",
@@ -63,7 +61,7 @@ const TOWN := [
 	"Ta#dab#cda#aT",
 	"tc#TgF#PTb#ct",
 	"Tb#########bT",
-	"td#aSc#bad#dt",
+	"td#aSW#bad#dt",
 	"Ta#TgT#Dgc#aT",
 	"tT#########Tt",
 	"PPPP#PPP#PPPP",
@@ -77,45 +75,8 @@ const DEPOT := Vector2(7, 10)
 const PARK := [[4, 2, 0, -1, "Fırın Sokak"], [8, 2, 0, 1, "Çarşı Caddesi"], [10, 3, 1, 1, "Bağ Sokak"], [2, 4, 1, -1, "Dere Sokak"],
 	[10, 7, 1, -1, "Okul Caddesi"], [8, 8, 0, 1, "Pazar Yolu"], [2, 9, 1, -1, "Değirmen Sokak"], [10, 10, 1, 1, "Sanayi Sokak"],
 	[5, 11, 0, 1, "İskele Sokak"], [6, 7, 1, 1, "Çeşme Meydanı"], [3, 13, 0, 1, "Sahil Yolu"], [4, 5, 0, -1, "Park Karşısı"]]
-var tiles := {}
-## Karo -> [ızgara, dönüş]. Zemin yüksekliği ve duvarlar buradan okunur.
-var cells := {}
-var solids: Array[Rect2] = []
-var posts: Array[Vector2] = []
-
-func _tile(id: String, x: float, z: float, turn := 0) -> void:
-	if not tiles.has(id):
-		tiles[id] = []
-	# Asfalt y=0. Kaldırım gerçek boyda (17 cm) kalsın diye yol parçası dikeyde basık, diğerleri biraz gömülü.
-	var road := id.begins_with("road")
-	if not cells.has(id):
-		cells[id] = String(TownGrid.G[id]).to_ascii_buffer()
-	cells[Vector2i(roundi(x / T) + 6, roundi(z / T) + 7)] = [cells[id], turn]
-	tiles[id].append(Transform3D(Basis(Vector3.UP, turn * PI / 2).scaled(Vector3(T, T * (0.25 if road else 1.0), T)), Vector3(x, 0.0 if road else -0.525, z)))
-
-## Aynı parçaları tek çizimde toplar.
-func _flush() -> void:
-	var skin := ShaderMaterial.new()
-	skin.shader = preload("res://scripts/town.gdshader")
-	for q in [["colors", "sehir/Textures/colormap.png"], ["asphalt", "doku/asfalt.jpg"], ["brick", "doku/tugla.jpg"], ["plaster", "doku/siva.jpg"], ["grass", "doku/cim.jpg"], ["concrete", "doku/beton.jpg"]]:
-		skin.set_shader_parameter(q[0], load("res://models/" + q[1]))
-	for id in tiles:
-		var src: Node = load("res://models/sehir/%s.glb" % id).instantiate()
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = src.find_children("*", "MeshInstance3D", true, false)[0].mesh
-		src.free()
-		mm.instance_count = tiles[id].size()
-		for i in mm.instance_count:
-			mm.set_instance_transform(i, tiles[id][i])
-		var n := MultiMeshInstance3D.new()
-		n.multimesh = mm
-		n.material_override = skin
-		if id.begins_with("building"):
-			n.material_override = skin.duplicate()
-			n.material_override.set_shader_parameter("house", 1.0)
-		add_child(n)
-	tiles.clear()
+var posts: Array[Vector3] = []
+var _grid: PackedByteArray
 
 func town_pos(col: float, row: float) -> Vector3:
 	return Vector3(col - 6, 0, row - 7) * T
@@ -131,30 +92,14 @@ func inside(p: Vector3) -> bool:
 
 ## Izgaradaki değer: 0 asfalt, 1 kaldırım ya da çim, 2 engel.
 func _val(p: Vector3) -> int:
-	var x := p.x / T + 6.5
-	var z := p.z / T + 7.5
-	var c := Vector2i(floori(x), floori(z))
-	if not cells.has(c):
+	const N := TownData.N
+	var x := int((p.x / T + 6.5) * N)
+	var z := int((p.z / T + 7.5) * N)
+	if x < 0 or z < 0 or x >= 13 * N or z >= 15 * N:
 		return 1
-	x -= c.x + 0.5
-	z -= c.y + 0.5
-	var q: Array = cells[c]
-	var u := x
-	var v := z
-	match q[1]:
-		1:
-			u = -z
-			v = x
-		2:
-			u = -x
-			v = -z
-		3:
-			u = z
-			v = -x
-	const N := TownGrid.N
-	return q[0][clampi(int((v + 0.5) * N), 0, N - 1) * N + clampi(int((u + 0.5) * N), 0, N - 1)] - 48
+	return _grid[z * 13 * N + x]
 
-const KERB := 0.175
+const KERB := 0.15
 
 ## Zemin yüksekliği; bordür kenarı yumuşak bir rampa gibidir.
 func ground(p: Vector3) -> float:
@@ -170,18 +115,12 @@ func blocked(p: Vector3, r := 0.0) -> bool:
 		for d in [Vector3(r, 0, 0), Vector3(-r, 0, 0), Vector3(0, 0, r), Vector3(0, 0, -r)]:
 			if _val(p + d) == 2:
 				return true
-	var q := Vector2(p.x, p.z)
-	for s in solids:
-		if s.grow(r).has_point(q):
-			return true
 	for l in posts:
-		if l.distance_squared_to(q) < (0.12 + r) * (0.12 + r):
+		var dx := l.x - p.x
+		var dz := l.y - p.z
+		if dx * dx + dz * dz < (l.z + r) * (l.z + r):
 			return true
 	return false
-
-func _solid(n: Node3D, size: Vector3, pos: Vector3) -> void:
-	var b: AABB = n.transform * AABB(pos - size / 2, size)
-	solids.append(Rect2(b.position.x, b.position.z, b.size.x, b.size.z))
 
 func _road_near(p: Vector3) -> Vector2i:
 	var best := Vector2i.ZERO
@@ -213,57 +152,143 @@ func route(a: Vector3, b: Vector3) -> Array:
 		at = prev[at]
 	return out + [town_pos(to.x, to.y), b]
 
-## Mahalle.
+## Güneş, pişen ışıkla aynı yerden gelir (tools/make_town.py SUN); gök fotoğrafı da ona göre döner.
+static func daylight(env: Environment, sun: DirectionalLight3D) -> void:
+	sun.basis = Basis.looking_at(Vector3(0.52, -0.72, -0.46))
+	sun.light_energy = 1.55
+	sun.light_color = Color("fff1dc")
+	env.sky_rotation = Vector3(0, 2.894, 0)
+	env.background_energy_multiplier = 1.5
+	env.ambient_light_energy = 0.6
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 1.25
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin = 70
+	env.fog_depth_end = 900
+	env.fog_depth_curve = 1.0
+	env.fog_density = 0.62
+	env.fog_sky_affect = 0.0
+	env.fog_light_color = Color("9db4cc")
+
+const SKIN := "res://models/sehir/"
+
+func _skin(shader: String, tex := {}) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scripts/%s.gdshader" % shader)
+	m.set_shader_parameter("sky", load("res://env/gok.hdr"))
+	for k in tex:
+		m.set_shader_parameter(k, load(SKIN + tex[k]) if tex[k] is String else tex[k])
+	return m
+
+## Mahalle: binalar ve yollar tools/make_town.py ile hazırlanır, ışıkları önceden pişmiştir.
 func town() -> World:
-	var dirs := [Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 1)]
-	for row in TOWN.size():
-		for col in TOWN[row].length():
-			var p := town_pos(col, row)
-			var k: String = TOWN[row][col]
-			var open := []
-			for i in 4:
-				if _road(col + dirs[i].x, row + dirs[i].y):
-					open.append(i)
-			if k != "#":
-				# Binanın kapısı (+z) komşu yola baksın.
-				var turn := 0
-				if k in "abcdG" and not 3 in open and not open.is_empty():
-					turn = open[0] + 1
-				_tile(KIT[k], p.x, p.z, turn % 4)
-				continue
-			var id := "road-intersection"
-			var base := [0, 1, 2, 3]
-			if open.size() == 3:
-				id = "road-split"
-				base = [0, 2, 3]
-			elif open.size() == 1:
-				id = "road-straight"
-				base = [1, 3]
-				open = [open[0] % 2, open[0] % 2 + 2]
-			elif open.size() == 2 and (open[0] + open[1]) % 2 == 0:
-				id = "road-straight"
-				base = [1, 3]
-				if (col + row) % 2:
-					_lamp(p, open[0])
-			elif open.size() == 2:
-				id = "road-corner"
-				base = [2, 3]
-			for t in 4:
-				var q := base.map(func(x): return (x + t) % 4)
-				q.sort()
-				if q == open:
-					_tile(id, p.x, p.z, t)
-					break
-	_flush()
-	Car.box(self, Vector3(700, 0.1, 400), Vector3(0, -0.6, -95), Car.mat(Color("67803f"), 1.0))
-	Car.box(self, Vector3(700, 0.1, 300), Vector3(0, -1.4, 254), Car.mat(Color("2c6f8c"), 0.12, 0.2))
+	var img := Image.new()
+	img.load_png_from_buffer(Marshalls.base64_to_raw(TownData.GRID))
+	img.convert(Image.FORMAT_L8)
+	_grid = img.get_data()
+	for p in TownData.POSTS:
+		posts.append(Vector3(p[0], p[1], p[2]))
+	var top := {"col": "yuzey.jpg", "nor": "yuzey_n.jpg", "glow": "isik.jpg", "shade": "golge.jpg"}
+	var skins := {"yuzey": _skin("sehir", top), "zemin": _skin("sehir", top), "pencere": _skin("resim", {"tex": "pencere.png"}), "tabela": _skin("resim", {"tex": "tabela.jpg", "lit": 0.12}),
+		"raf": _skin("resim", {"tex": "raf.jpg", "lit": 0.22}), "vitrin": _skin("cam"), "demir": _skin("demir"), "boya": _skin("boya", top), "isik": Car.mat(Color("fff6e4"), 1.0)}
+	skins.zemin.set_shader_parameter("ground", true)
+	skins.isik.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var all: Node3D = load(SKIN + "mahalle.glb").instantiate()
+	add_child(all)
+	for m: MeshInstance3D in all.find_children("*", "MeshInstance3D", true, false):
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for i in m.mesh.get_surface_count():
+			m.set_surface_override_material(i, skins[m.mesh.surface_get_material(i).resource_name.get_slice(".", 0)])
+	# Canlı gölge: arabalar ve insanlar binanın gölgesine girince kararsın diye kaba kutular.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for b in TownData.BLOCKS:
+		var box := BoxMesh.new()
+		box.size = Vector3(b[2] - b[0] - 0.3, b[5] - b[4] - 0.3, b[3] - b[1] - 0.3)
+		st.append_from(box, 0, Transform3D(Basis(), Vector3(b[0] + b[2], b[4] + b[5], b[1] + b[3]) / 2))
+	var sh := MeshInstance3D.new()
+	sh.mesh = st.commit()
+	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	add_child(sh)
+	_props()
+	Car.box(self, Vector3(900, 0.1, 400), Vector3(0, -0.12, -96), Car.mat(Color("6d6f63"), 1.0))
+	var sea := MeshInstance3D.new()
+	sea.mesh = PlaneMesh.new()
+	sea.mesh.size = Vector2(1500, 640)
+	sea.position = Vector3(0, -1.5, 425)
+	sea.material_override = _skin("deniz", {"dalga": "dalga.png"})
+	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sea)
 	for i in 9:
-		_boat(Vector3(-60 + i * 33 % 130, -1.3, 116 + i * 17 % 50), i)
-	_station(town_pos(STATION.x, STATION.y))
-	_storage(town_pos(DEPOT.x, DEPOT.y))
+		_boat(Vector3(-60 + i * 33 % 130, -1.4, 116 + i * 17 % 50), i)
 	city = City.new().setup(self)
 	add_child(city)
 	return self
+
+## Ağaçlar ve sokak eşyaları: 56 metrelik bölgelere ayrılır, uzaktaki küçükler çizilmez.
+func _props() -> void:
+	var leaf := _skin("yaprak", {"tex": "yaprak.png"})
+	var bark := Car.mat(Color("8d8274"), 1.0)
+	bark.albedo_texture = load(SKIN + "kabuk.jpg")
+	bark.vertex_color_use_as_albedo = true
+	var groups := {}
+	for kind in TownData.PLACES:
+		if kind == "fiskiye":
+			var f: Array = TownData.PLACES[kind][0]
+			_fountain(Vector3(f[0], f[1], f[2]))
+			continue
+		var i := 0
+		for p in TownData.PLACES[kind]:
+			i += 1
+			var k := [kind + ("2" if kind == "agac" and i % 3 == 0 else ""), floori(p[0] / 56), floori(p[2] / 56)]
+			if not groups.has(k):
+				groups[k] = []
+			groups[k].append(Transform3D(Basis(Vector3.UP, p[3]).scaled(Vector3.ONE * p[4]), Vector3(p[0], p[1], p[2])))
+	var meshes := {}
+	for k in groups:
+		if not meshes.has(k[0]):
+			var src: Node = load(SKIN + k[0] + ".glb").instantiate()
+			meshes[k[0]] = src.find_children("*", "MeshInstance3D", true, false)[0].mesh
+			src.free()
+			var me: Mesh = meshes[k[0]]
+			for s in me.get_surface_count():
+				var m := me.surface_get_material(s)
+				if m.resource_name == "yaprak":
+					me.surface_set_material(s, leaf)
+				elif m.resource_name == "kabuk":
+					me.surface_set_material(s, bark)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = meshes[k[0]]
+		mm.instance_count = groups[k].size()
+		for i in mm.instance_count:
+			mm.set_instance_transform(i, groups[k][i])
+		var n := MultiMeshInstance3D.new()
+		n.multimesh = mm
+		if not k[0].begins_with("agac"):
+			n.visibility_range_end = 95 if k[0] == "lamba" else 70
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if k[0] == "klima" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		add_child(n)
+
+func _fountain(p: Vector3) -> void:
+	var f := CPUParticles3D.new()
+	f.position = p
+	f.amount = 90
+	f.lifetime = 0.9
+	f.preprocess = 1
+	f.direction = Vector3.UP
+	f.spread = 16
+	f.initial_velocity_min = 2.6
+	f.initial_velocity_max = 3.6
+	f.mesh = QuadMesh.new()
+	f.mesh.size = Vector2(0.05, 0.12)
+	var m := Car.mat(Color(0.9, 0.96, 1, 0.5), 0.2)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	f.mesh.material = m
+	f.visibility_range_end = 45
+	add_child(f)
 
 func _text(p: Node3D, t: String, pos: Vector3, px: float, c := Color.WHITE) -> Label3D:
 	var l := Label3D.new()
@@ -277,46 +302,11 @@ func _text(p: Node3D, t: String, pos: Vector3, px: float, c := Color.WHITE) -> L
 	p.add_child(l)
 	return l
 
-## Benzinlik: sundurma, iki pompa ve büfe. Yola (-z) bakar.
-func _station(pos: Vector3) -> void:
-	var n := Node3D.new()
-	n.position = pos + Vector3(0, 0.3, 0)
-	n.rotation.y = PI
-	add_child(n)
-	var white := Car.mat(Color("e8e6df"), 0.5)
-	var red := Car.mat(Color("b8321f"), 0.45)
-	Car.box(n, Vector3(10.5, 0.7, 6.5), Vector3(0, 4.6, 1.6), white)
-	Car.box(n, Vector3(10.6, 0.35, 6.6), Vector3(0, 4.6, 1.6), red)
-	_text(n, "PETROL 27", Vector3(0, 4.62, 4.92), 0.008)
-	for x in [-3.2, 3.2]:
-		Car.cyl(n, 0.16, 4.3, Vector3(x, 2.1, 1.6), white)
-		_solid(n, Vector3(1.4, 1, 3.2), Vector3(x, 0.1, 1.6))
-		Car.box(n, Vector3(1.4, 0.2, 3.2), Vector3(x, 0.1, 1.6), Car.mat(Color("8f9190")))
-		Car.box(n, Vector3(0.8, 1.7, 0.6), Vector3(x, 1.0, 2.5), red)
-		Car.box(n, Vector3(0.6, 0.5, 0.64), Vector3(x, 1.45, 2.5), Car.mat(Color("1a2226"), 0.1, 0.4))
-	_solid(n, Vector3(9, 3.2, 3.6), Vector3(0, 1.6, -4.6))
-	Car.box(n, Vector3(9, 3.2, 3.6), Vector3(0, 1.6, -4.6), white)
-	Car.box(n, Vector3(6.5, 1.8, 0.1), Vector3(0, 1.4, -2.78), Car.mat(Color("22323a"), 0.06, 0.5))
-	_text(n, "MARKET", Vector3(0, 2.75, -2.76), 0.006, Color("b8321f"))
-
 func _shutter(p: Node3D, pos: Vector3, w: float, h: float) -> MeshInstance3D:
 	var d := Car.box(p, Vector3(w, h, 0.08), pos, Car.mat(Color("b5531f"), 0.5, 0.35))
 	for i in int(h / 0.28):
 		Car.box(d, Vector3(w, 0.05, 0.04), Vector3(0, -h / 2 + 0.2 + i * 0.28, 0.05), Car.mat(Color("8f3f16"), 0.5, 0.35))
 	return d
-
-## Haritadaki mezat deposu.
-func _storage(pos: Vector3) -> void:
-	var n := Node3D.new()
-	n.position = pos + Vector3(0, 0.3, 0)
-	n.rotation.y = -PI / 2
-	add_child(n)
-	_solid(n, Vector3(13, 4, 7), Vector3(0, 2, -3))
-	Car.box(n, Vector3(13, 4, 7), Vector3(0, 2, -3), Car.mat(Color("a9a396"), 0.9))
-	Car.box(n, Vector3(13.4, 0.4, 7.6), Vector3(0, 4.1, -3), Car.mat(Color("4d5456"), 0.6, 0.4))
-	for i in 4:
-		_shutter(n, Vector3(-4.8 + i * 3.2, 1.4, 0.55), 2.7, 2.8)
-	_text(n, "DEPO MEZADI", Vector3(0, 3.4, 0.6), 0.008, Color("17262b"))
 
 var units := []
 
@@ -381,14 +371,6 @@ func open_unit(i: int, open := true) -> void:
 func cull(cam: Vector3) -> void:
 	for w in walls:
 		w[0].visible = (cam - w[0].position).dot(w[1]) > 0
-
-func _lamp(p: Vector3, along: int) -> void:
-	var side := Vector3(5.9, 0, 0) if along == 1 else Vector3(0, 0, 5.9)
-	posts.append(Vector2(p.x + side.x, p.z + side.z))
-	var m := Car.mat(Color("5b6366"), 0.4, 0.7)
-	Car.cyl(self, 0.09, 6.5, p + side + Vector3(0, 3.2, 0), m, 0.06, 8)
-	var arm := Car.box(self, Vector3(1.8, 0.1, 0.16), p + side * 0.86 + Vector3(0, 6.4, 0), m)
-	arm.rotation.y = 0.0 if along == 1 else PI / 2
 
 func _boat(pos: Vector3, i: int) -> void:
 	var n := Node3D.new()
