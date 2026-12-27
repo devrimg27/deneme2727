@@ -235,7 +235,7 @@ func mechanic() -> void:
 		if not d in c.known or q.fix <= 0 or d == "lien":
 			continue
 		any = true
-		_row(q.name, "Değere etkisi: -%s   Süre: %s" % [Data.money(roundf(Game.clean_value(c) * q.loss / 1000) * 1000), _mins(Game.FIX_MINS.get(d, 60))], m.button(Data.money(Game.fix_cost(c, d)), func(): _fix(c, d), m.PETROL))
+		_row(q.name, "Değere etkisi: -%s   Süre: %s" % [Data.money(roundf(Game.clean_value(c) * Game.loss(c, d) / 1000) * 1000), _mins(Game.FIX_MINS.get(d, 60))], m.button(Data.money(Game.fix_cost(c, d)), func(): _fix(c, d), m.PETROL))
 	if not any:
 		note("Bilinen bir arıza yok." if c.get("mastered", false) else "Gözle görünen bir arıza yok. Emin olmak için lifte aldır.")
 	m.body.add_child(m.button("Modifiye: motor, egzoz, boya", func(): m.go("work"), m.GREEN))

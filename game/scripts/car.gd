@@ -149,6 +149,12 @@ func build(c: Dictionary, simple := false) -> Car:
 	if lite:
 		_masks()
 		refresh(c)
+		# Trafik hafif çizilir: gölgeyi yalnız gövde yapar, plaka gibi ufaklar uzaktan çizilmez.
+		for q: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+			if not String(q.name).begins_with("paint") and not (q is MeshInstance3D and q.get_aabb().size.x > 3.0):
+				q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if q is Label3D or (q is MeshInstance3D and q.get_aabb().size.length() < 0.6):
+				q.visibility_range_end = 24
 		return self
 	var a: float = d.hood[0] if d.has("hood") else d.front - 0.75
 	var y: float = d.hood[1] if d.has("hood") else 0.92

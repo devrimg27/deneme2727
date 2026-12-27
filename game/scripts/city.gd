@@ -16,13 +16,14 @@ var rng := RandomNumberGenerator.new()
 func setup(w: World) -> City:
 	world = w
 	rng.seed = 5
-	var ms := ["fistik", "karayel", "yayla", "ruzgar", "bozkir", "poyraz", "lodos", "cekirge", "yoruk", "kervan", "kafile", "atmaca"]
-	for i in 11:
-		var a := _agent([[3, 5], [9, 5], [4, 8], [2, 9], [9, 11], [5, 2], [6, 6], [10, 8], [4, 11], [7, 13], [8, 2]][i], 1.75)
+	var ms := ["fistik", "karayel", "yayla", "ruzgar", "bozkir", "poyraz", "lodos", "cekirge", "yoruk", "kervan", "kafile", "atmaca", "doruk", "keci", "minibus"]
+	for i in 16:
+		var a := _agent([[17, 19], [23, 19], [18, 22], [16, 23], [23, 25], [19, 16], [20, 20], [24, 22], [18, 25], [21, 27], [22, 16], [30, 21], [36, 21], [9, 19], [30, 14], [27, 27]][i], 1.75)
+		a["slowpoke"] = i % 3 == 1
 		a["c"] = _car(-100 - i, ms[i % ms.size()], i)
 		traffic.append(a)
 	for i in 14:
-		var a := _agent([[5, 5], [7, 5], [2, 2], [7, 8], [9, 9], [3, 11], [6, 6], [4, 2], [10, 6], [5, 8], [8, 11], [2, 6], [6, 13], [6, 9]][i], 6.6)
+		var a := _agent([[19, 19], [21, 19], [16, 16], [21, 22], [23, 23], [17, 25], [20, 20], [18, 16], [24, 20], [19, 22], [22, 25], [16, 20], [20, 27], [20, 23]][i], 6.6)
 		a["look"] = "y%d" % (i % 10 + 1)
 		a["pace"] = rng.randf_range(1.05, 1.45)
 		walkers.append(a)
@@ -81,7 +82,7 @@ func _people() -> void:
 				var d := Vector3(0, 0, -1).rotated(Vector3.UP, b[3] + a)
 				_sit(Vector3(b[0], b[1], b[2]) + d * 0.72, atan2(-d.x, -d.z), n)
 				n += 1
-	for q in [[3, 7, 5.0, 0.0], [8, 7, -4.5, 2.0], [4, 10, 3.0, -4.6], [8, 10, 4.6, 2.0], [4, 4, -4.0, 5.2], [9, 12, 2.0, -5.5], [2, 14, 3.0, -3.5], [6, 14, -2.0, -4.0]]:
+	for q in [[17, 21, 5.0, 0.0], [22, 21, -4.5, 2.0], [18, 24, 3.0, -4.6], [22, 24, 4.6, 2.0], [18, 18, -4.0, 5.2], [23, 26, 2.0, -5.5], [16, 28, 3.0, -3.5], [20, 28, -2.0, -4.0]]:
 		var o := world.town_pos(q[0], q[1]) + Vector3(q[2], 0, q[3])
 		if world.blocked(o, 0.6) or world.ground(o) < 0.1:
 			continue
@@ -124,7 +125,7 @@ func _sit(p: Vector3, turn: float, n: int) -> void:
 static func spot(i: int) -> Dictionary:
 	var a: Array = World.PARK[posmod(i, World.PARK.size())]
 	var side: float = a[3]
-	var p := Vector3(a[0] - 6, 0, a[1] - 7) * World.T + (Vector3(2.5, 0, 4.15 * side) if a[2] == 0 else Vector3(4.15 * side, 0, 2.5))
+	var p := World.new_pos(a[0], a[1]) + (Vector3(2.5, 0, 4.15 * side) if a[2] == 0 else Vector3(4.15 * side, 0, 2.5))
 	return {"pos": p, "angle": (0.0 if side > 0 else PI) if a[2] == 0 else (PI / 2 if side > 0 else -PI / 2), "name": a[4]}
 
 func sync() -> void:
@@ -364,7 +365,7 @@ func _lamps() -> void:
 				bulbs.set_instance_color(i * 6 + h * 3 + j, [Color(1.0, 0.09, 0.05), Color(1.0, 0.62, 0.05), Color(0.1, 1.0, 0.42)][j] if on else [Color(0.13, 0.02, 0.02), Color(0.13, 0.08, 0.02), Color(0.02, 0.1, 0.05)][j])
 
 # --- Yol izleyen araç ve yayalar ---
-const DIRS := [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
+const DIRS := World.DIRS
 
 func _agent(at: Array, lane: float) -> Dictionary:
 	var a := {"cell": Vector2i(at[0], at[1]), "dir": 0, "lane": lane, "t": rng.randf() * 0.4, "v": 0.0, "car": null, "man": null, "wait": 0.0, "crash": 0.0, "go": 0, "pos": Vector3.ZERO, "stop": 0.0, "side": 0.0, "blind": false, "dodge": 0.0}
@@ -375,6 +376,40 @@ func _agent(at: Array, lane: float) -> Dictionary:
 	a.pos = _at(a, a.t)
 	return a
 
+## Trafik oyuncunun çevresinde kalır: çok uzaklaşan, görülmeyen bir sokaktan yeniden girer.
+const SEEN := 92.0
+var roads: Array[Vector2i] = []
+
+func _recycle(a: Dictionary, me: Vector3, near: float, far: float) -> void:
+	if roads.is_empty():
+		for row in World.ROWS:
+			for col in World.COLS:
+				if world.is_road(Vector2i(col, row)):
+					roads.append(Vector2i(col, row))
+	var c: Vector2i = roads[rng.randi() % roads.size()]
+	var d := world.road_mid(c).distance_to(me)
+	if d < near or d > far or (a.lane > 5 and not _pavement(c)) or a.crash > 0:
+		return
+	for o in traffic:
+		if o != a and o.cell == c:
+			return
+	if claims.has(a.cell):
+		claims[a.cell].erase(a)
+	a.cell = c
+	a.t = 0.1
+	a.stop = 0.0
+	a.dodge = 0.0
+	for k in 4:
+		if world.is_road(c - DIRS[k]) and rng.randf() < 0.7:
+			a.dir = k
+	if not world.is_road(c - DIRS[a.dir]):
+		a.dir = (a.dir + 2) % 4
+	if not world.is_road(c - DIRS[a.dir]):
+		a.dir = (a.dir + 1) % 4
+	_next(a)
+	a.pos = _at(a, a.t)
+	a.erase("angle")
+
 func _arms(c: Vector2i) -> int:
 	var n := 0
 	for d in DIRS:
@@ -384,12 +419,28 @@ func _arms(c: Vector2i) -> int:
 func _next(a: Dictionary) -> void:
 	var out := []
 	for d in 4:
-		if d != (a.dir + 2) % 4 and world.is_road(a.cell + DIRS[d]):
+		if d != (a.dir + 2) % 4 and world.is_road(a.cell + DIRS[d]) and (a.lane < 5 or _pavement(a.cell + DIRS[d])):
 			out.append(d)
 	# Yaya kaldırımdan ayrılmaz: ya düz gider ya sağa döner.
 	if a.lane > 5 and out.size() > 1:
 		out.erase((a.dir + 3) % 4)
 	a["out"] = out[rng.randi() % out.size()] if not out.is_empty() else (a.dir + 2) % 4
+	a["curve"] = world.chain(a.cell) and a.out != (a.dir + 2) % 4
+	if a.curve:
+		# Çevre yolu: kare kenarından kenarına yumuşak eğri. Ağır giden sağ şeritte kalır.
+		var back: int = (a.dir + 2) % 4
+		var t0 := -world.tangent(a.cell, back)
+		var t1 := world.tangent(a.cell, a.out)
+		var slow: float = 4.5 if a.get("slowpoke", false) else 1.75
+		var l0: float = slow if world.chain(a.cell - DIRS[a.dir]) else 1.75
+		var l1: float = slow if world.chain(a.cell + DIRS[a.out]) else 1.75
+		a["a"] = world.edge_mid(a.cell, back) + Vector3(-t0.z, 0, t0.x) * l0
+		a["c1"] = world.edge_mid(a.cell, a.out) + Vector3(-t1.z, 0, t1.x) * l1
+		var far: float = a.a.distance_to(a.c1)
+		a["b"] = a.a + t0 * far / 3
+		a["b2"] = a.c1 - t1 * far / 3
+		a["len"] = far * 1.015
+		return
 	var p := world.town_pos(a.cell.x, a.cell.y)
 	var i := Vector3(DIRS[a.dir].x, 0, DIRS[a.dir].y)
 	var o := Vector3(DIRS[a.out].x, 0, DIRS[a.out].y)
@@ -402,7 +453,13 @@ func _next(a: Dictionary) -> void:
 	a["c1"] = p + o * 7 + ro
 	a["len"] = a.a.distance_to(a.b) * 0.86 + a.b.distance_to(a.c1) * 0.86 if a.dir != a.out else 14.0
 
+## Yayaların yürüdüğü kaldırımlı sokak mı?
+func _pavement(c: Vector2i) -> bool:
+	return world.is_road(c) and World.TOWN[c.y][c.x] == "#"
+
 func _at(a: Dictionary, t: float) -> Vector3:
+	if a.curve:
+		return a.a.bezier_interpolate(a.b, a.b2, a.c1, t)
 	return a.a.lerp(a.b, t).lerp(a.b.lerp(a.c1, t), t)
 
 func _advance(a: Dictionary, m: float) -> Vector3:
@@ -490,6 +547,8 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 		free = maxf(free, 4.0)
 	a.side = lerpf(a.side, -3.3 if a.dodge > 1.5 else 0.0, minf(1, dt * 1.6))
 	var top := 8.8 if a.dir == a.out else 4.6
+	if a.curve:
+		top = (11.0 if a.get("slowpoke", false) else 15.0) if a.dir == a.out else 11.0
 	var want := 0.0 if a.stop > 0 else clampf(free * 1.1, 0, top)
 	if a.dodge > 0:
 		want = minf(want, 3.0)
@@ -507,7 +566,10 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 	var mv: Vector3 = a.pos - old
 	if a.blind and not ahead_car.is_empty() and a.pos.distance_to(ahead_car.pos) < 4.5:
 		_bang(a, ahead_car)
-	if a.pos.distance_to(me) > NEAR + 20:
+	var far := a.pos.distance_to(me) as float
+	if far > 200:
+		_recycle(a, me, 95, 165)
+	if far > SEEN:
 		if a.car:
 			_drop(a)
 			a.c.erase("dents")
@@ -719,6 +781,8 @@ func _walk(a: Dictionary, dt: float, me: Vector3) -> void:
 	if far > 48:
 		if a.man:
 			_drop(a)
+		if far > 95:
+			_recycle(a, me, 50, 88)
 		return
 	if Game.night() > 0.5 and int(a.look.trim_prefix("y")) % 3:
 		if a.man:

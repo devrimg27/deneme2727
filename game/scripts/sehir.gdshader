@@ -31,7 +31,7 @@ void fragment() {
 	vec3 shine = vec3(0.0);
 	gloss = 0.0;
 	if (ground) {
-		vec2 g = (wp.xz + vec2(91.0, 105.0)) / vec2(182.0, 210.0);
+		vec2 g = (wp.xz + MAP0) / MAPS;
 		vec3 q = textureLod(glow, g, 0.0).rgb;
 		e = baked(q);
 		sun = textureLod(shade, g, 0.0).r;
@@ -51,6 +51,10 @@ void fragment() {
 	} else {
 		e = baked(COLOR.rgb);
 		sun = COLOR.a;
+	}
+	if (k.x > 8.5 && k.x < 9.5) {
+		// Çimen: fosforlu değil; yer yer kurumuş, yer yer koyu öbekler.
+		c *= mix(vec3(0.36, 0.48, 0.4), vec3(0.6, 0.58, 0.5), smoothstep(0.2, 0.62, macro)) * 0.95;
 	}
 	ALBEDO = c;
 	ROUGHNESS = 1.0;

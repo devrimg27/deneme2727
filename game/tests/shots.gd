@@ -166,8 +166,105 @@ func _ready() -> void:
 		await _part_race()
 	if part in ["", "11"]:
 		await _part_money()
+	if part in ["", "12"]:
+		await _part_trade()
+	if part in ["", "13"]:
+		await _part_cabins(["keci", "doruk", "minibus", "akbaba", "makam"])
 	print("ARAYÜZ TURU TAMAM ", part)
 	get_tree().quit(0)
+
+## Defter, garaj büyütme, galeri ve jiroskop.
+func _part_trade() -> void:
+	close()
+	lv(16)
+	Game.s.cash = 5000000
+	Game.s.garage = []
+	for k in ["doruk", "keci", "akbaba", "makam", "minibus"]:
+		var x := Game.make_car()
+		x.merge({"model": k, "defects": ["oil"] if k == "keci" else [], "known": ["oil"] if k == "keci" else [], "mastered": true, "fuel": 80, "paid": 500000, "spent": 12000}, true)
+		Game.s.garage.append(x)
+	m.go("deals")
+	close()
+	expect(find_label("Henüz araba satmadın") , "boş defter söyler")
+	m.go("estate")
+	close()
+	await frames(6)
+	await snap("90_garaj_buyut")
+	var n := Game.slots()
+	await press("Genişlet")
+	expect(Game.slots() == n + 1, "garaj büyür")
+	m.set_meta("gal_from", "apps")
+	m.go("gallery")
+	close()
+	await frames(6)
+	await snap("91_galeri_satilik")
+	await press("Satın al")
+	expect(Game.s.gal == 1 and Game.gallery_slots() == 4, "galeri alınır")
+	for i in 4:
+		m.go("garage", Game.s.garage[i])
+		close()
+		await frames(3)
+		await press("Galeriye gönder")
+	expect(Game.shown().size() == 4 and Game.free_stand() == -1 and Game.housed().size() == 1, "dört araba galeride")
+	# Fiyat ver, eleman satsın.
+	var c: Dictionary = Game.shown()[0]
+	m.go("gallery")
+	close()
+	await press("Fiyat ver")
+	expect(m.screen == "sell" and m.cur == c, "galeriden fiyat ekranı")
+	await press("İlanı yayınla")
+	expect(m.screen == "gallery" and c.listed > 0, "galeriye dönülür")
+	await frames(6)
+	await snap("92_galeri")
+	var gate: Vector3 = m.outside.place_at("gallery")
+	m.outside.enter(gate + Vector3(-1, 0, -11), 0.0)
+	close()
+	await frames(120)
+	await snap("93_galeri_disari")
+	m.outside.pos = gate
+	await frames(10)
+	expect(m.outside.act.visible and "Usta Galeri" in m.outside.act.text, "galerinin kapısı açılır")
+	for i in 6:
+		m.outside.pos = gate + Vector3(0, 0, i * 1.5)
+		expect(not m.world.blocked(m.outside.pos, 0.28), "galerinin içine yürünür %d" % i)
+	await frames(60)
+	await snap("94_galeri_ici")
+	Game.s.time = 600.0
+	c.listed = int(Game.known_value(c) * 0.9)
+	for i in 400:
+		if not c in Game.s.garage:
+			break
+		if Game.s.time > 1200:
+			Game.next_day()
+			Game.s.time = 600.0
+		Game.tick(10)
+	expect(not c in Game.s.garage and Game.s.deals.size() == 1 and int(Game.s.deals[0].id) == int(c.id), "eleman satar, deftere yazılır")
+	Game.s.deals.append({"id": 3, "model": "keci", "year": 2004, "km": 212000, "paid": 610000, "spent": 38500, "got": 571000, "profit": -77500, "how": "satış", "day": 3, "fine": 0})
+	m.go("deals")
+	close()
+	await frames(6)
+	await snap("95_defter")
+	m.go("apps")
+	close()
+	await frames(6)
+	await snap("96_telefon")
+	# Galerideki arabaya binip başka yere bırakınca sergiden çıkar.
+	var d: Dictionary = Game.shown()[0]
+	m.outside.enter(Vector3(d.out[0], 0, d.out[1]) + Vector3(0, 0, -3), 0.0)
+	m.outside.ride_from(d)
+	await frames(200)
+	expect(m.screen == "drive", "galerideki arabaya binilir")
+	m.drive.pos = Vector2(World.new_pos(33, 19).x, World.new_pos(33, 19).z + 1.75)
+	m.outside.get_out()
+	expect(not d.has("gal") and Game.free_stand() >= 0, "sokağa bırakınca sergiden çıkar")
+	# Jiroskop: açıldığı andaki duruş sıfır sayılmaz.
+	m.start_drive(d, [World.new_pos(33, 19).x, World.new_pos(33, 19).z + 1.75, 0.0])
+	m.set_gyro(true)
+	expect(not m.pad.has_method("calibrate"), "jiroskopun sıfırı sabit")
+	m.set_gyro(false)
+
+func find_label(t: String) -> bool:
+	return m.ui.find_children("*", "Label", true, false).any(func(l): return t in l.text)
 
 ## Reklam, mağaza, arkadaş yarışı ve kayıt taşıma ekranları.
 func _part_money() -> void:
@@ -360,6 +457,22 @@ class Pano extends Net.Link:
 	func fetch(kind: String) -> Dictionary:
 		return Net.unpack(t, kind)
 
+## Kuzeye doğru önce kaldırım, sonra duvar gelen; araba boyunca boş bir sokak noktası.
+func _wall_spot() -> Vector3:
+	for i in 80:
+		var p: Vector3 = m.world.town_pos(10, 14) + Vector3((i % 40) * 7, 0, (i / 40) * 70)
+		var free := func(d: float) -> bool:
+			for x in [-1.3, 0.0, 1.3]:
+				if m._hit(Vector2(p.x + x, p.z - d)):
+					return false
+			return true
+		if m.world._val(p) != 0 or not range(-3, 9).all(free):
+			continue
+		if m.world._val(p - Vector3(0, 0, 7)) == 1 and range(9, 13).any(func(d): return m.world._val(p - Vector3(0, 0, d)) == 2):
+			return p
+	assert(false, "duvar yeri yok")
+	return Vector3.ZERO
+
 func _part_buy_drive() -> void:
 	await snap("1_hosgeldin")
 	await _touch_test()
@@ -502,7 +615,7 @@ func _part_buy_drive() -> void:
 		Input.parse_input_event(q)
 	await frames(200)
 	# Kaldırıma çıkılır, duvara vurunca sac göçer ve araba durur, geri vitesle kurtulunur.
-	var hit: Vector3 = m.world.town_pos(5, 8)
+	var hit := _wall_spot()
 	m.town.city.traffic.clear()
 	m.drive.setup(c, m.car_node.base); m.drive.set_velocity(Vector2.ZERO); m.drive.angle = PI / 2; m.drive.pos = Vector2(hit.x, hit.z)
 	m.pad.set_process(false); m.pad.set_process_input(false)

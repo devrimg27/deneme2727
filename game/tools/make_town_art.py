@@ -11,7 +11,7 @@ F = {"inter": FD + "opentype/inter/Inter-ExtraBold.otf", "disp": FD + "opentype/
 
 # --- Fotoğraf katmanları: sıra make_town.py içindeki L ile aynı ---
 LAYERS = ["asphalt_04", "aerial_asphalt_01", "concrete_pavers", "square_concrete_pavers", "concrete_wall_008", "painted_plaster_wall*", "white_rough_plaster", "red_brick_03",
-          "clay_roof_tiles_02", "leafy_grass", "granite_tile", "long_white_tiles", "marble_01", "stadium_limestone_gravel_floor"]
+          "clay_roof_tiles_02", "leafy_grass", "granite_tile", "long_white_tiles", "marble_01", "stadium_limestone_gravel_floor", "coast_sand_03", "forest_ground_04"]
 S = 1024
 cols, nors = [], []
 for l in LAYERS:

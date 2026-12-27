@@ -3,21 +3,24 @@ global uniform float night;
 global uniform sampler2D lamp_map : filter_linear, repeat_disable;
 uniform sampler2D sky : filter_linear_mipmap, repeat_enable;
 uniform float sky_turn = 2.894;
-uniform float amb = 1.75;
+uniform float amb = 2.1;
 varying vec3 wp;
 varying vec3 wn;
 varying float sun;
+// Haritanın kuzeybatı köşesi ve boyu (scripts/world.gd ORIGIN, COLS, ROWS)
+const vec2 MAP0 = vec2(287.0, 301.0);
+const vec2 MAPS = vec2(728.0, 406.0);
 
 // Sokak lambalarının ışığı (tools/make_lamps.py): kuş bakışı harita, yukarı çıktıkça söner.
 vec3 lamps(vec3 p) {
-	vec3 l = textureLod(lamp_map, (p.xz + vec2(91.0, 105.0)) / vec2(182.0, 210.0), 0.0).rgb;
+	vec3 l = textureLod(lamp_map, (p.xz + MAP0) / MAPS, 0.0).rgb;
 	return l * l * 3.4 * exp(-max(p.y - 1.5, 0.0) * 0.33);
 }
 
 vec3 baked(vec3 c) {
 	// Gölge gök mavisine çalar, simsiyah kalmaz.
-	vec3 day = (max(c * c / 0.6, vec3(0.05)) + vec3(0.03, 0.036, 0.05)) * amb;
-	return night < 0.01 ? day : mix(day, day * vec3(0.12, 0.15, 0.24) + lamps(wp), night);
+	vec3 day = (c * c / 0.72 + vec3(0.15, 0.165, 0.19)) * amb;
+	return night < 0.01 ? day : mix(day, day * vec3(0.17, 0.205, 0.31) + lamps(wp), night);
 }
 
 vec3 mirror(vec3 eye, vec3 n, float lod) {

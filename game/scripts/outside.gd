@@ -84,7 +84,7 @@ func door() -> void:
 
 ## İşyerlerinin kapı önü.
 func place_at(id: String) -> Vector3:
-	var q: Array = {"parts": [World.PARTS, 5.7], "bank": [World.BANK, 5.7], "mechanic": [World.MECHANIC, 4.6], "expert": [World.EXPERT, 4.6], "scrap": [World.SCRAP, 5.2], "depot": [World.DEPOT + Vector2(-0.5, 0), 0.0], "race": [World.RACE, 0.0]}[id]
+	var q: Array = {"parts": [World.PARTS, 5.7], "bank": [World.BANK, 5.7], "mechanic": [World.MECHANIC, 4.6], "expert": [World.EXPERT, 4.6], "scrap": [World.SCRAP, 5.2], "depot": [World.DEPOT + Vector2(-0.5, 0), 0.0], "race": [World.RACE, 0.0], "gallery": [World.GALLERY + Vector2(1, 0), -7.6]}[id]
 	return World.new_pos(q[0].x, q[0].y) + Vector3(0, 0, q[1])
 
 ## Kapıdaki düğme: kapalıysa saatini, kilitliyse seviyesini söyler.
@@ -285,8 +285,8 @@ func _context() -> void:
 	act.visible = t != ""
 
 func _place_near() -> String:
-	for id in ["parts", "bank", "mechanic", "expert", "scrap", "race"]:
-		if pos.distance_to(place_at(id)) < (3.4 if id != "race" else 6.0):
+	for id in ["parts", "bank", "mechanic", "expert", "scrap", "race", "gallery"]:
+		if pos.distance_to(place_at(id)) < {"race": 6.0, "gallery": 5.0}.get(id, 3.4):
 			return id
 	return ""
 
@@ -317,11 +317,12 @@ func _hud(dt: float) -> void:
 
 func draw_map(at: Vector3, f: float, dt: float) -> void:
 	map.visible = true
+	map.world = m.world
 	map.position = Vector2(m.ui.size.x - m.edge - 240, 18)
 	map.me = at
 	map.face = f
 	map.marks = [[at_garage(), Color("e8694f")]]
-	for id in ["parts", "bank", "mechanic", "expert", "scrap"]:
+	for id in ["parts", "bank", "mechanic", "expert", "scrap", "gallery"]:
 		if Game.unlocked(id):
 			map.marks.append([place_at(id), Color("5fa9dc") if Game.open(id) else Color("8b8f8c")])
 	for q in city().stands.values():
@@ -426,6 +427,10 @@ func leave_talk() -> void:
 	talk = {}
 	enter()
 
+func _guess(c: Dictionary) -> String:
+	var g := Game.guess(c)
+	return "Değeri: %s" % Data.money(g[0]) if g[0] == g[1] else "Tahminin: %s ile %s arası" % [Data.money(g[0]).trim_suffix(" TL"), Data.money(g[1])]
+
 func draw_talk() -> void:
 	var c: Dictionary = m.cur
 	var target: int = c.counter if c.counter > 0 else c.ask
@@ -449,7 +454,7 @@ func draw_talk() -> void:
 		v.text = Data.money(x))
 	m.body.add_child(v)
 	m.body.add_child(m.row([m._small("-5.000", func(): sl.value -= 5000), sl, m._small("+5.000", func(): sl.value += 5000)]))
-	m.body.add_child(m.label("Sence değeri: %s" % Data.money(roundf(Game.known_value(c) / 1000) * 1000), 32, m.GREEN, true))
+	m.body.add_child(m.label(_guess(c), 32, m.GREEN, true))
 	var more := []
 	if Game.can_test(c):
 		more.append(m.button("Test sürüşü", func():
@@ -503,6 +508,7 @@ func get_out() -> void:
 	var c: Dictionary = m.cur
 	var d: CarPhysics = m.drive
 	c["out"] = [d.pos.x, d.pos.y, d.angle]
+	c.erase("gal")
 	var n: Car = m.car_node
 	var p := Vector3(d.pos.x, 0, d.pos.y)
 	var spot := p
@@ -515,6 +521,26 @@ func get_out() -> void:
 	m.car_node = null
 	Game.commit()
 	enter(spot, d.angle + PI / 2)
+
+## Arabayı galeride boş bir yere koyar. Yer yoksa söyler.
+func show_off(c: Dictionary, here := true) -> bool:
+	var i := Game.free_stand()
+	if i < 0:
+		m.toast("Galeride boş yer yok.")
+		return false
+	var q := World.stand(i)
+	c["out"] = [q[0].x, q[0].z, q[1]]
+	c["gal"] = i
+	c.erase("bay")
+	c["ping"] = Game.now() + 30
+	if here:
+		m.car_node.queue_free()
+		m.car_node = null
+		m.car_id = -1
+		enter(q[0] + Vector3(2.2, 0, -3.4), PI)
+	Game.commit()
+	m.play("good")
+	return true
 
 func taxi(p: Vector3, name_: String) -> void:
 	Game.s.cash -= Game.TAXI

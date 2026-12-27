@@ -46,77 +46,106 @@ func garage() -> World:
 			var mt: Material = m.mesh.surface_get_material(k)
 			if mt is BaseMaterial3D:
 				mt.metallic = minf(mt.metallic, 0.3)
-				mt.albedo_color = Color(1.7, 1.7, 1.7) * mt.albedo_color
+				# Malzeme önbellekte paylaşılır: çarpmak yerine hep aynı değer yazılır.
+				mt.albedo_color = Color(1.7, 1.7, 1.7)
 		m.reparent(by[String(m.name).get_slice("_", 0)])
 	return self
 
 const T := 14.0
+## Harf haritası. # sokak, = çevre yolu, a-d apartman, V villa, O kule, C cami, L galeri, I depo, Z halı saha, p otopark, n kır, h tepe, f tarla, s kumsal, P meydan, tTg park.
 const TOWN := [
-	"tttTtttTttttt",
-	"tTcbcTbcbcTtT",
-	"Tb#########cT",
-	"tc#abaPcda#bt",
-	"Td#cTYGBTb#cT",
-	"tb#########dt",
-	"Ta#dab#cda#aT",
-	"tc#TgF#PTb#ct",
-	"Tb#########bT",
-	"td#aSW#bad#dt",
-	"Ta#TMX#DHc#aT",
-	"tT#########Tt",
-	"PPPP#PPP#PPPP",
-	"P###########P",
-	"PPPPPPPPPPPPP",
+	"hhhhhhhnhhhhhnnnhhhhhhhhhnnnhhhhhhnnnnhhhhhhhhhhhhhh",
+	"hhhhhhhnhhhhhnnnhhhhhhhhhnnnhhhhhhnnnnnnnnnnnnnnnnhh",
+	"hhhhhhhnhhhhhnnnnnnnnnnnnnnhhhhhhhnnn==========nnnhh",
+	"hhhhhhhnhhhhhnnnnnnnnnnnnnnhhhnnnnnn==nnnnnnnn==nnnh",
+	"hhhhhhhnnnnnnn=============hhhnnnnn==nffffffnnn==nnh",
+	"hhnnnnnnnnnnn==nnnnn#nnnnn==nnnnnn==hnffffffnnnn==nh",
+	"hhnnnnnnnnnn==nnnnnV#Vfffff==nnnn==hhnffffffnnnnn=nh",
+	"hhnnnnnnnnn==nnnnnnV#Vfffffn======nhhnffffffnhhnn=nh",
+	"hhnnnn======hhhhhnnV#Vfffffnnn#nnnnnnnffffffnhhnn=nh",
+	"hhnnn==nnnnnhhhhhnnV#Vnnnnnnnn#nnnnnnnnnnnnnnhhnn=nh",
+	"hhnn==nnnnnnhhhhhnnV###########nnnnnnnnnnnnnnnnnn=nh",
+	"hnn==nnnnnnnnnnnnnnV#tZZZZnVVV#############nnnnnn=nh",
+	"hn==nnnnnnnnnnnnnnnV#tZZZZnVVV#OOPOO#OOPOO#bbtnnn=nh",
+	"hn=VVVVVVnnnnnnnnnnV#tZZZZnCCC#OOPOO#OOPOO#bbtnnn=nh",
+	"hn=#######nnnntttTtt#TtttttCCC#ppPpp#ppPpp#bbtnnn=nh",
+	"hn=VVVVVV#VnnntTcbcT#cbcTtTCCC#############bbtnnn=nh",
+	"hn=nttttV#VnnnTb#########cTccc#OOTOO#OOTOO#bbtnnn=nh",
+	"hn=nttttV#Vnnntc#abaPcda#btccc#OOTOO#OOTOO#bbtnnn=nh",
+	"hn=nVVVVV#VnnnTd#cTYGBTb#cTccc#ppTpp#aaTaa#bbtnnn=nh",
+	"hn=##############################################=nh",
+	"hn=nVVVVV#VVVVTa#dab#cda#aTddd#LLLpp#ccccc#IIInnn=nh",
+	"hn=nnnnnV#tttttc#TgF#PTb#ctddd#LLLpp#ggggg#IIInnn=nh",
+	"hn=nnnnnV#VVVVTb#########bTddd#ppppp#bbbbb#pppppn=nh",
+	"hn==nnnnV########aSW#bad#########################=nh",
+	"hnn==fnnV#VVVVTa#TMX#DHc#aTaaa#IIIpp#IIIpp#IIInnn=nh",
+	"hnnn==nnV#tnnntT#########Ttaaa#IIIpp#IIIpp#IIInn==nh",
+	"hnnnn==nV#tnnnPPPP#PPP#PPPPttt#ttttt#ttttt#tttn==nnh",
+	"hnnnnn=========###########======================nnnh",
+	"ssssssssssssssPPPPPPPPPPPPPsssssssssssssssssssssssss",
 ]
-const GARAGE := Vector2(6, 4)
-const STATION := Vector2(4, 9)
-const DEPOT := Vector2(7, 10)
-const WASH := Vector2(5, 9)
-const PARTS := Vector2(5, 4)
-const BANK := Vector2(7, 4)
-const MECHANIC := Vector2(4, 10)
-const EXPERT := Vector2(5, 10)
-const SCRAP := Vector2(8, 10)
-const RACE := Vector2(7, 13)
+## Dünyanın sıfır noktasındaki kare.
+const ORIGIN := Vector2i(20, 21)
+const COLS := 52
+const ROWS := 29
+const GARAGE := Vector2(20, 18)
+const STATION := Vector2(18, 23)
+const DEPOT := Vector2(21, 24)
+const WASH := Vector2(19, 23)
+const PARTS := Vector2(19, 18)
+const BANK := Vector2(21, 18)
+const MECHANIC := Vector2(18, 24)
+const EXPERT := Vector2(19, 24)
+const SCRAP := Vector2(22, 24)
+const RACE := Vector2(21, 27)
+const GALLERY := Vector2(32, 20)
 ## Satıcıların yerleri: sütun, satır, yön (0: doğu batı, 1: kuzey güney), yolun yanı, adres.
-const PARK := [[4, 2, 0, -1, "Fırın Sokak"], [8, 2, 0, 1, "Çarşı Caddesi"], [10, 3, 1, 1, "Bağ Sokak"], [2, 4, 1, -1, "Dere Sokak"],
-	[10, 7, 1, -1, "Okul Caddesi"], [8, 8, 0, 1, "Pazar Yolu"], [2, 9, 1, -1, "Değirmen Sokak"], [10, 10, 1, 1, "Sanayi Sokak"],
-	[5, 11, 0, 1, "İskele Sokak"], [6, 7, 1, 1, "Çeşme Meydanı"], [3, 13, 0, 1, "Sahil Yolu"], [4, 5, 0, -1, "Park Karşısı"]]
+const PARK := [[18, 16, 0, -1, "Fırın Sokak"], [22, 16, 0, 1, "Çarşı Caddesi"], [24, 17, 1, 1, "Bağ Sokak"], [16, 18, 1, -1, "Dere Sokak"],
+	[24, 21, 1, -1, "Okul Caddesi"], [22, 22, 0, 1, "Pazar Yolu"], [16, 21, 1, -1, "Değirmen Sokak"], [24, 24, 1, 1, "Sanayi Sokak"],
+	[19, 25, 0, 1, "İskele Sokak"], [20, 21, 1, 1, "Çeşme Meydanı"], [17, 27, 0, 1, "Sahil Yolu"], [18, 19, 0, -1, "Park Karşısı"],
+	[5, 14, 0, 1, "Villalar Sokağı"], [12, 23, 0, -1, "Bahçeli Evler"], [9, 17, 1, 1, "Zeytinlik Yolu"], [33, 15, 0, 1, "İş Merkezi"],
+	[39, 11, 0, -1, "Kuleler Caddesi"], [30, 13, 1, -1, "Cami Sokağı"], [39, 19, 0, 1, "Yeni Mahalle"], [27, 23, 0, -1, "Galeriler Sitesi"],
+	[42, 20, 1, -1, "Depolar Yolu"], [24, 10, 0, -1, "Halı Saha Yanı"]]
 var posts: Array[Vector3] = []
 var _grid: PackedByteArray
 
 static func new_pos(col: float, row: float) -> Vector3:
-	return Vector3(col - 6, 0, row - 7) * T
+	return Vector3(col - ORIGIN.x, 0, row - ORIGIN.y) * T
+
+## Galeride araba yerleri: önce camekâna yakın dört yer. [yer, açı]
+static func stand(i: int) -> Array:
+	return [new_pos(GALLERY.x + 1, GALLERY.y + 0.5) + Vector3(-13.5 + (i % 4) * 9.0, 0, -0.6 + (i / 4) * 7.6), PI / 2 + 0.4]
 
 func town_pos(col: float, row: float) -> Vector3:
-	return Vector3(col - 6, 0, row - 7) * T
+	return Vector3(col - ORIGIN.x, 0, row - ORIGIN.y) * T
 
 func _road(col: int, row: int) -> bool:
-	return row >= 0 and row < TOWN.size() and col >= 0 and col < TOWN[row].length() and TOWN[row][col] == "#"
+	return row >= 0 and row < TOWN.size() and col >= 0 and col < TOWN[row].length() and TOWN[row][col] in "#="
 
 func is_road(c: Vector2i) -> bool:
 	return _road(c.x, c.y)
 
 func inside(p: Vector3) -> bool:
-	return absf(p.x) < 6.5 * T - 1 and absf(p.z) < 7.5 * T - 1
+	return p.x > -(ORIGIN.x + 0.5) * T + 1 and p.x < (COLS - ORIGIN.x - 0.5) * T - 1 and p.z > -(ORIGIN.y + 0.5) * T + 1 and p.z < (ROWS - ORIGIN.y - 0.5) * T - 1
 
-## Izgaradaki değer: 0 asfalt, 1 kaldırım ya da çim, 2 engel.
+## Izgaradaki değer: 0 asfalt, 1 kaldırım ya da çim, 2 engel, 3 yol kenarı toprağı.
 func _val(p: Vector3) -> int:
 	const N := TownData.N
-	var x := int((p.x / T + 6.5) * N)
-	var z := int((p.z / T + 7.5) * N)
-	if x < 0 or z < 0 or x >= 13 * N or z >= 15 * N:
+	var x := int((p.x / T + ORIGIN.x + 0.5) * N)
+	var z := int((p.z / T + ORIGIN.y + 0.5) * N)
+	if x < 0 or z < 0 or x >= COLS * N or z >= ROWS * N:
 		return 1
-	return _grid[z * 13 * N + x]
+	return _grid[z * COLS * N + x]
 
 const KERB := 0.15
+const LEVEL := [0.0, 0.15, 0.15, -0.08]
 
 ## Zemin yüksekliği; bordür kenarı yumuşak bir rampa gibidir.
 func ground(p: Vector3) -> float:
-	var h := 0
+	var h := 0.0
 	for d in [Vector3(0.1, 0, 0.1), Vector3(-0.1, 0, 0.1), Vector3(0.1, 0, -0.1), Vector3(-0.1, 0, -0.1)]:
-		h += mini(_val(p + d), 1)
-	return h * KERB / 4
+		h += LEVEL[_val(p + d)]
+	return h / 4
 
 var _near := {}
 
@@ -139,15 +168,49 @@ func blocked(p: Vector3, r := 0.0) -> bool:
 	return false
 
 func _road_near(p: Vector3) -> Vector2i:
-	var best := Vector2i.ZERO
+	var at := Vector2i(roundi(p.x / T) + ORIGIN.x, roundi(p.z / T) + ORIGIN.y)
+	var best := Vector2i(GARAGE.x, GARAGE.y + 1)
 	var bd := INF
-	for row in TOWN.size():
-		for col in TOWN[row].length():
-			var d := town_pos(col, row).distance_squared_to(p)
-			if d < bd and _road(col, row):
-				bd = d
-				best = Vector2i(col, row)
+	# Yakından uzağa halka halka bakılır.
+	for ring in 30:
+		for a in range(-ring, ring + 1):
+			for c in ([Vector2i(a, -ring), Vector2i(a, ring), Vector2i(-ring, a), Vector2i(ring, a)] if ring > 0 else [Vector2i.ZERO]):
+				if is_road(at + c):
+					var d := road_mid(at + c).distance_squared_to(p)
+					if d < bd:
+						bd = d
+						best = at + c
+		if bd < INF:
+			break
 	return best
+
+const DIRS := [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
+
+## Yolun karedeki kolları (DIRS sırası).
+func arms(c: Vector2i) -> Array:
+	return range(4).filter(func(d): return is_road(c + DIRS[d]))
+
+static var _tan := {}
+
+## Çevre yolunun kavşak olmayan karesi: içinden kıvrılarak geçilir.
+func chain(c: Vector2i) -> bool:
+	return _road(c.x, c.y) and TOWN[c.y][c.x] == "=" and arms(c).size() == 2
+
+## (c) karesinden d yönüne çıkarken yolun doğrultusu.
+func tangent(c: Vector2i, d: int) -> Vector3:
+	if _tan.is_empty():
+		for q in TownData.TANGENTS:
+			_tan[Vector3i(q[0], q[1], q[2])] = Vector3(q[3], 0, q[4])
+	return _tan.get(Vector3i(c.x, c.y, d), Vector3(DIRS[d].x, 0, DIRS[d].y))
+
+func edge_mid(c: Vector2i, d: int) -> Vector3:
+	return town_pos(c.x, c.y) + Vector3(DIRS[d].x, 0, DIRS[d].y) * T / 2
+
+func road_mid(c: Vector2i) -> Vector3:
+	if not chain(c):
+		return town_pos(c.x, c.y)
+	var a := arms(c)
+	return (edge_mid(c, a[0]) + edge_mid(c, a[1])) / 2
 
 ## Sokaklardan geçen en kısa yol.
 func route(a: Vector3, b: Vector3) -> Array:
@@ -164,9 +227,9 @@ func route(a: Vector3, b: Vector3) -> Array:
 	var out := [a]
 	var at := from
 	while prev.has(at) and at != to:
-		out.append(town_pos(at.x, at.y))
+		out.append(road_mid(at))
 		at = prev[at]
-	return out + [town_pos(to.x, to.y), b]
+	return out + [road_mid(to), b]
 
 ## Güneş, pişen ışıkla aynı yerden gelir (tools/make_town.py SUN); gök fotoğrafı da ona göre döner.
 static func daylight(env: Environment, sun: DirectionalLight3D, night := 0.0) -> void:
@@ -178,14 +241,13 @@ static func daylight(env: Environment, sun: DirectionalLight3D, night := 0.0) ->
 	sun.light_color = Color("ffe9c8").lerp(Color("ff9a55"), sin(night * PI)).lerp(Color("8fb0ff"), smoothstep(0.6, 1.0, night))
 	env.sky_rotation = Vector3(0, 2.894, 0)
 	env.background_energy_multiplier = lerpf(1.5, 0.11, sqrt(night))
-	env.ambient_light_energy = lerpf(0.95, 0.6, night)
+	env.ambient_light_energy = lerpf(0.95, 0.8, night)
 	# Canlı renk: sinema tonu, az doygunluk ve kontrast. Parlamayı main.quality() telefona göre açar.
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = lerpf(1.0, 1.65, night)
-	env.tonemap_white = 6.0
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = lerpf(1.35, 2.9, sqrt(night))
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.07
-	env.adjustment_contrast = 1.0
+	env.adjustment_saturation = 1.22
+	env.adjustment_contrast = 1.06
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_depth_begin = 70
@@ -196,6 +258,8 @@ static func daylight(env: Environment, sun: DirectionalLight3D, night := 0.0) ->
 	env.fog_sun_scatter = lerpf(0.25, 0.0, night)
 	env.fog_light_color = Color("a9c3de").lerp(Color("0b1220"), sqrt(night))
 
+## Bu uzaklıktan sonra binaların sade hâli çizilir (m).
+const DETAIL := 135.0
 const SKIN := "res://models/sehir/"
 
 func _skin(shader: String, tex := {}) -> ShaderMaterial:
@@ -221,7 +285,7 @@ func town() -> World:
 		for k in seen:
 			_near.get_or_add(k, []).append(posts[-1])
 	var top := {"col": "yuzey.jpg", "nor": "yuzey_n.jpg", "glow": "isik.jpg", "shade": "golge.jpg"}
-	var skins := {"yuzey": _skin("sehir", top), "zemin": _skin("sehir", top), "pencere": _skin("resim", {"tex": "pencere.png", "home": 1.0}), "tabela": _skin("resim", {"tex": "tabela.jpg", "lit": 0.12, "lit_night": 0.75}),
+	var skins := {"yuzey": _skin("sehir", top), "zemin": _skin("sehir", top), "pencere": _skin("resim", {"tex": "pencere.png", "home": 1.0}), "tabela": _skin("resim", {"tex": "tabela.jpg", "lit": 0.12, "lit_night": 0.75}), "levha": _skin("resim", {"tex": "levha.jpg", "lit": 0.1, "lit_night": 0.7}), "kule": _skin("kule"),
 		"raf": _skin("resim", {"tex": "raf.jpg", "dim": 0.42, "lit": 0.05, "lit_night": 0.6}), "vitrin": _skin("cam"), "demir": _skin("demir"), "boya": _skin("boya", top), "isik": Car.mat(Color("d8c49a"), 1.0)}
 	skins.zemin.set_shader_parameter("ground", true)
 	skins.isik.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -229,6 +293,12 @@ func town() -> World:
 	add_child(all)
 	for m: MeshInstance3D in all.find_children("*", "MeshInstance3D", true, false):
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# p_3_2: ayrıntılı parça, p_L3_2: uzaktan görünen sade hâli, p_z3_2: zemin (hep çizilir).
+		var part := String(m.name).get_slice("_", 1)
+		if part.is_valid_int():
+			m.visibility_range_end = DETAIL
+		elif part.begins_with("L"):
+			m.visibility_range_begin = DETAIL
 		for i in m.mesh.get_surface_count():
 			m.set_surface_override_material(i, skins[m.mesh.surface_get_material(i).resource_name.get_slice(".", 0)])
 	# Canlı gölge: arabalar ve insanlar binanın gölgesine girince kararsın diye kaba kutular.
@@ -243,16 +313,16 @@ func town() -> World:
 	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	add_child(sh)
 	_props()
-	Car.box(self, Vector3(900, 0.1, 400), Vector3(0, -0.12, -96), Car.mat(Color("6d6f63"), 1.0))
+	Car.box(self, Vector3(2400, 0.1, 1000), Vector3(77, -0.2, -395), Car.mat(Color("5b6644"), 1.0))
 	var sea := MeshInstance3D.new()
 	sea.mesh = PlaneMesh.new()
-	sea.mesh.size = Vector2(1500, 640)
-	sea.position = Vector3(0, -1.5, 425)
+	sea.mesh.size = Vector2(3000, 900)
+	sea.position = Vector3(77, -1.5, 555)
 	sea.material_override = _skin("deniz", {"dalga": "dalga.png"})
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sea)
-	for i in 9:
-		_boat(Vector3(-60 + i * 33 % 130, -1.4, 116 + i * 17 % 50), i)
+	for i in 16:
+		_boat(Vector3(-240 + i * 97 % 640, -1.4, 128 + i * 17 % 60), i)
 	_birds()
 	city = City.new().setup(self)
 	add_child(city)
@@ -273,35 +343,62 @@ func _props() -> void:
 		var i := 0
 		for p in TownData.PLACES[kind]:
 			i += 1
-			var k := [kind + ("2" if kind == "agac" and i % 3 == 0 else ""), floori(p[0] / 56), floori(p[2] / 56)]
-			if not groups.has(k):
-				groups[k] = []
-			groups[k].append(Transform3D(Basis(Vector3.UP, p[3]).scaled(Vector3.ONE * p[4]), Vector3(p[0], p[1], p[2])))
+			groups.get_or_add([kind + ("2" if kind == "agac" and i % 3 == 0 else ""), floori(p[0] / 56), floori(p[2] / 56)], []).append(Transform3D(Basis(Vector3.UP, p[3]).scaled(Vector3.ONE * p[4]), Vector3(p[0], p[1], p[2])))
 	var meshes := {}
+	var far := {}
 	for k in groups:
-		if not meshes.has(k[0]):
-			var src: Node = load(SKIN + k[0] + ".glb").instantiate()
-			meshes[k[0]] = src.find_children("*", "MeshInstance3D", true, false)[0].mesh
-			src.free()
-			var me: Mesh = meshes[k[0]]
-			for s in me.get_surface_count():
-				var m := me.surface_get_material(s)
-				if m.resource_name == "yaprak":
-					me.surface_set_material(s, leaf)
-				elif m.resource_name == "kabuk":
-					me.surface_set_material(s, bark)
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = meshes[k[0]]
-		mm.instance_count = groups[k].size()
-		for i in mm.instance_count:
-			mm.set_instance_transform(i, groups[k][i])
-		var n := MultiMeshInstance3D.new()
-		n.multimesh = mm
-		if not k[0].begins_with("agac"):
-			n.visibility_range_end = 95 if k[0] == "lamba" else 70
-			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if k[0] == "klima" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		add_child(n)
+		var tree: bool = k[0] in TREES
+		_crowd(_model(k[0], meshes, leaf, bark), groups[k], 0, TREES[k[0]][1] if tree else {"lamba": 110, "cali": 80, "klima": 60}.get(k[0], 70), tree or not k[0] in ["klima", "cali"], _cell(k[1], k[2], 56))
+		if tree:
+			far.get_or_add([TREES[k[0]][0], k[1], k[2], TREES[k[0]][1]], []).append_array(groups[k])
+	# Uzak ağaçlar: 200 metreye kadar bölge bölge, sonrası dokuz bölgelik kümeler hâlinde çizilir.
+	# Küme 200 - 79 metrede başlar (bölge ile küme ortasının en çok farkı): arada boşluk kalmaz, üst üste binen yer aynı görünür.
+	var wide := {}
+	for k in far:
+		_crowd(_model(k[0], meshes, leaf, bark), far[k], k[3], 200, false, _cell(k[1], k[2], 56))
+		wide.get_or_add([k[0], floori(k[1] / 3.0), floori(k[2] / 3.0)], []).append_array(far[k])
+	for k in wide:
+		_crowd(_model(k[0], meshes, leaf, bark), wide[k], 120, 0, false, _cell(k[1], k[2], 168))
+
+## Ağaç -> uzaktan görünen hafif hâli ve ona geçilen uzaklık.
+const TREES := {"agac": ["agac_u", 75.0], "agac2": ["agac_u", 75.0], "cam": ["cam_u", 75.0], "selvi": ["selvi_u", 60.0]}
+
+func _model(id: String, meshes: Dictionary, leaf: Material, bark: Material) -> Mesh:
+	if not meshes.has(id):
+		var src: Node = load(SKIN + id + ".glb").instantiate()
+		var me: Mesh = src.find_children("*", "MeshInstance3D", true, false)[0].mesh
+		src.free()
+		for s in me.get_surface_count():
+			var m := me.surface_get_material(s)
+			if m.resource_name.get_slice(".", 0) == "yaprak":
+				me.surface_set_material(s, leaf)
+			elif m.resource_name.get_slice(".", 0) == "kabuk":
+				me.surface_set_material(s, bark)
+		meshes[id] = me
+	return meshes[id]
+
+static func _cell(x: int, z: int, size: float) -> Vector3:
+	return Vector3((x + 0.5) * size, 0, (z + 0.5) * size)
+
+func _crowd(mesh: Mesh, at: Array, from: float, to: float, shadow: bool, mid: Vector3) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = at.size()
+	for i in at.size():
+		mm.set_instance_transform(i, at[i].translated(-mid))
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	n.position = mid
+	# Uzaklık kutunun ortasından ölçülür: aynı bölgenin yakın ve uzak hâli tam aynı yerde yer değiştirsin.
+	var w := 0.0
+	for t in at:
+		w = maxf(w, maxf(absf(t.origin.x - mid.x), absf(t.origin.z - mid.z)) + 5)
+	n.custom_aabb = AABB(Vector3(-w, -25, -w), Vector3(w * 2, 70, w * 2))
+	n.visibility_range_begin = from
+	n.visibility_range_end = to
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
 
 ## Mahallenin üstünde dönen martılar: tek çizim, kanadı ve yolu gölgelendirici çevirir.
 func _birds() -> void:
@@ -427,12 +524,11 @@ func room() -> World:
 		for s in [-1, 1]:
 			Car.box(self, Vector3(0.08, 0.01, 5.6), Vector3(x + 1.52 * s, 0.005, -3.9), paint)
 		if i >= n:
-			var at: int = [5, 11, 17, 23, 29][i - 2]
 			for z in [-2.0, -4.6]:
 				for s in [-0.8, 0.8]:
 					Car.cyl(self, 0.16, 0.5, Vector3(x + s, 0.27, z), Car.mat(Color("e8631a"), 0.7), 0.03)
 					Car.box(self, Vector3(0.36, 0.03, 0.36), Vector3(x + s, 0.02, z), Car.mat(Color("22262a")))
-			var l := _text(self, "Seviye %d" % at, Vector3(x, 0.02, -3.2), 0.0052, Color("8a8478"))
+			var l := _text(self, "GENİŞLET", Vector3(x, 0.02, -3.2), 0.0052, Color("8a8478"))
 			l.rotation.x = -PI / 2
 	# Kepenkler ve çıkış kapısı ön duvarda.
 	for x in [-3.4, 1.8]:
@@ -495,8 +591,8 @@ func room() -> World:
 			continue
 		for k in m.mesh.get_surface_count():
 			var mt: Material = m.mesh.surface_get_material(k)
-			if mt is BaseMaterial3D and not mt.has_meta("lit"):
-				mt.set_meta("lit", true)
+			if mt is BaseMaterial3D:
+				mt.albedo_color = Color.WHITE
 				mt.metallic = minf(mt.metallic, 0.3)
 		# Tezgâh sol duvara dayanır.
 		m.transform = Transform3D(Basis(Vector3.UP, PI / 2), Vector3(-6.95, 0, -4.2 + 1.7)) * m.transform

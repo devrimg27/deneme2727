@@ -401,7 +401,66 @@ func _talk(c: Dictionary, honest := true) -> Dictionary:
 				return q.b
 	return {}
 
+func _grown() -> int:
+	Game.s.cash += 90000000
+	while Game.grow_garage() or Game.grow_gallery():
+		pass
+	return Game.slots()
+
+func _worth() -> void:
+	print("  -- kilometre, hasar, piyasa, defter")
+	Game.rng.seed = 21
+	Game.new_game()
+	Game.s.trend = {}
+	var c := Game.make_car()
+	c.merge({"model": "ruzgar", "year": 2012, "defects": [], "known": [], "dents": []}, true)
+	c.km = 40000
+	var low := Game.clean_value(c)
+	c.km = 300000
+	check(Game.clean_value(c) < low * 0.62, "çok kilometre değeri yarıya yakın düşürür")
+	Game.add_dent(c, Vector3(2, 0.5, 0), 0.05)
+	Game.dent(c)
+	var one := Game.real_value(c)
+	for i in 5:
+		Game.add_dent(c, Vector3(-2 + i * 0.8, 0.5, 0.8), 0.25)
+	check(Game.real_value(c) < one * 0.9 and Game.scarred(c), "çok vurulan daha çok kaybeder")
+	Game.s.garage = [c]
+	Game.s.cash = 900000
+	check(Game.repair(c, "dent") and "hood" in c.defects and c.dents.is_empty(), "ağır vuruk onarılsa da boyalı görünür")
+	Game.s.trend = {"ruzgar": -0.1}
+	var bad_day := Game.clean_value(c)
+	Game.s.trend = {"ruzgar": 0.1}
+	check(Game.clean_value(c) > bad_day * 1.2, "rağbet fiyatı oynatır")
+	c.paid = 900000
+	var p0: int = Game.s.profit
+	var p := Game.sell(c, {"name": "x", "offer": 400000, "seen": []})
+	check(p < 0 and Game.s.deals[0].profit == p and Game.s.profit == p0 + p, "zararına satış deftere eksi yazılır")
+	check(Game.s.complaints.size() == 1, "saklı kusur şikâyet olur")
+	Game.s.complaints[0].day = 0
+	var fine := 0
+	for i in 30:
+		Game.rng.seed = i
+		if Game.s.deals[0].fine == 0 and Game.s.complaints.is_empty():
+			Game.s.complaints.append({"id": int(c.id), "day": 0, "who": "x", "car": "x", "cost": 5000})
+		Game.next_day()
+	fine = Game.s.deals[0].fine
+	check(fine > 0 and Game.s.deals[0].profit == p - fine, "tazminat defterdeki kârdan düşer")
+	for i in 14:
+		var x := Game.make_car()
+		Game.s.garage.append(x)
+		Game.scrap(x)
+	check(Game.s.deals.size() == 10, "defter son 10 aracı tutar")
+	# Eski kayıt: seviyeyle açılmış yerler geri alınmaz.
+	Game.s.xp = Game.xp_for(18)
+	var d: Dictionary = JSON.parse_string(JSON.stringify(Game.s))
+	for k in ["park", "gal", "deals", "trend"]:
+		d.erase(k)
+	Game._open(d)
+	check(Game.slots() == 5 and Game.s.deals.is_empty() and Game.s.gal == 0, "eski kayıtta garaj yerleri korunur")
+	check(Game.garage_block() == "para" or Game.garage_block() == "", "18. seviyede dördüncü genişletme açık")
+
 func _rules() -> void:
+	_worth()
 	print("  -- 0.8 kuralları")
 	Game.rng.seed = 11
 	Game.new_game()
@@ -409,7 +468,7 @@ func _rules() -> void:
 	for l in range(1, 36):
 		check(not Game.unlocks(l).is_empty(), "seviye %d: %s" % [l, ", ".join(Game.unlocks(l).map(func(q): return q[1]))])
 	Game.s.xp = Game.xp_for(35) + 99999
-	check(Game.level() == 35 and Game.level_progress() == 1.0 and Game.slots() == 7 and Game.listings() == 10, "en son seviye 35")
+	check(Game.level() == 35 and Game.level_progress() == 1.0 and _grown() == 7 and Game.listings() == 10, "en son seviye 35")
 	Game.s.xp = 0
 	check(Game.level() == 1 and Data.MODELS.keys().filter(func(k): return Data.MODELS[k].level == 1).size() == 1, "başta tek model")
 	for i in 40:
@@ -502,6 +561,7 @@ func _simulate(label: String, careful: bool) -> void:
 	var loans := 0
 	var track := {}
 	const N := 40
+	var deals := [0, 0, 0, 0]
 	for run in N:
 		Game.rng.seed = 1000 + run
 		Game.new_game()
@@ -539,7 +599,10 @@ func _simulate(label: String, careful: bool) -> void:
 					Game.list_car(c, int(Game.known_value(c) * 1.06), careful)
 				var b := _talk(c, careful)
 				if not b.is_empty():
-					Game.sell(c, b)
+					var p := Game.sell(c, b)
+					deals[0] += 1
+					deals[1] += int(p < 0)
+					deals[2 + int(p < 0)] += p
 			Game.next_day()
 			if day in [9, 19, 29, 39]:
 				track.get_or_add(day + 1, []).append([Game.level(), Game.s.cash + Game.s.garage.reduce(func(x, c): return x + c.paid, 0)])
@@ -551,6 +614,7 @@ func _simulate(label: String, careful: bool) -> void:
 		var l: Array = track[k].map(func(q): return q[1])
 		l.sort()
 		print("    %d. gün: seviye %.1f, varlık %s" % [k, track[k].reduce(func(x, q): return x + q[0], 0.0) / N, Data.money(l[N / 2])])
+	print("    satışların yüzde %d'i zararına, ortalama kâr %s, ortalama zarar %s" % [100 * deals[1] / maxi(deals[0], 1), Data.money(deals[2] / maxi(deals[0] - deals[1], 1)), Data.money(deals[3] / maxi(deals[1], 1))])
 	print("  %s oyuncu, 40 gün: ortanca varlık %s, en kötü %s, en iyi %s, seviye %.1f, borçlu %d/%d" % [label, Data.money(ends[N / 2]), Data.money(ends[0]), Data.money(ends[-1]), lv / N, loans, N])
 	if careful:
 		check(ends[N / 2] > Game.START_CASH * 2 and lv / N > 5 and lv / N < 22, "dikkatli oyuncu yavaş yavaş kazanır")

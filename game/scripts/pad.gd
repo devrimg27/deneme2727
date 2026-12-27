@@ -12,19 +12,14 @@ var fingers := {}
 var look := Vector2.ZERO
 var gyro := false
 var flip := false
-var zero := 0.0
 var tilt := 0.0
 
-## Telefonun sağa sola yatıklığı (radyan). Direksiyon gibi çevirince de, masaya paralel tutup yatırınca da çalışır.
+## Telefonun sağa sola yatıklığı (radyan). Sıfır her zaman telefonun dümdüz durduğu hâldir; jiroskopun açıldığı andaki duruş sayılmaz. Direksiyon gibi çevirince de, masaya paralel tutup yatırınca da çalışır.
 static func lean() -> float:
 	var g := Input.get_gravity()
 	if g.length() < 1:
 		g = Input.get_accelerometer()
 	return asin(clampf(g.x / g.length(), -1, 1)) if g.length() >= 1 else 0.0
-
-func calibrate() -> void:
-	zero = clampf(lean(), -0.5, 0.5)
-	tilt = 0.0
 
 func track() -> Rect2:
 	return Rect2(edge, size.y - 230, 500, 180)
@@ -56,7 +51,7 @@ func _process(dt: float) -> void:
 	var b := float(Input.is_action_pressed("ui_down"))
 	var t := track()
 	if gyro:
-		var v := (lean() - zero) * (-1.0 if flip else 1.0)
+		var v := lean() * (-1.0 if flip else 1.0)
 		v = signf(v) * maxf(0.0, absf(v) - 0.025) / 0.55
 		tilt = lerpf(tilt, clampf(signf(v) * pow(absf(v), 1.2), -1, 1), minf(1, dt * 14))
 		if s == 0:

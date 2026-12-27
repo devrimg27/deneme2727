@@ -36,7 +36,7 @@ func _ready() -> void:
 	c.sync()
 	var t := []
 	for i in 1800:
-		var p := w.town_pos(3 + fmod(i / 300.0, 6.0), 8)
+		var p := w.town_pos(17 + fmod(i / 300.0, 6.0), 22)
 		t.append(ms(func(): c.step(1 / 60.0, p)))
 	t.sort()
 	print("şehir adımı ort %.2f p95 %.2f p99 %.2f en çok %.2f" % [avg(t), t[1710], t[1782], t[-1]])

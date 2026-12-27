@@ -9,12 +9,17 @@ const MODELS := {
 	"ruzgar": {"name": "Rüzgâr 1.6", "base": 480000, "level": 7, "years": [2006, 2016], "hp": 110, "kg": 1200, "drive": "F", "voice": "i4", "tone": 0.97},
 	"yayla": {"name": "Yayla SW", "base": 560000, "level": 9, "years": [2000, 2012], "hp": 125, "kg": 1450, "drive": "F", "voice": "i4", "tone": 0.91},
 	"karayel": {"name": "Karayel 1.8", "base": 620000, "level": 11, "years": [2000, 2012], "hp": 130, "kg": 1400, "drive": "F", "voice": "i4", "tone": 1.12},
+	"keci": {"name": "Keçi 4x4", "base": 700000, "level": 13, "years": [1996, 2010], "hp": 120, "kg": 1550, "drive": "R", "voice": "i4", "tone": 0.84},
 	"bozkir": {"name": "Bozkır Kamyonet", "base": 780000, "level": 14, "years": [2004, 2016], "hp": 240, "kg": 2100, "drive": "R", "voice": "v8", "tone": 0.9},
 	"firtina": {"name": "Fırtına GT", "base": 950000, "level": 16, "years": [1979, 1985], "hp": 145, "kg": 1250, "drive": "R", "voice": "i4eski", "tone": 1.12},
 	"atmaca": {"name": "Atmaca Turbo", "base": 1050000, "level": 19, "years": [1986, 1994], "hp": 205, "kg": 1350, "drive": "R", "voice": "i4t", "tone": 0.93},
 	"lodos": {"name": "Lodos RS", "base": 1200000, "level": 22, "years": [2009, 2016], "hp": 200, "kg": 1300, "drive": "F", "voice": "i4t", "tone": 1.07},
 	"kafile": {"name": "Kafile 8+1", "base": 1350000, "level": 24, "years": [2005, 2016], "hp": 140, "kg": 1800, "drive": "F", "voice": "dizel", "tone": 1.04},
+	"minibus": {"name": "Kafile Minibüs 16+1", "base": 1480000, "level": 25, "years": [2006, 2017], "hp": 150, "kg": 2400, "drive": "R", "voice": "dizel", "tone": 0.94},
+	"doruk": {"name": "Doruk Cip", "base": 1650000, "level": 26, "years": [2007, 2017], "hp": 260, "kg": 2250, "drive": "R", "voice": "v8", "tone": 0.96},
 	"kervan": {"name": "Kervan Kasa", "base": 1900000, "level": 27, "years": [2004, 2014], "hp": 150, "kg": 3500, "drive": "R", "voice": "dizel", "tone": 0.84},
+	"akbaba": {"name": "Akbaba Pist", "base": 2300000, "level": 28, "years": [1990, 1998], "hp": 340, "kg": 1280, "drive": "R", "voice": "i6", "tone": 1.06},
+	"makam": {"name": "Karayel Makam", "base": 2900000, "level": 29, "years": [2010, 2018], "hp": 320, "kg": 1950, "drive": "R", "voice": "v6", "tone": 0.9},
 	"kasirga": {"name": "Kasırga X", "base": 4500000, "level": 31, "years": [1996, 2004], "hp": 480, "kg": 1250, "drive": "R", "voice": "v10", "tone": 1.0},
 	"simsek": {"name": "Şimşek Konsept", "base": 7800000, "level": 35, "years": [2018, 2024], "hp": 510, "kg": 1380, "drive": "R", "voice": "v8", "tone": 1.16},
 }
@@ -22,9 +27,9 @@ const MODELS := {
 ## loss: temiz değere göre değer kaybı. fix: tamir bedeli oranı (-1: tamir edilemez).
 ## spot: hangi kontrolde çıkar ("" = gözle görülür). game: elle yapılan iş.
 const DEFECTS := {
-	"dirt": {"name": "Çok kirli", "loss": 0.05, "fix": 0.0, "spot": "", "p": 0.75, "game": "wash"},
-	"fog": {"name": "Farlar sararmış", "loss": 0.05, "fix": 0.018, "spot": "", "p": 0.55, "game": "polish"},
-	"rims": {"name": "Jantlar mat", "loss": 0.04, "fix": 0.015, "spot": "", "p": 0.4, "game": "rims"},
+	"dirt": {"name": "Çok kirli", "loss": 0.03, "fix": 0.0, "spot": "", "p": 0.75, "game": "wash"},
+	"fog": {"name": "Farlar sararmış", "loss": 0.035, "fix": 0.018, "spot": "", "p": 0.55, "game": "polish"},
+	"rims": {"name": "Jantlar mat", "loss": 0.03, "fix": 0.015, "spot": "", "p": 0.4, "game": "rims"},
 	"dent": {"name": "Kaporta ezik", "loss": 0.06, "fix": 0.03, "spot": "", "p": 0.0},
 	"lamp": {"name": "Far kırık", "loss": 0.05, "fix": 0.035, "spot": "", "p": 0.2, "job": "lamp"},
 	"bumper": {"name": "Tampon sökük", "loss": 0.06, "fix": 0.04, "spot": "", "p": 0.2, "job": "bumper"},
@@ -127,18 +132,26 @@ const NEEDS := {"hood": "boyaolcer", "door": "boyaolcer", "obd": "obd"}
 
 ## Açılış saatleri (dakika). Yazmayan yer hep açıktır.
 const HOURS := {"parts": [510, 1140], "bank": [540, 1020], "mechanic": [480, 1080], "expert": [540, 1080], "scrap": [600, 960], "depot": [720, 1080], "race": [1200, 1500], "seller": [480, 1320]}
-const PLACE_LEVEL := {"bank": 3, "expert": 5, "scrap": 6, "depot": 10, "race": 6}
-const PLACES := {"parts": "Oto Yedek Parça", "bank": "Banka", "mechanic": "Necati Usta Tamirhane", "expert": "Oto Ekspertiz", "scrap": "Hurdacı Şeref", "depot": "Depo Mezadı", "race": "Yarış"}
+const PLACE_LEVEL := {"bank": 3, "expert": 5, "scrap": 6, "depot": 10, "race": 6, "gallery": 15}
+const PLACES := {"parts": "Oto Yedek Parça", "bank": "Banka", "mechanic": "Necati Usta Tamirhane", "expert": "Oto Ekspertiz", "scrap": "Hurdacı Şeref", "depot": "Depo Mezadı", "race": "Yarış", "gallery": "Usta Galeri"}
 const DAYS := ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
 const RACE_DAYS := [2, 4, 6]
 
 const MAX_LEVEL := 35
+
+## Garaj genişletme: her adım bir araba yeri açar.
+const GARAGE := [
+	{"price": 35000, "level": 4, "name": "Yan bölmeyi boşalt"}, {"price": 90000, "level": 8, "name": "Arka duvarı yık"}, {"price": 220000, "level": 12, "name": "Yan dükkânı kat"},
+	{"price": 480000, "level": 17, "name": "İkinci yan dükkânı kat"}, {"price": 950000, "level": 22, "name": "Bütün binayı al"}]
+## Galeri: arabayı satış elemanı satar. slots: camekândaki yer, wage: günlük çalışan parası.
+const GALLERY := [
+	{"price": 1500000, "level": 15, "slots": 4, "wage": 3000, "name": "Galeriyi satın al"}, {"price": 1800000, "level": 20, "slots": 6, "wage": 5000, "name": "Salonu genişlet"}, {"price": 3000000, "level": 26, "slots": 8, "wage": 8000, "name": "Bütün salonu aç"}]
 ## Seviye yolunda arabalar ve aletler dışında açılanlar (arabalar, motorlar, egzozlar kendi listelerinden eklenir).
 const UNLOCKS := {
-	3: ["Banka: kredi çekebilirsin"], 5: ["Oto ekspertiz", "Garajda 3. araba yeri"], 6: ["Hurdacı Şeref", "Modifiye parçaları", "Gece yarışları: eğlencesine"],
-	7: ["Renkli plaka"], 8: ["Garajında tamir", "Sticker boyalar"], 9: ["Bahisli yarış"], 10: ["Amerikan depo mezadı"], 11: ["Garajda 4. araba yeri", "Yarış numarası"],
-	13: ["Kendi elinle boya", "İnci ve metalik boya"], 15: ["Ruhsatına yarış"], 17: ["Garajda 5. araba yeri"], 20: ["Krom boya"], 23: ["Garajda 6. araba yeri"], 25: ["Özel yazılı plaka"], 26: ["Ejder ve kaplan sticker'ı"],
-	29: ["Garajda 7. araba yeri"], 32: ["Galaksi boya"], 34: ["Altın krom boya"],
+	3: ["Banka: kredi çekebilirsin"], 4: ["Garajını genişletebilirsin"], 5: ["Oto ekspertiz"], 6: ["Hurdacı Şeref", "Modifiye parçaları", "Gece yarışları: eğlencesine"],
+	7: ["Renkli plaka"], 8: ["Garajında tamir", "Sticker boyalar"], 9: ["Bahisli yarış"], 10: ["Amerikan depo mezadı"], 11: ["Yarış numarası"],
+	13: ["Kendi elinle boya", "İnci ve metalik boya"], 15: ["Ruhsatına yarış", "Kendi galerini aç"], 20: ["Krom boya"], 25: ["Özel yazılı plaka"], 26: ["Ejder ve kaplan sticker'ı"],
+	32: ["Galaksi boya"], 34: ["Altın krom boya"],
 }
 const RANKS := [[1, "Çırak"], [4, "Kalfa"], [8, "Usta"], [12, "Al satçı"], [16, "Galerici"], [21, "Büyük galerici"], [26, "Oto kralı"], [31, "Efsane"], [35, "Al Sat Ustası"]]
 
@@ -227,7 +240,7 @@ const LOOT := [
 ## GIZLILIK.md'nin kısası. Mağaza sayfasına uzun olanın adresi yazılır.
 const PRIVACY := "Oyun adını, telefon numaranı, rehberini ya da konumunu istemez. Kaydın telefonunda durur; Android yedeğin açıksa Google hesabına da yedeklenir.\n\nReklamlı sürümde reklamı Google AdMob gösterir ve bunun için reklam kimliği gibi cihaz bilgilerini kullanır. Satın almaları Google Play ya da App Store yürütür, kart bilgilerin bize gelmez.\n\nArkadaşına gönderdiğin yarış kodunda yalnız yazdığın ad, rastgele bir oyuncu numarası, araban ve süren vardır."
 
-const CREDITS := "Çekirge, Poyraz, Yörük, Lodos ve Kervan modelleri: Daniel Zhabotinsky (sketchfab.com/DanielZhabotinsky). Fıstık, Rüzgâr, Yayla, Karayel, Bozkır, Atmaca, Kafile, Kasırga: \"Generic passenger car pack\", Comrade1280. Fırtına GT: \"130\", mononofu (sketchfab.com/guest248). Şimşek Konsept: \"Car Concept\", Eric Chadwick, (c) 2024 Darmstadt Graphics Group GmbH. Garaj eşyaları: \"Garage\", EugeneUA. Hepsi CC BY 4.0, değiştirilerek kullanıldı.\n\nSokak dokuları, eşyaları ve gökyüzü: Poly Haven (CC0).\nİnsanlar ve hareketleri: Microsoft Rocketbox, Copyright (c) Microsoft Corporation, MIT lisansı.\nSürüş modeli: Marco Monster ve spacejack/carphysics2d çalışmaları temel alındı.\nYazı tipi: Baloo 2, SIL OFL.\nReklam eklentisi: Poing Studios, MIT. Satın alma eklentisi: Godot Foundation, MIT.\nMotor: Godot."
+const CREDITS := "Çekirge, Poyraz, Yörük, Lodos ve Kervan modelleri: Daniel Zhabotinsky (sketchfab.com/DanielZhabotinsky). Fıstık, Rüzgâr, Yayla, Karayel, Bozkır, Atmaca, Kafile, Kasırga, Keçi, Doruk, Minibüs, Akbaba, Makam: \"Generic passenger car pack\", Comrade1280. Fırtına GT: \"130\", mononofu (sketchfab.com/guest248). Şimşek Konsept: \"Car Concept\", Eric Chadwick, (c) 2024 Darmstadt Graphics Group GmbH. Garaj eşyaları: \"Garage\", EugeneUA. Hepsi CC BY 4.0, değiştirilerek kullanıldı.\n\nSokak dokuları, eşyaları ve gökyüzü: Poly Haven (CC0).\nİnsanlar ve hareketleri: Microsoft Rocketbox, Copyright (c) Microsoft Corporation, MIT lisansı.\nSürüş modeli: Marco Monster ve spacejack/carphysics2d çalışmaları temel alındı.\nYazı tipi: Baloo 2, SIL OFL.\nReklam eklentisi: Poing Studios, MIT. Satın alma eklentisi: Godot Foundation, MIT.\nMotor: Godot."
 
 const SPOTS := {
 	"engine": {"name": "Yağ çubuğu", "ok": "Yağ temiz, rengi yerinde.", "bad": "Yağ kapağında süt gibi köpük var!"},

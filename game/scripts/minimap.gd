@@ -8,22 +8,38 @@ var me := Vector3.ZERO
 var face := 0.0
 var marks := [] # [konum, renk]
 var route: Array = []
+var world: World
+var bends := []
+## Harf -> renk; kır ve park zemin renginde kalır.
+const INK := {"#": Color("c9c6bb"), "~": Color("4d86a8"), "s": Color("d8c48e"), "h": Color("49633a"), "f": Color("a99a4e"), "a": Color("7d7f7c"), "b": Color("7d7f7c"), "c": Color("7d7f7c"), "d": Color("7d7f7c"), "O": Color("5f7689"), "V": Color("9a8a78"), "C": Color("8d99a3"), "I": Color("6f7378"), "L": Color("d9a21c"), "p": Color("9b9a94"), "P": Color("b3a894"), "Z": Color("3f8a46"),
+	"G": Color("7d7f7c"), "S": Color("7d7f7c"), "W": Color("7d7f7c"), "M": Color("7d7f7c"), "X": Color("7d7f7c"), "H": Color("7d7f7c"), "D": Color("7d7f7c"), "Y": Color("7d7f7c"), "B": Color("7d7f7c"), "F": Color("b3a894")}
 
 func _p(w: Vector3) -> Vector2:
 	return Vector2(R, R) + Vector2(w.x - me.x, w.z - me.z) * K
 
 func _draw() -> void:
 	draw_circle(Vector2(R, R), R, Color("5f7a4a"))
-	for row in World.TOWN.size():
-		for col in World.TOWN[row].length():
-			var k: String = World.TOWN[row][col]
-			if k in "tTg":
-				continue
-			var c := _p(Vector3(col - 6, 0, row - 7) * World.T)
-			var h := World.T * K / 2
+	var o0 := Vector2i(roundi(me.x / World.T), roundi(me.z / World.T)) + World.ORIGIN
+	var h := World.T * K / 2
+	for row in range(o0.y - 7, o0.y + 8):
+		for col in range(o0.x - 7, o0.x + 8):
+			var c := _p(World.new_pos(col, row))
 			if c.distance_to(Vector2(R, R)) > R - h * 0.6:
 				continue
-			draw_rect(Rect2(c - Vector2(h, h), Vector2(h, h) * 2.04), Color("c9c6bb") if k == "#" else Color("7d7f7c"))
+			var k: String = World.TOWN[row][col] if row >= 0 and row < World.ROWS and col >= 0 and col < World.COLS else ("~" if row >= World.ROWS else "h")
+			if k == "=":
+				var q := Vector2i(col, row)
+				for d in 4:
+					var n: Vector2i = q + World.DIRS[d]
+					if n.x >= 0 and n.y >= 0 and n.x < World.COLS and n.y < World.ROWS and World.TOWN[n.y][n.x] in "#=":
+						bends.append([_p(world.road_mid(q)), _p(world.edge_mid(q, d))] if world else [c, c])
+				continue
+			if INK.has(k):
+				draw_rect(Rect2(c - Vector2(h, h), Vector2(h, h) * 2.04), INK[k])
+	for q in bends:
+		draw_line(q[0], q[1], Color("e8d9a0"), 14)
+		draw_circle(q[0], 7, Color("e8d9a0"))
+	bends.clear()
 	for i in route.size() - 1:
 		var a := _p(route[i])
 		var b := _p(route[i + 1])

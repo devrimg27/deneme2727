@@ -29,7 +29,7 @@ func _ready() -> void:
 	var only := OS.get_environment("ONLY").split(",", false)
 	var views := OS.get_environment("VIEW").split(",", false)
 	var defects := OS.get_environment("KUSUR").split(",", false)
-	var at := w.town_pos(6, 13) + Vector3(5, 0, 0)
+	var at := w.town_pos(20, 27) + Vector3(5, 0, 0)
 	var i := 0
 	for k in Data.MODELS:
 		i += 1

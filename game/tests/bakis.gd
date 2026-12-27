@@ -26,6 +26,10 @@ func _ready() -> void:
 	var r: Vector3 = m.outside.place_at("race")
 	var k: Vector3 = m.outside.place_at("bank")
 	var views := [[g + Vector3(-14, 1.9, 2.6), g + Vector3(20, 2.4, 0)], [p + Vector3(6, 2.0, 7), p + Vector3(-6, 1.8, -3)], [r + Vector3(14, 2.4, -6), r + Vector3(-30, 2.0, 14)], [k + Vector3(-8, 2.2, 9), k + Vector3(6, 3.0, -2)]]
+	var c := func(col: float, row: float, h: float) -> Vector3: return w.town_pos(0, 0) * 0 + World.new_pos(col, row) + Vector3(0, h, 0)
+	views = {"1": [[c.call(32.5, 18.3, 1.8), c.call(32.5, 21, 2.0)], [c.call(6, 2.1, 2.4), c.call(14, 2, 2.5)], [c.call(41, 9, 2.0), c.call(41, 2, 8.0)], [c.call(9, 19, 1.8), c.call(3, 18.5, 3)]],
+		"2": [[c.call(26, 10, 160.0), c.call(26, 14, 0)], [c.call(20, 30, 30.0), c.call(24, 12, 0)], [c.call(44, 26, 14.0), c.call(24, 12, 8)], [c.call(4, 24, 12.0), c.call(28, 14, 6)]],
+		"3": [[c.call(2, 19.5, 2.2), c.call(2, 14, 1.8)], [c.call(24, 27, 2.2), c.call(36, 27, 2)], [c.call(36, 15, 1.8), c.call(33, 10, 12)], [c.call(30.2, 16, 1.8), c.call(27.8, 14, 5)]]}.get(OS.get_environment("SET"), views)
 	for i in views.size():
 		m.cam.fov = 62
 		m.cam.look_at_from_position(views[i][0], views[i][1])

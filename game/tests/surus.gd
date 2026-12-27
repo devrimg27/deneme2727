@@ -28,7 +28,7 @@ func _ready() -> void:
 			Game.s.garage = [d]
 			m.ctl.auto = true
 			m.cabin = true
-			m.start_drive(d, [m.world.town_pos(3, 8).x, m.world.town_pos(3, 8).z + 1.75, 0.0] if m.world_kind == "town" else [])
+			m.start_drive(d, [m.world.town_pos(17, 22).x, m.world.town_pos(17, 22).z + 1.75, 0.0] if m.world_kind == "town" else [])
 			m.pad.set_process(false)
 			await frames(20)
 			await snap("ic")
@@ -68,7 +68,7 @@ func _ready() -> void:
 		await snap("3_konsol")
 	m.pad.look = Vector2.ZERO
 	m.cabin = false
-	var hit: Vector3 = m.world.town_pos(3, 8)
+	var hit: Vector3 = m.world.town_pos(17, 22)
 	m.drive.set_velocity(Vector2(17, 0)); m.drive.angle = 0; m.drive.yaw = 0; m.drive.pos = Vector2(hit.x, hit.z + 1.75)
 	m.drive_cam = 0
 	m.car_node.position = hit

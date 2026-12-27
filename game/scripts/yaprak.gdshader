@@ -18,9 +18,9 @@ void fragment() {
 	sun = 1.0;
 	// Her ağaç biraz başka yeşil.
 	c.rgb *= mix(vec3(0.6, 0.66, 0.5), vec3(0.78, 0.7, 0.5), k.y);
-	ALBEDO = c.rgb * mix(vec3(1.0), vec3(1.12, 1.0, 0.8), (k.y - 0.88) * 3.0) * (0.45 + 0.55 * k.x);
+	ALBEDO = c.rgb * mix(vec3(0.62, 0.74, 0.78), vec3(1.0), smoothstep(0.55, 0.85, k.y)) * mix(vec3(1.0), vec3(1.12, 1.0, 0.8), clamp((k.y - 0.88) * 3.0, -0.3, 1.0)) * (0.45 + 0.55 * k.x);
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
-	EMISSION = ALBEDO * vec3(0.72, 0.85, 1.0) * amb * k.x * (0.55 + 0.3 * wn.y) * mix(1.0, 0.05, night) + ALBEDO * lamps(wp) * 0.8 * night;
+	EMISSION = ALBEDO * vec3(0.72, 0.85, 1.0) * amb * k.x * (0.55 + 0.3 * wn.y) * mix(1.0, 0.1, night) + ALBEDO * lamps(wp) * 0.8 * night;
 	ALPHA = c.a * (1.0 + 0.012 * length(CAMERA_POSITION_WORLD - wp));
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }

@@ -21,12 +21,15 @@ func _ready() -> void:
 		new_game()
 
 ## Sonradan eklenen alanlar: eski kayıtlara da aynen eklenir.
-const FRESH := {"time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "level_seen": 1, "bank_bad": 0, "gifts": {}, "friends": []}
+const FRESH := {"time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "level_seen": 1, "bank_bad": 0, "gifts": {}, "friends": [], "deals": [], "park": -1, "gal": 0, "trend": {}, "gal_day": 0}
 
 func new_game() -> void:
 	s = {"cash": START_CASH, "day": 1, "xp": 0, "rep": 50, "next_id": 1, "debt": 0, "sold": 0,
 		"profit": 0, "market": [], "garage": [], "lots": [], "complaints": [], "tips": [], "sound": true, "ver": 8}
 	s.merge(FRESH.duplicate(true))
+	s.park = 0
+	for i in 12:
+		_market_day()
 	_fill_market()
 	commit()
 
@@ -59,13 +62,116 @@ func rank() -> String:
 	return r
 
 func rent() -> int:
-	return 600 + 400 * level()
+	return 600 + 400 * level() + 250 * maxi(0, int(s.get("park", 0)))
 
+# --- Garaj ve galeri ---
+## Garajdaki araba yeri: ikiyle başlar, oyuncu parasıyla genişletir (Data.GARAGE).
 func slots() -> int:
-	var n := 2
-	for l in [5, 11, 17, 23, 29]:
-		n += int(level() >= l)
-	return n
+	return 2 + s.park
+
+## Eski kayıtlarda yer seviyeyle açılırdı: kazanılmış yerler geri alınmaz.
+func _old_park() -> int:
+	return [5, 11, 17, 23, 29].filter(func(l): return level() >= l).size()
+
+## Garajda yer tutanlar: galeride sergilenenler sayılmaz.
+func housed() -> Array:
+	return s.garage.filter(func(c): return not c.has("gal"))
+
+func full() -> bool:
+	return housed().size() >= slots()
+
+## Genişletme: "" olur, "son" en büyüğü, "seviye", "para".
+func garage_block() -> String:
+	if s.park >= Data.GARAGE.size():
+		return "son"
+	if level() < Data.GARAGE[s.park].level:
+		return "seviye"
+	return "para" if s.cash < Data.GARAGE[s.park].price else ""
+
+func grow_garage() -> bool:
+	if garage_block() != "":
+		return false
+	s.cash -= Data.GARAGE[s.park].price
+	s.park += 1
+	s.xp += 30
+	commit()
+	return true
+
+func gallery_slots() -> int:
+	return Data.GALLERY[s.gal - 1].slots if s.gal > 0 else 0
+
+func shown() -> Array:
+	return s.garage.filter(func(c): return c.has("gal"))
+
+func gallery_block() -> String:
+	if s.gal >= Data.GALLERY.size():
+		return "son"
+	if level() < Data.GALLERY[s.gal].level:
+		return "seviye"
+	return "para" if s.cash < Data.GALLERY[s.gal].price else ""
+
+func grow_gallery() -> bool:
+	if gallery_block() != "":
+		return false
+	s.cash -= Data.GALLERY[s.gal].price
+	s.gal += 1
+	s.xp += 120
+	commit()
+	return true
+
+## Galerideki boş yerin sırası ya da -1.
+func free_stand() -> int:
+	for i in gallery_slots():
+		if not shown().any(func(c): return int(c.gal) == i):
+			return i
+	return -1
+
+func wages() -> int:
+	return Data.GALLERY[s.gal - 1].wage if s.gal > 0 else 0
+
+## Galerideki satış elemanı: ilandaki arabayı pazarlıkta en fazla yüzde beş inerek kendisi satar.
+const COMMISSION := 0.03
+func _salesman(c: Dictionary) -> void:
+	var b := _visit(c, 2)
+	c["ping"] = now() + rng.randf_range(45, 130)
+	if b.is_empty() or b.max * 1.04 < c.listed * 0.95:
+		return
+	b.offer = _round(minf(c.listed, b.max * 1.04), 1000)
+	var cut := _round(b.offer * COMMISSION, 100)
+	c.spent += cut
+	s.cash -= cut
+	b.seen = c.defects.duplicate() if c.get("disclosed", false) else b.seen
+	var n: String = Data.MODELS[c.model].name
+	var p := sell(c, b)
+	post("Galeri: Selim", "%s satıldı! %s verdi: %s. Payım %s. %s: %s" % [n, b.name, Data.money(b.offer), Data.money(cut), "Kâr" if p >= 0 else "Zarar", Data.money(absi(p))])
+
+# --- Son alışverişler ---
+## Defter: arabaya verilen, masrafı, eline geçen. how: "satış", "hurda", "banka", "yarış".
+func _deal(c: Dictionary, got: int, how: String) -> void:
+	s.deals.push_front({"id": int(c.id), "model": c.model, "year": c.year, "km": int(c.km), "paid": int(c.get("paid", 0)), "spent": int(c.get("spent", 0)), "got": got, "profit": got - int(c.get("paid", 0)) - int(c.get("spent", 0)), "how": how, "day": s.day, "fine": 0})
+	while s.deals.size() > 10:
+		s.deals.pop_back()
+
+# --- Piyasa ---
+## Modelin bugünkü rağbeti: -0.16 ile +0.16 arası, her gün biraz oynar.
+func trend(model: String) -> float:
+	return float(s.get("trend", {}).get(model, 0.0))
+
+func _market_day() -> void:
+	for k in Data.MODELS:
+		s.trend[k] = snappedf(clampf(trend(k) * 0.93 + rng.randf_range(-0.045, 0.045), -0.16, 0.16), 0.001)
+
+## Yaşlı ve çok kilometreli araba dururken de dert çıkarır.
+func _aging(news: Array) -> void:
+	for c in s.garage:
+		if rng.randf() > 0.012 + 0.05 * clampf(c.km / 300000.0, 0, 1.4):
+			continue
+		var d: String = ["brakes", "tires", "electric", "oil", "gearbox", "gasket", "dirt"][rng.randi() % 7]
+		if d in c.defects:
+			continue
+		c.defects.append(d)
+		c.known.append(d)
+		news.append("%s arıza çıkardı: %s. Değeri düştü." % [Data.MODELS[c.model].name, Data.DEFECTS[d].name.to_lower()])
 
 func patience_max() -> int:
 	return mini(4 + int(level() >= 4) + int(level() >= 9), 6)
@@ -228,6 +334,7 @@ func _instalment(news: Array) -> void:
 		news.append("Banka el koyacak araba bulamadı, borcun sürüyor.")
 		return
 	var got := int(real_value(best) * 0.7)
+	_deal(best, got, "banka")
 	s.garage.erase(best)
 	s.bank_bad = mini(2, s.bank_bad + 1)
 	s.cash += maxi(0, got - l.left)
@@ -377,12 +484,40 @@ func clean_value(c: Dictionary) -> float:
 func stock_value(c: Dictionary) -> float:
 	var base: float = Data.MODELS[c.model].base
 	var y: Array = Data.MODELS[c.model].years
-	return base * (0.55 + 0.45 * clampf((c.year - y[0]) / float(y[1] - y[0]), 0, 1)) * (1.15 - 0.35 * c.km / 400000.0)
+	return base * (0.55 + 0.45 * clampf((c.year - y[0]) / float(y[1] - y[0]), 0, 1)) * km_rate(c.km) * (1.0 + trend(c.model))
+
+## Kilometre değeri belirler: 30 bindeki araba, 300 bindekinin neredeyse iki katı eder.
+static func km_rate(km: float) -> float:
+	return 1.28 * exp(-km / 460000.0)
+
+## Kusurun bu arabadaki değer kaybı. Ezikte vuruğun sayısına ve derinliğine bakılır.
+func loss(c: Dictionary, d: String) -> float:
+	if d != "dent" or c.get("dents", []).is_empty():
+		return Data.DEFECTS[d].loss
+	var t := 0.03
+	for q in c.dents:
+		t += 0.012 + float(q[3]) * 0.16
+	return minf(t, 0.3)
+
+func fix_rate(c: Dictionary, d: String) -> float:
+	return loss(c, d) * 0.6 if d == "dent" else float(Data.DEFECTS[d].fix)
+
+## Bu kadar vurulmuş araba onarılsa da izi kalır: boyalı görünür.
+func scarred(c: Dictionary) -> bool:
+	return loss(c, "dent") > 0.13 and "dent" in c.defects
+
+## Sokakta gözle verilen fiyat: ekspertiz görmeden aralık geniştir. [en az, en çok]
+func guess(c: Dictionary) -> Array:
+	var v := known_value(c)
+	if c.get("expert", false) or c in s.garage:
+		return [_round(v, 1000), _round(v, 1000)]
+	var off := (float(hash([int(c.id), c.vin]) % 1000) / 1000.0 - 0.5) * 0.09
+	return [_round(v * (0.93 + off), 1000), _round(v * (1.07 + off), 1000)]
 
 func loss_of(c: Dictionary, only: Array) -> float:
 	var t := 0.0
 	for d in only:
-		t += Data.DEFECTS[d].loss
+		t += loss(c, d)
 	return t
 
 func real_value(c: Dictionary) -> float:
@@ -404,7 +539,12 @@ func pay(n: int) -> bool:
 	return true
 
 func fix_cost(c: Dictionary, d: String) -> int:
-	return int(round(clean_value(c) * Data.DEFECTS[d].fix / 100.0) * 100)
+	return int(round(clean_value(c) * fix_rate(c, d) / 100.0) * 100)
+
+## Yeni arabalar az, eskiler çok yol yapmıştır ama herkes başka kullanır.
+func _km(years: Array, _model: String) -> int:
+	var old := clampf((2016 - years[1]) / 30.0, 0, 1)
+	return int(clampf(rng.randfn(150 + 70 * old, 75), 18, 420)) * 1000 + rng.randi_range(0, 9) * 100
 
 func make_car() -> Dictionary:
 	var keys: Array = Data.MODELS.keys().filter(func(k): return Data.MODELS[k].level <= level())
@@ -415,7 +555,7 @@ func make_car() -> Dictionary:
 	var years: Array = Data.MODELS[model].years
 	var cols: Array = Data.COLORS.keys()
 	var c := {"id": s.next_id, "model": model, "year": rng.randi_range(years[0], years[1]),
-		"km": rng.randi_range(80, 380) * 1000, "color": cols[rng.randi() % cols.size()], "defects": [],
+		"km": _km(years, model), "color": cols[rng.randi() % cols.size()], "defects": [],
 		"known": [], "checked": [], "seller": rng.randi() % Data.SELLERS.size(), "listed": 0, "buyers": [],
 		"paid": 0, "spent": 0, "mods": {}, "fuel": rng.randi_range(12, 60), "mood": 3, "gone": false, "counter": 0,
 		"plate": "%02d %s%s %d" % [rng.randi_range(1, 81), "ABCDEFGH"[rng.randi() % 8], "KLMNPRST"[rng.randi() % 8], rng.randi_range(100, 999)]}
@@ -432,18 +572,18 @@ func make_car() -> Dictionary:
 	for d in c.defects:
 		if Data.DEFECTS[d].spot == "":
 			c.known.append(d)
-			priced += Data.DEFECTS[d].loss
+			priced += loss(c, d)
 		elif rng.randf() < honest:
 			c.known.append(d)
-			priced += Data.DEFECTS[d].loss
+			priced += loss(c, d)
 		else:
-			priced += Data.DEFECTS[d].loss * 0.35
+			priced += loss(c, d) * 0.35
 	c["told"] = c.known.duplicate()
 	if rng.randf() < 0.12:
 		c.merge({"skin": ["ikiton", "serit"][rng.randi() % 2], "skin1": ["Beyaz", "Siyah", "Gümüş"][rng.randi() % 3]}, true)
-	var ask := clean_value(c) * maxf(0.3, 1.0 - priced) * rng.randf_range(0.94, 1.09)
+	var ask := clean_value(c) * maxf(0.3, 1.0 - priced) * rng.randf_range(0.9, 1.15)
 	c["ask"] = int(round(ask / 1000.0) * 1000)
-	c["floor"] = ask * rng.randf_range(0.86, 0.95)
+	c["floor"] = ask * rng.randf_range(0.86, 0.96)
 	c["patience"] = patience_max()
 	return c
 
@@ -510,7 +650,7 @@ func argue(c: Dictionary, d: String) -> Dictionary:
 	c.argued.append(d)
 	var told: bool = d in c.get("told", [])
 	var honest: float = Data.SELLERS[c.seller].honest
-	var cut := int(round(clean_value(c) * Data.DEFECTS[d].loss * (0.08 if told else 0.46) / 1000.0) * 1000)
+	var cut := int(round(clean_value(c) * loss(c, d) * (0.08 if told else 0.46) / 1000.0) * 1000)
 	cut = mini(cut, int(maxf(0, c.floor - clean_value(c) * 0.2) / 1000.0) * 1000)
 	c.floor -= cut
 	if c.counter > 0:
@@ -622,7 +762,7 @@ func expertise(c: Dictionary) -> bool:
 func offer(c: Dictionary, amount: int) -> String:
 	if c.gone:
 		return "gone"
-	if s.garage.size() >= slots():
+	if full():
 		return "full"
 	if amount > s.cash:
 		return "cash"
@@ -691,6 +831,9 @@ func repair(c: Dictionary, d: String) -> bool:
 		return false
 	s.cash -= cost
 	c.spent += cost
+	if d == "dent" and scarred(c) and not "hood" in c.defects:
+		c.defects.append("hood")
+		c.known.append("hood")
 	c.defects.erase(d)
 	c.known.erase(d)
 	if d == "dent":
@@ -946,7 +1089,7 @@ func test_crash(c: Dictionary) -> int:
 		c.known.append("dent")
 		c.told.append("dent")
 		c.argued.append("dent")
-		var cut := int(round(clean_value(c) * Data.DEFECTS.dent.loss / 1000.0) * 1000)
+		var cut := int(round(clean_value(c) * loss(c, "dent") / 1000.0) * 1000)
 		c.floor -= cut
 		c.ask -= cut
 		if c.counter > 0:
@@ -1040,7 +1183,7 @@ func rival_bid(l: Dictionary, call: int) -> Dictionary:
 ## big: gözdağı. Fiyatı çok yükseltir ama rakiplerin gözünü korkutabilir.
 func my_bid(l: Dictionary, big: bool) -> bool:
 	var next: int = l.price + bid_step(l) * (3 if big else 1)
-	if next > s.cash or l.leader == "me" or s.garage.size() >= slots():
+	if next > s.cash or l.leader == "me" or full():
 		return false
 	l.price = next
 	l.leader = "me"
@@ -1129,8 +1272,11 @@ func post(who: String, t: String) -> void:
 func _threads() -> void:
 	var n := now()
 	var day: bool = s.time >= 540 and s.time < 1260
-	for c in s.garage:
+	for c in s.garage.duplicate():
 		if c.listed <= 0 or not day or n < c.get("ping", 0.0):
+			continue
+		if c.has("gal"):
+			_salesman(c)
 			continue
 		if s.chats.filter(func(q): return q.car == c.id and not q.done).size() >= MAX_CHATS:
 			c["ping"] = n + 20
@@ -1226,7 +1372,7 @@ func reply(q: Dictionary, id: String) -> void:
 			for d in c.known:
 				if not d in b.seen:
 					b.seen.append(d)
-					b.max -= clean_value(c) * Data.DEFECTS[d].loss * 0.7
+					b.max -= clean_value(c) * loss(c, d) * 0.7
 			b.mood += 1
 			b.offer = mini(b.offer, _round(b.max * 0.93, 1000))
 			if b.max < c.listed * 0.62:
@@ -1304,7 +1450,7 @@ func _over(b: Dictionary) -> void:
 ## Alıcının gördüğü kusura cevap: itibarın iyiyse inanır, teklifini biraz yükseltir.
 func reassure(c: Dictionary, b: Dictionary, d: String) -> Dictionary:
 	b.get_or_add("answered", []).append(d)
-	var gap: float = clean_value(c) * Data.DEFECTS[d].loss * 0.4
+	var gap: float = clean_value(c) * loss(c, d) * 0.4
 	if rng.randf() < 0.3 + s.rep / 220.0:
 		var up := int(minf(gap, maxf(0, c.listed - b.offer)) / 1000.0) * 1000
 		b.offer += up
@@ -1325,6 +1471,7 @@ func sell(c: Dictionary, b: Dictionary) -> int:
 	s.cash += b.offer
 	s.profit += p
 	s.sold += 1
+	_deal(c, b.offer, "satış")
 	s.xp += 25 + clampi(p / 1500, 0, 90)
 	var hidden: Array = c.defects.filter(func(d): return not d in b.seen)
 	if hidden.is_empty():
@@ -1332,7 +1479,7 @@ func sell(c: Dictionary, b: Dictionary) -> int:
 	else:
 		# Bilerek sakladığın kusur tam, haberin olmayan yarım tazminat.
 		var guilt := loss_of(c, hidden.filter(func(d): return d in c.known)) + 0.4 * loss_of(c, hidden.filter(func(d): return not d in c.known))
-		s.complaints.append({"day": s.day + 2, "who": b.name, "car": Data.MODELS[c.model].name, "cost": int(clean_value(c) * guilt * 0.8)})
+		s.complaints.append({"id": int(c.id), "day": s.day + 2, "who": b.name, "car": Data.MODELS[c.model].name, "cost": int(clean_value(c) * guilt * 0.8)})
 	s.garage.erase(c)
 	for q in s.chats:
 		if q.car == c.id and not q.done:
@@ -1349,12 +1496,22 @@ func next_day() -> Array:
 	s.raced = 0
 	s.cash -= rent()
 	news.append("Dükkân kirası ödendi: " + Data.money(rent()))
+	if s.gal > 0:
+		s.cash -= wages()
+		news.append("Galeri çalışanlarına ödenen: " + Data.money(wages()))
+	_market_day()
+	_aging(news)
 	_instalment(news)
 	for k in s.complaints.duplicate():
 		if k.day <= s.day:
 			s.complaints.erase(k)
 			if rng.randf() < 0.6:
 				s.cash -= k.cost
+				s.profit -= k.cost
+				for q in s.deals:
+					if int(q.id) == int(k.get("id", -1)):
+						q.fine += k.cost
+						q.profit -= k.cost
 				s.rep = maxi(0, s.rep - 12)
 				news.append("%s satıştan sonra kusur buldu (%s). Ödediğin tazminat: %s" % [k.who, k.car, Data.money(k.cost)])
 	_fill_market()
@@ -1407,7 +1564,7 @@ func _make_wrecks() -> void:
 		s.wrecks.append(c)
 
 func buy_wreck(c: Dictionary) -> String:
-	if s.garage.size() >= slots():
+	if full():
 		return "full"
 	if s.cash < c.ask:
 		return "cash"
@@ -1419,6 +1576,8 @@ func scrap_price(c: Dictionary) -> int:
 	return _round(real_value(c) * 0.5, 500)
 
 func scrap(c: Dictionary) -> void:
+	_deal(c, scrap_price(c), "hurda")
+	s.profit += scrap_price(c) - int(c.get("paid", 0)) - int(c.get("spent", 0))
 	s.cash += scrap_price(c)
 	s.garage.erase(c)
 	s.chats = s.chats.filter(func(q): return q.car != c.id)
@@ -1442,7 +1601,7 @@ func race_block(c: Dictionary, kind: String) -> String:
 		return "Pert kayıtlı ya da dağılmış arabanın ruhsatı kabul edilmez."
 	if kind == "pink" and "lien" in c.defects:
 		return "Hacizli arabanın ruhsatı devredilmez."
-	if kind == "pink" and s.garage.size() >= slots():
+	if kind == "pink" and full():
 		return "Kazanırsan koyacak yerin yok. Garajda yer aç."
 	return ""
 
@@ -1510,6 +1669,7 @@ func finish_race(c: Dictionary, r: Dictionary, kind: String, bet: int, won: bool
 				x["fuel"] = 40
 				s.garage.append(x)
 			else:
+				_deal(c, 0, "yarış")
 				s.garage.erase(c)
 				s.chats = s.chats.filter(func(q): return q.car != c.id)
 	commit()
@@ -1571,6 +1731,8 @@ func _open(d: Dictionary) -> void:
 				c.buyers[k] = q.b
 	s.merge({"lots": []})
 	s.merge(FRESH.duplicate(true))
+	if s.park < 0:
+		s.park = _old_park()
 
 ## 0.7 ve öncesi: seviye yolu uzadı, motor ve egzoz artık isimli.
 func _upgrade() -> void:

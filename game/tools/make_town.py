@@ -8,23 +8,28 @@ src = open(HERE + "/../scripts/world.gd", encoding="utf8").read()
 TOWN = re.findall(r'"([^"]+)"', src.split("const TOWN := [")[1].split("]")[0])
 PARKS = [[int(v) for v in m.split(",")] for m in re.findall(r"\[(\d+, \d+, \d+, -?\d+), \"", src)]
 T = 14.0; K = 5.2; H = 0.15; ROWS, COLS = len(TOWN), len(TOWN[0])
+OX, OY = [int(v) for v in re.search(r"ORIGIN := Vector2i\((\d+), (\d+)\)", src).groups()]; LOW = -0.08
+CX, CZ = 14, 14   # eski mahallenin sol üst karesi
 SUN = np.array([-0.52, 0.72, 0.46]); SUN = SUN / np.linalg.norm(SUN)   # güneşe doğru
 R = random.Random(2727)
-(ASF, ASF2, PARKE, PLAKA, BETON, SIVA, ESKI, TUGLA, KIREMIT, CIM, GRANIT, MOZAIK, MERMER, CAKIL) = range(14)
-SCALE = {ASF: 5.0, ASF2: 9.0, PARKE: 1.6, PLAKA: 2.4, BETON: 3.0, SIVA: 3.4, ESKI: 3.0, TUGLA: 1.5, KIREMIT: 1.8, CIM: 3.0, GRANIT: 1.6, MOZAIK: 1.4, MERMER: 1.8, CAKIL: 2.5}
+(ASF, ASF2, PARKE, PLAKA, BETON, SIVA, ESKI, TUGLA, KIREMIT, CIM, GRANIT, MOZAIK, MERMER, CAKIL, KUM, ORMAN) = range(16)
+SCALE = {ASF: 5.0, ASF2: 9.0, PARKE: 1.6, PLAKA: 2.4, BETON: 3.0, SIVA: 3.4, ESKI: 3.0, TUGLA: 1.5, KIREMIT: 1.8, CIM: 3.0, GRANIT: 1.6, MOZAIK: 1.4, MERMER: 1.8, CAKIL: 2.5, KUM: 4.0, ORMAN: 4.0}
 # Boya paleti: shader ile aynı sıra (sehir.gdshader)
 PAL = [(1, 1, 1), (.93, .88, .76), (.89, .82, .69), (.86, .76, .62), (.84, .69, .59), (.77, .60, .53), (.80, .84, .80), (.66, .74, .70), (.70, .78, .84), (.56, .64, .70), (.92, .90, .86), (.76, .74, .70),
        (.88, .78, .74), (.62, .58, .52), (.95, .92, .70), (.50, .52, .50), (.27, .28, .29), (.37, .38, .39), (.62, .20, .17), (.18, .38, .50), (.20, .38, .27), (.75, .52, .10), (.95, .95, .93), (.36, .22, .13)]
 WALLS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 10, 1, 2]
 
 class Buf:
-    def __init__(s): s.p, s.uv, s.lt = [], [], []
-    def q(s, a, b, c, d, uv, l=0, t=0):
-        s.p.append((a, b, c, d)); s.uv.append(uv); s.lt.append((l, t))
-MATS = ["yuzey", "pencere", "vitrin", "tabela", "raf", "demir", "boya", "zemin", "isik"]
+    def __init__(s): s.p, s.uv, s.lt, s.n = [], [], [], []
+    def q(s, a, b, c, d, uv, l=0, t=0, n=None):
+        s.p.append((a, b, c, d)); s.uv.append(uv); s.lt.append((l, t)); s.n.append(n)
+MATS = ["yuzey", "pencere", "vitrin", "tabela", "raf", "demir", "boya", "zemin", "isik", "kule", "levha"]
 chunks = {}
 cur = (0, 0)
-def B(m): return chunks.setdefault((cur, m), Buf())
+def B(m):
+    # Zemin ayrı durur: uzaktan da çizilir.
+    k = ("z%d" % cur[0], cur[1]) if m in ("zemin", "boya", "kule") and isinstance(cur[0], int) else cur
+    return chunks.setdefault((k, m), Buf())
 V = lambda *a: np.array(a, float)
 UP = V(0, 1, 0)
 
@@ -180,7 +185,10 @@ def facade(o, u, n, W, y0, floors, fh, l, t, look, lod=0, holes=None):
 
 SIDES = [(V(1, 0, 0), 1, 0), (V(0, 0, -1), 0, -1), (V(-1, 0, 0), -1, 0), (V(0, 0, 1), 0, 1)]
 def at(c, r): return TOWN[r][c] if 0 <= r < ROWS and 0 <= c < COLS else " "
-def road(c, r): return at(c, r) == "#"
+def road(c, r): return at(c, r) in ("#", "=")
+NATURE = "nhfs="
+def low(c, r): return at(c, r) in NATURE and not (at(c, r) == "=" and not chain(c, r))
+def chain(c, r): return at(c, r) == "=" and sum(road(c + q[1], r + q[2]) for q in SIDES) == 2
 
 def roof(x0, x1, z0, z1, y, look):
     if look["roof"] == "kiremit":
@@ -253,26 +261,44 @@ def building(x0, x1, z0, z1, side, floors, look, shops=True):
         else: wall(o, u, W, 0, G - H, ESKI if kind == "kor" else SIVA, 0 if kind == "kor" else t)
         o, u, W = edge(U, k)
         if kind in ("yol", "park"): facade(o, u, n, W, G, floors, fh, l, tl, look)
-        elif kind == "arka":
-            for f in range(floors): wall(o, u, W, G + f * fh, G + (f + 1) * fh, SIVA, 11)
+        elif kind == "arka": wall(o, u, W, G, G + floors * fh, SIVA, 11)
         else:
             m = TUGLA if look["id"] % 3 == 0 else SIVA
-            for f in range(floors): wall(o, u, W, G + f * fh, G + (f + 1) * fh, m, 0 if m == TUGLA else 11)
+            wall(o, u, W, G, G + floors * fh, m, 0 if m == TUGLA else 11)
         if kind == "yol": tube(o + n * .07 + u * .12 + UP * H, o + n * .07 + u * .12 + UP * (G + floors * fh), .055, SIVA, 11, 5) if max(j) == 0 else None
     roof(U[0], U[1], U[2], U[3], G + floors * fh, look)
+    st = R.getstate(); far_copy(U, G + floors * fh, floors, look, tl, [side[k][1] for k in range(4)]); R.setstate(st)
+
+def far_copy(U, top, floors, look, tl, kinds):
+    """Uzaktan görünen sade bina: düz duvar, resim pencere, düz çatı."""
+    global cur
+    keep = cur; cur = ("L%d" % cur[0], cur[1]); X0, X1, Z0, Z1 = U; fh = 2.95; y0 = top - floors * fh
+    E = [(V(X1, 0, Z1), V(0, 0, -1), Z1 - Z0), (V(X1, 0, Z0), V(-1, 0, 0), X1 - X0), (V(X0, 0, Z0), V(0, 0, 1), Z1 - Z0), (V(X0, 0, Z1), V(1, 0, 0), X1 - X0)]
+    for k in range(4):
+        o, u, W = E[k]; wall(o, u, W, 0, y0, GRANIT, 11)
+        if kinds[k] in ("kor", "arka"): wall(o, u, W, y0, top, SIVA, 11)
+        else: facade(o, u, SIDES[k][0], W, y0, floors, fh, look["l"], tl, look, lod=1)
+    if look["roof"] == "kiremit":
+        e = .55; a, b, c, d = X0 - e, X1 + e, Z0 - e, Z1 + e; w, dd = b - a, d - c; h = min(w, dd) / 2 * .42; k = SCALE[KIREMIT]
+        r0, r1 = (V(a + dd / 2, top + h, (c + d) / 2), V(b - dd / 2, top + h, (c + d) / 2)) if w >= dd else (V((a + b) / 2, top + h, c + w / 2), V((a + b) / 2, top + h, d - w / 2))
+        q = [V(a, top, d), V(b, top, d), V(b, top, c), V(a, top, c)]
+        for f in ([(q[0], q[1], r1, r0), (q[1], q[2], r1, r1), (q[2], q[3], r0, r1), (q[3], q[0], r0, r0)] if w >= dd else [(q[0], q[1], r1, r1), (q[1], q[2], r0, r1), (q[2], q[3], r0, r0), (q[3], q[0], r1, r0)]):
+            B("yuzey").q(*f, [(p[0] / k, (p[2] + p[1]) / k) for p in f], KIREMIT, 0)
+    else: flat(X0, Z0, X1, Z1, top + .5, CAKIL, 11)
+    cur = keep
 
 def lot(c, r):
-    x, z = (c - 6) * T, (r - 7) * T; side = []
+    x, z = (c - OX) * T, (r - OY) * T; side = []
     for k in range(4):
         q = at(c + SIDES[k][1], r + SIDES[k][2])
-        side.append([1.7, "yol"] if q == "#" else [.9, "park"] if q in "TtgFPSWDG" else [0, "kor"])
+        side.append([1.7, "yol"] if q in ("#", "=") else [0, "kor"] if q != " " and q in "abcdMXHYB" else [.9, "park"])
     roads = [k for k in range(4) if side[k][1] == "yol"]
     if roads:   # yolun karşı tarafındaki bitişik yüz avluya bakar
         k = (roads[0] + 2) % 4
         if side[k][1] == "kor": side[k] = [2.6, "arka"]
     x0, x1, z0, z1 = x - 7, x + 7, z - 7, z + 7
-    busy = r in (5, 4, 6, 7, 8, 9, 10, 11) and 2 < c < 10
-    fl = R.choice([2, 3, 3, 4, 4, 5]); shops = busy or R.random() < .35
+    busy = r - CZ in (5, 4, 6, 7, 8, 9, 10, 11) and 2 < c - CX < 10; new = not (0 <= c - CX < 13)
+    fl = R.choice([4, 5, 5, 6, 7] if new else [2, 3, 3, 4, 4, 5]); shops = busy or R.random() < (.6 if new else .35)
     if len(roads) == 1 and R.random() < .6:
         k = roads[0]; m = R.uniform(-1, 1)
         a, b = [list(s) for s in side], [list(s) for s in side]
@@ -286,8 +312,8 @@ def lot(c, r):
 GR = 56; grid = np.ones((ROWS * GR, COLS * GR), "uint8")
 def gmark(x0, z0, x1, z1, v):
     f = lambda a, o: int(round((a / T + o) * GR))
-    grid[max(0, f(z0, 7.5)):f(z1, 7.5), max(0, f(x0, 6.5)):f(x1, 6.5)] = v
-DRIVE = "GSWDMXH"
+    grid[max(0, f(z0, OY + .5)):max(0, f(z1, OY + .5)), max(0, f(x0, OX + .5)):max(0, f(x1, OX + .5))] = v
+DRIVE = "GSWDMXHLIp"
 def kerb(pts, y=H):
     """Bordür taşı: çizgi boyunca, solu kaldırım."""
     for a, b in zip(pts[:-1], pts[1:]):
@@ -309,7 +335,7 @@ def poly(pts, y, l, t=0):
         B("zemin").q(*q, [(p[0] / s, p[2] / s) for p in q], l, t)
 
 def road_tile(c, r):
-    x, z = (c - 6) * T, (r - 7) * T
+    x, z = (c - OX) * T, (r - OY) * T
     poly([(x - 7, z - 7), (x + 7, z - 7), (x + 7, z + 7), (x - 7, z + 7)], 0, ASF)
     gmark(x - 7, z - 7, x + 7, z + 7, 0)
     op = {(1, 0): road(c + 1, r), (-1, 0): road(c - 1, r), (0, 1): road(c, r + 1), (0, -1): road(c, r - 1)}
@@ -357,27 +383,27 @@ def road_tile(c, r):
             if dx: xs = sorted((x + dx * a, x + dx * b)); zz = sorted((z, z - dx * K * .97)); paint(xs[0], zz[0], xs[1], zz[1])
             else: zs = sorted((z + dz * a, z + dz * b)); xx = sorted((x, x + dz * K * .97)); paint(xx[0], zs[0], xx[1], zs[1])
 
-LIGHTS = [(6, 5), (6, 8), (6, 2), (6, 11), (10, 5), (2, 8)]
-stands = [((c - 6) * T + (2.5 if a == 0 else 4.15 * s), (r - 7) * T + (4.15 * s if a == 0 else 2.5)) for c, r, a, s in PARKS]
+LIGHTS = [(20, 19), (20, 22), (20, 16), (20, 25), (24, 19), (16, 22), (30, 19), (36, 19), (42, 19), (30, 23), (36, 23), (30, 15), (36, 15), (9, 19), (36, 11)]
+stands = [((c - OX) * T + (2.5 if a == 0 else 4.15 * s), (r - OY) * T + (4.15 * s if a == 0 else 2.5)) for c, r, a, s in PARKS]
 def near_stand(x, z, d=4.2): return any((x - a) ** 2 + (z - b) ** 2 < d * d for a, b in stands)
 def furniture(c, r):
-    x, z = (c - 6) * T, (r - 7) * T
+    x, z = (c - OX) * T, (r - OY) * T
     op = [road(c + s[1], r + s[2]) for s in SIDES]
     if op not in ([True, False, True, False], [False, True, False, True]): return
     along = V(1, 0, 0) if op[0] else V(0, 0, 1); off = V(0, 0, 1) if op[0] else V(1, 0, 0); o = V(x, H, z)
     for s in (1, -1):
         q = at(c + int(off[0]) * s, r + int(off[2]) * s)
-        if q in DRIVE or q == "": continue
+        if q in DRIVE + "LIp" or q in " " + NATURE: continue
         lamp = (c + r) % 2 == (0 if s > 0 else 1)
         p = o + off * s * 5.85 + along * (-4.6 if s > 0 else 4.6)
         if lamp and not near_stand(p[0], p[2], 1.5): put("lamba", *p, math.atan2(-off[0] * s, -off[2] * s)); post(p[0], p[2], .16)
         for k in (-1.6, 3.2):
             p = o + off * s * 6.05 + along * k * s
-            if R.random() < .62 and not near_stand(p[0], p[2], 1.9) and c not in (0, 12): put("agac", *p, R.uniform(0, 6.28), R.uniform(.62, .86)); post(p[0], p[2], .2); box(p + UP * .004, (.95, .02, .95), CAKIL, 13, skip="d")
+            if R.random() < .62 and not near_stand(p[0], p[2], 1.9) and c not in (0, COLS - 1): put("agac", *p, R.uniform(0, 6.28), R.uniform(.62, .86)); post(p[0], p[2], .2); box(p + UP * .004, (.95, .02, .95), CAKIL, 13, skip="d")
         if R.random() < .3: p = o + off * s * 6.1 + along * 5.6 * s; put(R.choice(["cop", "kutu", "poset"]), *p, math.atan2(-off[0] * s, -off[2] * s)); post(p[0], p[2], .4)
 
 def park(c, r, k):
-    x, z = (c - 6) * T, (r - 7) * T
+    x, z = (c - OX) * T, (r - OY) * T
     poly([(x - 7, z - 7), (x + 7, z - 7), (x + 7, z + 7), (x - 7, z + 7)], H - .01, CIM if k in "Ttg" else PLAKA, 0)
     if k in "Ttg":
         for a in (0, 1):
@@ -412,7 +438,7 @@ def park(c, r, k):
         put("fiskiye", x, 1.8, z)
         for s in range(4): a = s * math.pi / 2 + .78; put("bank", x + math.cos(a) * 4.6, H, z + math.sin(a) * 4.6, -a - math.pi / 2); post(x + math.cos(a) * 4.6, z + math.sin(a) * 4.6, .6); 
         for a, b in ((-5.6, -5.6), (5.6, -5.6), (5.6, 5.6), (-5.6, 5.6)): put("agac", x + a, H, z + b, R.uniform(0, 6), .8); post(x + a, z + b, .22)
-    elif k == "P" and r == 12:   # çay bahçesi
+    elif k == "P" and r == 26:   # çay bahçesi
         for a, b in ((-4.4, -3.6), (0, -3.6), (4.4, -3.6), (-4.4, 1), (0, 1), (4.4, 1)):
             put("masa", x + a, H, z + b, R.uniform(-.3, .3)); post(x + a, z + b, .6)
             if R.random() < .7:
@@ -423,8 +449,8 @@ def park(c, r, k):
         for a in (-5.6, 5.6): put("agac", x + a, H, z + 5.4, R.uniform(0, 6), .9); post(x + a, z + 5.4, .22)
     elif k == "P":
         for a in (-3.5, 3.5):
-            if r == 14: put("bank", x + a, H, z + 3.2, 0); post(x + a, z + 3.2, .6)
-        if r == 14: put("agac", x, H, z - 3.5, R.uniform(0, 6), R.uniform(.7, 1)); post(x, z - 3.5, .22); put("lamba", x + 6.9, H, z + 4.4, math.pi); post(x + 6.9, z + 4.4, .16)
+            if r == 28: put("bank", x + a, H, z + 3.2, 0); post(x + a, z + 3.2, .6)
+        if r == 28 or r < 26: put("agac", x, H, z - 3.5, R.uniform(0, 6), R.uniform(.7, 1)); post(x, z - 3.5, .22); put("lamba", x + 6.9, H, z + 4.4, math.pi); post(x + 6.9, z + 4.4, .16)
 
 def garage(x, z):
     """Usta Garaj: güneye bakan tuğla dükkân."""
@@ -611,50 +637,372 @@ def far_block(x, z, w, d, floors, look):
         facade(o, u, n, W, 0, floors, fh, SIVA, look["t"], look, lod=1)
     look = dict(look); roof(x - w / 2, x + w / 2, z - d / 2, z + d / 2, floors * fh, look)
 
+# --- Çevre yolu: karelerin içinden kıvrılarak geçen şerit ---
+DV = {0: (1, 0), 1: (0, 1), 2: (-1, 0), 3: (0, -1)}   # scripts/city.gd DIRS ile aynı
+HW = 6.2
+def arms(c, r): return [d for d, (a, b) in DV.items() if road(c + a, r + b)]
+def mid(c, r, d): return np.array([(c - OX) * T + DV[d][0] * 7, (r - OY) * T + DV[d][1] * 7], float)
+TANG = {}
+def tang(c, r, d):
+    """(c, r) karesinden d yönüne çıkarken yolun doğrultusu."""
+    a, b = c + DV[d][0], r + DV[d][1]
+    if not (chain(c, r) and chain(a, b)): return np.array(DV[d], float)
+    e = next(q for q in arms(c, r) if q != d); f = next(q for q in arms(a, b) if q != (d + 2) % 4)
+    t = mid(a, b, f) - mid(c, r, e); return t / np.linalg.norm(t)
+def path(c, r, n=8):
+    """Karenin orta çizgisi: [(nokta, doğrultu)]"""
+    e, f = arms(c, r); p0, p1 = mid(c, r, e), mid(c, r, f); t0, t1 = -tang(c, r, e), tang(c, r, f); L = np.linalg.norm(p1 - p0); out = []
+    for i in range(n + 1):
+        u = i / n; q = (2*u**3 - 3*u*u + 1) * p0 + (u**3 - 2*u*u + u) * t0 * L + (3*u*u - 2*u**3) * p1 + (u**3 - u*u) * t1 * L
+        d = (6*u*u - 6*u) * p0 + (3*u*u - 4*u + 1) * t0 * L + (6*u - 6*u*u) * p1 + (3*u*u - 2*u) * t1 * L; out.append((q, d / np.linalg.norm(d)))
+    return out
+def ribbon(pts, a, b, ya, yb, mat, l, t, uv=None):
+    s = SCALE.get(l, 3.0); g = lambda q, o, y: V(q[0][0] - q[1][1] * o, y, q[0][1] + q[1][0] * o)
+    for p, q in zip(pts[:-1], pts[1:]):
+        c = [g(p, b, yb), g(q, b, yb), g(q, a, ya), g(p, a, ya)]
+        if np.cross(c[1] - c[0], c[3] - c[0])[1] < 0: c = c[::-1]
+        B(mat).q(*c, [(w[0] / s, w[2] / s) for w in c], l, t)
+RAIL = []; SPINE = []
+def highway(c, r):
+    x, z = (c - OX) * T, (r - OY) * T; pts = path(c, r); straight = arms(c, r)[0] % 2 == arms(c, r)[1] % 2 and abs(pts[4][1] @ np.array(DV[arms(c, r)[1]])) > .999 and abs(pts[0][1] @ pts[8][1]) > .999
+    if straight: pts = pts[::4]
+    ground(c, r); ribbon(pts, -HW, HW, 0, 0, "zemin", ASF, 0)
+    for s in (-1, 1): ribbon(pts, s * HW, s * (HW + 1.1), 0, LOW - .02, "zemin", CAKIL, 13)
+    for o in (-5.75, 5.75, -.16, .16): ribbon(pts, o - .06, o + .06, .012, .012, "boya", 0, 14 if abs(o) < 1 else 0)
+    n = len(pts)
+    for o in (-3, 3):   # kesik şerit çizgileri
+        if straight:
+            d = pts[0][1]; m = pts[0][0]
+            for k in (.8, 7.8): ribbon([(m + d * k, d), (m + d * (k + 3), d)], o - .06, o + .06, .012, .012, "boya", 0, 0)
+        else:
+            for k in range(0, 8, 4): ribbon(pts[k:k + 2] + [pts[k + 2]] if k < 7 else pts[k:k + 2], o - .06, o + .06, .012, .012, "boya", 0, 0)
+    SPINE.extend(p[0] for p in path(c, r, 40))
+    if not straight:
+        for s in (-1, 1):
+            q = [(p[0] + np.array([-p[1][1], p[1][0]]) * s * 7.0, p[1]) for p in pts]
+            for a, b in zip(q[:-1], q[1:]):
+                A, C = V(a[0][0], 0, a[0][1]), V(b[0][0], 0, b[0][1]); d = C - A; w = np.linalg.norm(d); yaw = math.atan2(-d[2], d[0])
+                box((A + C) / 2 + UP * .58, (w + .03, .3, .07), SIVA, 11, yaw, skip="ab"); RAIL.extend(A + d * k / 6 for k in range(7))
+            for a in q[::4]: box((a[0][0], .3, a[0][1]), (.1, .76, .1), SIVA, 17, skip="d")
+    else:
+        d = pts[0][1]
+        for s in (-1, 1):   # yansıtıcı direkler
+            p = pts[1][0] + np.array([-d[1], d[0]]) * s * 6.9; box((p[0], .42, p[1]), (.1, .95, .1), SIVA, 22, skip="d"); box((p[0], .78, p[1]), (.115, .13, .115), SIVA, 18, skip="cd")
+def ground(c, r, l=CIM, t=0):
+    x, z = (c - OX) * T, (r - OY) * T; poly([(x - 7, z - 7), (x + 7, z - 7), (x + 7, z + 7), (x - 7, z + 7)], LOW, l, t); gmark(x - 7, z - 7, x + 7, z + 7, 3)
+def skirt(c, r):
+    """Yüksek kare alçak kırla komşuysa kenarına taş örülür."""
+    if low(c, r): return
+    x, z = (c - OX) * T, (r - OY) * T
+    for n, dc, dr in SIDES:
+        if 0 <= c + dc < COLS and 0 <= r + dr < ROWS and low(c + dc, r + dr) and not (road(c, r) and road(c + dc, r + dr)):
+            u = V(n[2], 0, -n[0]); o = V(x, 0, z) + n * 7 - u * 7; wall(o, u, 14, LOW - .05, H, BETON, 10)
+        elif road(c, r) and chain(c + dc, r + dr):   # kaldırım başları
+            u = V(n[2], 0, -n[0]); o = V(x, 0, z) + n * 7
+            for s in (-1, 1): wall(o + u * (s * 6.1 - .9), u, 1.8, LOW - .05, H, BETON, 10)
+
+# --- Kır ---
+def hh(c, r):
+    """Kare köşesinin tepe yüksekliği."""
+    d = 9
+    for a in range(-4, 4):
+        for b in range(-4, 4):
+            k = at(c + a, r + b)
+            if k != "h" and k != " ": d = min(d, math.hypot(max(0, a + .5 - .5 if a >= 0 else a + 1), max(0, b if b >= 0 else 0) if b >= 0 else b + 1))
+    return d
+def hy(x, z):
+    """Tepe yüksekliği: tepe olmayan en yakın kareye uzaklıkla büyür."""
+    c0, r0 = x / T + OX + .5, z / T + OY + .5; d = 5.
+    for r in range(int(r0) - 5, int(r0) + 6):
+        for c in range(int(c0) - 5, int(c0) + 6):
+            if at(c, r) not in ("h", " "): d = min(d, math.hypot(max(c - c0, 0, c0 - c - 1), max(r - r0, 0, r0 - r - 1)))
+    f = min(d / 2.6, 1); f = f * f * (3 - 2 * f)
+    return LOW + f * (11 + 5 * math.sin(x * .031 + 1) + 4 * math.sin(z * .043 + x * .017) + 1.6 * math.sin(x * .13 + z * .09)) + min(d, .6) * .8 * (math.sin(x * .41) * math.sin(z * .37) + .4)
+_hy = {}
+def HY(x, z):
+    k = (round(x, 2), round(z, 2))
+    if k not in _hy: _hy[k] = hy(*k)
+    return _hy[k]
+def hn(x, z): e = .8; n = V(HY(x - e, z) - HY(x + e, z), 2 * e, HY(x, z - e) - HY(x, z + e)); return n / np.linalg.norm(n)
+def hill(c, r):
+    global cur
+    keep = cur; cur = ("z%d" % cur[0], cur[1])
+    x, z = (c - OX) * T, (r - OY) * T; n = 5; w = T / n; gmark(x - 7, z - 7, x + 7, z + 7, 3)
+    for i in range(14):
+        for j in range(14):
+            a, b = x - 7 + i, z - 7 + j
+            if HY(a + .5, b + .5) > .5: gmark(a, b, a + 1, b + 1, 2)
+    for i in range(n):
+        for j in range(n):
+            a, b = x - 7 + i * w, z - 7 + j * w; q = [(a, b + w), (a + w, b + w), (a + w, b), (a, b)]; N = [hn(*p) for p in q]; m = np.mean(N, 0)
+            B("yuzey").q(*[V(p[0], HY(*p), p[1]) for p in q], [(p[0] / 5, p[1] / 5) for p in q], ORMAN if (i * 7 + j * 3 + c + r) % 11 == 0 and m[1] < .9 else CIM, 0, n=N)
+    for i in range(6):
+        a, b = x + R.uniform(-6.5, 6.5), z + R.uniform(-6.5, 6.5); put(R.choice(["cam", "cam", "selvi", "agac", "cam"]), a, HY(a, b) - .15, b, R.uniform(0, 6), R.uniform(.8, 1.35))
+    cur = keep
+def clear_of_road(x, z, d): 
+    if not SP.size: return True
+    return ((SP - [x, z]) ** 2).sum(1).min() > d * d
+def country(c, r, k):
+    x, z = (c - OX) * T, (r - OY) * T; ground(c, r, KUM if k == "s" else CIM, 14 if k == "f" else 0)
+    if k == "f":
+        for i in range(7): poly([(x - 7, z - 6.4 + i * 2), (x + 7, z - 6.4 + i * 2), (x + 7, z - 5.6 + i * 2), (x - 7, z - 5.6 + i * 2)], LOW + .02, ORMAN, 1)
+        if R.random() < .5:
+            a, b = x + R.uniform(-4, 4), z + R.uniform(-4, 4); w = R.uniform(0, 3); e = V(math.cos(w), 0, math.sin(w)) * .75; p = V(a, .62, b); tube(p - e, p + e, .7, KUM, 2, 14); post(a, b, .9)
+            for s in (-1, 1):
+                q = p + e * s
+                for i in range(7):
+                    f = lambda t: q + (UP * math.sin(t) + V(-e[2], 0, e[0]) / .75 * math.cos(t)) * .7; t0, t1 = i * math.tau / 7, (i + 1) * math.tau / 7; tri = (q, f(t0), f(t1), f(t1)) if s < 0 else (q, f(t1), f(t0), f(t0))
+                    B("yuzey").q(*tri, [(0, 0), (.1, 0), (.1, .1), (.1, .1)], KUM, 3)
+        return
+    if k == "s":
+        for i in range(2):
+            a, b = x + (i * 7 - 3.5), z + R.uniform(-2.5, 1.5); tube(V(a, LOW, b), V(a, 2.3, b), .03, SIVA, 22, 5); t = R.choice([18, 19, 21, 22]); post(a, b, .3)
+            for j in range(8):
+                q0, q1 = j * math.tau / 8, (j + 1) * math.tau / 8; P_ = lambda q: V(a + math.cos(q) * 1.6, 2.0, b + math.sin(q) * 1.6); top = V(a, 2.5, b)
+                for tri in ((P_(q1), P_(q0), top, top), (P_(q0), P_(q1), top, top)): B("yuzey").q(*tri, [(0, 0), (.2, 0), (.1, .2), (.1, .2)], SIVA, t if j % 2 else 22)
+            for s in (-1.1, 1.1): box((a + s, .2, b + .4), (.62, .1, 1.9), SIVA, 22); box((a + s, .42, b - .75), (.62, .5, .08), SIVA, 22, skip="d")
+        return
+    n = R.choice([1, 2, 2, 3])
+    for i in range(n):
+        a, b = x + R.uniform(-6.3, 6.3), z + R.uniform(-6.3, 6.3)
+        if clear_of_road(a, b, 10): put(R.choice(["cam", "cam", "selvi", "agac", "agac"]), a, LOW, b, R.uniform(0, 6), R.uniform(.8, 1.3)); post(a, b, .28)
+    for i in range(3):
+        a, b = x + R.uniform(-6.3, 6.3), z + R.uniform(-6.3, 6.3)
+        if clear_of_road(a, b, 8.6): put("cali", a, LOW, b, R.uniform(0, 6), R.uniform(.6, 1.3))
+def smooth_ring(c, prof, l, t, n=28, mat="yuzey"):
+    """Dönel yüzey: prof = [(yarıçap, yükseklik)] aşağıdan yukarı."""
+    c = V(*c)
+    for (r0, y0), (r1, y1) in zip(prof[:-1], prof[1:]):
+        ny = r0 - r1; nr = y1 - y0; L = math.hypot(ny, nr) or 1
+        for i in range(n):
+            a, b = i * math.tau / n, (i + 1) * math.tau / n; P_ = lambda q, rr, y: c + V(math.cos(q) * rr, y, math.sin(q) * rr); N_ = lambda q: V(math.cos(q) * nr / L, ny / L, math.sin(q) * nr / L)
+            B(mat).q(P_(b, r0, y0), P_(a, r0, y0), P_(a, r1, y1), P_(b, r1, y1), [(b, y0 / 2), (a, y0 / 2), (a, y1 / 2), (b, y1 / 2)], l, t, n=[N_(b), N_(a), N_(a), N_(b)])
+def dome(c, rad, l, t, n=28, k=7, flat_=.92): smooth_ring(c, [(rad * math.cos(i / k * math.pi / 2), rad * flat_ * math.sin(i / k * math.pi / 2)) for i in range(k + 1)], l, t, n)
+def grass_yard(x, z, l=CIM): poly([(x - 7, z - 7), (x + 7, z - 7), (x + 7, z + 7), (x - 7, z + 7)], H - .002, l)
+
+def villa(c, r):
+    x, z = (c - OX) * T, (r - OY) * T; grass_yard(x, z); st = [k for k in range(4) if road(c + SIDES[k][1], r + SIDES[k][2])]; f = st[0] if st else 1; n = SIDES[f][0]; u = V(-n[2], 0, n[0])
+    look = dict(new_look(), roof="kiremit" if R.random() < .75 else "duz", l=R.choice([SIVA, SIVA, SIVA, TUGLA]), t=R.choice([1, 10, 22, 2, 12, 6]), jut=0, band=False, balk=[1, 0], base=MERMER)
+    q = [[2.6, "park"] for _ in range(4)]; q[f] = [4.4, "park"]; q[(f + 2) % 4] = [1.6, "park"]; building(x - 7, x + 7, z - 7, z + 7, q, 1, look, False)
+    p = V(x, H, z) + n * 4.6; g = V(x, H, z) + n * 6.8
+    for s in (-1, 1):   # bahçe duvarı, orta kapı
+        a = g + u * s * 4.2; box(a + UP * .45, (5.4 if abs(u[0]) > .5 else .2, .9, .2 if abs(u[0]) > .5 else 5.4), SIVA, look["t"], skip="d"); solid.append([a[0] - (2.7 if abs(u[0]) > .5 else .1), a[2] - (.1 if abs(u[0]) > .5 else 2.7), a[0] + (2.7 if abs(u[0]) > .5 else .1), a[2] + (.1 if abs(u[0]) > .5 else 2.7)])
+        a = p + u * s * R.uniform(4.6, 5.8) + n * .6; put(R.choice(["selvi", "agac", "cam", "selvi"]), *a, R.uniform(0, 6), R.uniform(.6, .85)); post(a[0], a[2], .22)
+        for i in range(2): a = p + u * s * R.uniform(1.6, 5.5) - n * 1.2; put("cali", *a, R.uniform(0, 6), R.uniform(.6, .9))
+    w = V(x, H + .004, z) + n * 4.6; e = [w - u * .8 - n * 2.4, w + u * .8 - n * 2.4, w + u * .8 + n * 2.4, w - u * .8 + n * 2.4]; poly([(v[0], v[2]) for v in e], H + .004, PLAKA)
+
+def glass_tower(x, z, w, d, y0, y1, tint):
+    for o, u, W in ((V(x + w / 2, 0, z + d / 2), V(0, 0, -1), d), (V(x + w / 2, 0, z - d / 2), V(-1, 0, 0), w), (V(x - w / 2, 0, z - d / 2), V(0, 0, 1), d), (V(x - w / 2, 0, z + d / 2), V(1, 0, 0), w)):
+        B("kule").q(o + UP * y0, o + u * W + UP * y0, o + u * W + UP * y1, o + UP * y1, [(0, y0), (W, y0), (W, y1), (0, y1)], tint, 0)
+def tower(c, r):
+    x, z = (c - OX) * T + 7, (r - OY) * T + 7; poly([(x - 14, z - 14), (x + 14, z - 14), (x + 14, z + 14), (x - 14, z + 14)], H - .002, GRANIT, 10); st = R.randrange(4); fl = R.randint(13, 27); h = 6 + fl * 3.6; tint = R.randrange(6)
+    w, d = R.uniform(16, 20), R.uniform(16, 20); solid.append([x - 11, z - 11, x + 11, z + 11]); block.append([x - w / 2, z - d / 2, x + w / 2, z + d / 2, 0, h]); global cur; keep = cur; cur = ("z%d" % cur[0], cur[1])
+    glass_tower(x, z, 22, 22, H, 5.4, (tint + 2) % 6); box((x, 5.7, z), (22.8, .7, 22.8), SIVA, 17); flat(x - 11.4, z - 11.4, x + 11.4, z + 11.4, 6.06, CAKIL, 11)
+    if st == 0: glass_tower(x, z, w, d, 6, h, tint)
+    elif st == 1: glass_tower(x, z, w, d, 6, h * .66, tint); flat(x - w / 2, z - d / 2, x + w / 2, z + d / 2, h * .66, CAKIL, 11); glass_tower(x - 1.5, z + 1, w * .7, d * .7, h * .66, h, tint); w, d, x, z = w * .7, d * .7, x - 1.5, z + 1
+    elif st == 2:
+        glass_tower(x, z, w, d, 6, h, tint)
+        for s in range(-3, 4): box((x + s * w / 6.4, h / 2 + 4, z), (.35, h - 4, d + .9), SIVA, 22, skip="cd")
+    else:
+        glass_tower(x, z, w, d, 6, h, tint)
+        for i in range(2, fl, 4): box((x, 6 + i * 3.6, z), (w + .7, .5, d + .7), SIVA, 17)
+    for s, sz in (((x, h + .4, z), (w + .5, .8, d + .5)), ((x + 1, h + 2, z - 1), (w * .5, 3.4, d * .45))): box(s, sz, SIVA, 17 if sz[1] < 1 else 11, skip="d")
+    tube((x, h + 3, z), (x, h + 13, z), .12, SIVA, 18, 6, .04) if fl > 20 else None
+    cur = keep; x, z = (c - OX) * T + 7, (r - OY) * T + 7
+    for a, b in ((-12.4, -8), (-12.4, 8), (12.4, -8), (12.4, 8), (-6, 12.4), (6, 12.4), (-6, -12.4), (6, -12.4)):
+        if R.random() < .7: put(R.choice(["selvi", "agac"]), x + a, H, z + b, R.uniform(0, 6), R.uniform(.55, .8)); post(x + a, z + b, .22); box((x + a, H + .2, z + b), (1.3, .4, 1.3), MERMER, 0, skip="d")
+
+def warehouse(c, r, w):
+    x, z = (c + (w - 1) / 2 - OX) * T, (r + .5 - OY) * T; X, D = w * 7, 14
+    poly([(x - X, z - D), (x + X, z - D), (x + X, z + D), (x - X, z + D)], .02, BETON, 11); gmark(x - X, z - D, x + X, z + D, 0)
+    south = road(c, r + 2); s = 1 if south else -1; t = R.choice([9, 11, 6, 19]); h = 8.6; W2 = X - 3; z0, z1 = sorted((z - s * 12.6, z + s * 4)); zf = z + s * 4
+    solid.append([x - W2, z0, x + W2, z1]); block.append([x - W2, z0, x + W2, z1, 0, h]); box((x, h / 2, (z0 + z1) / 2), (2 * W2, h, z1 - z0), SIVA, 10, skip="d"); box((x, h - .6, (z0 + z1) / 2), (2 * W2 + .15, 1.3, z1 - z0 + .15), SIVA, t, skip="d")
+    for i in range(int(W2)): box((x - W2 + i * 2 + 1, h / 2 - .7, zf + s * .03), (.12, h - 1.4, .1), SIVA, 11, skip="cd")
+    n = w + 1
+    for i in range(n):
+        a = x + (i - (n - 1) / 2) * 9
+        for k in range(8): box((a, .25 + k * .52, zf + s * (.08 + .05 * (k % 2))), (5, .53, .1), SIVA, 9 if i % 2 else 17, skip="d")
+        box((a, 4.5, zf + s * .8), (5.8, .14, 1.7), SIVA, t); box((a, .55, zf + s * .5), (5.0, 1.1, .5), BETON, 16) if i % 2 else None
+    u = V(s, 0, 0); picture("levha", V(x - s * 6, 0, zf + s * .2), u, 12, 5.6, 7.1, R.choice([1, 2, 3]), 2, 8)
+    for i in range(R.randint(2, 4)):   # konteynerler
+        a, b = x + (i - 1.5) * 6.6, z + s * 11.4; tt = [18, 19, 21, 20][i % 4]
+        for k in range(R.choice([1, 1, 2])):
+            box((a, 1.32 + k * 2.6, b), (6.0, 2.56, 2.4), SIVA, tt if k == 0 else 9)
+            for q in range(10): box((a - 2.7 + q * .6, 1.32 + k * 2.6, b), (.1, 2.3, 2.48), SIVA, tt if k == 0 else 9, skip="cd")
+        solid.append([a - 3, b - 1.2, a + 3, b + 1.2]); block.append([a - 3, b - 1.2, a + 3, b + 1.2, 0, 2.6])
+
+def parking(c, r):
+    x, z = (c - OX) * T, (r - OY) * T; slab(x, z, ASF, 0)
+    for s in (-1, 1):
+        for i in range(6):
+            a = x - 7 + i * 2.8; q = [V(a - .05, .032, z + s * 6.8), V(a + .05, .032, z + s * 6.8), V(a + .05, .032, z + s * 2.2), V(a - .05, .032, z + s * 2.2)]; q = q if s > 0 else q[::-1]; B("boya").q(*q, [(p[0], p[2]) for p in q], 0, 0)
+    if (c + r) % 2: put("lamba", x + 6.9, .02, z, 0); post(x + 6.9, z, .16)
+
+def mosque(c, r):
+    x, z = (c + 1 - OX) * T, (r + 1 - OY) * T; poly([(x - 21, z - 21), (x + 21, z - 21), (x + 21, z + 21), (x - 21, z + 21)], H - .002, PLAKA)
+    Z = z - 3; w = 9.5; h = 9.5; block.append([x - w, Z - w, x + w, Z + w, 0, h + 5]); solid.append([x - w - .2, Z - w - .2, x + w + .2, Z + w + .2])
+    for o, u in ((V(x + w, H, Z + w), V(0, 0, -1)), (V(x + w, H, Z - w), V(-1, 0, 0)), (V(x - w, H, Z - w), V(0, 0, 1)), (V(x - w, H, Z + w), V(1, 0, 0))):
+        n = np.cross(UP, u) * -1; n = V(-u[2], 0, u[0]) * 1.0; n = np.cross(u, UP)
+        for i in range(5):
+            q = o + u * i * 3.8
+            for y, k in ((1.2, 0), (5.6, 5)): cell_wall(q, u, 3.8, 0 if y < 2 else 4.6, 4.6 if y < 2 else h, MERMER, 10, [(1.15, y, 1.5, 2.5 if y < 2 else 2.2)]); opening(q, u, n, 1.15, y, 1.5, 2.5 if y < 2 else 2.2, MERMER, 10, k + i % 3)
+    box((x, h + H + .25, Z), (19.8, .5, 19.8), MERMER, 10); flat(x - w, Z - w, x + w, Z + w, h + H + .52, SIVA, 9)
+    smooth_ring((x, h + .5, Z), [(7.6, 0), (7.6, 2.6)], MERMER, 10); dome((x, h + 3.1, Z), 7.7, SIVA, 9); tube((x, h + 10, Z), (x, h + 12.4, Z), .09, SIVA, 21, 6); dome((x, h + 12.3, Z), .3, SIVA, 21, 8, 3)
+    for i in range(16): q = i * math.tau / 16; box((x + math.cos(q) * 7.6, h + 1.9, Z + math.sin(q) * 7.6), (.2, 1.5, .8), SIVA, 17, -q, skip="cd")
+    for a, b in ((1, 1), (1, -1), (-1, 1), (-1, -1)): smooth_ring((x + a * 7.4, h + .5, Z + b * 7.4), [(1.9, 0), (1.9, 1.2)], MERMER, 10, 16); dome((x + a * 7.4, h + 1.7, Z + b * 7.4), 1.95, SIVA, 9, 16, 5)
+    for s in (-1, 1):   # minareler
+        m = (x + s * 11.2, H, Z + 9.2); post(m[0], m[2], 1.5); block.append([m[0] - 1, m[2] - 1, m[0] + 1, m[2] + 1, 0, 30])
+        smooth_ring(m, [(1.6, 0), (1.6, 6), (1.05, 7.4), (1.0, 20), (1.75, 21.2), (1.75, 22.3)], MERMER, 10, 14); smooth_ring(m, [(1.75, 22.3), (.95, 22.31), (.9, 28), (1.15, 28.3), (.05, 34.5)], SIVA, 9, 14)
+    for i in range(5): dome((x + (i - 2) * 3.9, 5.4, Z + w + 2.1), 1.95, SIVA, 9, 14, 4); 
+    box((x, 5.2, Z + w + 2.1), (19.8, .5, 4.3), MERMER, 10)
+    for i in range(6): tube((x + (i - 2.5) * 3.9, H, Z + w + 4), (x + (i - 2.5) * 3.9, 5, Z + w + 4), .24, MERMER, 0, 10); post(x + (i - 2.5) * 3.9, Z + w + 4, .3)
+    q = V(x, H, Z + 16.5); smooth_ring(tuple(q), [(1.6, 0), (1.6, 1.2)], MERMER, 0, 12); dome((q[0], 3.3, q[2]), 2.3, SIVA, 9, 12, 4); post(q[0], q[2], 1.8)
+    for i in range(8): e = i * math.tau / 8; tube(q + V(math.cos(e) * 2, 0, math.sin(e) * 2), q + V(math.cos(e) * 2, 3.2, math.sin(e) * 2), .1, MERMER, 0, 6)
+    for a, b in ((-16, -14), (16, -14), (-17, 0), (17, 0), (-16, 14), (16, 14), (-9, 17.5), (9, 17.5)): put(R.choice(["selvi", "agac"]), x + a, H, z + b, R.uniform(0, 6), R.uniform(.9, 1.25)); post(x + a, z + b, .28)
+    for s in (-1, 1): put("bank", x + s * 7, H, z + 16.5, math.pi / 2 * s); post(x + s * 7, z + 16.5, .6)
+
+def pitch(c, r):
+    x, z = (c + 1.5 - OX) * T, (r + 1 - OY) * T; poly([(x - 28, z - 21), (x + 28, z - 21), (x + 28, z + 21), (x - 28, z + 21)], H - .002, PARKE)
+    for i in range(10): poly([(x - 25 + i * 5, z - 16), (x - 20 + i * 5, z - 16), (x - 20 + i * 5, z + 16), (x - 25 + i * 5, z + 16)], H + .01, CIM, 6 if i % 2 else 0)
+    def pl(x0, z0, x1, z1): q = [V(x0, H + .025, z1), V(x1, H + .025, z1), V(x1, H + .025, z0), V(x0, H + .025, z0)]; B("boya").q(*q, [(p[0], p[2]) for p in q], 0, 0)
+    for s in (-1, 1): pl(x - 23, z + s * 14 - .06, x + 23, z + s * 14 + .06); pl(x + s * 23 - .06, z - 14, x + s * 23 + .06, z + 14); pl(x + s * 17 - .06, z - 7, x + s * 17 + .06, z + 7); pl(*sorted((x + s * 17, x + s * 23))[:1], z - 7.06, sorted((x + s * 17, x + s * 23))[1], z - 6.94); pl(sorted((x + s * 17, x + s * 23))[0], z + 6.94, sorted((x + s * 17, x + s * 23))[1], z + 7.06)
+    pl(x - .06, z - 14, x + .06, z + 14)
+    for i in range(24): a = i * math.tau / 24; q = V(x + math.cos(a) * 4, H + .025, z + math.sin(a) * 4); e = V(-math.sin(a), 0, math.cos(a)) * .5; f = V(math.cos(a), 0, math.sin(a)) * .05; w = [q - e + f, q + e + f, q + e - f, q - e - f]; w = w if np.cross(w[1] - w[0], w[3] - w[0])[1] > 0 else w[::-1]; B("boya").q(*w, [(p[0], p[2]) for p in w], 0, 0)
+    for s in (-1, 1):
+        for q in (-3, 3): tube((x + s * 23, H, z + q), (x + s * 23, 2.6, z + q), .06, SIVA, 22, 6)
+        tube((x + s * 23, 2.6, z - 3), (x + s * 23, 2.6, z + 3), .06, SIVA, 22, 6)
+    E = [(V(x + 25.2, H, z + 16.2), V(0, 0, -1), 32.4), (V(x + 25.2, H, z - 16.2), V(-1, 0, 0), 50.4), (V(x - 25.2, H, z - 16.2), V(0, 0, 1), 32.4), (V(x - 25.2, H, z + 16.2), V(1, 0, 0), 50.4)]
+    for o, u, w in E:
+        for y in (0, 1.6, 3.2):
+            for a, b in ((o, u), (o + u * w, -u)): B("demir").q(a + UP * y, a + b * w + UP * y, a + b * w + UP * (y + 1.6), a + UP * (y + 1.6), [(0, 0), (w, 0), (w, 1), (0, 1)], 0, 1)
+        for i in range(int(w // 6) + 1): p = o + u * min(i * 6, w); tube(p, p + UP * 4.9, .05, SIVA, 20, 5)
+        q = o + u * w; solid.append([min(o[0], q[0]) - .1, min(o[2], q[2]) - .1, max(o[0], q[0]) + .1, max(o[2], q[2]) + .1])
+    for a in (-1, 1):
+        for b in (-1, 1):
+            p = V(x + a * 18, H, z + b * 17.4); tube(p, p + UP * 11, .13, SIVA, 11, 6, .08); box(p + V(0, 11, -b * .3), (2.4, .9, .25), SIVA, 22); post(p[0], p[2], .2)
+    picture("levha", V(x - 5, 0, z - 16.4), V(-1, 0, 0), 0.01, 3, 3.01, 6, 2, 8)
+    o = V(x + 6, 0, z + 16.4) - V(12, 0, 0) ; picture("levha", o, V(1, 0, 0), 9, 2.4, 3.525, 6, 2, 8); picture("levha", V(x + 4.5, 0, z - 16.4), V(-1, 0, 0), 9, 2.4, 3.525, 6, 2, 8)
+
+def gallery(c, r):
+    """Oyuncunun galerisi: kuzeye bakan cam salon. İçi oyunda arabayla dolar."""
+    x, z = (c + 1 - OX) * T, (r + .5 - OY) * T; poly([(x - 21, z - 14), (x + 21, z - 14), (x + 21, z + 14), (x - 21, z + 14)], .02, PLAKA, 0); gmark(x - 21, z - 14, x + 21, z + 14, 0)
+    X, Z0, Z1, h = 18.5, z - 5.5, z + 12.5, 5.2; flat(x - X, Z0, x + X, Z1, .05, MERMER, 22); block.append([x - X, Z0 - 2, x + X, Z1, h, h + 1.4])
+    wall(V(x - X, 0, Z1 + .3), V(1, 0, 0), 2 * X, 0, h, SIVA, 17); wall(V(x + X, 0, Z1), V(-1, 0, 0), 2 * X, 0, h, SIVA, 22); solid.append([x - X, Z1, x + X, Z1 + .3])
+    box((x, h + .65, (Z0 + Z1) / 2 - 1), (2 * X + 1, 1.3, Z1 - Z0 + 2.6), SIVA, 16); flat(x - X, Z0, x + X, Z1, h - .01, SIVA, 22, down=True)
+    box((x, h + .1, Z0 - 2.32), (2 * X + 1.04, .16, .1), SIVA, 21); picture("levha", V(x + 5.2, 0, Z0 - 2.33), V(-1, 0, 0), 10.4, h + .02, h + 1.3, 0, 2, 8)
+    for a, b, w in ((x + X, x + 4, X - 4), (x - 4, x - X, X - 4)):
+        p = V(a, .05, Z0); u = V(-1, 0, 0); B("vitrin").q(p, p + u * w, p + u * w + UP * h, p + UP * h, [(0, 0), (w, 0), (w, h), (0, h)]); solid.append([b, Z0 - .1, a, Z0 + .1])
+        for i in range(5): box(p + u * i * w / 4 + UP * h / 2, (.09, h, .12), SIVA, 16)
+    for s in (-1, 1):
+        p = V(x + s * X, .05, Z1 if s > 0 else Z0); u = V(0, 0, -s); w = Z1 - Z0; B("vitrin").q(p, p + u * w, p + u * w + UP * h, p + UP * h, [(0, 0), (w, 0), (w, h), (0, h)]); solid.append([x + s * X - .1, Z0, x + s * X + .1, Z1])
+        for i in range(5): box(p + u * i * w / 4 + UP * h / 2, (.12, h, .09), SIVA, 16)
+        for b in (-14, 14): tube((x + s * b * .2 + s * 14, 0, z - 12.6), (x + s * b * .2 + s * 14, 7.5, z - 12.6), .06, SIVA, 11, 6); q = V(x + s * b * .2 + s * 14, 0, z - 12.6); post(q[0], q[2], .12); [B("yuzey").q(*w_, [(0, 0), (.4, 0), (.4, .3), (0, .3)], SIVA, 21 if b > 0 else 18) for w_ in ((q + V(0, 5.9, 0), q + V(2, 5.8, .2), q + V(2, 7.2, .2), q + V(0, 7.3, 0)), (q + V(2, 5.8, .2), q + V(0, 5.9, 0), q + V(0, 7.3, 0), q + V(2, 7.2, .2)))]
+    for i in range(4):
+        for j in range(2): lamp(x - 13.5 + i * 9, Z0 + 5 + j * 8, h - .03, 2.4, .22)
+    box((x + 14.5, .55, Z1 - 1.6), (4.5, 1.1, .8), SIVA, 16); solid.append([x + 12.2, Z1 - 2, x + 16.8, Z1 - 1.2]); picture("levha", V(x + 7, 0, Z1 - .02), V(-1, 0, 0), 12, 2.2, 3.7, 0, 2, 8)
+
+def gantry(c, r, k1, k2):
+    pts = path(c, r, 2); (q, d) = pts[1]; n = np.array([-d[1], d[0]]); u = V(n[0], 0, n[1]); p = V(q[0], 0, q[1]); f = V(d[0], 0, d[1])
+    for s in (-1, 1): tube(p + u * s * 7.6, p + u * s * 7.6 + UP * 6.9, .16, SIVA, 11, 8); post(*(p + u * s * 7.6)[[0, 2]], .25)
+    for y in (6.0, 6.8): tube(p - u * 7.6 + UP * y, p + u * 7.6 + UP * y, .09, SIVA, 11, 6)
+    for s, k in ((1, k1), (-1, k2)):
+        a = p + f * s * .2 + u * s * 6.4; w = u * -s
+        w2 = np.cross(UP, f * s); w2 = w2 / np.linalg.norm(w2); a = p + f * s * .2 + w2 * .4 ; picture("levha", a, w2, 6.4, 5.7, 7.1, k, 2, 8)
+        b = a + w2 * 6.4 + UP * 7.1; B("yuzey").q(a + w2 * 6.4 + UP * 5.7, a + UP * 5.7, a + UP * 7.1, b, [(0, 0), (1, 0), (1, .3), (0, .3)], SIVA, 11)
+
 # --- Kur ---
+SP = np.array([])
 for r in range(ROWS):
     for c in range(COLS):
-        cur = (c // 4, r // 4); k = TOWN[r][c]; x, z = (c - 6) * T, (r - 7) * T
-        touch = any(road(c + s[1], r + s[2]) for s in SIDES)
-        ring = r < 12 and (c in (0, 1, 11, 12) or r in (0, 1))
-        if k == "#": road_tile(c, r); furniture(c, r)
+        if chain(c, r): cur = (c // 4, r // 4); highway(c, r)
+SP = np.array(SPINE)[::6]
+def first(c, r, k): return not (at(c - 1, r) == k or at(c, r - 1) == k)
+used = set()
+for r in range(ROWS):
+    for c in range(COLS):
+        cur = (c // 4, r // 4); k = TOWN[r][c]; x, z = (c - OX) * T, (r - OY) * T; skirt(c, r)
+        touch = any(road(c + s[1], r + s[2]) for s in SIDES); cc, rr = c - CX, r - CZ; core = 0 <= cc < 13 and rr >= 0
+        ring = core and rr < 12 and (cc in (0, 1, 11, 12) or rr in (0, 1))
+        if chain(c, r) or (c, r) in used: continue
+        if k in "#=": road_tile(c, r); furniture(c, r)
         elif k == "G": garage(x, z)
         elif k == "S": station(x, z)
         elif k == "W": wash(x, z)
         elif k == "D": depot(x, z)
         elif k in "MXHYB": {"M": mechanic, "X": expert, "H": scrap, "Y": parts_shop, "B": bank}[k](x, z)
-        elif k in "abcd" or (ring and touch and (c * 7 + r * 3) % 5 != 0):
-            poly([(x - 7, z - 7), (x + 7, z - 7), (x + 7, z + 7), (x - 7, z + 7)], H - .002, PARKE); lot(c, r)
-        elif touch or r >= 12: park(c, r, k)
+        elif k == "h": hill(c, r)
+        elif k in "nfs": country(c, r, k)
+        elif k == "V": villa(c, r)
+        elif k == "p": parking(c, r)
+        elif k in "OICZL":
+            w, d = {"O": (2, 2), "I": (3, 2), "C": (3, 3), "Z": (4, 3), "L": (3, 2)}[k]
+            if k == "I" and at(c + 2, r) != "I": w = 2
+            used |= {(c + a, r + b) for a in range(w) for b in range(d)}
+            {"O": tower, "C": mosque, "Z": pitch, "L": gallery}[k](c, r) if k != "I" else warehouse(c, r, w)
+        elif k in "abcd" or (ring and touch and (cc * 7 + rr * 3) % 5 != 0): grass_yard(x, z, PARKE); lot(c, r)
+        elif touch or rr >= 12 or not core: park(c, r, k)
         else:
-            poly([(x - 7, z - 7), (x + 7, z - 7), (x + 7, z + 7), (x - 7, z + 7)], H - .01, CIM); far_block(x + R.uniform(-1, 1), z + R.uniform(-1, 1), 11, 11, R.choice([4, 5, 6, 7]), new_look()); solid.append([x - 6, z - 6, x + 6, z + 6])
+            grass_yard(x, z); far_block(x + R.uniform(-1, 1), z + R.uniform(-1, 1), 11, 11, R.choice([4, 5, 6, 7]), new_look()); solid.append([x - 6, z - 6, x + 6, z + 6])
+for c, r, a, b in ((21, 4, 4, 5), (31, 7, 6, 7), (2, 17, 9, 4), (49, 15, 7, 8), (28, 27, 4, 9), (10, 27, 4, 9), (41, 2, 7, 4)): cur = (c // 4, r // 4); gantry(c, r, a, b)
+for c in range(COLS):   # sahil yolu lambaları
+    if at(c, 27) == "=" and chain(c, 27) and c % 2: x = (c - OX) * T; z = (27 - OY) * T - 7.4; put("lamba", x, 0, z, 0); post(x, z, .16)
 cur = ("uzak", 0)
-for i in range(74):   # arka mahalle: yamaçta yükselen bloklar
-    a = -math.pi * 1.06 + i * (math.pi * 1.12) / 73; rr = R.uniform(0, 1); x = math.cos(a) * (124 + rr * 80); z = math.sin(a) * (134 + rr * 80) + 4
-    if z > 100: continue
-    far_block(x, z, R.uniform(11, 17), R.uniform(11, 15), R.randint(5, 10), new_look())
-def hills(cx, cz, r0, r1, a0, a1, hgt, seed, l=CIM, n=60):
+MX, MZ = (COLS / 2 - .5 - OX) * T, (ROWS / 2 - .5 - OY) * T; RX, RZ = COLS * T / 2, ROWS * T / 2
+def rim(a, k): return MX + math.cos(a) * RX * k, MZ + math.sin(a) * RZ * k
+for i in range(120):   # tepelerin ardındaki mahalleler
+    a = -math.pi * 1.02 + i * math.pi * 1.04 / 119; x, z = rim(a, R.uniform(1.5, 1.85))
+    if z > 92: continue
+    far_block(x, z, R.uniform(12, 20), R.uniform(12, 18), R.randint(8, 16), new_look())
+for i in range(16):   # ufuktaki gökdelenler
+    a = -math.pi * R.uniform(.12, .42); x, z = rim(a, R.uniform(1.75, 2.2)); w = R.uniform(18, 26); h = R.uniform(70, 150); glass_tower(x, z, w, w, 0, h, R.randrange(6)); box((x, h + 2, z), (w * .6, 4, w * .6), SIVA, 17)
+def hills(cx, cz, r0, r1, a0, a1, hgt, seed, l=CIM, n=90, sq=1.0):
     f = lambda a, k: hgt * k * (.55 + .28 * math.sin(a * 5 + seed) + .17 * math.sin(a * 13 + seed * 2) + .08 * math.sin(a * 31))
-    P = lambda i, j: V(cx + math.cos(a0 + (a1 - a0) * i / n) * (r0 + (r1 - r0) * j / 4), -1.2 + f(a0 + (a1 - a0) * i / n, [0, .42, .72, .92, 1][j]), cz + math.sin(a0 + (a1 - a0) * i / n) * (r0 + (r1 - r0) * j / 4))
+    P_ = lambda i, j: V(cx + math.cos(a0 + (a1 - a0) * i / n) * (r0 + (r1 - r0) * j / 4), -1.2 + f(a0 + (a1 - a0) * i / n, [0, .42, .72, .92, 1][j]), cz + math.sin(a0 + (a1 - a0) * i / n) * (r0 + (r1 - r0) * j / 4) * sq)
+    def nn(i, j): q = np.cross(P_(i, min(j + 1, 4)) - P_(i, max(j - 1, 0)), P_(i + 1, j) - P_(i - 1, j)); q = q if q[1] > 0 else -q; return q / np.linalg.norm(q)
     for i in range(n):
         for j in range(4):
-            q = [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)]
-            if np.cross(q[1] - q[0], q[3] - q[0])[1] < 0: q = [q[1], q[0], q[3], q[2]]
-            B("yuzey").q(*q, [(p[0] / 9, p[2] / 9) for p in q], l, 15)
+            I = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
+            if np.cross(P_(*I[1]) - P_(*I[0]), P_(*I[3]) - P_(*I[0]))[1] < 0: I = [I[1], I[0], I[3], I[2]]
+            q = [P_(*v) for v in I]; B("yuzey").q(*q, [(p[0] / 9, p[2] / 9) for p in q], l, 15, n=[nn(*v) for v in I])
 cur = ("tepe", 0)
-hills(0, 0, 200, 330, -math.pi * 1.08, math.pi * .08, 62, 1.3); hills(0, 0, 470, 640, math.pi * .16, math.pi * .84, 66, 4.1)
-for i in range(46):   # karşı kıyı
-    a = math.pi * (.2 + .6 * i / 45); rr = R.uniform(476, 520); far_block(math.cos(a) * rr, math.sin(a) * rr, R.uniform(12, 22), 12, R.randint(3, 7), new_look())
+hills(MX, MZ, 560, 900, -math.pi * 1.06, math.pi * .06, 130, 1.3, sq=.72); hills(MX, 0, 520, 760, math.pi * .1, math.pi * .9, 82, 4.1)
+for i in range(80):   # karşı kıyı
+    a = math.pi * (.14 + .72 * i / 79); rr = R.uniform(526, 575); far_block(MX + math.cos(a) * rr, math.sin(a) * rr, R.uniform(12, 24), 12, R.randint(3, 8), new_look())
+# Boğaz köprüsü
+cur = ("kopru", 0); bx = MX + RX + 34; za, zb = 175, 395; dk = 30
+box((bx, dk, 300), (13, 1.5, 440), SIVA, 11)
+for zz in (za, zb):
+    for s in (-1, 1): box((bx + s * 7.4, 44, zz), (2.2, 92, 3.2), SIVA, 9); 
+    for y in (28, 58, 88): box((bx, y, zz), (13, 2.2, 2.4), SIVA, 9)
+for zz in (95, 120, 145): box((bx, 14, zz), (8, 32, 2), BETON, 10)
+for s in (-1, 1):
+    cab = lambda zz: 90 - 56 * (1 - ((zz - 285) / 110) ** 2) if za <= zz <= zb else (90 - (za - zz) / 95 * 58 if zz < za else 90 - (zz - zb) / 95 * 58)
+    zs = list(range(80, 491, 10))
+    for a, b in zip(zs[:-1], zs[1:]): tube((bx + s * 7.4, cab(a), a), (bx + s * 7.4, cab(b), b), .45, SIVA, 11, 5)
+    for a in zs[1:-1]:
+        if za < a < zb: tube((bx + s * 7.4, cab(a), a), (bx + s * 7.4, dk, a), .13, SIVA, 11, 3)
+hills(bx + 10, 100, 0.1, 75, 0, math.tau, -1, 2.2, n=2) if False else None
 for s in solid: gmark(s[0], s[1], s[2], s[3], 2)
+# yol şeridi ve bariyer ızgaraya
+Gx, Gz = OX * T + 7, OY * T + 7
+def disc(p, rad, v, only=None):
+    a, b = (p[0] + Gx) / T * GR, (p[1] + Gz) / T * GR; k = rad / T * GR; y0, y1, x0, x1 = max(0, int(b - k)), int(b + k) + 2, max(0, int(a - k)), int(a + k) + 2; yy, xx = np.mgrid[y0:min(y1, grid.shape[0]), x0:min(x1, grid.shape[1])]; m = (xx - a) ** 2 + (yy - b) ** 2 <= k * k
+    g_ = grid[y0:y1, x0:x1]; m = m & (g_ == only) if only is not None else m; g_[m] = v
+for p in SPINE: disc(p, HW + .15, 0, 3)
+for p in RAIL: disc((p[0], p[2]), .3, 2, 3)
+gmark(-OX * T - 7, 103.6, (COLS - OX) * T, 105, 2)   # deniz kenarı
 # Rıhtım
 cur = ("sahil", 0)
 for i in range(13):
     x = (i - 6) * T; wall(V(x - 7, 0, 105), V(1, 0, 0), 14, -2.0, H, GRANIT, 0); box((x, H + .05, 104.8), (14, .16, .5), BETON, 10, skip="d")
     for k in (-1, 1): B("demir").q(*[V(x + p, y + H, 104.6) for p, y in (((-7, 0), (7, 0), (7, 1), (-7, 1)) if k > 0 else ((7, 0), (-7, 0), (-7, 1), (7, 1)))], [(0, 0), (14, 0), (14, 1), (0, 1)], 0, 2)
+for c in range(COLS):
+    if at(c, 28) == "s": x = (c - OX) * T; q = [V(x - 7, -1.9, 119), V(x + 7, -1.9, 119), V(x + 7, LOW, 105), V(x - 7, LOW, 105)]; B("yuzey").q(*q, [(p[0] / 4, p[2] / 4) for p in q], KUM, 0)
+for x in (-91, 91): wall(V(x, 0, 119 if x > 0 else 91), V(0, 0, -1 if x > 0 else 1), 28, -2, H, GRANIT, 0)
 # Trafik lambaları
 sig = []
 for c, r in LIGHTS:
-    x, z = (c - 6) * T, (r - 7) * T
+    x, z = (c - OX) * T, (r - OY) * T
     for s in SIDES:
         if road(c + s[1], r + s[2]):
             d = s[0]; right = V(d[2], 0, -d[0]); p = V(x, H, z) + d * 9.75 + right * 5.65   # gelen araca göre sağ kaldırım
@@ -664,10 +1012,10 @@ for c, r in LIGHTS:
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene; sc.render.engine = "CYCLES"; sc.cycles.samples = SPP; sc.cycles.max_bounces = 4; sc.cycles.diffuse_bounces = 3; sc.cycles.use_denoising = False
 keys = [k for k in chunks if chunks[k].p]
-P = np.concatenate([np.array(chunks[k].p) for k in keys]); LT = np.concatenate([np.array(chunks[k].lt) for k in keys]); UV = np.concatenate([np.array(chunks[k].uv, float) for k in keys])
+P = np.concatenate([np.array(chunks[k].p) for k in keys]); LT = np.concatenate([np.array(chunks[k].lt) for k in keys]); UV = np.concatenate([np.array(chunks[k].uv, float) for k in keys]); CN = [n for k in keys for n in chunks[k].n]
 cid = np.concatenate([np.full(len(chunks[k].p), i) for i, k in enumerate(keys)]); nq = len(P)
 print("DÖRTGEN", nq, "yerleşim", {k: len(v) for k, v in place.items()}, flush=True)
-MEAN = {ASF: (.12, .12, .12), ASF2: (.12, .12, .13), PARKE: (.24, .23, .21), PLAKA: (.2, .16, .12), BETON: (.33, .33, .27), SIVA: (.75, .75, .75), ESKI: (.5, .5, .47), TUGLA: (.2, .09, .07), KIREMIT: (.38, .12, .05), CIM: (.1, .13, .04), GRANIT: (.05, .05, .06), MOZAIK: (.7, .68, .6), MERMER: (.5, .4, .25), CAKIL: (.45, .37, .27)}
+MEAN = {ASF: (.12, .12, .12), ASF2: (.12, .12, .13), PARKE: (.24, .23, .21), PLAKA: (.2, .16, .12), BETON: (.33, .33, .27), SIVA: (.75, .75, .75), ESKI: (.5, .5, .47), TUGLA: (.2, .09, .07), KIREMIT: (.38, .12, .05), CIM: (.1, .13, .04), GRANIT: (.05, .05, .06), MOZAIK: (.7, .68, .6), MERMER: (.5, .4, .25), CAKIL: (.45, .37, .27), KUM: (.5, .42, .3), ORMAN: (.13, .11, .06)}
 def mesh_of(pp, name, uv=None):
     me = bpy.data.meshes.new(name); n = len(pp); v = pp.reshape(-1, 3)
     co = np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1)
@@ -679,7 +1027,7 @@ name = np.array([MATS.index(k[1]) for k in keys])[cid]
 glassy = np.isin(name, [MATS.index("vitrin"), MATS.index("demir")])
 o = mesh_of(P[~glassy], "hepsi"); me = o.data
 mm = name[~glassy]; lt = LT[~glassy]
-alb = np.array([np.array(MEAN[int(l)]) * np.array(PAL[int(t)]) ** 2.2 if m in (0, 7) else (.25, .25, .25) if m == 1 else (.8, .8, .8) if m == 6 else (.35, .3, .25) for m, (l, t) in zip(mm, lt)])
+alb = np.array([np.array(MEAN[int(l)]) * np.array(PAL[int(t)]) ** 2.2 if m in (0, 7) else (.12, .16, .2) if m == MATS.index("kule") else (.25, .25, .25) if m == 1 else (.8, .8, .8) if m == 6 else (.35, .3, .25) for m, (l, t) in zip(mm, lt)])
 at_ = me.color_attributes.new("alb", "FLOAT_COLOR", "CORNER"); at_.data.foreach_set("color", np.repeat(np.concatenate([alb, np.ones((len(alb), 1))], 1), 4, 0).astype("f").ravel())
 def mat(n, emit=0):
     m = bpy.data.materials.new(n); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); out = t.nodes.new("ShaderNodeOutputMaterial")
@@ -688,10 +1036,13 @@ def mat(n, emit=0):
     t.links.new(e.outputs[0], out.inputs[0]); return m
 me.materials.append(mat("kat")); me.materials.append(mat("isik", 14)); me.polygons.foreach_set("material_index", (mm == MATS.index("isik")).astype("i"))
 # Ağaç gölgesi: ışık hesabı için kaba taç
+TREES = [(x, y + 7.4 * s, z, 3.1 * s, 1.3 * s) for x, y, z, a, s in place.get("cam", [])] + [(x, y + 4.2 * s, z, .85 * s, 3.8 * s) for x, y, z, a, s in place.get("selvi", [])]
 if "agac" in place:
     for x, y, z, a, s in place["agac"]:
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1, location=(x, -z, y + 4.9 * s)); q = bpy.context.object; q.scale = (2.5 * s, 2.5 * s, 2.0 * s); q.data.materials.append(bpy.data.materials.get("tac") or mat("tac"))
-        c = q.data.color_attributes.new("alb", "FLOAT_COLOR", "CORNER"); c.data.foreach_set("color", [.05, .09, .03, 1] * len(q.data.loops))
+        TREES.append((x, y + 4.9 * s, z, 2.5 * s, 2.0 * s))
+bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1); crown = bpy.context.object; crown.data.materials.append(mat("tac")); crown.data.color_attributes.new("alb", "FLOAT_COLOR", "CORNER").data.foreach_set("color", [.05, .09, .03, 1] * len(crown.data.loops))
+for x, y, z, a, b in TREES: q = bpy.data.objects.new("tac", crown.data); q.location = (x, -z, y); q.scale = (a, a, b); sc.collection.objects.link(q)
+bpy.data.objects.remove(crown)
 w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; bg = w.node_tree.nodes["Background"]; bg.inputs[0].default_value = (.80, .92, 1.0, 1)
 sun = bpy.data.lights.new("s", "SUN"); sun.angle = .01; so = bpy.data.objects.new("s", sun); sc.collection.objects.link(so)
 from mathutils import Vector
@@ -715,29 +1066,33 @@ bake(ro, {"DIRECT"}, 0, 3.14159, 8, "VERTEX_COLORS"); D = read(); print("köşe 
 bpy.data.objects.remove(ro)
 # 2) zemin haritası
 gsel = np.where(mm == MATS.index("zemin"))[0]; gp = P[~glassy][gsel]
-G = 2048; X0, Z0, XW, ZW = -91.0, -105.0, 182.0, 210.0
+X0, Z0, XW, ZW = -OX * T - 7, -OY * T - 7, COLS * T, ROWS * T; GW, GH = 4096, 2284   # scripts/sehir.gdshaderinc MAP ile aynı alan
 plane = mesh_of(np.array([[(X0, H + .02, Z0 + ZW), (X0 + XW, H + .02, Z0 + ZW), (X0 + XW, H + .02, Z0), (X0, H + .02, Z0)]]), "duz"); plane.data.materials.append(mat("duz")); 
 ga = plane.data.color_attributes.new("alb", "FLOAT_COLOR", "CORNER"); ga.data.foreach_set("color", [.2, .2, .2, 1] * 4)
 uvl = plane.data.uv_layers.new(name="u"); uvl.data.foreach_set("uv", [0, 0, 1, 0, 1, 1, 0, 1])
 nd = plane.data.materials[0].node_tree; tn = nd.nodes.new("ShaderNodeTexImage"); nd.nodes.active = tn
-def gi_(n): i = bpy.data.images.new("z%d" % n, n, n, float_buffer=True); tn.image = i; return i
+def gi_(n): i = bpy.data.images.new("z%d" % n, GW // n, GH // n, float_buffer=True); tn.image = i; return i
 def ri():
-    i = tn.image; n = i.size[0]; a = np.empty(n * n * 4, "f"); i.pixels.foreach_get(a); a = a.reshape(n, n, 4)[::-1, :, :3]; return np.repeat(np.repeat(a, G // n, 0), G // n, 1)
-gi_(1024)
+    i = tn.image; w, h = i.size; a = np.empty(w * h * 4, "f"); i.pixels.foreach_get(a); a = a.reshape(h, w, 4)[::-1, :, :3]; n = GW // w; return np.repeat(np.repeat(a, n, 0), n, 1)
+gi_(2)
 bake(plane, {"DIRECT", "INDIRECT"}, 1.0, 0, max(16, SPP // 3), "IMAGE_TEXTURES"); gA = ri()
 bake(plane, {"INDIRECT"}, 0, 3.14159, max(8, SPP // 6), "IMAGE_TEXTURES"); gS = ri()
-gi_(G); bake(plane, {"DIRECT"}, 0, 3.14159, 4, "IMAGE_TEXTURES"); gD = ri(); print("zemin bitti", round(time.time() - t0), flush=True)
+gi_(1); bake(plane, {"DIRECT"}, 0, 3.14159, 4, "IMAGE_TEXTURES"); gD = ri(); print("zemin bitti", round(time.time() - t0), flush=True)
 from PIL import Image, ImageFilter
 SB = 1.6   # güneşten seken ışığın gücü
 enc = lambda e: np.sqrt(np.clip(e * .6, 0, 1))
 gE = enc(gA + gS * SB)
-Image.fromarray((gE * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(2.4)).resize((1024, 1024), Image.LANCZOS).save(OUT + "/isik.jpg", quality=93)
+Image.fromarray((gE * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(1.8)).resize((GW // 2, GH // 2), Image.LANCZOS).save(OUT + "/isik.jpg", quality=93)
 Image.fromarray((np.clip(gD.mean(2) / SUN[1], 0, 1) * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(.7)).save(OUT + "/golge.jpg", quality=90)
 # 3) parçaları yaz
 N_ = np.cross(P[~glassy][:, 1] - P[~glassy][:, 0], P[~glassy][:, 2] - P[~glassy][:, 0]); N_ /= np.maximum(np.linalg.norm(N_, axis=1, keepdims=True), 1e-9)
-nl = np.repeat(np.maximum(N_ @ SUN, .05), 4)
+NC = np.repeat(N_, 4, 0); solidq = np.flatnonzero(~glassy)
+for i, j in enumerate(solidq):
+    if CN[j] is not None: NC[i * 4:i * 4 + 4] = CN[j]
+NA = np.zeros((nq * 4, 3)); NA[np.repeat(~glassy, 4)] = NC
+nl = np.maximum(NC @ SUN, .05)
 E = np.maximum(A + S * SB, .03)
-key = np.round(np.concatenate([P[~glassy].reshape(-1, 3), np.repeat(N_, 4, 0)], 1), 2)   # aynı köşeler aynı ışık
+key = np.round(np.concatenate([P[~glassy].reshape(-1, 3), NC], 1), 2)   # aynı köşeler aynı ışık
 _, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.ravel(); cnt = np.bincount(inv); E = np.stack([np.bincount(inv, E[:, i])[inv] / cnt[inv] for i in range(3)], 1)
 C = np.full((nq * 4, 4), .5); idx = np.repeat(~glassy, 4); C[idx] = np.concatenate([enc(E), np.clip(D.mean(1) / nl, 0, 1)[:, None]], 1)
 for x in list(bpy.data.objects): bpy.data.objects.remove(x)
@@ -748,6 +1103,8 @@ for i, k in enumerate(keys): groups.setdefault(k[0], []).append(i)
 for g, ids in groups.items():
     f = np.isin(cid, ids); ob = mesh_of(P[f], "p_%s_%s" % g); me = ob.data; sel = np.repeat(f, 4)
     for ln, a in (("u", UV[f].reshape(-1, 2) * [1, -1] + [0, 1]), ("k", np.repeat(LT[f], 4, 0) * [1, -1] + [0, 1])): l = me.uv_layers.new(name=ln); l.data.foreach_set("uv", a.astype("f").ravel())
+    if any(CN[j] is not None for j in np.flatnonzero(f)):
+        q_ = NA[sel]; bad_ = np.linalg.norm(q_, axis=1) < .1; me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); fn = np.empty(len(me.polygons) * 3); me.polygons.foreach_get("normal", fn); fn = np.repeat(fn.reshape(-1, 3), 4, 0); q_ = np.stack([q_[:, 0], -q_[:, 2], q_[:, 1]], 1); q_[bad_] = fn[bad_]; me.normals_split_custom_set([tuple(v) for v in q_])
     ca = me.color_attributes.new("c", "FLOAT_COLOR", "CORNER"); ca.data.foreach_set("color", C[sel].astype("f").ravel()); me.color_attributes.active_color = ca
     used = sorted(set(name[f])); [me.materials.append(mats[MATS[u]]) for u in used]; me.polygons.foreach_set("material_index", np.searchsorted(used, name[f]).astype("i"))
 bpy.ops.export_scene.gltf(filepath=OUT + "/mahalle.glb", export_yup=True, export_animations=False, export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_materials="EXPORT")
@@ -766,5 +1123,7 @@ const POSTS := %s
 const SIGNALS := %s
 ## Canlı gölge kutuları: [x0, z0, x1, z1, y0, y1]
 const BLOCKS := %s
-""" % (GR, base64.b64encode(bio.getvalue()).decode(), J(place), J(posts), J(sig), J([[round(float(v), 2) for v in b] for b in block])))
+## Çevre yolunun kare kenarındaki doğrultusu: [sütun, satır, çıkış yönü, x, z]
+const TANGENTS := %s
+""" % (GR, base64.b64encode(bio.getvalue()).decode(), J(place), J(posts), J(sig), J([[round(float(v), 2) for v in b] for b in block]), J([[c, r_, d, *[round(float(v), 4) for v in tang(c, r_, d)]] for r_ in range(ROWS) for c in range(COLS) if chain(c, r_) for d in arms(c, r_) if chain(c + DV[d][0], r_ + DV[d][1]) and abs(max(tang(c, r_, d), key=abs)) < .9999])))
 print("BİTTİ", os.path.getsize(OUT + "/mahalle.glb") // 1024, "KB", round(time.time() - t0), "sn", flush=True)
