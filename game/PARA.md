@@ -19,7 +19,7 @@ Oyun bedava indirilir. Kod tarafı 0.9.0'da hazır; para akması için hesaplar�
 
 Paketleri herkes görür; almayan altın anahtara basınca satın alma sayfası açılır. Motorun sesi ve kazancı almadan görülür.
 Özel parça bedava takılır, seviye istemez, arabanın değerini oranla artırır (`worth`, `scripts/data.gd`): Anka motor %35, bütün set yaklaşık %80. Araba satılınca paket oyuncuda kalır, yeni arabaya yine takılır.
-Önerilen fiyatlar: motor 99,99, yükseltme 89,99, jant ve boya 59,99, tampon ve hava 79,99, efsane arabalar 149,99, arazi canavarı 99,99, büyük paket 449,99 TL (ayrı ayrı 978,93; reklamsız 349 TL olunca büyük paketin fiyatı yeniden kararlaştırılacak; büyük paket hep daha ucuz kalmalı).
+Önerilen fiyatlar: motor 99,99, yükseltme 89,99, jant ve boya 59,99, tampon ve hava 79,99, efsane arabalar 149,99, arazi canavarı 99,99, büyük paket 1199,99 TL (oyun sahibinin kararı). Dikkat: ayrı ayrı toplam bugün 978,93 TL, yani büyük paket daha pahalı; yayından önce tek paketlerin fiyatı yükseltilmeli ya da büyük paket indirilmeli.
 
 Sürüşün, pazarlığın ve yarışın ortasında reklam çıkmaz. Fiyatı mağaza söyler, oyunda yazılı fiyat yoktur.
 

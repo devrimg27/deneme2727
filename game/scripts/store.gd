@@ -13,7 +13,7 @@ const ITEMS := {
 	"govde": {"name": "Özel tampon ve hava paketi", "about": "Spor tampon, marşpiyel, difüzör, kanat ve düğmeyle inip kalkan havalı süspansiyon. Her arabana ölçüsüne göre, bedava takılır."},
 	"efsane": {"name": "Efsane arabalar paketi", "about": "Şahan, Toras ve Serçem ilanlara düşmeye başlar, alıp satarsın. Modifiyeli birer tanesi de garajına hediye!"},
 	"arazi": {"name": "Arazi canavarı paketi", "about": "Yırtıcı 4x4 ilanlara düşmeye başlar. Dev lastikli, ışık barlı, şnorkelli bir tanesi de garajına hediye!"},
-	"hepsi": {"name": "Büyük usta paketi", "about": "Bütün özel paketler ve reklamsız oyun bir arada, ayrı ayrı almaktan ucuz.", "gives": ["motor", "yukseltme", "vitrin", "govde", "efsane", "arazi", "koleksiyon", "reklamsiz"]},
+	"hepsi": {"name": "Büyük usta paketi", "about": "Bütün özel paketler ve reklamsız oyun bir arada. Bir kere ödenir, hepsi senin olur.", "gives": ["motor", "yukseltme", "vitrin", "govde", "efsane", "arazi", "koleksiyon", "reklamsiz"]},
 	"reklamsiz": {"name": "Reklamsız oyna", "about": "Araya giren reklamlar tamamen kalkar. Reklam izleyince verilen bütün haklar da reklamsız senin olur. Bir kere ödenir, hep geçerlidir."},
 	"koleksiyon": {"name": "Koleksiyon paketi", "about": "Ebru, kilim ve yıldızlı gece sticker'ları, bukalemun boya, iki özel plaka. Yalnız görünüş; arabayı hızlandırmaz."},
 }
