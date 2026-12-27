@@ -90,10 +90,11 @@ var prev := ""
 var lot_i := 0
 var auc := {}
 var phone: Phone
+var styler: Style
 var outside: Outside
 ## "in": garajda, "out": sokakta.
 var where := "in"
-const OUT := ["walk", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "scrap", "deals", "estate", "gallery", "reviews", "sevgili", "fiyat"]
+const OUT := ["walk", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "scrap", "deals", "estate", "gallery", "reviews", "sevgili", "fiyat", "giyim", "tabela", "kart", "kartlar", "cokoyuncu"]
 ## Bu ekranlarda seviye atlama ve kapı haberleri araya girebilir.
 const CALM := ["room", "garage", "walk", "apps", "market", "buyers", "msgs", "mechanic"]
 var town: World
@@ -116,6 +117,9 @@ func _ready() -> void:
 	phone = Phone.new()
 	phone.m = self
 	add_child(phone)
+	styler = Style.new()
+	styler.m = self
+	add_child(styler)
 	outside = Outside.new()
 	outside.m = self
 	add_child(outside)
@@ -149,9 +153,13 @@ func _ready() -> void:
 	Store.changed.connect(func():
 		if Game.check_gifts() and not booting and screen in ["garage", "room"]:
 			go("room")
-		if screen in ["store", "pack", "apps", "work", "engines", "exhausts", "rimshop", "kits", "paint", "plate"] and not booting and not modal.visible:
+		if screen in ["store", "pack", "apps", "work", "engines", "exhausts", "rimshop", "kits", "isik", "paint", "plate"] and not booting and not modal.visible:
 			draw_screen())
-	quality({"orta": 2, "hizli": 3}.get(Game.s.get("gfx", "oto"), 0))
+	Engine.max_fps = 60
+	var at := first_level(Game.s.get("gfx_at"), OS.get_memory_info().physical / 1e9 if OS.has_feature("mobile") else 16.0, OS.has_feature("mobile") and FileAccess.file_exists(MARK))
+	best = at[1]
+	quality({"guzel": 0, "orta": 2, "hizli": 3}.get(Game.s.get("gfx", "oto"), at[0]))
+	_mark(true)
 	_hud()
 	go("room")
 	if Game.autosave or OS.get_environment("BOOT") != "":
@@ -183,6 +191,7 @@ func _boot() -> void:
 				open.erase(k)
 		pb.value = 82.0 * (i - open.size()) / all.size()
 		await get_tree().process_frame
+	Konus.list()
 	# Isınma turu: iki dünyada da birer araba, insan ve duman çizilir.
 	for kind in ["garage", "town"]:
 		set_world(kind)
@@ -225,7 +234,8 @@ var slow_n := 0
 var level := 0
 var calm := 0
 
-## Görüntü kendini telefona göre ayarlar: akıcılık düşerse çözünürlük ve gölge kademe kademe azalır.
+## Görüntü kendini telefona göre ayarlar. Orta kademeden başlar; telefon rahatsa yavaşça güzelleşir, zorlanırsa hemen hafifler.
+## Zorlandığı kademeye bir daha kendiliğinden çıkmaz; bulduğu kademeyi sonraki açılış için saklar.
 func _adapt(dt: float) -> void:
 	slow_t += dt
 	slow_n += 1
@@ -241,39 +251,69 @@ func _adapt(dt: float) -> void:
 		adapt_at = screen
 		low = 0
 		return
-	# Kademe düşürmek işe yaramadıysa sorun görüntüde değildir: güzel hâline geri döner.
-	if was_fps > 0:
-		var gain := fps / was_fps
-		was_fps = 0.0
-		if gain < 1.07 and level > 0:
-			stuck_low += 1
-			quality(level - 1)
-			return
-	if fps < (48 if level < 2 else 30) and level < LEVELS.size() - 1 and stuck_low < 2:
+	judge(fps)
+
+## Bir buçuk saniyelik ortalamaya bakar.
+func judge(fps: float) -> void:
+	if Engine.max_fps == 30:
+		# En hafif kademede sabit 30 kare: titremez, telefon ısınmaz.
+		return
+	if fps < 50:
 		calm = 0
-		low += 1
+		low += 2 if fps < 30 else 1
 		if low >= 3:
 			low = 0
-			was_fps = fps
-			quality(level + 1)
-	elif fps > 57:
-		low = 0
-		# Uzun süre rahatsa bir kademe geri çıkar; yeniden düşerse artık denemez.
+			best = mini(level + 1, LEVELS.size() - 1)
+			if level < LEVELS.size() - 1:
+				quality(level + 1)
+			elif fps < 45:
+				Engine.max_fps = 30
+			_keep_level()
+		return
+	low = maxi(0, low - 1)
+	if fps > 57:
 		calm += 1
-		if calm > 12 and level > 0 and not has_meta("tried%d" % level):
-			set_meta("tried%d" % level, true)
+		if calm > 26 and level > best and world_kind == "town":
 			calm = 0
 			quality(level - 1)
-	else:
-		low = 0
+			_keep_level()
+
+func _keep_level() -> void:
+	Game.s["gfx_at"] = [level, best]
+
+const MARK := "user://acik"
+## Açılışta hangi kademe? Oyun geçen sefer düzgün kapanmadıysa (telefon dondu, sistem kapattı) bir kademe hafif açılır.
+static func first_level(kept, ram_gb: float, crashed: bool) -> Array:
+	var most := LEVELS.size() - 1
+	var at := 2 if ram_gb <= 0 or ram_gb > 4.6 else 3
+	var top := 1 if ram_gb <= 0 or ram_gb > 4.6 else 2
+	if kept is Array and kept.size() == 2:
+		at = clampi(int(kept[0]), 0, most)
+		top = clampi(int(kept[1]), 0, most)
+	if crashed:
+		at = mini(maxi(at + 1, 3), most)
+		top = maxi(top, at)
+	return [at, top]
+
+func _mark(on: bool) -> void:
+	if not Game.autosave or not OS.has_feature("mobile"):
+		return
+	if on:
+		var f := FileAccess.open(MARK, FileAccess.WRITE)
+		if f:
+			f.store_string("1")
+	elif FileAccess.file_exists(MARK):
+		DirAccess.remove_absolute(MARK)
 
 var adapt_at := ""
 var low := 0
-var was_fps := 0.0
-var stuck_low := 0
+## Otomatik ayarın çıkabileceği en güzel kademe.
+var best := 1
 
-## Kademe: [en çok kaç piksel genişlik, kenar yumuşatma, gölge uzaklığı]
-const LEVELS := [[1080, Viewport.MSAA_4X, 1.0], [900, Viewport.MSAA_2X, 0.75], [800, Viewport.MSAA_2X, 0.5], [700, Viewport.MSAA_2X, 0.35], [620, Viewport.MSAA_2X, 0.0]]
+## Kademe: [en çok kaç piksel yükseklik, kenar yumuşatma, gölge uzaklığı]
+const LEVELS := [[1080, Viewport.MSAA_4X, 1.0], [900, Viewport.MSAA_2X, 0.75], [760, Viewport.MSAA_2X, 0.5], [640, Viewport.MSAA_2X, 0.35], [540, Viewport.MSAA_DISABLED, 0.0]]
+## Binaların ayrıntısı kademeye göre ne kadar uzağa çizilsin (World.DETAIL çarpanı).
+const DETAIL := [1.0, 0.85, 0.7, 0.55, 0.45]
 var shade := 1.0
 
 func quality(n: int) -> void:
@@ -285,6 +325,8 @@ func quality(n: int) -> void:
 	vp.msaa_3d = LEVELS[level][1]
 	shade = LEVELS[level][2]
 	sun.shadow_enabled = world_kind == "town" and shade > 0
+	if is_instance_valid(town):
+		town.detail(DETAIL[level])
 	# Parlama yalnız güçlü telefonda.
 	env.glow_enabled = level < 2
 	env.glow_intensity = 0.55
@@ -303,9 +345,12 @@ func gfx_settings() -> void:
 	var pick := func(k: String, n: int):
 		Game.s["gfx"] = k
 		Game.commit()
+		Engine.max_fps = 60
+		best = 1
 		quality(n)
+		_keep_level()
 		toast("Görüntü ayarı değişti.")
-	ask("Görüntü", "Otomatik ayar, oyun yavaşlarsa kaliteyi kendisi düşürür.", [["Otomatik", pick.bind("oto", 0)], ["En güzel görüntü", pick.bind("guzel", 0)], ["Dengeli", pick.bind("orta", 2)], ["En akıcı", pick.bind("hizli", 3)]])
+	ask("Görüntü", "Otomatik ayar, oyun yavaşlarsa kaliteyi kendisi düşürür.", [["Otomatik", pick.bind("oto", 2)], ["En güzel görüntü", pick.bind("guzel", 0)], ["Dengeli", pick.bind("orta", 2)], ["En akıcı", pick.bind("hizli", 3)]])
 
 func _loop(n: String) -> AudioStreamPlayer:
 	var w: AudioStreamWAV = load("res://audio/loop_%s.wav" % n)
@@ -401,6 +446,7 @@ func set_world(kind: String) -> void:
 			town = World.new()
 			add_child(town)
 			town.town()
+			town.detail(DETAIL[level])
 			town.city.honked.connect(func(at: Vector3):
 				var d := at.distance_to(cam.global_position)
 				if d < 45 and screen in ["drive", "walk"]:
@@ -512,6 +558,10 @@ func _process(dt: float) -> void:
 	guide.step(dt)
 	if screen == "tanit":
 		guide.step_film(dt)
+		_place(ui.size)
+		return
+	if styler.kind != "":
+		styler.step(dt)
 		_place(ui.size)
 		return
 	if screen == "race":
@@ -653,7 +703,7 @@ func _input(e: InputEvent) -> void:
 		else:
 			touches.erase(e.index)
 	elif e is InputEventScreenDrag and touches.has(e.index):
-		if touches.size() == 2 and screen in ["garage", "work", "paint", "catalog", "sell", "plate", "mechanic"]:
+		if touches.size() == 2 and screen in ["garage", "work", "paint", "catalog", "sell", "plate", "isik", "mechanic"]:
 			var o: Vector2 = touches.values()[0] if touches.keys()[1] == e.index else touches.values()[1]
 			pinch = clampf(pinch * touches[e.index].distance_to(o) / maxf(20, e.position.distance_to(o)), 0.42, 1.25)
 		touches[e.index] = e.position
@@ -779,6 +829,18 @@ func _notification(what: int) -> void:
 		back()
 	elif what == NOTIFICATION_APPLICATION_PAUSED and not Game.s.is_empty() and Game.autosave:
 		Game.save_game()
+		_mark(false)
+	elif what == NOTIFICATION_APPLICATION_RESUMED and is_node_ready():
+		_mark(true)
+		slow_t = 0
+		slow_n = 0
+	elif what == NOTIFICATION_OS_MEMORY_WARNING and is_node_ready() and Game.autosave:
+		# Telefonun hafızası doluyor: resimler atılır, görüntü bir kademe hafifler.
+		thumbs.clear()
+		if level < LEVELS.size() - 1 and Game.s.get("gfx", "oto") == "oto":
+			best = level + 1
+			quality(level + 1)
+			_keep_level()
 
 func back() -> void:
 	if modal.visible:
@@ -798,7 +860,11 @@ func back() -> void:
 			go("garage" if screen == "work" else "work")
 		else:
 			go("mechanic")
-	elif screen in ["engines", "exhausts", "plate", "rimshop", "kits"]:
+	elif screen in ["engines", "exhausts", "plate", "rimshop", "kits", "isik"]:
+		if screen == "isik":
+			remove_meta("glow_of")
+			car_node.night_lights(false)
+			car_node.refresh(cur)
 		go("work")
 	elif screen in ["apps", "tools"]:
 		home()
@@ -811,7 +877,18 @@ func back() -> void:
 	elif screen == "pack":
 		go(get_meta("pack_from", "store"))
 	elif screen == "friends":
-		go("raceapp")
+		go("cokoyuncu" if get_meta("friends_from", "") == "online" else "raceapp")
+	elif screen == "cokoyuncu":
+		go("apps")
+	elif screen == "tabela":
+		go("estate")
+	elif screen == "giyim":
+		styler.draft = {}
+		go("apps" if get_meta("wear_from", "apps") == "apps" else "kart")
+	elif screen == "kart":
+		go("cokoyuncu" if styler.other.is_empty() else "kartlar")
+	elif screen == "kartlar":
+		go("cokoyuncu")
 	elif screen == "thread":
 		go("msgs")
 	elif screen in ["parts", "bank", "scrap", "report"]:
@@ -1252,6 +1329,8 @@ func tip(id: String, title: String, text: String) -> void:
 func go(name: String, c := {}) -> void:
 	prev = screen
 	screen = name
+	if not name in Style.STUDIO and styler.kind != "":
+		styler.leave_studio()
 	if not c.is_empty():
 		cur = c
 	foam.dots.clear()
@@ -1274,7 +1353,7 @@ func go(name: String, c := {}) -> void:
 		where = "in"
 	if name in ["msgs", "thread"]:
 		note_b.visible = false
-	if not name in ["parts", "bank", "mechanic", "work", "engines", "exhausts", "paint", "plate", "rimshop", "kits", "store", "pack"] and is_instance_valid(places.folk):
+	if not name in ["parts", "bank", "mechanic", "work", "engines", "exhausts", "paint", "plate", "rimshop", "kits", "isik", "store", "pack"] and is_instance_valid(places.folk):
 		places.folk.queue_free()
 	if where != "mech" and is_instance_valid(car_node) and name in ["garage", "work"]:
 		car_node.position = Vector3.ZERO
@@ -1306,6 +1385,24 @@ func _s_walk() -> void:
 func _s_room() -> void:
 	sheet.visible = false
 	room.enter(cur if prev in ["garage", "sell", "buyers", "work"] else {})
+
+func _s_isik() -> void:
+	styler.glow()
+
+func _s_giyim() -> void:
+	styler.wear()
+
+func _s_tabela() -> void:
+	styler.sign_()
+
+func _s_kart() -> void:
+	styler.card()
+
+func _s_kartlar() -> void:
+	styler.cards()
+
+func _s_cokoyuncu() -> void:
+	styler.online()
 
 func _s_cami() -> void:
 	cami.draw()
@@ -1929,7 +2026,7 @@ func _s_work() -> void:
 	body.add_child(gold("Özel motor ve yükseltme paketleri", func():
 		set_meta("store_from", "work")
 		go("store")))
-	for q in [["engines", "Motor", Data.ENGINES[Game.engine(c)].name if Game.engine(c) != "stok" else "Orijinal motor"], ["exhausts", "Egzoz", Data.EXHAUSTS[Game.exhaust(c)].name], ["paint", "Boya ve sticker", c.color], ["kits", "Tampon, etek, kanat", _kit_text(c)], ["rimshop", "Jant, lastik, yükseklik", Data.RIMS[Game.rim(c)].name], ["plate", "Plaka", c.plate]]:
+	for q in [["engines", "Motor", Data.ENGINES[Game.engine(c)].name if Game.engine(c) != "stok" else "Orijinal motor"], ["exhausts", "Egzoz", Data.EXHAUSTS[Game.exhaust(c)].name], ["paint", "Boya ve sticker", c.color], ["kits", "Tampon, etek, kanat", _kit_text(c)], ["rimshop", "Jant, lastik, yükseklik", Data.RIMS[Game.rim(c)].name], ["plate", "Plaka", c.plate], ["isik", "Neon, far, cam, yazı", styler.glow_text(c)]]:
 		var b := button("Seç", func():
 			if q[0] == "paint":
 				set_meta("look", Game.look_of(c))
@@ -2512,6 +2609,8 @@ func _drive_step(dt: float) -> void:
 	var brake := 0.0 if modal.visible else pad.brake
 	drive.on = ctl.on
 	drive.hand = ctl.hand
+	if drive_acc > 1.0 / 120:
+		bumps = town.city.around(Vector3(drive.pos.x, 0, drive.pos.y), 13.0)
 	while drive_acc > 1.0 / 120:
 		drive_acc -= 1.0 / 120
 		var old := drive.pos
@@ -2647,9 +2746,10 @@ func _marks(v: float) -> void:
 	puff.rotation = car_node.rotation
 	puff.emission_box_extents = Vector3(0.1, 0.02, car_node.extent.z * 0.8)
 
+var bumps := []
 func _hit(p: Vector2) -> bool:
 	var q := Vector3(p.x, 0, p.y)
-	return world.blocked(q) or not world.inside(q) or not town.city.thing_at(q, 0.0).is_empty()
+	return world.blocked(q) or not world.inside(q) or City.touch(bumps, q)
 
 ## Duvara, direğe ya da arabaya değince o yöndeki hız kesilir, araba yan yüzeyde kayar. Sert vurunca sac göçer.
 func _collide(old: Vector2, turn: float) -> void:

@@ -269,6 +269,18 @@ static func daylight(env: Environment, sun: DirectionalLight3D, night := 0.0) ->
 
 ## Bu uzaklıktan sonra binaların sade hâli çizilir (m).
 const DETAIL := 135.0
+
+## Zayıf telefonda ayrıntı daha yakında biter.
+var blocks_far := []
+func detail(k: float) -> void:
+	for q in blocks_far:
+		if q[1]:
+			q[0].visibility_range_begin = DETAIL * k
+		else:
+			q[0].visibility_range_end = DETAIL * k
+	for t in trees_far:
+		t.visibility_range_end = 0.0 if k >= 1.0 else 520.0 * k
+var trees_far := []
 const SKIN := "res://models/sehir/"
 
 func _skin(shader: String, tex := {}) -> ShaderMaterial:
@@ -303,14 +315,17 @@ func town() -> World:
 	skins.isik.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var all: Node3D = load(SKIN + "mahalle.glb").instantiate()
 	add_child(all)
+	_join(all)
 	for m: MeshInstance3D in all.find_children("*", "MeshInstance3D", true, false):
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# p_3_2: ayrıntılı parça, p_L3_2: uzaktan görünen sade hâli, p_z3_2: zemin (hep çizilir).
 		var part := String(m.name).get_slice("_", 1)
 		if part.is_valid_int():
 			m.visibility_range_end = DETAIL
+			blocks_far.append([m, false])
 		elif part.begins_with("L"):
 			m.visibility_range_begin = DETAIL
+			blocks_far.append([m, true])
 		for i in m.mesh.get_surface_count():
 			m.set_surface_override_material(i, skins[m.mesh.surface_get_material(i).resource_name.get_slice(".", 0)])
 	# Canlı gölge: arabalar ve insanlar binanın gölgesine girince kararsın diye kaba kutular.
@@ -369,7 +384,7 @@ const IN := 1.6
 ## Garajın dış yüzü: tabela ve cephe büyütme basamağına göre değişir.
 var face: Node3D
 func front() -> void:
-	var key := [Game.stage(), Game.place_name(), Game.shut()]
+	var key := [Game.stage(), Game.place_name(), Game.shut(), Game.s.sign.duplicate()]
 	if face and face.get_meta("p") == key:
 		return
 	if face:
@@ -379,6 +394,28 @@ func front() -> void:
 	add_child(face)
 	face.position = town_pos(GARAGE.x, GARAGE.y) + Vector3(0, 0, 3.2)
 	Decor.front(self, face, Game.stage())
+	Venue._pack(face)
+
+## Zemin yüzlerce küçük parçadır; komşular birleşince çizim sayısı onda bire iner.
+func _join(all: Node3D) -> void:
+	var sets := {}
+	for m: MeshInstance3D in all.find_children("*_z*", "MeshInstance3D", true, false):
+		var o := m.get_aabb().get_center() + m.position
+		for i in m.mesh.get_surface_count():
+			var mt := m.mesh.surface_get_material(i)
+			var q: Array = sets.get_or_add([floori(o.x / 240), floori(o.z / 240)], {}).get_or_add(mt.resource_name, [SurfaceTool.new(), mt])
+			q[0].append_from(m.mesh, i, m.transform)
+		m.get_parent().remove_child(m)
+		m.free()
+	for k in sets:
+		var me := ArrayMesh.new()
+		for id in sets[k]:
+			sets[k][id][0].set_material(sets[k][id][1])
+			sets[k][id][0].commit(me)
+		var n := MeshInstance3D.new()
+		n.name = "p_z%d_%d" % [k[0] + 9, k[1] + 9]
+		n.mesh = me
+		all.add_child(n)
 
 ## Ağaçlar ve sokak eşyaları: 56 metrelik bölgelere ayrılır, uzaktaki küçükler çizilmez.
 func _props() -> void:
@@ -418,6 +455,7 @@ func _props() -> void:
 		wide.get_or_add([k[0], floori(k[1] / 3.0), floori(k[2] / 3.0)], []).append_array(far[k])
 	for k in wide:
 		_crowd(_model(k[0], meshes, leaf, bark), wide[k], 120, 0, false, _cell(k[1], k[2], 168))
+		trees_far.append(get_child(-1))
 
 ## Ağaç -> uzaktan görünen hafif hâli ve ona geçilen uzaklık.
 const TREES := {"agac": ["agac_u", 75.0], "agac2": ["agac_u", 75.0], "cam": ["cam_u", 75.0], "selvi": ["selvi_u", 60.0]}

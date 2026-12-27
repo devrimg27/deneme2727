@@ -46,17 +46,17 @@ func _seat() -> void:
 
 func enter(near := {}) -> void:
 	m.show_car({})
-	if m.world_kind != "room" or m.world.get_meta("stage", -1) != Game.stage() or m.world.get_meta("sign", []) != [Game.place_name(), Game.shut()] or m.world.get_meta("tools", 0) != Game.s.tools.size():
+	if m.world_kind != "room" or m.world.get_meta("stage", -1) != Game.stage() or m.world.get_meta("sign", []) != [Game.place_name(), Game.shut(), Game.s.sign.yazi] or m.world.get_meta("tools", 0) != Game.s.tools.size():
 		m.world_kind = ""
 		m.set_world("room")
 		m.world.set_meta("stage", Game.stage())
-		m.world.set_meta("sign", [Game.place_name(), Game.shut()])
+		m.world.set_meta("sign", [Game.place_name(), Game.shut(), Game.s.sign.yazi])
 		m.world.set_meta("tools", Game.s.tools.size())
 	cars = {}
 	_seat()
 	var o: Outside = m.outside
 	if o.me == null:
-		o.me = Human.new().build("oyuncu")
+		o.me = Dress.wear(Human.new().build("oyuncu"))
 		m.add_child(o.me)
 	o.me.floor_at = Callable()
 	if not near.is_empty() and near.has("bay"):
@@ -90,7 +90,7 @@ func step(dt: float) -> void:
 	# Karede bir araba kurulur, giriş takılmaz.
 	for c in Game.s.garage:
 		if not c.has("out") and not cars.has(int(c.id)):
-			var n := Car.new().build(c, Game.s.garage.size() > 3)
+			var n := Car.new().build(c, Game.s.garage.size() > 2)
 			n.refresh(c)
 			m.world.add_child(n)
 			n.position = at(c)

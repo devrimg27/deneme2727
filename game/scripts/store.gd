@@ -9,7 +9,7 @@ signal changed
 const ITEMS := {
 	"motor": {"name": "Özel motor paketi", "about": "Üç özel motor. Her arabana takarsın: seviye, alet ve oyun parası istemez."},
 	"yukseltme": {"name": "Özel yükseltme paketi", "about": "Çift turbo, usta yazılımı, sakız lastik, seramik fren, pist amortisörü ve özel egzoz."},
-	"vitrin": {"name": "Özel jant ve boya paketi", "about": "Üç özel jant, iki özel boya. Jantlar bedava takılır; boyanın yalnız oyundaki işçiliği ödenir."},
+	"vitrin": {"name": "Özel jant ve boya paketi", "about": "Üç özel jant, iki özel boya, gökkuşağı neon. Jantlar bedava takılır; boyanın yalnız oyundaki işçiliği ödenir."},
 	"govde": {"name": "Özel tampon ve hava paketi", "about": "Spor tampon, marşpiyel, difüzör, kanat ve düğmeyle inip kalkan havalı süspansiyon. Her arabana ölçüsüne göre, bedava takılır."},
 	"efsane": {"name": "Efsane arabalar paketi", "about": "Şahan, Toras ve Serçem ilanlara düşmeye başlar, alıp satarsın. Modifiyeli birer tanesi de garajına hediye!"},
 	"arazi": {"name": "Arazi canavarı paketi", "about": "Yırtıcı 4x4 ilanlara düşmeye başlar. Dev lastikli, ışık barlı, şnorkelli bir tanesi de garajına hediye!"},
@@ -104,6 +104,8 @@ static func contents(id: String) -> Array:
 	for k in Data.MODELS:
 		if Data.MODELS[k].get("pack", "") == id:
 			out.append(["car", k, Data.MODELS[k].name, Data.MODELS[k].about + " %d beygir." % Data.MODELS[k].hp])
+	if id == "vitrin":
+		out.append(["info", "", "Gökkuşağı neon", "Araba altı neonu durmadan renk değiştirir. Her arabana takarsın."])
 	if out.any(func(q): return q[0] == "car"):
 		out.append(["info", "", "Hazır modifiyeli gelir", "Özel rengi, jantı, lastiği, parçaları takılı. Hepsini garajda istediğin gibi değiştirirsin."])
 		out.append(["info", "", "Alıp satmaya başlarsın", "Bu modeller her gün ikinci el ilanlarına düşer: al, topla, kârla sat."])

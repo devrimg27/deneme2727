@@ -17,6 +17,7 @@ static func list() -> Array:
 		var j := "res://models/jant_%s.glb" % CarMeta.M[k].rim
 		if not j in out:
 			out.append(j)
+			out.append(j.replace(".glb", "_s.glb"))
 	for k in ["oyuncu", "yikamaci", "hareket_erkek", "hareket_kadin"] + City.LOOKS + Data.BUYERS.map(func(b): return b.look):
 		if not "res://models/insan/%s.glb" % k in out:
 			out.append("res://models/insan/%s.glb" % k)

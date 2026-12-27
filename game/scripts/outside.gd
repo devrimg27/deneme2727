@@ -68,7 +68,7 @@ func enter(at = null, yaw := 0.0) -> void:
 	m.where = "out"
 	m._shadow(70)
 	if me == null:
-		me = Human.new().build("oyuncu")
+		me = Dress.wear(Human.new().build("oyuncu"))
 		m.add_child(me)
 	me.floor_at = m.world.ground
 	m.show_car({})
@@ -345,7 +345,13 @@ func draw_map(at: Vector3, f: float, dt: float) -> void:
 		route_t = 1.0
 		route = m.world.route(at, goal)
 	map.route = route if goal != null else []
-	map.queue_redraw()
+	# Harita saniyede 20 kere tazelenir; göz fark etmez.
+	map_t -= dt
+	if map_t <= 0:
+		map_t = 0.05
+		map.queue_redraw()
+
+var map_t := 0.0
 
 ## Soldaki bulgular listesi. Pazarlıkta dokunulan bulgu satıcının yüzüne söylenir.
 func draw_panel() -> void:

@@ -48,6 +48,7 @@ Telefon için ikinci el araba alıp satma oyunu (Godot 4.5.1). İsimler ve metin
     godot --headless --path game res://tests/traffic.tscn  # 10 dakikalık trafik: üst üste binme, yoldan çıkma, tıkanma
 
     godot --headless --path game res://tests/hiz.tscn      # kurma süreleri ve kare başına işlem
+    TUR=6 godot --path game --fixed-fps 60 res://tests/dayan.tscn   # hafıza büyüyor mu, bir karede ne çiziliyor (AYRINTI=1, BOOT=1)
     godot --headless --path game res://tests/fren.tscn     # fren, viraj ve teker izi ölçümü
     godot --headless --path game res://tests/ayak.tscn     # ayaklar yere basıyor mu
 

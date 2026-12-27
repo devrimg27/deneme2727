@@ -75,7 +75,7 @@ static func street(w: World) -> void:
 	_pack(_cafe_out(w))
 	_pack(_salon_out(w))
 
-## Aynı malzemeli bütün parçaları tek çizime toplar. Yazılar ve saydamlar olduğu gibi kalır.
+## Aynı malzemeli bütün parçaları tek çizime toplar. Düz boyalı parçaların rengi köşelere yazılır, hepsi birkaç çizime iner. Yazılar ve saydamlar olduğu gibi kalır.
 static func _pack(n: Node3D) -> void:
 	var sets := {}
 	for i: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
@@ -92,7 +92,10 @@ static func _pack(n: Node3D) -> void:
 				continue
 			var key := str(m.get_instance_id())
 			if m is BaseMaterial3D and m.albedo_texture == null and m.normal_texture == null:
-				key = "%s %.2f %.2f %s" % [m.albedo_color.to_html(), m.roughness, m.metallic, m.shading_mode]
+				if m.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL and not m.emission_enabled and not m.vertex_color_use_as_albedo:
+					_paint_in(sets, i.mesh, k, xf, m)
+					continue
+				key = "%s %.2f %.2f %s %s" % [m.albedo_color.to_html(), m.roughness, m.metallic, m.shading_mode, m.emission]
 			if not sets.has(key):
 				sets[key] = [SurfaceTool.new(), m]
 			sets[key][0].append_from(i.mesh, k, xf)
@@ -104,7 +107,31 @@ static func _pack(n: Node3D) -> void:
 		out.surface_set_material(out.get_surface_count() - 1, q[1])
 	var one := MeshInstance3D.new()
 	one.mesh = out
+	# Süslerin gölgesi binanınkinin içinde kalır.
+	one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(one)
+
+static func _paint_in(sets: Dictionary, mesh: Mesh, k: int, xf: Transform3D, m: BaseMaterial3D) -> void:
+	var rough := 0.35 if m.roughness < 0.5 else 0.8
+	var metal := 0.8 if m.metallic > 0.5 else 0.0
+	var key := "boya %s %s" % [rough, metal]
+	if not sets.has(key):
+		var p := Car.mat(Color.WHITE, rough, metal)
+		p.vertex_color_use_as_albedo = true
+		p.vertex_color_is_srgb = true
+		sets[key] = [SurfaceTool.new(), p]
+	var a := mesh.surface_get_arrays(k)
+	var c := PackedColorArray()
+	c.resize(a[Mesh.ARRAY_VERTEX].size())
+	c.fill(m.albedo_color)
+	var b := []
+	b.resize(Mesh.ARRAY_MAX)
+	for q in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_INDEX]:
+		b[q] = a[q]
+	b[Mesh.ARRAY_COLOR] = c
+	var one := ArrayMesh.new()
+	one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b)
+	sets[key][0].append_from(one, 0, xf)
 
 static func _pole(w: World, p: Vector3, r: float) -> void:
 	w.posts.append(Vector3(p.x, p.z, r))

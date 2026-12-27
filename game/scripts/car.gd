@@ -130,8 +130,9 @@ func _dress(m: MeshInstance3D, by: Dictionary) -> void:
 		(brake_mats if part == "brake" else reverse_mats).append(bm)
 	else:
 		m.material_override = skin(src, kind)
+		# Yerdeki gölgeyi gövde ve tekerler çizer; iç mekân, motor ve ufak parçalar ikinci kere hesaplanmaz.
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if kind == "interior":
-			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if lite:
 				m.visibility_range_end = 16
 
@@ -431,7 +432,7 @@ func headlights(on: bool) -> void:
 	set_meta("beam", on)
 	for id in lamps:
 		if not (id == broken and id != ""):
-			_glow(lamps[id], Color(3.4, 3.2, 2.8) if on else Color.BLACK)
+			_glow(lamps[id], (Color(3.4, 3.2, 2.8) if beam_c == "stok" else Color(String(Data.BEAMS[beam_c].hex)) * 3.4) if on else Color.BLACK)
 	lights(false, false)
 
 var broken := ""
@@ -772,6 +773,7 @@ func refresh(c: Dictionary, dirt := -1.0, fog := -1.0, fogs := []) -> void:
 	_mods(c)
 	_look(c)
 	_plates(c)
+	_shine(c)
 	var fg := fog if fog >= 0 else float("fog" in c.defects)
 	broken = lamp_side(c) if "lamp" in c.defects else ""
 	for id in lamps:
@@ -800,6 +802,9 @@ func _rims(id: String) -> void:
 	set_meta("dull", 0.0)
 	remove_meta("dull_mat")
 	var style: String = Data.RIMS[id].from if id != "stok" else get_meta("stock")
+	# Trafikteki arabaların jantı hafif modeldir.
+	if lite:
+		style += "_s"
 	if not _rim_glb.has(style):
 		var n: Node3D = Kit.scene("res://models/jant_%s.glb" % style).instantiate()
 		_rim_glb[style] = [n.get_node("l").mesh, n.get_node("r").mesh]
@@ -868,7 +873,7 @@ func dull(v: float) -> void:
 	if v == get_meta("dull", 0.0):
 		return
 	set_meta("dull", v)
-	var m: ShaderMaterial = _rim_glb[Data.RIMS[get_meta("rim")].from if get_meta("rim") != "stok" else get_meta("stock")][2]
+	var m: ShaderMaterial = _rim_glb[(Data.RIMS[get_meta("rim")].from if get_meta("rim") != "stok" else get_meta("stock")) + ("_s" if lite else "")][2]
 	if v > 0:
 		if not has_meta("dull_mat"):
 			set_meta("dull_mat", m.duplicate())
@@ -935,6 +940,172 @@ func night_lights(on: bool) -> void:
 		add_child(beam)
 	if beam:
 		beam.visible = on
+		_beam_color()
+
+var beam_c := "stok"
+func _beam_color() -> void:
+	if beam_c == "stok":
+		beam.material_override = _beam_mat
+		return
+	var m: StandardMaterial3D = _beam_mat.duplicate()
+	m.albedo_color = Color(String(Data.BEAMS[beam_c].hex)) * 0.36
+	beam.material_override = m
+
+# --- Neon ve cam yazısı ---
+var neon: Node3D
+var banners := []
+
+func _shine(c: Dictionary) -> void:
+	var q := Game.glow_of(c)
+	if q.far != beam_c:
+		beam_c = q.far
+		if beam:
+			_beam_color()
+		if get_meta("beam", false):
+			headlights(true)
+	var on: bool = q.neon != "yok" or q.neon_mode == "gokkusagi"
+	if on and neon == null:
+		neon = Node3D.new()
+		add_child(neon)
+		var hs := Vector2(half - 0.1, extent.z)
+		for k in 3:
+			var m := ShaderMaterial.new()
+			m.shader = preload("res://scripts/neon.gdshader")
+			m.set_shader_parameter("half_size", hs)
+			m.set_shader_parameter("tube", k > 0)
+			m.render_priority = 2
+			var n := MeshInstance3D.new()
+			if k == 0:
+				var p := PlaneMesh.new()
+				p.size = hs * 2 + Vector2(2.4, 2.4)
+				n.mesh = p
+				n.position.y = 0.03
+			else:
+				var b := BoxMesh.new()
+				b.size = Vector3(base * 0.62, 0.018, 0.018)
+				n.mesh = b
+				n.position = Vector3((CarMeta.M[get_meta("model")].axle_f + CarMeta.M[get_meta("model")].axle_r) / 2, wheel_r * 0.62, (hs.y - 0.13) * (1 if k == 1 else -1))
+			n.material_override = m
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			neon.add_child(n)
+	if neon:
+		neon.visible = on
+		for n: MeshInstance3D in neon.get_children():
+			n.material_override.set_shader_parameter("color", Color(String(Data.NEONS[q.neon].hex)))
+			n.material_override.set_shader_parameter("mode", ["sabit", "nefes", "gokkusagi", "takip"].find(q.neon_mode))
+	var key := "%s|%s|%s" % [q.yazi, q.yazi_renk, q.yazi_yer]
+	if not lite and get_meta("banner", "||") != key:
+		set_meta("banner", key)
+		for l in banners:
+			l.queue_free()
+		banners.clear()
+		if q.yazi != "":
+			for side in {"on": [1], "arka": [-1], "iki": [1, -1]}[q.yazi_yer]:
+				_banner(q.yazi, Color(String(Data.SIGN_INKS[q.yazi_renk].hex)) if q.yazi_renk != "stok" else Color("f4f4ee"), side)
+
+## Ön ya da arka camın üst kenarına yazı: camın ağı yoklanır, eğimi ve genişliği oradan bulunur.
+func _banner(text: String, col: Color, side: int) -> void:
+	var tris := _glass_tris(side)
+	if tris.is_empty():
+		return
+	var high := 0.0
+	for t in tris:
+		if minf(t[0].z, minf(t[1].z, t[2].z)) < 0.12 and maxf(t[0].z, maxf(t[1].z, t[2].z)) > -0.12:
+			high = maxf(high, maxf(t[0].y, maxf(t[1].y, t[2].y)))
+	var hit := {}
+	var y := high - 0.12
+	while hit.is_empty() and y > high - 0.4:
+		hit = _ray(tris, y, 0.0, side)
+		y -= 0.03
+	if hit.is_empty():
+		return
+	y += 0.03
+	var wide := 0.0
+	while wide < 1.1 and not _ray(tris, y + 0.05, wide + 0.04, side).is_empty() and not _ray(tris, y - 0.05, wide + 0.04, side).is_empty():
+		wide += 0.04
+	if wide < 0.2:
+		return
+	# Cam kavislidir: yazı düz levha değil, cama yatan bir şerittir.
+	var font: Font = preload("res://fonts/Baloo2.ttf")
+	var ratio := (font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 92).x + 30.0) / 96.0
+	var tall := minf(0.19, wide * 1.68 / ratio)
+	var w := tall * ratio
+	var on: Node3D = hit.m
+	var inv := _to_chassis(on).affine_inverse()
+	var n: Vector3 = hit.n
+	var up := (Vector3.UP - n * n.y).normalized()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const COLS := 14
+	const ROWS := 3
+	var last := hit
+	for j in ROWS + 1:
+		for i in COLS + 1:
+			var u := i / float(COLS)
+			var v := j / float(ROWS)
+			var z := (u - 0.5) * w * -side
+			var h := _ray(tris, y + (0.5 - v) * tall * up.y, z, side)
+			if h.is_empty():
+				h = {"p": Vector3(last.p.x, y + (0.5 - v) * tall * up.y, z), "n": last.n}
+			last = h
+			st.set_uv(Vector2(u, v))
+			st.set_normal((inv.basis * h.n).normalized())
+			st.add_vertex(inv * (h.p + h.n * 0.008))
+	for j in ROWS:
+		for i in COLS:
+			var k := j * (COLS + 1) + i
+			for q in [k, k + 1, k + COLS + 1, k + 1, k + COLS + 2, k + COLS + 1]:
+				st.add_index(q)
+	var l := MeshInstance3D.new()
+	l.mesh = st.commit()
+	l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mt := StandardMaterial3D.new()
+	mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mt.render_priority = 3
+	mt.roughness = 0.6
+	mt.albedo_color = Color(1, 1, 1, 0)
+	l.material_override = mt
+	on.add_child(l)
+	banners.append(l)
+	Dress.printed(text, col, Vector2i(roundi(96 * ratio), 96), 92, func(t):
+		mt.albedo_texture = t
+		mt.albedo_color = Color.WHITE)
+
+func _to_chassis(n: Node3D) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	while n != chassis and n != null:
+		t = n.transform * t
+		n = n.get_parent() as Node3D
+	return t
+
+func _glass_tris(side: int) -> Array:
+	var out := []
+	for m: MeshInstance3D in chassis.find_children("*", "MeshInstance3D", true, false):
+		if m.material_override != glass or glass == null:
+			continue
+		var t := _to_chassis(m)
+		for s in m.mesh.get_surface_count():
+			var a := m.mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var ix = a[Mesh.ARRAY_INDEX]
+			var count: int = ix.size() if ix != null and not ix.is_empty() else v.size()
+			for i in range(0, count - 2, 3):
+				var p: Array = [0, 1, 2].map(func(k): return t * v[ix[i + k] if ix != null and not ix.is_empty() else i + k])
+				var n: Vector3 = (p[1] - p[0]).cross(p[2] - p[0]).normalized()
+				if absf(n.x) > 0.16 and absf(n.z) < 0.6 and (p[0].x + p[1].x + p[2].x) * side > -extent.x * 0.9:
+					out.append([p[0], p[1], p[2], m])
+	return out
+
+## Dışarıdan içeri bakınca ilk değen cam.
+func _ray(tris: Array, y: float, z: float, side: int) -> Dictionary:
+	var best := {}
+	var from := Vector3(side * 6.0, y, z)
+	for t in tris:
+		var h = Geometry3D.ray_intersects_triangle(from, Vector3(-side, 0, 0), t[0], t[1], t[2])
+		if h != null and (best.is_empty() or h.x * side > best.p.x * side):
+			var n: Vector3 = (t[1] - t[0]).cross(t[2] - t[0]).normalized()
+			best = {"p": h, "n": n if n.x * side > 0 else -n, "m": t[3]}
+	return best
 
 ## Gövde yeni yüksekliğine göz önünde, hava yastığı gibi yavaşça gelir. İlk kuruluşta hemen oturur.
 var lift_t: Tween
@@ -996,7 +1167,8 @@ func _mods(c: Dictionary) -> void:
 		p.rotation.z = PI / 2
 		tips.append(p)
 	if glass:
-		glass.set_shader_parameter("tint", Color(0.02, 0.025, 0.03, 0.9) if Game.mod(c, "film") > 0 else Color(0.03, 0.045, 0.05, 0.4))
+		var cam: String = Game.glow_of(c).cam
+		glass.set_shader_parameter("tint", Color(Color(String(Data.TINTS[cam].hex)) * 0.6, 0.72 if cam == "duman" else 0.9) if cam != "stok" else (Color(0.02, 0.025, 0.03, 0.9) if Game.mod(c, "film") > 0 else Color(0.03, 0.045, 0.05, 0.4)))
 
 ## Sürüşte ağırlık aktarımı ve tekerlek dönüşü. roll: yol, steer: ön teker açısı.
 func pose(p: CarPhysics, dt: float) -> void:

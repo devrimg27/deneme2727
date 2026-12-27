@@ -10,16 +10,18 @@ uniform bool ground = false;
 varying float gloss;
 const vec3 PAL[25] = {vec3(1.000, 1.000, 1.000), vec3(0.852, 0.755, 0.547), vec3(0.774, 0.646, 0.442), vec3(0.718, 0.547, 0.349), vec3(0.681, 0.442, 0.313), vec3(0.563, 0.325, 0.247), vec3(0.612, 0.681, 0.612), vec3(0.401, 0.516, 0.456), vec3(0.456, 0.579, 0.681), vec3(0.279, 0.375, 0.456), vec3(0.832, 0.793, 0.718), vec3(0.547, 0.516, 0.456), vec3(0.755, 0.579, 0.516), vec3(0.349, 0.302, 0.237), vec3(0.893, 0.832, 0.456), vec3(0.218, 0.237, 0.218), vec3(0.056, 0.061, 0.066), vec3(0.112, 0.119, 0.126), vec3(0.349, 0.029, 0.020), vec3(0.023, 0.119, 0.218), vec3(0.029, 0.119, 0.056), vec3(0.531, 0.237, 0.006), vec3(0.893, 0.893, 0.852), vec3(0.106, 0.036, 0.011), vec3(0.319, 0.349, 0.367)};
 varying flat vec2 k;
+varying flat vec3 pal;
 
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	k = floor(UV2 + 0.5);
+	pal = PAL[int(k.y)];
 }
 
 void fragment() {
 	vec3 uv = vec3(UV, k.x);
-	vec3 c = texture(col, uv).rgb * PAL[int(k.y)];
+	vec3 c = texture(col, uv).rgb * pal;
 	float macro = texture(col, vec3(wp.xz / 41.0 + wp.y / 29.0, 4.0)).g;
 	c *= 0.72 + macro * 0.85;
 	vec3 n = normalize(wn);

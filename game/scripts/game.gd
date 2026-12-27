@@ -21,7 +21,7 @@ func _ready() -> void:
 		new_game()
 
 ## Sonradan eklenen alanlar: eski kayıtlara da aynen eklenir.
-const FRESH := {"time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "level_seen": 1, "bank_bad": 0, "gifts": {}, "friends": [], "deals": [], "park": -1, "gal": 0, "trend": {}, "gal_day": 0, "staff": {}, "reviews": [], "soon": [], "votes": 0, "faith": {"day": 0, "done": [], "wudu": 0, "respect": 0, "streak": 0, "last": 0, "seen": 0}, "place": {"name": "Usta Garaj", "shut": false}, "book": {"last": null, "days": []}, "fiyat": {"until": 0, "renew": false, "plan": 0}, "story": {"at": 0, "day": 0}, "guide": -1, "love": Bonds.LOVE, "cafe": Bonds.CAFE, "vault": {}, "pack_wait": {}, "pack_on": []}
+const FRESH := {"time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "level_seen": 1, "bank_bad": 0, "gifts": {}, "friends": [], "deals": [], "park": -1, "gal": 0, "trend": {}, "gal_day": 0, "staff": {}, "reviews": [], "soon": [], "votes": 0, "faith": {"day": 0, "done": [], "wudu": 0, "respect": 0, "streak": 0, "last": 0, "seen": 0}, "place": {"name": "Usta Garaj", "shut": false}, "book": {"last": null, "days": []}, "fiyat": {"until": 0, "renew": false, "plan": 0}, "story": {"at": 0, "day": 0}, "guide": -1, "love": Bonds.LOVE, "cafe": Bonds.CAFE, "vault": {}, "pack_wait": {}, "pack_on": [], "me": {"on": {}, "own": []}, "sign": {"zemin": "stok", "yazi": "stok", "neon": false, "slogan": ""}, "card": {"theme": "petrol", "car": 0, "friends": []}}
 
 func new_game() -> void:
 	s = {"cash": START_CASH, "day": 1, "xp": 0, "rep": 50, "next_id": 1, "debt": 0, "sold": 0,
@@ -602,7 +602,7 @@ func mods_cost(c: Dictionary) -> int:
 				t += tune_cost(c, id, i)
 	if c.get("plate_style", "stok") != "stok":
 		t += Data.PLATE_COST
-	return t
+	return t + glow_cost(c, GLOW, glow_of(c))
 
 ## Özel parçaların arabaya kattığı değer. Oranla çalışır: ucuz arabaya takınca para basılmaz.
 ## Altındaki oyun parçasının değeri de sayıldığı için aradaki fark eklenir (en az beşte ikisi).
@@ -1408,6 +1408,119 @@ func set_look(c: Dictionary, look: Dictionary, home := false) -> bool:
 	c.merge(look, true)
 	c.erase("matte")
 	s.xp += 8
+	commit()
+	return true
+
+## Işık ve cam: neon, far rengi, cam rengi, cam yazısı.
+const GLOW := {"neon": "yok", "neon_mode": "sabit", "far": "stok", "cam": "stok", "yazi": "", "yazi_renk": "stok", "yazi_yer": "arka"}
+
+func glow_of(c: Dictionary) -> Dictionary:
+	var q := GLOW.duplicate()
+	for k in q:
+		q[k] = c.get(k, q[k])
+	return q
+
+func has_neon(q: Dictionary) -> bool:
+	return q.neon != "yok" or q.neon_mode == "gokkusagi"
+
+## old'dan q'ya geçmenin bedeli. Sökmek ve neonun rengini değiştirmek bedava değil ama ucuzdur.
+func glow_cost(c: Dictionary, old: Dictionary, q: Dictionary) -> int:
+	var b: float = Data.MODELS[c.model].base
+	var t := 0
+	if has_neon(q) and not has_neon(old):
+		t += maxi(4000, _round(b * 0.014, 500))
+	elif has_neon(q) and (q.neon != old.neon or q.neon_mode != old.neon_mode):
+		t += 1500
+	if q.far != old.far and q.far != "stok":
+		t += maxi(1500, _round(b * 0.004, 500))
+	if q.cam != old.cam and q.cam != "stok":
+		t += maxi(2000, _round(b * 0.006, 500))
+	if q.yazi != "" and (q.yazi != old.yazi or q.yazi_renk != old.yazi_renk or q.yazi_yer != old.yazi_yer):
+		t += 800
+	return t
+
+func set_glow(c: Dictionary, q: Dictionary) -> bool:
+	var old := glow_of(c)
+	q = GLOW.merged(q, true)
+	q.yazi = Net.clean_name(q.yazi, Data.BANNER_MAX)
+	if q.neon_mode == "gokkusagi" and old.neon_mode != "gokkusagi" and not Store.has("vitrin"):
+		return false
+	var cost := glow_cost(c, old, q)
+	if s.cash < cost:
+		return false
+	s.cash -= cost
+	_log("modif")
+	c.spent += cost
+	c.merge(q, true)
+	commit()
+	return true
+
+## Kartta duran araba: seçilen, yoksa garajdaki en değerlisi.
+func card_car() -> Dictionary:
+	var best := {}
+	for c in s.garage:
+		if int(c.id) == int(s.card.car):
+			return c
+		if best.is_empty() or clean_value(c) > clean_value(best):
+			best = c
+	return best
+
+# --- Gardırop, tabela ---
+## Bir kere alınan kıyafet dolapta durur, sonra bedava giyilir.
+func wear_cost(q: Dictionary) -> int:
+	var t := 0
+	for k in wear_new(q):
+		var id: String = k.get_slice(":", 1)
+		match k.get_slice(":", 0):
+			"desen": t += Data.PATTERNS[id].cost
+			"bas": t += Data.HATS[id].cost
+			"goz": t += Data.GLASSES[id].cost
+			"sirt": t += Data.BACK_PRINT
+			var x: t += Data.WARDROBE[x]
+	return t
+
+func wear_new(q: Dictionary) -> Array:
+	var out := []
+	for k in ["ust", "alt", "ayak", "desen", "bas", "goz"]:
+		if q[k] != Dress.PLAIN[k]:
+			out.append("%s:%s" % [k, q[k]])
+	if q.sirt:
+		out.append("sirt:1")
+	return out.filter(func(x): return not x in s.me.own)
+
+func wear(q: Dictionary) -> bool:
+	var cost := wear_cost(q)
+	for t in [[Data.HATS, q.bas], [Data.GLASSES, q.goz]]:
+		if level() < t[0][t[1]].get("level", 1):
+			return false
+	if s.cash < cost:
+		return false
+	s.cash -= cost
+	_log("diger")
+	s.me.own.append_array(wear_new(q))
+	s.me.on = q.duplicate()
+	commit()
+	return true
+
+func sign_cost(q: Dictionary) -> int:
+	var t := 0
+	for k in ["zemin", "yazi"]:
+		if q[k] != s.sign[k] and q[k] != "stok":
+			t += Data.SIGN_COST[k]
+	if q.neon and not s.sign.neon:
+		t += Data.SIGN_COST.neon
+	if q.slogan != s.sign.slogan and q.slogan != "":
+		t += Data.SIGN_COST.slogan
+	return t
+
+func set_sign(q: Dictionary) -> bool:
+	q.slogan = Net.clean_name(q.slogan, Data.SLOGAN_MAX)
+	var cost := sign_cost(q)
+	if s.cash < cost or q.neon and not s.sign.neon and level() < Data.NEON_SIGN_LEVEL:
+		return false
+	s.cash -= cost
+	_log("yatirim")
+	s.sign = q.duplicate()
 	commit()
 	return true
 

@@ -36,6 +36,8 @@ func _ready() -> void:
 		if not only.is_empty() and not k in only:
 			continue
 		var c := {"id": 1, "model": k, "color": ["Kiremit", "Beyaz", "Gece mavisi", "Hardal", "Turkuaz"][i % 5] if not OS.has_environment("RENK") else OS.get_environment("RENK"), "defects": Array(defects), "plate": "34 KM %d" % (100 + i), "kit": Array(OS.get_environment("KIT").split(",", false)), "ride": OS.get_environment("YUK") if OS.has_environment("YUK") else "stok"}
+		if OS.has_environment("ISIK"):
+			c.merge({"neon": "turkuaz", "cam": "duman", "yazi": "Hatalıysam ara", "yazi_yer": "iki"})
 		var n := Car.new().build(c, OS.has_environment("SADE"))
 		n.position = at
 		n.rotation.y = 0.35

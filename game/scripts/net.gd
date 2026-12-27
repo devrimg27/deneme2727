@@ -25,9 +25,9 @@ static func set_name(n: String) -> void:
 	if f:
 		f.store_string(JSON.stringify(_me))
 
-static func clean_name(n) -> String:
+static func clean_name(n, most := 16) -> String:
 	var out := ""
-	for ch in str(n).strip_edges().left(16):
+	for ch in str(n).strip_edges().left(most):
 		if ch.unicode_at(0) >= 32 and not ch in "[]<>{}":
 			out += ch
 	return out
@@ -78,18 +78,24 @@ class Clipboard extends Link:
 static var link: Link = Clipboard.new()
 
 # --- Arkadaş yarışı ---
-const LOOK := ["model", "color", "skin", "skin1", "skin2", "finish", "num", "rim", "exhaust", "plate_style", "engine", "ride", "tread", "air"]
+const LOOK := ["model", "color", "skin", "skin1", "skin2", "finish", "num", "rim", "exhaust", "plate_style", "engine", "ride", "tread", "air", "neon", "neon_mode", "far", "cam", "yazi", "yazi_renk", "yazi_yer"]
 const STEP := 0.2
 
 ## Yarışın kaydı: araba, süre ve her 0,2 saniyede kaç santim gittiği.
 static func challenge(c: Dictionary, time: float, trace: Array) -> Dictionary:
-	var q := {"t": snappedf(time, 0.001), "hp": roundi(Game.power(c)), "p": trace.map(func(x): return roundi(x * 100)), "plate": c.get("plate", "")}
+	var q := car_data(c)
+	q.merge({"t": snappedf(time, 0.001), "p": trace.map(func(x): return roundi(x * 100))})
+	return letter("yaris", q)
+
+## Arabanın görünen hâli; para, kusur ve geçmişi gitmez.
+static func car_data(c: Dictionary) -> Dictionary:
+	var q := {"hp": roundi(Game.power(c)), "plate": c.get("plate", "")}
 	for k in LOOK:
 		if c.has(k):
 			q[k] = c[k]
 	q.merge({"rim": Game.rim(c), "exhaust": Game.exhaust(c), "engine": Game.engine(c)}, true)
 	q["kit"] = c.get("kit", [])
-	return letter("yaris", q)
+	return q
 
 ## Arkadaştan gelen kayda güvenilmez: yalnız bilinen parçalar ve makul sayılar alınır.
 static func rival(msg: Dictionary) -> Dictionary:
@@ -104,13 +110,51 @@ static func rival(msg: Dictionary) -> Dictionary:
 		p.append(clampf(float(x) / 100.0, p[-1], p[-1] + 30.0))
 	if p[-1] < Game.RACE_M * 0.9:
 		return {}
+	var car := safe_car(d)
+	return {"who": {"name": msg.name, "line": "402 metreyi %s saniyede geçtim. Sıra sende!" % ("%.2f" % t).replace(".", ",")}, "car": car, "time": t, "hp": car.hp, "react": 0.0, "trace": p}
+
+## Dışarıdan gelen arabayı bilinen parçalardan yeniden kurar. d.model önceden denetlenmiş olmalı.
+static func safe_car(d: Dictionary) -> Dictionary:
 	var car := Game.make_car()
 	car.merge({"model": d.model, "defects": [], "known": [], "told": [], "mods": {}, "dents": [], "hp": clampi(int(d.get("hp", 100)), 20, 3000), "num": clampi(int(d.get("num", 0)), 0, 99), "plate": clean_name(d.get("plate", ""))}, true)
 	var ok := {"color": Data.COLORS.keys() + Data.PAINTS.keys(), "skin": Data.SKINS.keys(), "skin1": Data.COLORS.keys() + Data.PAINTS.keys(), "skin2": Data.COLORS.keys() + Data.PAINTS.keys(),
-		"finish": Data.FINISHES.keys(), "rim": Data.RIMS.keys(), "exhaust": Data.EXHAUSTS.keys(), "plate_style": Data.PLATES.keys(), "ride": Data.RIDES.keys(), "tread": Data.TREADS.keys()}
+		"finish": Data.FINISHES.keys(), "rim": Data.RIMS.keys(), "exhaust": Data.EXHAUSTS.keys(), "plate_style": Data.PLATES.keys(), "ride": Data.RIDES.keys(), "tread": Data.TREADS.keys(),
+		"neon": Data.NEONS.keys(), "neon_mode": Data.NEON_MODES.keys(), "far": Data.BEAMS.keys(), "cam": Data.TINTS.keys(), "yazi_renk": Data.SIGN_INKS.keys(), "yazi_yer": ["on", "arka", "iki"]}
 	for k in ok:
 		if d.get(k) in ok[k]:
 			car[k] = d[k]
 	car["air"] = clampi(int(d.get("air", 1)), 0, 2) if d.get("air", 1) is float or d.get("air", 1) is int else 1
 	car["kit"] = Game.kits_for(d.model).filter(func(k): return k in d.get("kit", [])) if d.get("kit", []) is Array else []
-	return {"who": {"name": msg.name, "line": "402 metreyi %s saniyede geçtim. Sıra sende!" % ("%.2f" % t).replace(".", ",")}, "car": car, "time": t, "hp": car.hp, "react": 0.0, "trace": p}
+	car["yazi"] = clean_name(d.get("yazi", ""), Data.BANNER_MAX)
+	return car
+
+# --- Usta kartı ---
+static func card() -> Dictionary:
+	var c := Game.card_car()
+	var q := {"place": Game.place_name(), "theme": Game.s.card.theme, "level": Game.level(), "sold": Game.s.sold, "wins": Game.s.wins, "rating": snappedf(Game.rating(), 0.1), "votes": Game.s.votes, "day": Game.s.day, "me": Dress.now()}
+	if not c.is_empty():
+		q["car"] = car_data(c)
+	return letter("kart", q)
+
+## Gelen kart: yalnız bilinen alanlar, makul sayılar. Tanınmıyorsa boş.
+static func safe_card(msg: Dictionary) -> Dictionary:
+	if not msg.get("data") is Dictionary:
+		return {}
+	var d: Dictionary = msg.data
+	var n := func(k: String, most: int) -> int:
+		var v = d.get(k, 0)
+		return int(clampf(float(v), 0.0, most)) if v is float or v is int else 0
+	var r = d.get("rating", 0)
+	var place := clean_name(d.get("place", ""), Game.NAME_MAX)
+	var q := {"name": clean_name(msg.get("name", "Bir usta")), "place": place if place != "" else "Usta Garaj", "theme": d.get("theme") if d.get("theme") in Data.CARDS.keys() else "petrol", "level": maxi(1, n.call("level", 35)), "sold": n.call("sold", 999999),
+		"wins": n.call("wins", 99999), "votes": n.call("votes", 999999), "day": maxi(1, n.call("day", 99999)), "rating": clampf(float(r), 0, 5) if r is float or r is int else 0.0, "car": {}, "me": Dress.PLAIN.duplicate()}
+	if d.get("me") is Dictionary:
+		var ok := {"ust": Data.CLOTH.keys(), "ust2": Data.CLOTH.keys(), "alt": Data.CLOTH.keys(), "ayak": Data.CLOTH.keys(), "bas_renk": Data.CLOTH.keys(), "desen": Data.PATTERNS.keys(), "bas": Data.HATS.keys(), "goz": Data.GLASSES.keys()}
+		for k in ok:
+			if d.me.get(k) in ok[k]:
+				q.me[k] = d.me[k]
+		q.me.sirt = d.me.get("sirt") is bool and d.me.sirt
+	q.me["yazi"] = q.place
+	if d.get("car") is Dictionary and Data.MODELS.has(d.car.get("model")):
+		q.car = safe_car(d.car)
+	return q

@@ -179,6 +179,8 @@ func _ready() -> void:
 		await _part_bonds()
 	if part in ["", "17"]:
 		await _part_kits()
+	if part in ["", "18"]:
+		await _part_style()
 	print("ARAYÜZ TURU TAMAM ", part)
 	get_tree().quit(0)
 
@@ -531,7 +533,7 @@ func _part_life() -> void:
 	m.outside.enter()
 	close()
 	await frames(6)
-	expect(m.world.face.get_meta("p") == [5, "Şahin Oto", true], "tabela ve kapı dışarıda değişir")
+	expect(m.world.face.get_meta("p").slice(0, 3) == [5, "Şahin Oto", true], "tabela ve kapı dışarıda değişir")
 	m.go("estate")
 	await press("Garajı aç")
 	expect(not Game.shut(), "garaj açılır")
@@ -1972,3 +1974,140 @@ func _part_kits() -> void:
 	m.where = "in"
 	m.go("work", c)
 	await frames(4)
+
+## Kademe düşünce geri tırmanmaz; en altta da zorlanırsa 30 kareye sabitlenir.
+func _judge_test() -> void:
+	var cap := Engine.max_fps
+	Engine.max_fps = 60
+	m.quality(2)
+	m.best = 1
+	m.low = 0
+	m.calm = 0
+	for i in 40:
+		m.judge(20.0)
+	expect(m.level == m.LEVELS.size() - 1 and Engine.max_fps == 30, "zorlanan telefonda en hafif görüntü ve sabit 30 kare")
+	Engine.max_fps = 60
+	m.quality(3)
+	m.best = 3
+	for i in 200:
+		m.judge(60.0)
+	expect(m.level == 3, "zorlandığı kademeye geri çıkmaz")
+	m.best = 1
+	var kind: String = m.world_kind
+	m.world_kind = "town"
+	for i in 200:
+		m.judge(60.0)
+	m.world_kind = kind
+	expect(m.level == 1, "rahat telefonda güzelleşir")
+	m.quality(0)
+	Engine.max_fps = cap
+
+## Neon, gardırop, tabela, usta kartı ve çok oyunculu sayfası.
+func _part_style() -> void:
+	close()
+	_judge_test()
+	lv(16)
+	var owned: Array = Store.owned.duplicate()
+	Store.owned = []
+	var c := Game.make_car()
+	c.model = "poyraz"; c.defects = []; c.known = []; c["mastered"] = true; c.fuel = 80; c.color = "Siyah"
+	Game.s.garage = [c]
+	Game.s.cash = 3000000
+	m.where = "in"
+	m.go("work", c)
+	await frames(4)
+	close()
+	m.go("isik", c)
+	await frames(4)
+	var q: Dictionary = m.get_meta("glow")
+	q.merge({"neon": "mor", "far": "buz", "cam": "bronz", "yazi": "Hatalıysam ara", "yazi_yer": "iki"}, true)
+	m.draw_screen()
+	await frames(8)
+	await snap("92_neon")
+	expect(m.car_node.neon.visible and m.car_node.banners.size() == 2 and not c.has("neon"), "neon ve yazı takmadan görünür")
+	m.yaw = PI - 0.6
+	await frames(8)
+	await snap("92_neon_arka")
+	var had: int = Game.s.cash
+	await press("Tak: ")
+	expect(c.neon == "mor" and Game.s.cash < had and m.screen == "work", "neon parayla takılır")
+	m.go("isik", c)
+	await frames(3)
+	await press("Gökkuşağı")
+	expect(find_button(m.foot, Store.ITEMS.vitrin.name) != null, "gökkuşağı neon paketten gelir")
+	m.back()
+	await frames(3)
+	expect(m.screen == "work" and Game.glow_of(c).neon_mode == "sabit", "vazgeçince eski hâli kalır")
+	# Gardırop
+	m.go("room")
+	await frames(6)
+	m.go("apps")
+	await frames(3)
+	close()
+	await snap("93_telefon")
+	m.styler.open_wear()
+	await frames(4)
+	expect(m.styler.kind == "insan" and get_viewport().disable_3d, "gardırop kendi sahnesinde")
+	for look in [{"ust": "Lacivert", "alt": "Bej", "ayak": "Beyaz", "bas": "kasket", "bas_renk": "Gri", "goz": "gunes"}, {"ust": "Kırmızı", "ust2": "Siyah", "desen": "kol", "alt": "Siyah", "bas": "ters", "goz": "yok", "sirt": true}, {"ust": "Haki", "ust2": "Siyah", "desen": "kamuflaj", "bas": "fotr", "bas_renk": "Bordo", "goz": "altin", "sirt": false}, {"ust": "Beyaz", "ust2": "Mavi", "desen": "cizgi", "alt": "Gri", "bas": "bere", "goz": "numara"}]:
+		m.styler.draft.merge(look, true)
+		m.styler.turn = PI + 0.3 if look.get("sirt", false) else 0.35
+		m.draw_screen()
+		await frames(12)
+		await snap("93_giyim_%s" % look.bas)
+	Game.s.xp = Game.xp_for(20)
+	Game.s.level_seen = 20
+	had = Game.s.cash
+	m.draw_screen()
+	await press("Al ve giy")
+	expect(Game.s.cash < had and Game.wear_cost(m.styler.draft) == 0 and Dress.now().bas == "bere", "kıyafet bir kere alınır")
+	m.back()
+	await frames(4)
+	expect(m.screen == "apps" and not get_viewport().disable_3d, "telefona dönülür, dünya geri gelir")
+	# Tabela
+	for st in [0, 3, 5]:
+		Game.s.park = st + (0 if st == 0 else 0)
+		m.styler.leave_studio()
+		m.styler.open_sign()
+		m.styler.draft.merge({"zemin": "lacivert", "yazi": "turkuaz", "neon": true, "slogan": "Temiz araç, dürüst usta"}, true)
+		m.draw_screen()
+		await frames(8)
+		await snap("94_tabela_%d" % st)
+	await press("As: ")
+	expect(Game.s.sign.zemin == "lacivert", "tabela asılır")
+	# Kart
+	Game.s.sold = 41
+	Game.s.wins = 12
+	m.go("cokoyuncu")
+	await frames(4)
+	await snap("95_cokoyunculu")
+	await press("Kartımı hazırla")
+	await frames(12)
+	await snap("95_kart")
+	m.styler.card_vp.get_texture().get_image().save_png(OS.get_environment("SHOTS") + "/95_kart_resmi.png")
+	var msg: Dictionary = JSON.parse_string(JSON.stringify(Net.card()))
+	msg.id = "arkadas"
+	msg.name = "Volkan"
+	Game.s.card.friends = [msg]
+	await press("Arkadaş kartları")
+	await frames(4)
+	expect(m.screen == "kartlar" and m.styler.kind == "", "kart listesi")
+	await press("Bak")
+	await frames(8)
+	await snap("95_arkadas")
+	expect(find_label("Volkan"), "arkadaşın kartı açılır")
+	m.back()
+	await frames(2)
+	m.back()
+	await frames(2)
+	expect(m.screen == "cokoyuncu", "geri dönülür: " + m.screen)
+	m.back()
+	m.back()
+	await frames(6)
+	# Sokakta kıyafet ve neonlu araba, gece.
+	Game.s.time = 1290.0
+	m.start_drive(c)
+	m.cabin = false
+	close()
+	await frames(40)
+	await snap("96_gece_neon")
+	Store.owned = owned

@@ -43,7 +43,8 @@ func apps() -> void:
 			m.set_meta("gal_from", "apps")
 			m.go("gallery")],
 		["harita", "Harita", Color("1f8a8f"), func(): m.go("map")], ["banka", "Banka", Color("123a6b"), func(): m.go("bankapp")], ["yol", "Seviye yolu", Color("c4402c"), func(): m.go("road")],
-		["alet", "Aletlerim", Color("7a4d2a"), func(): m.go("tools")], ["bayrak", "Yarışlar", Color("5b2a9c"), func(): m.go("raceapp")], ["ayar", "Ayarlar", Color("5a6468"), m.settings], ["fiyat", "Kaç Eder?", Color("0f8a5f"), open_price]]
+		["alet", "Aletlerim", Color("7a4d2a"), func(): m.go("tools")], ["bayrak", "Yarışlar", Color("5b2a9c"), func(): m.go("raceapp")], ["ayar", "Ayarlar", Color("5a6468"), m.settings], ["fiyat", "Kaç Eder?", Color("0f8a5f"), open_price],
+		["giysi", "Gardırop", Color("b0417c"), m.styler.open_wear], ["dunya", "Çok oyunculu", Color("3a1d6e"), func(): m.go("cokoyuncu")]]
 	m.body.add_child(m.gold("Mağaza: özel motorlar ve paketler", func():
 		m.set_meta("store_from", "apps")
 		m.go("store")))
@@ -213,6 +214,19 @@ class Glyph extends Control:
 				r.call(-18, -6, 36, 18, Color("17262b"), 7)
 				for x in [-20, 20]:
 					draw_circle(c + Vector2(x, 28), 9, Color("f5b81c"))
+			"giysi":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-22, -46), c + Vector2(22, -46), c + Vector2(62, -20), c + Vector2(46, 8), c + Vector2(34, 0), c + Vector2(34, 50), c + Vector2(-34, 50), c + Vector2(-34, 0), c + Vector2(-46, 8), c + Vector2(-62, -20)]), w)
+				draw_circle(c + Vector2(0, -46), 14, Color("b0417c"))
+			"dunya":
+				draw_circle(c + Vector2(0, 8), 44, w)
+				for x in [16, 44]:
+					draw_set_transform(c + Vector2(0, 8), 0, Vector2(x / 44.0, 1))
+					draw_arc(Vector2.ZERO, 43, 0, TAU, 40, Color("3a1d6e"), 5, true)
+				draw_set_transform(Vector2.ZERO)
+				for y in [-10, 26]:
+					draw_line(c + Vector2(-40, y), c + Vector2(40, y), Color("3a1d6e"), 5)
+				r.call(-size.x / 2 + 8, -size.y / 2 + 8, 132, 38, Color("f5b81c"), 12)
+				draw_string(font, Vector2(8, 36), "YAKINDA", HORIZONTAL_ALIGNMENT_CENTER, 132, 26, Color("17262b"))
 			"ayar":
 				for i in 8:
 					draw_line(c, c + Vector2.from_angle(i * TAU / 8) * 46, w, 17)
@@ -385,6 +399,7 @@ func estate() -> void:
 			m.toast("Bir ad yazmalısın.")
 	e.text_submitted.connect(func(_t): save.call())
 	m.body.add_child(m.card([m.label("Garajın adı", 36, m.INK, true), m.row([e, _wide(m.button("Değiştir", save, m.YELLOW), 220)]), m.label("En çok %d harf. Tabelada bu yazar." % Game.NAME_MAX, 26, m.MUTED)], Color("e3efe6")))
+	m.body.add_child(m.button("Tabelayı süsle: renk, neon, alt yazı", m.styler.open_sign, m.YELLOW))
 	# Büyütme
 	var why := Game.garage_block()
 	m.body.add_child(m.label("Büyütme", 36, m.INK, true))
@@ -633,7 +648,9 @@ func raceapp() -> void:
 		var open: bool = Game.level() >= q.level
 		m.body.add_child(m.card([m.row([m.label(q.name, 36, m.INK if open else m.MUTED, true), m._right(m.label("açık" if open else "Seviye %d" % q.level, 30, m.GREEN if open else m.RED, true))]), m.label(q.about, 30, m.MUTED)]))
 	m.body.add_child(m.label("Orijinal arabayla kimseyi geçemezsin. Motor, turbo, egzoz ve lastik şart; rakipler de her yarışta hızlanır.", 31, m.RED))
-	m.body.add_child(m.button("Arkadaş yarışı", func(): m.go("friends"), m.GREEN))
+	m.body.add_child(m.button("Arkadaş yarışı", func():
+		m.set_meta("friends_from", "")
+		m.go("friends"), m.GREEN))
 	m.foot.add_child(m.button("Geri", func(): m.go("apps"), m.PETROL))
 	if Game.unlocked("race"):
 		m.foot.add_child(m.button("Yol tarifi", func(): m._go_place(Data.PLACES.race, m.outside.place_at("race")), m.YELLOW))
@@ -658,7 +675,7 @@ func friends() -> void:
 		m.body.add_child(m.card([m.row([_lines([m.label(r.who.name, 36, m.INK, true), m.label("%s   %.2f sn" % [Data.MODELS[r.car.model].name, r.time], 29, m.MUTED)]), m._fit(m.button("Yarış", _pick_car.bind(r), m.GREEN))])]))
 	if Game.s.friends.is_empty():
 		m.body.add_child(m.label("Kendi kodun için bir gece yarışı yap; bitince \"Arkadaşına meydan oku\" çıkar.", 30, m.MUTED))
-	m.foot.add_child(m.button("Geri", func(): m.go("raceapp"), m.PETROL))
+	m.foot.add_child(m.button("Geri", m.back, m.PETROL))
 
 func _paste() -> void:
 	var q: Dictionary = Net.link.fetch("yaris")

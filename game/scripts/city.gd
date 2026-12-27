@@ -182,12 +182,22 @@ func man_spot(q: Dictionary) -> Vector3:
 			return p
 	return p
 
-func _build(q: Dictionary) -> void:
-	q.car = Car.new().build(q.c)
+## Ayrıntılı araba yalnız bu kadar yakındayken durur; uzaktan hafif hâli görünür.
+const CLOSE := 17.0
+
+func _body(q: Dictionary, far: bool) -> void:
+	if q.car:
+		q.car.queue_free()
+	q.car = Car.new().build(q.c, far)
+	if far:
+		q.car.refresh(q.c)
 	add_child(q.car)
 	q.car.position = q.pos
 	q.car.rotation.y = q.angle
 	settle(q.car, q.angle)
+
+func _build(q: Dictionary, far := false) -> void:
+	_body(q, far)
 	if not q.mine and not q.has("alone") and Game.awake_ok():
 		_man(q)
 
@@ -232,9 +242,15 @@ func step(dt: float, me: Vector3, cars_only := false) -> void:
 		var d: float = q.pos.distance_to(me)
 		if d < NEAR and q.car == null and not busy:
 			busy = true
-			_build(q)
+			_build(q, d > CLOSE)
 		elif d > NEAR + 15 and q.car != null:
 			_drop(q)
+		elif q.car and not busy and q.car.lite and d < CLOSE:
+			busy = true
+			_body(q, false)
+		elif q.car and not busy and not q.car.lite and d > CLOSE + 10:
+			busy = true
+			_body(q, true)
 		# Gece satıcı evine gider.
 		if q.man and not Game.awake_ok():
 			q.man.queue_free()
@@ -285,6 +301,11 @@ func step(dt: float, me: Vector3, cars_only := false) -> void:
 	clock += dt
 	_lamps()
 	_blocks(dt)
+	crossers.clear()
+	for list in [walkers, folk]:
+		for w in list:
+			if w.man and w.get("cross", false):
+				crossers.append(w)
 	for i in traffic.size():
 		_drive(traffic[i], i, dt, me)
 	for w in walkers:
@@ -508,6 +529,9 @@ func _may_enter(a: Dictionary, c: Vector2i) -> bool:
 	a["go"] = a.out
 	return true
 
+## O anda karşıya geçenler; her araba bütün mahalleyi taramasın.
+var crossers := []
+
 func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 	if a.get("crash", 0.0) > 0:
 		return
@@ -530,8 +554,8 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 				continue
 			free = ahead - 5.4
 			ahead_car = o
-	for w in walkers + folk:
-		if w.man and w.get("cross", false):
+	for w in crossers:
+		if is_instance_valid(w.man):
 			var d: Vector3 = w.man.position - a.pos
 			var ahead := d.dot(f)
 			if ahead > 0 and ahead < 12 and (d - f * ahead).length() < 2.2:
@@ -916,6 +940,25 @@ static func in_box(p: Vector3, at: Vector3, angle: float, hx: float, hz: float) 
 	return absf(d.x) < hx and absf(d.z) < hz
 
 ## Noktadaki araba ya da insan. Boşsa {}.
+## Çarpışma için: noktanın çevresinde duran her şey. Sekiz köşe tek tek bütün mahalleye bakmasın.
+func around(p: Vector3, far: float) -> Array:
+	var out := []
+	for list in [stands.values(), traffic, parked, folk, walkers]:
+		for q in list:
+			if (q.get("car") or q.get("man")) and absf(q.pos.x - p.x) < far and absf(q.pos.z - p.z) < far:
+				out.append(q)
+	return out
+
+static func touch(near: Array, p: Vector3) -> bool:
+	for q in near:
+		var car = q.get("car")
+		if car and in_box(p, q.pos, q.get("angle", 0.0), car.half, car.extent.z):
+			return true
+		var man = q.get("man")
+		if man and Vector2(p.x - man.position.x, p.z - man.position.z).length() < 0.3:
+			return true
+	return false
+
 func thing_at(p: Vector3, r: float, people := true) -> Dictionary:
 	for q in stands.values():
 		if q.car and in_box(p, q.pos, q.angle, q.car.half + r, q.car.extent.z + r):

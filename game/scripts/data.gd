@@ -373,3 +373,50 @@ static func money(v: float) -> String:
 		out = "." + s.right(3) + out
 		s = s.left(-3)
 	return ("-" if v < 0 else "") + s + out + " TL"
+
+# --- Görünüş: neon, far, cam, yazı ---
+const GLOW_LEVEL := 6
+## hex: ışığın rengi. cost: arabanın taban fiyatına oran.
+const NEONS := {
+	"yok": {"name": "Yok", "hex": "e6d9b8"}, "beyaz": {"name": "Beyaz", "hex": "f4f7ff"}, "kirmizi": {"name": "Kırmızı", "hex": "ff1d1d"}, "turuncu": {"name": "Turuncu", "hex": "ff7a10"},
+	"sari": {"name": "Sarı", "hex": "ffd21a"}, "yesil": {"name": "Yeşil", "hex": "1fff4a"}, "turkuaz": {"name": "Turkuaz", "hex": "12f0e0"}, "mavi": {"name": "Mavi", "hex": "1f5cff"},
+	"mor": {"name": "Mor", "hex": "8d2bff"}, "pembe": {"name": "Pembe", "hex": "ff2fa8"},
+}
+const NEON_MODES := {
+	"sabit": {"name": "Sabit", "level": 6}, "nefes": {"name": "Nefes alan", "level": 9}, "takip": {"name": "Dönen ışık", "level": 14}, "gokkusagi": {"name": "Gökkuşağı", "level": 1, "pack": "vitrin"},
+}
+const BEAMS := {
+	"stok": {"name": "Orijinal", "hex": "fff1d2"}, "buz": {"name": "Buz beyazı", "hex": "d9ecff"}, "sari": {"name": "Sis sarısı", "hex": "ffc21c"}, "mavi": {"name": "Mavi", "hex": "3f86ff"},
+	"yesil": {"name": "Yeşil", "hex": "4dff6a"}, "mor": {"name": "Mor", "hex": "a04dff"}, "kirmizi": {"name": "Kırmızı", "hex": "ff4030"},
+}
+const TINTS := {
+	"stok": {"name": "Orijinal", "hex": "9fb0b3"}, "duman": {"name": "Duman", "hex": "3a4144"}, "siyah": {"name": "Simsiyah", "hex": "050607"}, "mavi": {"name": "Ayna mavi", "hex": "123f8c"},
+	"bronz": {"name": "Bronz", "hex": "6b3f14"}, "yesil": {"name": "Yeşil", "hex": "0f5a35"}, "mor": {"name": "Mor", "hex": "43167a"}, "ates": {"name": "Ateş", "hex": "8c1c0c"},
+}
+const BANNERS := ["Hatalıysam ara", "Rahmetli babama", "Kader utansın", "Nazar etme ne olur", "Sen yoluna", "Gönül arabası", "Bir usta geçti"]
+const BANNER_MAX := 22
+
+# --- Gardırop ---
+const CLOTH := {"Orijinal": "7a6a58", "Siyah": "17181a", "Beyaz": "eceae4", "Gri": "7d8286", "Kırmızı": "b3201c", "Bordo": "5c1220", "Turuncu": "d9601a", "Hardal": "c99a22",
+	"Yeşil": "2c6b3c", "Haki": "5a5c34", "Turkuaz": "1f8d90", "Lacivert": "1b2a52", "Mavi": "2f62b8", "Mor": "5a2f86", "Pembe": "cf6f95", "Bej": "b8a27c"}
+const PATTERNS := {"duz": {"name": "Düz", "kind": 0, "cost": 0}, "cizgi": {"name": "Çizgili", "kind": 1, "cost": 1500}, "kol": {"name": "Kolları farklı", "kind": 2, "cost": 1800},
+	"serit": {"name": "Göğsü şeritli", "kind": 5, "cost": 1800}, "ekose": {"name": "Ekose", "kind": 3, "cost": 2200}, "kamuflaj": {"name": "Kamuflaj", "kind": 4, "cost": 2600}}
+const HATS := {"yok": {"name": "Başı açık", "cost": 0}, "sapka": {"name": "Siperli şapka", "cost": 2500}, "ters": {"name": "Ters şapka", "cost": 2500}, "bere": {"name": "Bere", "cost": 2000},
+	"kasket": {"name": "Kasket", "cost": 3500}, "fotr": {"name": "Fötr", "cost": 9000, "level": 12}}
+const GLASSES := {"yok": {"name": "Gözlüksüz", "cost": 0}, "gunes": {"name": "Güneş gözlüğü", "cost": 3000}, "damla": {"name": "Damla gözlük", "cost": 4500}, "numara": {"name": "Numaralı", "cost": 2000}, "altin": {"name": "Altın çerçeve", "cost": 25000, "level": 18}}
+const WARDROBE := {"ust": 1500, "ust2": 0, "alt": 1800, "ayak": 2500, "bas_renk": 0}
+const BACK_PRINT := 4000
+
+# --- Tabela ---
+const SIGN_COLORS := {"stok": {"name": "Orijinal", "hex": "b8a88a"}, "gece": {"name": "Gece", "hex": "14181b"}, "kirmizi": {"name": "Kırmızı", "hex": "b9291f"}, "lacivert": {"name": "Lacivert", "hex": "14264f"}, "petrol": {"name": "Petrol", "hex": "12343b"},
+	"yesil": {"name": "Yeşil", "hex": "17552f"}, "mor": {"name": "Mor", "hex": "46207a"}, "turuncu": {"name": "Turuncu", "hex": "d9601a"}, "sari": {"name": "Sarı", "hex": "f5b81c"}, "krem": {"name": "Krem", "hex": "f3e7cb"}}
+const SIGN_INKS := {"stok": {"name": "Orijinal", "hex": "b8a88a"}, "beyaz": {"name": "Beyaz", "hex": "ffffff"}, "sari": {"name": "Sarı", "hex": "ffc93c"}, "kirmizi": {"name": "Kırmızı", "hex": "ff3b30"}, "turkuaz": {"name": "Turkuaz", "hex": "35e0e8"},
+	"mavi": {"name": "Mavi", "hex": "4a8dff"}, "yesil": {"name": "Yeşil", "hex": "4dff7a"}, "pembe": {"name": "Pembe", "hex": "ff5ab0"}, "siyah": {"name": "Siyah", "hex": "17181a"}}
+const SIGN_COST := {"zemin": 6000, "yazi": 4000, "neon": 15000, "slogan": 5000}
+const NEON_SIGN_LEVEL := 9
+const SLOGAN_MAX := 26
+const SLOGANS := ["Alım Satım Takas", "Temiz araç, dürüst usta", "Her marka alınır", "Tamir ve modifiye", "Güvenin adresi"]
+
+# --- Usta kartı ---
+const CARDS := {"petrol": {"name": "Petrol", "a": "0d2b33", "b": "1f5a63", "hi": "f5b81c"}, "gece": {"name": "Gece", "a": "0b0d14", "b": "2a2f45", "hi": "7fd4ff"}, "ates": {"name": "Ateş", "a": "2a0805", "b": "a8301a", "hi": "ffc93c"},
+	"orman": {"name": "Orman", "a": "0b2415", "b": "2b6b3e", "hi": "e9f2c4"}, "mor": {"name": "Mor", "a": "1a0b33", "b": "5b2a9c", "hi": "ff8ad8"}, "altin": {"name": "Altın", "a": "3a2604", "b": "b8862a", "hi": "fff3c4", "level": 20}}

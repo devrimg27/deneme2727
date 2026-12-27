@@ -9,7 +9,9 @@ const HER := ["cfs", "efu", "mfm", "female", "smtf", "filiz", "yelda", "emel", "
 const HIM := ["ama", "tmc", "male", "smtm", "tolga", "cem", "ahmet"]
 
 static var voices := []
-static var looked := -10000
+static var looked := -100000
+static var asks := 0
+static var busy := false
 static var place := ""
 ## Son söylenen (sınamalar ve altyazı için).
 static var last := ""
@@ -20,7 +22,9 @@ static func on() -> bool:
 
 ## Telefonun Türkçe sesleri. Seslendirme hizmeti geç açılabilir; boşsa arada yeniden sorulur.
 static func list() -> Array:
-	if voices.is_empty() and Time.get_ticks_msec() - looked > 3000:
+	# Sormak telefonu bir an bekletir: Türkçe ses yoksa birkaç denemeden sonra vazgeçilir.
+	if voices.is_empty() and asks < 4 and Time.get_ticks_msec() - looked > 15000:
+		asks += 1
 		looked = Time.get_ticks_msec()
 		if OS.has_feature("mobile") and ProjectSettings.get_setting("audio/general/text_to_speech", false):
 			for v in DisplayServer.tts_get_voices():
@@ -111,10 +115,12 @@ static func say(s: String, who: String, where := "") -> float:
 	var t := secs(s, who)
 	if on() and ready():
 		var v := voice_for(who, list())
+		busy = true
 		DisplayServer.tts_speak(last, v[0], 100, clampf(v[1], 0.5, 1.6), TONE.get(who, [1.0, 1.0])[1], 1, true)
 	return t
 
 static func hush() -> void:
 	place = ""
-	if ready():
+	if busy:
+		busy = false
 		DisplayServer.tts_stop()

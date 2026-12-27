@@ -182,8 +182,17 @@ static func unshod(h: Human, who: String, cap: bool, c := Color("b9b4aa")) -> vo
 	if not ready_.has(who):
 		ready_[who] = {"mesh": list.map(func(x): return _tall(x)), "cap": _skull(h.sk, list)}
 	for i in list.size():
+		var worn := {}
+		for k in list[i].mesh.get_surface_count():
+			worn[k] = list[i].get_surface_override_material(k)
 		list[i].mesh = ready_[who].mesh[i][0]
 		for k in ready_[who].mesh[i][1]:
+			if worn[k] is ShaderMaterial:
+				# Oyuncunun kendi kıyafeti: rengi kalır, ayakkabısı çıkar.
+				worn[k].set_shader_parameter("low", 1.0)
+				worn[k].set_shader_parameter("sock", c)
+				list[i].set_surface_override_material(k, worn[k])
+				continue
 			var old: BaseMaterial3D = list[i].mesh.surface_get_material(k)
 			var sock := ShaderMaterial.new()
 			sock.shader = preload("res://scripts/corap.gdshader")
@@ -289,6 +298,7 @@ static func street(w: World) -> void:
 		l.visible = false
 		l.add_to_group("cami_lamba")
 		w.add_child(l)
+	Venue._pack(n)
 
 static func charity_box(w: World, n: Node3D, at: Vector3) -> void:
 	var green := Car.mat(Color("1f5b3a"), 0.5)
@@ -382,7 +392,7 @@ func draw_wash() -> void:
 		return
 	phase = "abdest"
 	t = 0
-	me = Human.new().build("oyuncu")
+	me = Dress.wear(Human.new().build("oyuncu"), {}, true)
 	m.world.add_child(me)
 	unshod(me, "oyuncu", false, Color("c08f6c"))
 	me.position = stool() + Vector3(0, 0.15, 0)
@@ -405,7 +415,7 @@ func draw() -> void:
 		quiet()
 		m.show_car({})
 		m.set_world("cami")
-		me = Human.new().build("oyuncu")
+		me = Dress.wear(Human.new().build("oyuncu"), {}, true)
 		m.world.add_child(me)
 		unshod(me, "oyuncu", true)
 		me.position = Vector3(0, 0, SAF + 1.53 * 2)

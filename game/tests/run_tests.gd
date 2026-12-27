@@ -20,6 +20,8 @@ func _ready() -> void:
 	if part in ["", "para"]:
 		_old_saves()
 		_voices()
+		_style()
+		_smooth()
 		_guards()
 		_money()
 		_codes()
@@ -1262,3 +1264,75 @@ func bare_car(c: Dictionary) -> Dictionary:
 	var x := c.duplicate(true)
 	x.erase("ozel")
 	return x
+
+## Neon, gardırop, tabela ve usta kartı.
+func _style() -> void:
+	Game.new_game()
+	Store.owned = []
+	var c := Game.make_car()
+	c.model = "poyraz"
+	Game.s.garage = [c]
+	Game.s.cash = 100000
+	var was := Game.mods_cost(c)
+	var q := Game.glow_of(c)
+	check(Game.glow_cost(c, q, q) == 0, "aynı ışık bedava")
+	q.neon = "mavi"
+	q.yazi = "[b]Selam[/b]"
+	var cost := Game.glow_cost(c, Game.glow_of(c), q)
+	check(cost > 0 and Game.set_glow(c, q) and Game.s.cash == 100000 - cost, "neon parayla")
+	check(not "[" in c.yazi, "cam yazısı temizlenir: " + c.yazi)
+	check(Game.mods_cost(c) - was == cost, "neon arabanın değerine yazılır")
+	q = Game.glow_of(c)
+	q.neon_mode = "gokkusagi"
+	check(not Game.set_glow(c, q) and c.neon_mode == "sabit", "gökkuşağı paketsiz takılmaz")
+	Store.owned = ["vitrin"]
+	check(Game.set_glow(c, q), "gökkuşağı paketle takılır")
+	Store.owned = []
+	q = Game.glow_of(c)
+	q.far = "mavi"
+	Game.s.cash = 10
+	check(not Game.set_glow(c, q) and Game.s.cash == 10 and c.far == "stok", "parasız takılmaz")
+	# Gardırop
+	Game.s.cash = 500000
+	Game.s.xp = Game.xp_for(35)
+	var w := Dress.PLAIN.duplicate()
+	w.merge({"ust": "Kırmızı", "bas": "sapka", "goz": "gunes", "sirt": true}, true)
+	cost = Game.wear_cost(w)
+	check(cost > 0 and Game.wear(w) and Game.s.cash == 500000 - cost and Game.wear_cost(w) == 0, "kıyafet bir kere alınır")
+	check(Game.wear(Dress.PLAIN.duplicate()) and Game.wear(w) and Game.s.cash == 500000 - cost, "dolaptaki bedava giyilir")
+	Game.s.xp = 0
+	w.bas = Data.HATS.keys().filter(func(k): return Data.HATS[k].get("level", 1) > 3)[0]
+	check(not Game.wear(w), "seviyesi gelmeyen şapka alınmaz")
+	# Tabela
+	Game.s.xp = Game.xp_for(20)
+	var g: Dictionary = Game.s.sign.duplicate()
+	g.merge({"zemin": "mor", "neon": true, "slogan": "Temiz araç"}, true)
+	cost = Game.sign_cost(g)
+	var had: int = Game.s.cash
+	check(cost > 0 and Game.set_sign(g) and Game.s.cash == had - cost and Game.sign_cost(g) == 0, "tabela bir kere ödenir")
+	# Kart: gidip gelince aynı kalır, uydurma kart zarar vermez.
+	Net._me = {"id": "abc", "name": "Ali"}
+	Game.s.sold = 7
+	var k := Net.safe_card(Net.unpack(Net.pack(Net.card()), "kart"))
+	check(k.name == "Ali" and k.sold == 7 and k.car.model == "poyraz" and k.car.neon == "mavi", "kart gidip gelir")
+	for bad in [{}, {"data": 5}, {"data": []}]:
+		check(Net.safe_card(bad).is_empty(), "boş kart alınmaz")
+	k = Net.safe_card({"name": 5, "data": {"level": 1e30, "sold": "x", "rating": -4, "theme": [1], "place": {"a": 1}, "me": {"ust": 3, "bas": "bomba", "sirt": "evet"}, "car": {"model": "poyraz", "neon": 4, "yazi": 12, "cam": "res://x", "hp": "çok"}}})
+	check(k.level == 35 and k.sold == 0 and k.rating == 0.0 and k.theme == "petrol" and k.me.bas == "yok" and k.me.sirt == false and k.car.get("neon", "yok") == "yok", "uydurma kart zararsız: " + str(k))
+	check(Net.safe_card({"name": "x", "data": {"car": {"model": "tank"}}}).car.is_empty(), "bilinmeyen araba kartta görünmez")
+	Net._me = {}
+	# Eski kayıt yeni alanları kazanır.
+	var old: Dictionary = JSON.parse_string(JSON.stringify(Game.s))
+	for f in ["me", "sign", "card"]:
+		old.erase(f)
+	Game._open(old)
+	check(Game.s.me.own == [] and Game.s.sign.zemin == "stok" and Game.s.card.friends == [], "eski kayıt açılır")
+
+## Görüntü kademesi: zorlanınca hep hafifler, en ağıra kendiliğinden dönmez.
+func _smooth() -> void:
+	Game.new_game()
+	var M = load("res://scripts/main.gd")
+	check(M.first_level(null, 3.7, false) == [3, 2] and M.first_level(null, 7.5, false) == [2, 1], "ilk açılış ortadan başlar")
+	check(M.first_level([1, 1], 7.5, true)[0] == 3 and M.first_level([4, 4], 7.5, true)[0] == 4, "donup kapanınca hafif açılır")
+	check(M.first_level("bozuk", 7.5, false) == [2, 1] and M.first_level([99, -5], 7.5, false) == [4, 0], "bozuk kademe kaydı zarar vermez")
+	Engine.max_fps = 0

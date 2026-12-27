@@ -407,7 +407,7 @@ static func extras(w: World, p: int) -> void:
 		bush.scale = Vector3.ONE * (0.75 / maxf(big.size.x, big.size.z))
 		bush.position = pot + Vector3(0, 0.4 - big.position.y * bush.scale.y, 0)
 	if p == 5:
-		neon(w, title(), Vector3(0.5, 3.45, back + 0.12), 0.0125 * fit(), Color("ff3b30"), Vector2(9, 3.4))
+		neon(w, title(), Vector3(0.5, 3.45, back + 0.12), 0.0125 * fit(), Color("ff3b30") if Game.s.sign.yazi in ["stok", "siyah"] else Color(String(Data.SIGN_INKS[Game.s.sign.yazi].hex)), Vector2(9, 3.4))
 		neon(w, "EN İYİ USTA", Vector3(8.4, 3.2, back + 0.12), 0.005, Color("35c9ff"), Vector2(4.4, 1.6))
 		# Kupa rafı.
 		Car.box(w, Vector3(0.3, 0.05, 2.6), Vector3(LEFT + 0.18, 2.55, -5.2 + 1.9), Car.mat(Color("2a2320"), 0.3))
@@ -492,8 +492,21 @@ static func _door_state(w: World, n: Node3D, p: int) -> void:
 
 # --- Dış yüz ---
 ## n: dükkânın ön duvarının ortası. Kepenkler -6..-2 ve -1..3, kapı 4.2..5.4 arasındadır; tabelanın yeri 3.75..4.75.
-static func front(w: World, n: Node3D, p: int) -> void:
+static func front(w: World, n: Node3D, p: int, look := {}) -> void:
+	if look.is_empty():
+		look = Game.s.sign
 	_door_state(w, n, p)
+	var board := func(c: Color) -> Color: return Color(String(Data.SIGN_COLORS[look.zemin].hex)) if look.zemin != "stok" else c
+	var ink := func(c: Color) -> Color: return Color(String(Data.SIGN_INKS[look.yazi].hex)) if look.yazi != "stok" else c
+	# Yazı: düz boya ya da ışıklı tüp.
+	var write := func(at: Node3D, t: String, pos: Vector3, px: float, c: Color, halo: Vector2):
+		if look.neon:
+			neon(at, t, pos + Vector3(0, 0, 0.03), px, c, halo)
+		else:
+			w._text(at, t, pos, px, c)
+	if look.slogan != "" and p <= 3:
+		Car.box(n, Vector3(6.4, 0.38, 0.05), Vector3(0, [3.5, 3.5, 3.52, 3.58][p], 0.42), _flat(board.call(Color("12343b")), 0.5))
+		w._text(n, look.slogan, Vector3(0, [3.5, 3.5, 3.52, 3.58][p], 0.46), 0.0036, ink.call(Color("f5e9c9")))
 	var piers := [[-7.0, -6.05], [-1.95, -1.05], [3.05, 4.15], [5.45, 7.0]]
 	if p <= 1:
 		# Elle yazılmış eski tahta tabela.
@@ -502,8 +515,8 @@ static func front(w: World, n: Node3D, p: int) -> void:
 		s.rotation.z = 0.03 if p == 0 else 0.0
 		n.add_child(s)
 		for i in 4:
-			Car.box(s, Vector3(9.3 - (i % 2) * 0.12 * (1 - p), 0.27, 0.05), Vector3((i % 2) * 0.05, -0.42 + i * 0.28, 0), _flat([Color("5f4a34"), Color("6b543b"), Color("57432f"), Color("66503a")][i].lightened(0.12 * p)))
-		w._text(s, Game.place_name() if p == 0 else title(), Vector3(0, 0, 0.04), 0.0085 * fit(), Color("d9cbaa") if p == 0 else Color("fff0c9"))
+			Car.box(s, Vector3(9.3 - (i % 2) * 0.12 * (1 - p), 0.27, 0.05), Vector3((i % 2) * 0.05, -0.42 + i * 0.28, 0), _flat([Color("5f4a34"), Color("6b543b"), Color("57432f"), Color("66503a")][i].lightened(0.12 * p) if look.zemin == "stok" else board.call(Color.WHITE).darkened([0.1, 0.0, 0.16, 0.05][i])))
+		write.call(s, Game.place_name() if p == 0 else title(), Vector3(0, 0, 0.04), 0.0085 * fit(), ink.call(Color("d9cbaa") if p == 0 else Color("fff0c9")), Vector2(9, 1.7))
 		if p == 0:
 			var rust := Car.mat(Color("7b4a2e"), 0.9)
 			for x in [-4.0, 1.0]:
@@ -512,8 +525,8 @@ static func front(w: World, n: Node3D, p: int) -> void:
 					Car.box(n, Vector3(3.94, 0.04, 0.03), Vector3(x, 0.25 + i * 0.3, -0.12), Car.mat(Color("5b3420"), 0.9))
 		return
 	if p == 2:
-		Car.box(n, Vector3(9.2, 1.0, 0.06), Vector3(0, 4.25, 0.24), _flat(Color("12343b"), 0.4))
-		w._text(n, title(), Vector3(0, 4.25, 0.28), 0.0088 * fit(), Color("f5b81c"))
+		Car.box(n, Vector3(9.2, 1.0, 0.06), Vector3(0, 4.25, 0.24), _flat(board.call(Color("12343b")), 0.4))
+		write.call(n, title(), Vector3(0, 4.25, 0.28), 0.0088 * fit(), ink.call(Color("f5b81c")), Vector2(9, 1.7))
 		for x in [-5.0, 0.0, 5.0]:
 			Car.cyl(n, 0.12, 0.14, Vector3(x, 4.95, 0.42), _flat(Color("22262a")), 0.05)
 			Car.box(n, Vector3(0.04, 0.04, 0.4), Vector3(x, 5.03, 0.22), _flat(Color("22262a")))
@@ -526,21 +539,25 @@ static func front(w: World, n: Node3D, p: int) -> void:
 	Car.box(n, Vector3(14, top - 3.42, 0.3), Vector3(0, (top + 3.42) / 2, 0.12), skin)
 	if p == 3:
 		Car.box(n, Vector3(14, 0.14, 0.34), Vector3(0, 3.5, 0.13), _flat(Color("d2402c"), 0.5))
-		Car.box(n, Vector3(9.2, 1.0, 0.14), Vector3(0, 4.3, 0.32), glow(Color("b9291f")))
-		w._text(n, title(), Vector3(0, 4.3, 0.41), 0.0092 * fit(), Color.WHITE)
+		Car.box(n, Vector3(9.2, 1.0, 0.14), Vector3(0, 4.3, 0.32), glow(board.call(Color("b9291f"))))
+		write.call(n, title(), Vector3(0, 4.3, 0.41), 0.0092 * fit(), ink.call(Color.WHITE), Vector2(9, 1.7))
 	elif p == 4:
 		Car.box(n, Vector3(14, 0.07, 0.34), Vector3(0, 3.5, 0.13), glow(Color("ffe2a8")))
-		w._text(n, title(), Vector3(0, 5.1, 0.32), 0.0135 * fit(), Color("ffffff"))
-		w._text(n, "ALIM  SATIM  TAMİR  MODİFİYE", Vector3(0, 4.05, 0.32), 0.0036, Color("f5b81c"))
+		if look.zemin != "stok":
+			Car.box(n, Vector3(13.2, 2.1, 0.06), Vector3(0, 4.85, 0.28), _flat(board.call(Color.WHITE), 0.4))
+		write.call(n, title(), Vector3(0, 5.1, 0.33), 0.0135 * fit(), ink.call(Color("ffffff")), Vector2(12, 3.0))
+		w._text(n, "ALIM  SATIM  TAMİR  MODİFİYE" if look.slogan == "" else look.slogan, Vector3(0, 4.05, 0.33), 0.0036, ink.call(Color("f5b81c")))
 	else:
 		for y in [3.5, top - 0.1]:
 			Car.box(n, Vector3(14, 0.08, 0.36), Vector3(0, y, 0.13), glow(Color("35c9ff")))
 		for x in [-6.96, 6.96]:
 			Car.box(n, Vector3(0.08, top, 0.36), Vector3(x, top / 2, 0.13), glow(Color("35c9ff")))
-		neon(n, title(), Vector3(0, 5.45, 0.34), 0.0145 * fit(), Color("ff3b30"), Vector2(13, 3.4))
+		if look.zemin != "stok":
+			Car.box(n, Vector3(13.4, 2.7, 0.06), Vector3(0, 5.1, 0.28), _flat(board.call(Color.WHITE), 0.35))
+		neon(n, title(), Vector3(0, 5.45, 0.36), 0.0145 * fit(), ink.call(Color("ff3b30")), Vector2(13, 3.4))
 		for x in [-4.0, 1.0, 4.8]:
 			spot(n, Vector2(3.4, 2.6), Vector3(x, 2.5, 0.1), Vector3.ZERO, Color(1.0, 0.85, 0.6, 0.4), true)
-		w._text(n, "BÜYÜK GARAJ", Vector3(0, 4.15, 0.34), 0.0052, Color("ffd45a"))
+		w._text(n, "BÜYÜK GARAJ" if look.slogan == "" else look.slogan, Vector3(0, 4.15, 0.34), 0.0052, ink.call(Color("ffd45a")))
 	for x in [-4.0, 1.0]:
 		Car.box(n, Vector3(3.94, 3.36, 0.02), Vector3(x, 1.7, -0.13), Car.mat([Color("a8adb0"), Color("d9dde0"), Color("2a3036")][p - 3], 0.4, 0.4))
 		for i in 11:
