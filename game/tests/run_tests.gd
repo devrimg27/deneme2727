@@ -22,6 +22,7 @@ func _ready() -> void:
 		_voices()
 		_style()
 		_smooth()
+		_locks()
 		_guards()
 		_money()
 		_codes()
@@ -493,12 +494,12 @@ func _kits() -> void:
 func _codes() -> void:
 	Game.new_game()
 	Net._me = {"id": "abc", "name": "Usta [b]Ali[/b]"}
-	var code := "Selam!\n" + Net.pack(Net.letter("kayit", Game.s)) + "\nbunu dene"
+	var code := "Selam!\n" + Net.pack(Net.letter("kayit", Kilit.wrap(Game.s))) + "\nbunu dene"
 	var q := Net.unpack(code, "kayit")
 	check(not q.is_empty() and q.name == "Usta bAli/b", "kayıt kodu mesajın içinden okunur, ad temizlenir")
 	var cash: int = Game.s.cash
 	Game.s.cash = 5
-	check(Game.import_save(q.data) and Game.s.cash == cash, "taşınan kayıt aynen açılır (%d harf)" % code.length())
+	check(Game.import_save(Kilit.unwrap(q.data)) and Game.s.cash == cash, "taşınan kayıt aynen açılır (%d harf)" % code.length())
 	check(Net.unpack(code, "yaris").is_empty() and Net.unpack(code.replace("ASU:e", "ASU:f"), "kayit").is_empty() and Net.unpack(code.left(300), "kayit").is_empty() and Net.unpack("merhaba", "kayit").is_empty(), "yanlış, bozuk ve yarım kod açılmaz")
 	check(not Game.import_save({"cash": 1, "xp": 0, "day": 1, "market": [], "garage": [{"model": "yok"}]}) and Game.s.cash == cash, "tanınmayan araba kaydı bozmaz")
 	# Yarış kaydı: aynı süreyle ve aynı arabayla geri gelir.
@@ -1336,3 +1337,60 @@ func _smooth() -> void:
 	check(M.first_level([1, 1], 7.5, true)[0] == 3 and M.first_level([4, 4], 7.5, true)[0] == 4, "donup kapanınca hafif açılır")
 	check(M.first_level("bozuk", 7.5, false) == [2, 1] and M.first_level([99, -5], 7.5, false) == [4, 0], "bozuk kademe kaydı zarar vermez")
 	Engine.max_fps = 0
+
+## Kayıt kilidi ve Google imzası.
+func _locks() -> void:
+	Game.new_game()
+	Game.s.cash = 777
+	var path := "user://kilit_deneme.json"
+	check(Kilit.write(path, Game.s) and Kilit.read(path).cash == 777, "kilitli kayıt açılır")
+	var raw := FileAccess.get_file_as_bytes(path)
+	check(raw.get_string_from_ascii().find("cash") < 0 and Kilit.shut("a") != Kilit.shut("a"), "kayıt düz yazı okunmaz")
+	var bad := 0
+	for i in range(0, raw.size(), maxi(1, raw.size() / 60)):
+		var x := raw.duplicate()
+		x[i] = x[i] ^ 1
+		bad += 0 if Kilit.open(x) == "" else 1
+	check(bad == 0 and Kilit.open(raw.slice(0, 100)) == "" and Kilit.open(PackedByteArray()) == "", "değiştirilen ya da yarım dosya açılmaz")
+	check(Kilit.open(Kilit.shut("Şahin ğüşıöç")) == "Şahin ğüşıöç", "Türkçe harfler bozulmaz")
+	var t0 := Time.get_ticks_usec()
+	Kilit.write(path, Game.s)
+	print("    kilitli kayıt %d bayt, %.1f ms" % [raw.size(), (Time.get_ticks_usec() - t0) / 1000.0])
+	# Kilitsiz dosya ve kod: denemede açılır, mağaza sürümünde açılmaz.
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(Game.s))
+	f.close()
+	var was := Kilit.old_ok
+	Kilit.old_ok = true
+	check(Kilit.read(path).cash == 777 and Kilit.unwrap(Game.s).cash == 777, "eski kilitsiz kayıt denemede açılır")
+	Kilit.old_ok = false
+	check(Kilit.read(path) == null and Kilit.unwrap(Game.s).is_empty() and Kilit.unwrap(Kilit.wrap(Game.s)).cash == 777, "mağaza sürümü kilitsiz kaydı almaz")
+	check(Kilit.unwrap({"kilit": "bozuk"}).is_empty() and Kilit.unwrap({"kilit": 5}).is_empty(), "uydurma kod açılmaz")
+	Kilit.old_ok = was
+	DirAccess.remove_absolute(path)
+	# Google imzası
+	var rsa := Crypto.new().generate_rsa(2048)
+	var pem := rsa.save_to_string(true)
+	var text := pem.replace("-----BEGIN PUBLIC KEY-----", "").replace("-----END PUBLIC KEY-----", "").replace("\n", "").strip_edges()
+	var gp := Sahte.Gp.new()
+	var p := Billing.Play.new()
+	p.c = gp
+	p.google = Billing.Play.load_key(text)
+	check(p.google != null and Billing.Play.load_key("") == null and Billing.Play.load_key("bozuk") == null, "Google anahtarı okunur")
+	var seen := {"b": [], "f": []}
+	p.bought.connect(func(id): seen.b.append(id))
+	p.failed.connect(func(k): seen.f.append(k))
+	var order := func(app: String, key: CryptoKey) -> Dictionary:
+		var j := JSON.stringify({"packageName": app, "productId": "motor", "purchaseToken": "t1", "purchaseState": 0})
+		return {"purchase_state": 1, "is_acknowledged": false, "purchase_token": "t1", "product_ids": ["hepsi"], "original_json": j,
+			"signature": Marshalls.raw_to_base64(Crypto.new().sign(HashingContext.HASH_SHA1, j.sha1_buffer(), key))}
+	p._updated({"response_code": 0, "purchases": [order.call(p.APP, rsa)]})
+	check(seen.b == ["motor"] and gp.ok == ["t1"], "Google imzalı satın alma verilir, ürün imzalı metinden okunur")
+	var fake: Array = [order.call(p.APP, Crypto.new().generate_rsa(2048)), order.call("baska.oyun", rsa), order.call(p.APP, rsa), order.call(p.APP, rsa), order.call(p.APP, rsa)]
+	fake[2].original_json = fake[2].original_json.replace("motor", "hepsi")
+	fake[3].purchase_token = "baska"
+	fake[4].erase("signature")
+	for q in fake:
+		p._updated({"response_code": 0, "purchases": [q]})
+	check(seen.b == ["motor"] and seen.f == ["hata", "hata", "hata", "hata", "hata"] and gp.ok == ["t1"], "sahte satın alma paket açmaz: " + str(seen))
+	gp.free()

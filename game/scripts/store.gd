@@ -153,17 +153,15 @@ func _apply() -> void:
 	changed.emit()
 
 func _load() -> void:
-	var d = JSON.parse_string(FileAccess.get_file_as_string(FILE)) if FileAccess.file_exists(FILE) else null
+	var d = Kilit.read(FILE)
 	if d is Dictionary:
-		owned = Array(d.get("owned", [])).filter(func(x): return ITEMS.has(x))
-		today.merge(d.get("today", {}), true)
+		owned = (d.owned if d.get("owned") is Array else []).filter(func(x): return ITEMS.has(x))
+		today.merge(d.today if d.get("today") is Dictionary else {}, true)
 
 func _save() -> void:
 	if not Game.autosave:
 		return
-	var f := FileAccess.open(FILE, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify({"owned": owned, "today": today}))
+	Kilit.write(FILE, {"owned": owned, "today": today})
 
 # --- Reklamlar ---
 func _clock() -> float:

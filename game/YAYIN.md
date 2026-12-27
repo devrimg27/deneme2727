@@ -8,6 +8,7 @@
 
 ## Paket çıkarmadan önce koda yazılacaklar
 - `scripts/ads.gd` içindeki `REAL`: iki reklam birimi kimliği
+- `scripts/billing.gd` içindeki `KEY`: Play Console > Para kazanma kurulumu > Lisanslama sayfasındaki anahtar. Satın almanın imzası bununla denetlenir
 - `project.godot` içindeki `admob/general/android/app_id`
 - `sh tools/yayin.sh`: `build/al-sat-usta.aab`. Kimlikler ya da gizli anahtar eksikse kendisi durur.
 
@@ -21,6 +22,9 @@ Play Store güncellemeyi eski oyunun üstüne kurar ve çoğunlukla yalnız değ
 - Yeni kayıt alanı `Game.FRESH` içine eklenir, biçim değişirse `_open` eski kaydı çevirir. `tests/eski/` içindeki gerçek eski kayıtlar her testte açılır; her sürümde o sürümün kaydı buraya eklenir.
 
 Tek istisna: elden gönderilen deneme APK'sı başka anahtarla imzalıdır. Mağaza sürümüne geçerken deneme sürümü bir kere silinir; kayıt "Ayarlar > Kayıt ve gizlilik > Kaydımı kopyala" ile taşınır.
+
+## Kilit
+Kayıt (`kayit.json`), paket hakları ve taşınan kayıt kodu `scripts/kilit.gd` ile şifreli ve imzalıdır. `SEED` hiç değişmez. Kilitsiz eski dosya yalnız deneme APK'sında açılır; deneme APK'sı dağıtılmamalı, çünkü orada açılan kayıt kilitli kod olarak mağaza sürümüne taşınabilir. Kilit, oyunun kodunu değiştiren birini durdurmaz; çok oyunculuda para ve sonuç sunucuda tutulmalı.
 
 ## Mağaza formları
 - Yaş anketi: bahisli yarış durdukça "simüle bahis" işaretlenir. Hedef yaş 13 altı seçilmez.

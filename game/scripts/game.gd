@@ -2397,20 +2397,13 @@ func finish_race(c: Dictionary, r: Dictionary, kind: String, bet: int, won: bool
 
 # --- Kayıt ---
 func save_game() -> void:
-	var f := FileAccess.open(SAVE + ".tmp", FileAccess.WRITE)
-	if f == null:
-		return
-	var ok := f.store_string(JSON.stringify(s)) and f.get_error() == OK
-	f.close()
-	# Telefonun yeri dolduysa yarım dosya sağlam kaydın üstüne geçmez.
-	if ok:
-		DirAccess.rename_absolute(SAVE + ".tmp", SAVE)
+	Kilit.write(SAVE, s)
 
 func load_game() -> bool:
 	for p in [SAVE, SPARE]:
 		if not FileAccess.file_exists(p):
 			continue
-		var d = JSON.parse_string(FileAccess.get_file_as_string(p))
+		var d = Kilit.read(p)
 		if _good(d):
 			_open(d)
 			return true

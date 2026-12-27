@@ -3146,7 +3146,7 @@ func sound_settings() -> void:
 func save_menu() -> void:
 	var list := [["Tamam", Callable()],
 		["Kaydımı kopyala", func():
-			Net.link.send(Net.letter("kayit", Game.s))
+			Net.link.send(Net.letter("kayit", Kilit.wrap(Game.s)))
 			ask("Kayıt kopyalandı", "Kendine WhatsApp'tan gönder ya da notlarına yapıştır. Yeni telefonda oyunu kur, metni kopyala, \"Kopyaladığım kaydı yükle\"ye bas.", [["Tamam", Callable()]])],
 		["Kopyaladığım kaydı yükle", _load_code]]
 	list.append(["Gizlilik", func(): ask("Gizlilik", Data.PRIVACY, [["Tamam", Callable()]])])
@@ -3156,7 +3156,9 @@ func save_menu() -> void:
 
 func _load_code() -> void:
 	var q: Dictionary = Net.link.fetch("kayit")
-	if q.is_empty():
+	if not q.is_empty():
+		q.data = Kilit.unwrap(q.data)
+	if q.is_empty() or q.data.is_empty():
 		toast("Panoda oyun kaydı yok. Metnin tamamını kopyaladığından emin ol.", 3.4)
 		return
 	ask("Bu kayıt yüklensin mi?", "%d. gün, %s. Şimdiki oyunun yerine geçer." % [int(q.data.get("day", 0)), Data.money(int(q.data.get("cash", 0)))], [["Vazgeç", Callable()], ["Evet, yükle", func():

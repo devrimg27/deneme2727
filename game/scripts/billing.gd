@@ -34,6 +34,12 @@ func poll() -> void:
 	pass
 
 class Play extends Billing:
+	## Play Console > Para kazanma kurulumu > Lisanslama sayfasındaki uzun anahtar (gizli değildir).
+	## Yazılınca her satın almada Google'ın imzası denetlenir; sahte mağaza programları geçemez.
+	const KEY := ""
+	const APP := "com.alsatusta.oyun"
+	var google := load_key(KEY)
+
 	var c # BillingClient ya da testlerdeki sahtesi
 	var tries := 0
 
@@ -73,10 +79,33 @@ class Play extends Billing:
 		for p in r.get("purchases", []):
 			if int(p.purchase_state) != BillingClient.PurchaseState.PURCHASED:
 				continue
+			var ids_in := Array(p.product_ids) if google == null else _signed(p)
+			if ids_in.is_empty():
+				continue
 			if not p.is_acknowledged:
 				c.acknowledge_purchase(p.purchase_token)
-			out.append_array(Array(p.product_ids))
+			out.append_array(ids_in)
 		return out
+
+	static func load_key(text: String) -> CryptoKey:
+		if text == "":
+			return null
+		var pem := "-----BEGIN PUBLIC KEY-----\n"
+		for i in range(0, text.length(), 64):
+			pem += text.substr(i, 64) + "\n"
+		var k := CryptoKey.new()
+		return k if k.load_from_string(pem + "-----END PUBLIC KEY-----\n", true) == OK else null
+
+	## İmza Google'ınsa imzalı metindeki ürünler, değilse boş. Ürün adı imzasız alandan okunmaz.
+	func _signed(p: Dictionary) -> Array:
+		var text := str(p.get("original_json", ""))
+		var sign := Marshalls.base64_to_raw(str(p.get("signature", "")))
+		if text == "" or sign.is_empty() or not Crypto.new().verify(HashingContext.HASH_SHA1, text.sha1_buffer(), sign, google):
+			return []
+		var d = JSON.parse_string(text)
+		if not d is Dictionary or d.get("packageName") != APP or d.get("purchaseToken") != p.get("purchase_token"):
+			return []
+		return d.productIds if d.get("productIds") is Array else [d.get("productId", "")]
 
 	func _updated(r: Dictionary) -> void:
 		var code := int(r.get("response_code", -1))
@@ -85,7 +114,7 @@ class Play extends Billing:
 			for id in got:
 				bought.emit(id)
 			if got.is_empty():
-				failed.emit("bekliyor")
+				failed.emit("bekliyor" if r.get("purchases", []).any(func(p): return int(p.purchase_state) != BillingClient.PurchaseState.PURCHASED) else "hata")
 		elif code == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED:
 			restore()
 		else:

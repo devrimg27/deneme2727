@@ -25,6 +25,9 @@ if [ "$1" = test ]; then
 else
 	# Bedava deneme düğmesi yalnız mağazasız APK içindir.
 	sed -n '/^name="Play Store"/,/^\[preset.1.options\]/p' export_presets.cfg | grep -q deneme && { echo "DUR: Play Store paketinde deneme özelliği açık."; exit 1; }
+	# Google'ın lisans anahtarı: yanlış yazılırsa ödeyenler paketini alamaz, o yüzden burada açılıp denenir.
+	K=$(sed -n 's/^	const KEY := "\(.*\)"$/\1/p' scripts/billing.gd)
+	[ -n "$K" ] && printf %s "$K" | base64 -d 2>/dev/null | openssl pkey -pubin -inform DER -noout 2>/dev/null || { echo "DUR: scripts/billing.gd içindeki KEY boş ya da bozuk (Play Console lisans anahtarı)."; exit 1; }
 	# Deneme kimliğiyle yayınlanan oyun kuruş kazandırmaz.
 	grep -A1 'const REAL' scripts/ads.gd | grep -q '"odul": "ca-app-pub-' || { echo "DUR: scripts/ads.gd içindeki REAL boş, reklam kimlikleri yazılmamış."; exit 1; }
 	grep -q 'android/app_id="ca-app-pub-3940256099942544' project.godot && { echo "DUR: project.godot içindeki AdMob uygulama kimliği hâlâ deneme kimliği."; exit 1; }
