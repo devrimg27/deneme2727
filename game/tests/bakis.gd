@@ -7,6 +7,10 @@ func _ready() -> void:
 	seed(5)
 	Game.new_game()
 	Game.s.tips = ["welcome", "walk", "drive"]
+	Game.s.park = int(OS.get_environment("PARK"))
+	Game.s.place.shut = OS.get_environment("SHUT") == "1"
+	if OS.has_environment("AD"):
+		Game.rename(OS.get_environment("AD"))
 	Game.s.time = float(OS.get_environment("H")) if OS.has_environment("H") else 660.0
 	var m = load("res://main.tscn").instantiate()
 	add_child(m)
@@ -29,6 +33,7 @@ func _ready() -> void:
 	var c := func(col: float, row: float, h: float) -> Vector3: return w.town_pos(0, 0) * 0 + World.new_pos(col, row) + Vector3(0, h, 0)
 	views = {"1": [[c.call(32.5, 18.3, 1.8), c.call(32.5, 21, 2.0)], [c.call(6, 2.1, 2.4), c.call(14, 2, 2.5)], [c.call(41, 9, 2.0), c.call(41, 2, 8.0)], [c.call(9, 19, 1.8), c.call(3, 18.5, 3)]],
 		"2": [[c.call(26, 10, 160.0), c.call(26, 14, 0)], [c.call(20, 30, 30.0), c.call(24, 12, 0)], [c.call(44, 26, 14.0), c.call(24, 12, 8)], [c.call(4, 24, 12.0), c.call(28, 14, 6)]],
+		"4": [[g + Vector3(3, 1.9, 3), g + Vector3(-1, 2.6, -12)], [g + Vector3(-16, 3.5, 2), g + Vector3(2, 2, -10)], [c.call(28, 14, 1.8) + Vector3(5, 0, 22), c.call(28, 14, 4.5)], [c.call(28, 14, 1.8) + Vector3(2, 0, 12.6), c.call(28, 14, 2.4)]],
 		"3": [[c.call(2, 19.5, 2.2), c.call(2, 14, 1.8)], [c.call(24, 27, 2.2), c.call(36, 27, 2)], [c.call(36, 15, 1.8), c.call(33, 10, 12)], [c.call(30.2, 16, 1.8), c.call(27.8, 14, 5)]]}.get(OS.get_environment("SET"), views)
 	for i in views.size():
 		m.cam.fov = 62

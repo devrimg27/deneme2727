@@ -83,7 +83,7 @@ func _ready() -> void:
 	cash = Game.s.cash
 	var o: int = b.offer
 	Game.sell(c, b)
-	check(Game.s.cash == cash + o and Game.s.garage.is_empty() and Game.s.complaints.is_empty(), "dürüst satış")
+	check(Game.s.cash == cash + o + b.get("tip", 0) and Game.s.garage.is_empty() and Game.s.complaints.is_empty(), "dürüst satış")
 	# Elle yapılan işler
 	c = Game.make_car()
 	c.defects = ["brakes", "lamp", "oil"]; c.known = ["brakes"]; c.patience = 3
@@ -453,14 +453,183 @@ func _worth() -> void:
 	# Eski kayıt: seviyeyle açılmış yerler geri alınmaz.
 	Game.s.xp = Game.xp_for(18)
 	var d: Dictionary = JSON.parse_string(JSON.stringify(Game.s))
-	for k in ["park", "gal", "deals", "trend"]:
+	for k in ["park", "gal", "deals", "trend", "staff", "reviews", "soon", "votes", "faith"]:
 		d.erase(k)
 	Game._open(d)
 	check(Game.slots() == 5 and Game.s.deals.is_empty() and Game.s.gal == 0, "eski kayıtta garaj yerleri korunur")
 	check(Game.garage_block() == "para" or Game.garage_block() == "", "18. seviyede dördüncü genişletme açık")
 
+func _said(who: String) -> int:
+	for q in Game.s.chats:
+		if q.who == who:
+			return q.log.size()
+	return 0
+
+func _people() -> void:
+	print("  -- Selim'in maaşı, yorumlar, cami")
+	Game.rng.seed = 31
+	Game.new_game()
+	Game.s.xp = Game.xp_for(20)
+	Game.s.cash = 2000000
+	check(Game.grow_gallery() and Game.s.staff.due == Game.s.day + 30, "maaş günü bir ay sonra")
+	Game.s.cash = 5000000
+	for i in 26:
+		Game.next_day()
+	check(_said("Galeri: Selim") == 0, "ay içinde maaş istenmez")
+	Game.next_day()
+	check(_said("Galeri: Selim") == 1, "üç gün önce haber gelir")
+	Game.next_day()
+	Game.next_day()
+	Game.s.staff.sold = 9
+	var news := Game.next_day()
+	check(news.any(func(t): return "maaşı ödendi" in t) and Game.s.staff.ask == "prim" and Game.s.staff.due == Game.s.day + 30, "maaş ayda bir ödenir, çok satınca prim ister")
+	var pay := Game.wages()
+	var cash: int = Game.s.cash
+	check(Game.answer_staff(true) and Game.s.cash == cash - Game.bonus() and Game.s.staff.mood == 1, "prim verilince keyfi yerine gelir")
+	Game.s.staff.ask = "zam"
+	check(Game.answer_staff(true) and Game.wages() > pay, "zam maaşı artırır")
+	Game.s.staff.due = Game.s.day + 1
+	for i in 5:
+		Game.s.cash = 0
+		Game.s.garage = [Game.make_car()]
+		Game.next_day()
+	check(Game.staffed() and Game.s.staff.mood == -1, "maaş gecikince bekler ama keyfi kaçar")
+	Game.s.cash = 0
+	Game.next_day()
+	check(not Game.staffed(), "beş gün ödenmezse işi bırakır")
+	Game.s.cash = Game.wages()
+	check(Game.rehire() and Game.staffed() and Game.s.cash == 0, "alacağı ödenince döner")
+	# Yorumlar
+	Game.new_game()
+	check(absf(Game.trust()) < 0.01, "yorumsuzken güven nötr")
+	for i in 12:
+		var c := Game.make_car()
+		c.defects = []
+		c.known = []
+		c["disclosed"] = true
+		Game.s.garage = [c]
+		Game.sell(c, {"name": "Alıcı %d" % i, "offer": 100000, "max": 108000.0, "seen": []})
+		Game.next_day()
+	check(Game.s.reviews.size() == 12 and Game.s.votes == 12 and Game.rating() > 4.2 and Game.trust() > 0.2, "dürüst satışlar yüksek puan getirir: %.1f" % Game.rating())
+	var good := Game.rating()
+	for i in 14:
+		var c := Game.make_car()
+		c.defects = ["gearbox", "brakes"]
+		c.known = ["gearbox", "brakes"]
+		c["disclosed"] = false
+		Game.s.garage = [c]
+		Game.sell(c, {"name": "Alıcı %d" % i, "offer": 100000, "max": 108000.0, "seen": []})
+		Game.next_day()
+		Game.next_day()
+	check(Game.rating() < good - 0.7 and Game.s.reviews.any(func(q): return q.stars == 1), "saklanan kusur puanı düşürür: %.1f" % Game.rating())
+	# Cami
+	Game.new_game()
+	check(Game.respect() == 0 and not Game.washed(), "baştan saygı sıfır")
+	cash = Game.s.cash
+	var xp: int = Game.s.xp
+	Game.s.time = 780.0
+	Game.wash_up()
+	Game.pray()
+	var one := Game.respect()
+	check(one > 0 and Game.s.cash == cash and Game.s.xp == xp and Game.s.time >= 804, "namaz para ve seviye vermez, yirmi dakika sürer")
+	Game.pray()
+	check(Game.respect() == one, "aynı vakit iki kere sayılmaz")
+	check(Game.charity(500) and Game.s.cash == cash - 500 and Game.respect() == one, "sadakanın karşılığı görünmez")
+	Game.next_day()
+	check(not Game.washed() and Game.respect() == one, "abdest güne özel, gitmeyince saygı eksilmez")
+	var n := 0
+	while Game.respect() < 75 and n < 60:
+		n += 1
+		for v in Game.VAKIT:
+			Game.s.time = float(v[1] + 5)
+			Game.pray()
+		Game.next_day()
+	check(n >= 6 and n < 25 and _said("Bakkal Hüseyin") == 1 and _said("Cami cemaati") == 1, "mahalle zamanla fark eder: %d gün" % n)
+	var tips := [0, 0]
+	for k in 2:
+		Game.s.faith.respect = [0, 100][k]
+		for i in 300:
+			var b := {"name": "x", "offer": 300000, "max": 310000.0, "seen": []}
+			Game._thanks({}, b)
+			tips[k] += int(b.get("tip", 0))
+	check(tips[1] > tips[0] * 3 and tips[1] < 300 * 7500 / 2, "saygı bahşişi artırır: %s, %s" % [Data.money(tips[0]), Data.money(tips[1])])
+	Game.s.faith.respect = 80
+	Game._review("x", "Poyraz", 1, true)
+	check(Game.respect() == 55 and ("ami" in Game.s.reviews[0].text or "amaz" in Game.s.reviews[0].text), "kusur saklayan yüzüne vurulur")
+	Game._open(JSON.parse_string(JSON.stringify(Game.s)))
+	check(Game.respect() == 55 and Game.s.reviews.size() == 1, "kayıttan aynen döner")
+
+func _manage() -> void:
+	print("  -- garajın adı, kapısı, hesabı")
+	Game.rng.seed = 41
+	Game.new_game()
+	check(Game.book_sum(30).is_empty(), "defter boş başlar")
+	check(not Game.rename("   ") and Game.place_name() == "Usta Garaj", "boş ad olmaz")
+	check(Game.rename("  işçi   kardeşler\noto galeri  ") and Game.place_name().length() <= 20 and Game.place_name().begins_with("işçi kardeşler") and Game.caps("ışık işi") == "IŞIK İŞİ", "ad temizlenir, Türkçe büyür: " + Game.place_name())
+	var cash: int = Game.s.cash
+	var c := Game.make_car()
+	c.defects = []
+	c.known = []
+	Game._buy(c, 50000)
+	Game.list_car(c, int(Game.clean_value(c) * 0.9), true)
+	check(Game.book_sum(1).alim == [0, 50000], "alım yazılır")
+	check(Game.set_shut(true) and Game.shut(), "garaj kapanır")
+	Game.s.time = 560.0
+	for i in 60:
+		Game.tick(10)
+	check(Game.s.chats.is_empty(), "kapalıyken kimse yazmaz")
+	var news := Game.next_day()
+	check(news.any(func(t): return "Garajın kapalı" in t), "sabah hatırlatır")
+	check(Game.book_sum(1).kira == [0, Game.rent()] and not Game.book_sum(1).has("alim") and Game.book_sum(7).has("alim"), "kira yeni güne yazılır, haftada ikisi de görünür")
+	Game.set_shut(false)
+	Game.s.time = 560.0
+	for i in 40:
+		if Game.s.chats.is_empty():
+			Game.tick(10)
+	check(not Game.s.chats.is_empty(), "açılınca alıcı yazar")
+	var q: Dictionary = Game.s.chats[0]
+	Game._on_way(q, Game.now() + 30)
+	check(Game.shut_block() != "" and not Game.set_shut(true), "alıcı yoldayken kapanmaz")
+	Game.s.place.shut = true
+	Game.tick(40)
+	check(q.done and "kapalıydı" in q.log[-1][1] and c.buyers.is_empty(), "kapalı garaja gelen döner")
+	Game.set_shut(false)
+	Game.sell(c, {"name": "x", "offer": 90000, "max": 95000.0, "seen": []})
+	Game.pay(1000, "tamir")
+	for i in 40:
+		Game.next_day()
+	Game.s.cash += 777
+	Game.commit()
+	check(Game.s.book.days.size() == 30, "defter 30 gün tutar")
+	# Kasa ile defter birbirini tutar.
+	Game.new_game()
+	cash = Game.s.cash
+	Game.s.xp = Game.xp_for(20)
+	Game.s.cash += 3000000
+	Game.grow_garage()
+	Game.grow_gallery()
+	Game.take_loan(20000, 14)
+	Game.charity(500)
+	for i in 12:
+		Game.next_day()
+	var net := 0
+	var sum := Game.book_sum(30)
+	for k in sum:
+		net += sum[k][0] - sum[k][1]
+	check(net == Game.s.cash - cash and sum.yatirim[1] > 0 and sum.banka[0] == 20000 and sum.sadaka[1] == 500, "defterin toplamı kasayla aynı")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(Game.s))
+	Game._open(d.duplicate(true))
+	check(Game.book_sum(30).kira[1] == sum.kira[1], "defter kayıttan döner")
+	d.erase("book")
+	d.erase("place")
+	Game._open(d)
+	Game.commit()
+	check(Game.place_name() == "Usta Garaj" and not Game.shut() and Game.book_sum(30).is_empty(), "eski kayıt açık garajla başlar")
+
 func _rules() -> void:
 	_worth()
+	_manage()
+	_people()
 	print("  -- 0.8 kuralları")
 	Game.rng.seed = 11
 	Game.new_game()

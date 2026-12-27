@@ -80,6 +80,7 @@ var voice: Voice
 var room: Room
 var places: Places
 var race: Race
+var cami: Cami
 var note_b: Button
 var note_t := 0.0
 var prev := ""
@@ -89,7 +90,7 @@ var phone: Phone
 var outside: Outside
 ## "in": garajda, "out": sokakta.
 var where := "in"
-const OUT := ["walk", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "scrap", "deals", "estate", "gallery"]
+const OUT := ["walk", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "scrap", "deals", "estate", "gallery", "reviews"]
 ## Bu ekranlarda seviye atlama ve kapı haberleri araya girebilir.
 const CALM := ["room", "garage", "walk", "apps", "market", "buyers", "msgs", "mechanic"]
 var town: World
@@ -113,8 +114,8 @@ func _ready() -> void:
 	outside = Outside.new()
 	outside.m = self
 	add_child(outside)
-	for k in ["room", "places", "race"]:
-		set(k, {"room": Room, "places": Places, "race": Race}[k].new())
+	for k in ["room", "places", "race", "cami"]:
+		set(k, {"room": Room, "places": Places, "race": Race, "cami": Cami}[k].new())
 		get(k).m = self
 		add_child(get(k))
 	_layout()
@@ -380,6 +381,7 @@ func set_world(kind: String) -> void:
 					sounds.carpma.volume_db = lerpf(0, -26, d / 90)
 					play("carpma"))
 		town.visible = true
+		town.front()
 		world = town
 	else:
 		world = World.new()
@@ -389,7 +391,7 @@ func set_world(kind: String) -> void:
 		else:
 			world.call(kind)
 	sun.shadow_enabled = kind == "town" and shade > 0
-	RenderingServer.global_shader_parameter_set("car_env", load("res://env/yansima_%s.jpg" % {"town": "sokak", "strip": "sokak", "garage": "garaj", "room": "garaj"}.get(kind, "depo")))
+	RenderingServer.global_shader_parameter_set("car_env", load("res://env/yansima_%s.jpg" % {"town": "sokak", "strip": "sokak", "garage": Decor.PHOTO[Game.stage()], "room": Decor.PHOTO[Game.stage()]}.get(kind, "depo")))
 	RenderingServer.global_shader_parameter_set("car_env_gain", {"town": 1.0, "strip": 0.3, "garage": 2.6}.get(kind, 1.8))
 	if kind == "town":
 		night_at = Game.night()
@@ -410,7 +412,7 @@ func set_world(kind: String) -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.0
 	env.background_energy_multiplier = 1.0
-	env.ambient_light_energy = 1.0
+	env.ambient_light_energy = world.glow
 	sun.rotation = Vector3(-0.95, 0.6, 0)
 	sun.light_energy = {"garage": 0.9, "depot": 0.75}.get(kind, 0.3)
 
@@ -491,6 +493,10 @@ func _process(dt: float) -> void:
 			outside.step(dt)
 		_place(ui.size)
 		_pins()
+		return
+	if screen in ["cami", "abdest"]:
+		cami.step(dt)
+		_place(ui.size)
 		return
 	if screen in ["parts", "bank"]:
 		places.step(dt)
@@ -607,7 +613,7 @@ func _input(e: InputEvent) -> void:
 		touches[e.index] = e.position
 
 func _unhandled_input(e: InputEvent) -> void:
-	if modal.visible or not ride.is_empty() or (where == "out" and screen in OUT) or touches.size() > 1 or screen in ["room", "race", "parts", "bank"]:
+	if modal.visible or not ride.is_empty() or (where == "out" and screen in OUT) or touches.size() > 1 or screen in ["room", "race", "parts", "bank", "cami", "abdest"]:
 		return
 	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		pinch = clampf(pinch * (0.93 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.07), 0.42, 1.25)
@@ -748,7 +754,7 @@ func back() -> void:
 		go("work")
 	elif screen in ["apps", "tools"]:
 		home()
-	elif screen in ["msgs", "bankapp", "road", "raceapp", "deals", "estate"] or screen == "gallery" and get_meta("gal_from", "") == "apps":
+	elif screen in ["msgs", "bankapp", "road", "raceapp", "deals", "estate", "reviews"] or screen == "gallery" and get_meta("gal_from", "") == "apps":
 		go("apps")
 	elif screen == "store":
 		go(get_meta("store_from", "apps"))
@@ -764,6 +770,8 @@ func back() -> void:
 		leave_bay()
 	elif screen == "garage":
 		go("room")
+	elif screen in ["cami", "abdest"]:
+		cami.leave()
 	elif screen == "race":
 		race.quit()
 	elif screen == "haggle":
@@ -1004,7 +1012,7 @@ func _clock(dt: float) -> void:
 	note_t -= dt
 	if note_b.visible and (note_t <= 0 or not screen in CALM + ["drive"]):
 		note_b.visible = false
-	if modal.visible or veil or screen in ["race", "job", "bank", "parts"] or not ride.is_empty():
+	if modal.visible or veil or screen in ["race", "job", "bank", "parts", "cami", "abdest"] or not ride.is_empty():
 		return
 	Game.tick(dt * SPEED)
 	if int(Game.s.time) != minute:
@@ -1141,6 +1149,11 @@ func take_gift(id: String, then: Callable, no := Callable()) -> void:
 				no.call())
 
 func field(e: LineEdit) -> void:
+	# Yazarken alan yukarı kayar: telefonun klavyesi altında kalmasın.
+	e.focus_entered.connect(func():
+		await get_tree().process_frame
+		if is_instance_valid(e) and scroll.is_ancestor_of(e):
+			scroll.scroll_vertical += int(e.get_global_rect().position.y - scroll.get_global_rect().position.y) - 16)
 	e.custom_minimum_size.y = 100
 	e.add_theme_font_override("font", bold)
 	for k in ["normal", "focus"]:
@@ -1168,6 +1181,9 @@ func go(name: String, c := {}) -> void:
 	foam.queue_redraw()
 	toast_l.modulate.a = 0
 	pad.visible = name == "drive"
+	hud.visible = not name in ["cami", "abdest"]
+	if not hud.visible:
+		note_b.visible = false
 	if name != "drive":
 		voice.stop()
 		squeal.stop()
@@ -1213,6 +1229,12 @@ func _s_room() -> void:
 	sheet.visible = false
 	room.enter(cur if prev in ["garage", "sell", "buyers", "work"] else {})
 
+func _s_cami() -> void:
+	cami.draw()
+
+func _s_abdest() -> void:
+	cami.draw_wash()
+
 func _s_race() -> void:
 	race.draw()
 
@@ -1233,6 +1255,9 @@ func _s_deals() -> void:
 
 func _s_estate() -> void:
 	phone.estate()
+
+func _s_reviews() -> void:
+	phone.reviews()
 
 func _s_gallery() -> void:
 	phone.gallery()
@@ -1305,11 +1330,11 @@ func _s_map() -> void:
 	_shadow(420)
 	if where == "out":
 		_pin("SEN", outside.pos + Vector3(0, 4, 0), CREAM, Callable())
-	var at := [["USTA GARAJ", outside.at_garage(), Color("e8694f")], ["BENZİNLİK", world.town_pos(World.STATION.x, World.STATION.y - 0.5), Color("e6d9b8")]]
-	for id in ["parts", "mechanic", "bank", "expert", "scrap", "gallery", "race", "depot"]:
+	var at := [[Game.caps(Game.place_name()), outside.at_garage(), Color("e8694f")], ["BENZİNLİK", world.town_pos(World.STATION.x, World.STATION.y - 0.5), Color("e6d9b8")]]
+	for id in ["parts", "mechanic", "bank", "expert", "scrap", "gallery", "race", "depot", "cami"]:
 		if not Game.unlocked(id) or id == "race" and not Game.weekday() in Data.RACE_DAYS or id == "depot" and Game.s.lots.is_empty():
 			continue
-		at.append([{"parts": "YEDEK PARÇA", "mechanic": "TAMİRCİ", "bank": "BANKA", "expert": "EKSPERTİZ", "scrap": "HURDACI", "gallery": "GALERİ", "race": "YARIŞ, AKŞAM", "depot": "MEZAT BUGÜN"}[id], outside.place_at(id), Color("8fc4e8") if Game.open(id) else Color("c9c6bb")])
+		at.append([{"parts": "YEDEK PARÇA", "mechanic": "TAMİRCİ", "bank": "BANKA", "expert": "EKSPERTİZ", "scrap": "HURDACI", "gallery": "GALERİ", "race": "YARIŞ, AKŞAM", "depot": "MEZAT BUGÜN", "cami": "CAMİ"}[id], outside.place_at(id), Color("8fc4e8") if Game.open(id) else Color("c9c6bb")])
 	for c in Game.s.market:
 		if c.loc and not c.gone:
 			at.append(["%s\n%s" % [Data.MODELS[c.model].name, Data.money(c.ask)], City.spot(c.spot).pos, YELLOW])
@@ -1324,7 +1349,7 @@ func _s_map() -> void:
 	nav("map")
 
 func _go_place(title: String, at: Vector3) -> void:
-	if title == "USTA GARAJ" and where == "in":
+	if at == outside.at_garage() and where == "in":
 		go("room")
 		return
 	ask(title, "Nasıl gidelim?", [["Yolu göster, kendim giderim", func():
@@ -1489,7 +1514,7 @@ func _towed(c: Dictionary) -> void:
 	go("garage", c)
 
 func _to_gallery(c: Dictionary) -> void:
-	if Game.free_stand() < 0 or not Game.pay(Game.TOW):
+	if Game.free_stand() < 0 or not Game.pay(Game.TOW, "yol"):
 		toast("Paran yetmiyor.")
 		return
 	Game.tick(30)
@@ -1589,7 +1614,7 @@ func _cure(c: Dictionary, d: String) -> Button:
 			if not Game.has("pompa"):
 				return button("Yıkamaya götür", func(): _to_wash(c), YELLOW)
 			return button("Burada yıka", func():
-				if Game.pay(Game.GARAGE_WASH):
+				if Game.pay(Game.GARAGE_WASH, "tamir"):
 					work.surface("foam", c), YELLOW)
 		"fog":
 			if Game.has("far_kit"):
@@ -1622,7 +1647,7 @@ func _to_mech(c: Dictionary) -> void:
 		["Çekici götürüp getirsin: %s" % Data.money(Game.TOW), func():
 			if not Game.open("mechanic"):
 				toast("Tamirci kapalı. " + Game.hours("mechanic"))
-			elif not Game.pay(Game.TOW):
+			elif not Game.pay(Game.TOW, "yol"):
 				toast("Paran yetmiyor.")
 			else:
 				tow_to_mech(c)],
@@ -1697,7 +1722,7 @@ func wash_at() -> Vector3:
 	return World.new_pos(World.WASH.x, World.WASH.y) + Vector3(0, 0, -5.4)
 
 func _washed(c: Dictionary, price: int) -> void:
-	if not Game.pay(price):
+	if not Game.pay(price, "tamir"):
 		toast("Paran yetmiyor.")
 		return
 	Game.clean(c, "dirt")
@@ -1715,7 +1740,7 @@ func _wash_here() -> void:
 	drive.set_velocity(Vector2.ZERO)
 	ask("Oto yıkama", "Hoş geldin abi! Jeton at kendin yıka, ya da bana bırak.", [
 		["Kendim yıkarım: %s" % Data.money(Game.JETON), func():
-			if not Game.pay(Game.JETON):
+			if not Game.pay(Game.JETON, "tamir"):
 				toast("Paran yetmiyor.")
 				return
 			Game.tick(15)

@@ -3,8 +3,12 @@ extends Node
 ## Garajın içi: yürünür, arabaların yanına gidilir, yatakta gün biter.
 
 const BED := Vector3(-8.9, 0, 4.6)
-const DOOR := Vector3(6.4, 0, 6.3)
-const TOOLS := Vector3(10.8, 0, 2.6)
+
+static func door() -> Vector3:
+	return Vector3(Decor.door_x(Game.stage()), 0, 6.3)
+
+static func tools() -> Vector3:
+	return Vector3(Decor.WIDE[Game.stage()] - 1.2, 0, 2.6)
 
 var m: Node
 var pos := BED + Vector3(1.2, 0, -0.6)
@@ -42,10 +46,11 @@ func _seat() -> void:
 
 func enter(near := {}) -> void:
 	m.show_car({})
-	if m.world_kind != "room" or m.world.get_meta("slots", 0) != Game.slots() or m.world.get_meta("tools", 0) != Game.s.tools.size():
+	if m.world_kind != "room" or m.world.get_meta("stage", -1) != Game.stage() or m.world.get_meta("sign", []) != [Game.place_name(), Game.shut()] or m.world.get_meta("tools", 0) != Game.s.tools.size():
 		m.world_kind = ""
 		m.set_world("room")
-		m.world.set_meta("slots", Game.slots())
+		m.world.set_meta("stage", Game.stage())
+		m.world.set_meta("sign", [Game.place_name(), Game.shut()])
 		m.world.set_meta("tools", Game.s.tools.size())
 	cars = {}
 	_seat()
@@ -123,8 +128,9 @@ func step(dt: float) -> void:
 	var h := pos + Vector3(0, 1.6, 0)
 	var back := Vector3(-sin(cyaw) * cos(cpitch), sin(cpitch), -cos(cyaw) * cos(cpitch))
 	var far := 4.2
-	var r: Vector3 = World.ROOM - Vector3(0.35, 0.5, 0.35)
-	while far > 0.8 and (absf(h.x + back.x * far) > r.x or absf(h.z + back.z * far) > r.z or h.y + back.y * far > r.y):
+	var a: Vector3 = m.world.lo + Vector3(0.35, 0, 0.35)
+	var z: Vector3 = m.world.hi - Vector3(0.35, 0.5, 0.35)
+	while far > 0.8 and (h.x + back.x * far < a.x or h.x + back.x * far > z.x or h.z + back.z * far < a.z or h.z + back.z * far > z.z or h.y + back.y * far > z.y):
 		far -= 0.1
 	var to := Transform3D(Basis.IDENTITY, h + back * far + back.cross(Vector3.UP).normalized() * -0.5).looking_at(h + Vector3(0, 0.05, 0) - back * 2)
 	var cam: Camera3D = m.cam
@@ -153,14 +159,14 @@ func _near() -> void:
 	if pos.distance_to(BED) < 1.9:
 		t = "Yat, günü bitir"
 		cb = m.sleep
-	elif pos.distance_to(DOOR) < 1.8:
+	elif pos.distance_to(door()) < 1.8:
 		t = "Dışarı çık"
 		cb = o.at_door
-	elif pos.distance_to(TOOLS) < 2.2:
+	elif pos.distance_to(tools()) < 2.2:
 		t = "Alet dolabı"
 		cb = func(): m.go("tools")
 	elif not c.is_empty():
-		t = "%s: bak, işlem yap" % Data.MODELS[c.model].name
+		t = "%s: işlem yap" % Data.MODELS[c.model].name
 		cb = func(): m.go("garage", c)
 	o.act_do = cb
 	o.act.text = t
@@ -173,7 +179,7 @@ func _near() -> void:
 	if sig == "":
 		sig = "x"
 		m.pin_clear()
-		for q in [["Yatak", BED + Vector3(-1.2, 1.3, 0.6)], ["Aletler", TOOLS + Vector3(0.6, 2.0, 0)], ["Çıkış", DOOR + Vector3(0, 2.2, 0.5)]]:
+		for q in [["Yatak", BED + Vector3(-1.2, 1.3, 0.6)], ["Aletler", tools() + Vector3(0.6, 2.0, 0)], ["Çıkış", door() + Vector3(0, 2.2, 0.5)]]:
 			m._pin(q[0], q[1], Color("e6d9b8"), Callable())
 		for x in Game.s.garage:
 			if not x.has("out"):

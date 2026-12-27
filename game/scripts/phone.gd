@@ -38,7 +38,7 @@ func apps() -> void:
 	m.body.add_child(m.row([m.label(Game.clock(Game.s.time), 84, m.INK, true), m._right(m.label("%s\n%d. gün" % [Data.DAYS[Game.weekday()], Game.s.day], 34, m.MUTED))]))
 	var n := Game.unread()
 	var list := [["ilan", "İlanlar", Color("f5b81c"), func(): _tab("al")], ["satis", "Satışlarım", Color("2f7d4f"), func(): _tab("sat")], ["mesaj", "Mesajlar" + (" (%d)" % n if n > 0 else ""), Color("2f6fd0"), func(): m.go("msgs")],
-		["defter", "Alım satım defteri", Color("2b3a40"), func(): m.go("deals")], ["garaj", "Garajım", Color("a8452c"), func(): m.go("estate")],
+		["defter", "Alım satım defteri", Color("2b3a40"), func(): m.go("deals")], ["garaj", "Garajım" + (" (kapalı)" if Game.shut() else ""), Color("a8452c"), func(): m.go("estate")],
 		["galeri", "Galerim", Color("17262b"), func():
 			m.set_meta("gal_from", "apps")
 			m.go("gallery")],
@@ -47,6 +47,10 @@ func apps() -> void:
 	m.body.add_child(m.gold("Mağaza: özel motorlar ve paketler", func():
 		m.set_meta("store_from", "apps")
 		m.go("store")))
+	var open: Button = m.button("Aç", func(): m.go("reviews"), BEIGE)
+	open.size_flags_horizontal = Control.SIZE_FILL
+	open.custom_minimum_size = Vector2(170, 88)
+	m.body.add_child(m.card([m.row([stars(Game.rating(), 44), _lines([m.label("Müşteri yorumları", 34, m.INK, true), m.label("%s puan, %d yorum" % [score(), Game.s.votes] if Game.s.votes > 0 else "Henüz yorum yok", 28, m.MUTED)]), open])]))
 	for i in range(0, list.size(), 3):
 		var r := []
 		for q in list.slice(i, i + 3):
@@ -67,6 +71,63 @@ func apps() -> void:
 		m.body.add_child(m.row(r, 18))
 	m.foot.add_child(m.button("Telefonu kapat", m.home, m.PETROL))
 	m.tip("market", "Necati Usta", "Her şey telefonda! İlanlara bak, beğendiğin satıcıya mesaj at, konumunu iste. Kendi arabanı ilana koyunca da alıcılar gündüz sana yazar, geceleyin kimse yazmaz.")
+
+## Yıldızlar: yarım puanlar yarım dolar.
+class Stars extends Control:
+	var n := 0.0
+	func _draw() -> void:
+		var r := size.y / 2
+		for i in 5:
+			var c := Vector2(r + i * size.y * 1.02, r)
+			for q in [[1.0, Color("d8cdb4")], [clampf(n - i, 0, 1), Color("f0a81c")]]:
+				if q[0] <= 0.05:
+					continue
+				if q[0] >= 1.0:
+					draw_colored_polygon(_star(c, r), q[1])
+				else:
+					for t in Geometry2D.intersect_polygons(_star(c, r), PackedVector2Array([c + Vector2(-r, -r), c + Vector2(-r + 2 * r * q[0], -r), c + Vector2(-r + 2 * r * q[0], r), c + Vector2(-r, r)])):
+						draw_colored_polygon(t, q[1])
+	func _star(c: Vector2, r: float) -> PackedVector2Array:
+		var pts := PackedVector2Array()
+		for k in 10:
+			pts.append(c + Vector2.from_angle(-PI / 2 + k * PI / 5) * (r * (0.98 if k % 2 == 0 else 0.42)))
+		return pts
+
+func stars(n: float, h: float) -> Control:
+	var x := Stars.new()
+	x.n = n
+	x.custom_minimum_size = Vector2(h * 5.1, h)
+	x.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	x.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return x
+
+func score() -> String:
+	return ("%.1f" % Game.rating()).replace(".", ",")
+
+## Alıcıların yazdıkları.
+func reviews() -> void:
+	_app("Müşteri yorumları", "%d yorum" % Game.s.votes)
+	var l: Array = Game.s.reviews
+	if l.is_empty():
+		m.body.add_child(m.label("Senden araba alan herkes sana yıldız verip yorum yazar. Kusuru söyle, temiz araba sat, makul fiyat iste: puanın yükselir. Kusur saklarsan ortaya çıkınca herkes okur.", 34))
+	else:
+		m.body.add_child(m.row([m.label(score(), 84, m.INK, true), stars(Game.rating(), 58)]))
+		var r := Game.rating()
+		m.body.add_child(m.label("Alıcılar sana güveniyor: daha çok yazıyor, biraz daha iyi veriyorlar." if r >= 4.3 else ("Puanın fena değil. Dürüst satışla yükselir." if r >= 3.5 else "Puanın düşük! Alıcılar çekiniyor, az yazıyor ve az veriyor."), 31, m.GREEN if r >= 4.3 else (m.MUTED if r >= 3.5 else m.RED)))
+		for k in [5, 4, 3, 2, 1]:
+			var n: int = l.filter(func(q): return q.stars == k).size()
+			var b: ProgressBar = m._bar(Color("f0a81c"), 18)
+			b.value = float(n) / l.size()
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			b.size_flags_stretch_ratio = 6
+			m.body.add_child(m.row([m.label(str(k), 28, m.MUTED, true), b, m._right(m.label(str(n), 28, m.MUTED))], 10))
+	for q in l:
+		m.body.add_child(m.card([m.row([m.label(q.who, 35, m.INK, true), stars(q.stars, 34)]), m.label("“%s”" % q.text, 32), m.label("%s, %d. gün" % [q.car, q.day], 26, m.MUTED)], Color("fffdf7") if q.stars > 2 else Color("fbe9e4")))
+	var w := Game.respect()
+	if w >= Data.RESPECT[0][0]:
+		m.body.add_child(m.label("Mahalle: “%s”" % ("Ehli Müslüman, sözüne güvenilir adam." if w >= 75 else ("Camiye gelip giden, düzgün adam." if w >= 40 else "Camide görüyoruz, Allah kabul etsin.")), 31, m.GREEN, true))
+	m.foot.add_child(m.button("Geri", m.back, m.PETROL))
 
 func _tab(t: String) -> void:
 	tab = t
@@ -184,6 +245,8 @@ func thread() -> void:
 	_app(q.who, "" if c.is_empty() else "%s, %s" % [Data.MODELS[c.model].name, Data.money(c.listed)])
 	for l in q.log:
 		_bubble(l[1], l[0])
+	if Game.shut() and not q.done:
+		m.body.add_child(m.label("Garajın kapalı! Alıcı gelmeden açmalısın.", 30, m.RED, true))
 	for r in Game.replies(q):
 		var b: Button = m.button(r[1], func(): answer(q, r[0]), Color("cfe3da"))
 		b.custom_minimum_size.y = 80
@@ -261,10 +324,57 @@ func _steps(list: Array, at: int, unit: String) -> void:
 		m.body.add_child(m.card([m.row([m.label(q.name, 34, m.INK, true), m._right(m.label(t, 34, m.GREEN if i < at else (m.RED if i == at else m.MUTED), true))]), m.label(unit % (q.slots if q.has("slots") else i + 3), 28, m.MUTED)], Color("eef6ea") if i < at else Color("fffdf7")))
 
 ## Garaj: kaç araba sığar, büyütmek kaça.
+const BOOK := {"satis": "Araba satışı", "hurda": "Hurdaya satış", "bahsis": "Bahşişler", "depo": "Depo mezadı", "yaris": "Yarışlar", "alim": "Araba alımı", "tamir": "Tamir, parça, yıkama", "modif": "Modifiye ve boya", "kira": "Kira", "maas": "Selim'in maaşı ve payı", "yatirim": "Büyütme ve alet", "yol": "Benzin, çekici, taksi", "tazminat": "Tazminat ve hasar", "banka": "Kredi ve borç", "sadaka": "Sadaka", "diger": "Diğer"}
+var span := 1
+
+## Garaj yönetimi: kapı, hesap, arabalar, tabela, büyütme.
 func estate() -> void:
-	_app("Garajım", "%d/%d araba" % [Game.housed().size(), Game.slots()])
+	_app(Game.place_name(), "%d/%d araba" % [Game.housed().size(), Game.slots()])
+	# Kapı
+	var shut := Game.shut()
+	m.body.add_child(m.card([m.row([_lines([m.label("Garaj kapalı" if shut else "Garaj açık", 40, m.RED if shut else m.GREEN, true)]), _wide(m.button("Garajı aç" if shut else "Garajı kapat", func():
+		if Game.set_shut(not shut):
+			m.play("good")
+			m.toast("Garaj açıldı, hayırlı işler!" if shut else "Garaj kapandı. Açana kadar yeni alıcı gelmez.", 3)
+			m.draw_screen()
+		else:
+			m.toast(Game.shut_block(), 3), m.GREEN if shut else m.PETROL))]),
+		m.label("Kapalıyken yeni alıcı yazmaz ve gelmez, kira yine ödenir. Galerin çalışmaya devam eder." if shut else "Gündüz ilandaki arabaların için alıcı gelir.", 28, m.MUTED)], Color("fbe9e4") if shut else Color("fffdf7")))
+	_ledger()
+	_fixed()
+	# Arabalar
+	var cars := Game.housed()
+	var worth := 0.0
+	for c in cars:
+		worth += Game.known_value(c)
+	m.body.add_child(m.row([m.label("Garajdaki arabalar", 36, m.INK, true), m._right(m.label("Değeri yaklaşık " + Data.money(int(round(worth / 1000.0)) * 1000), 28, m.MUTED))]))
+	if cars.is_empty():
+		m.body.add_child(m.label("Garaj boş.", 30, m.MUTED))
+	for c in cars:
+		var state := "İlanda: " + Data.money(c.listed) if c.listed > 0 else "Satışta değil"
+		m.body.add_child(m.card([m.row([photo(c, Vector2(200, 128)), _lines([m.label(m.model_name(c), 32, m.INK, true), m.label("Maliyeti %s" % Data.money(int(c.get("paid", 0)) + int(c.get("spent", 0))), 26, m.MUTED), m.label(state, 28, m.GREEN if c.listed > 0 else m.MUTED, true)]), _wide(m.button("Bak", func(): m.go("garage", c), BEIGE), 150)], 16)]))
+	# Tabela
+	var e := LineEdit.new()
+	e.text = Game.place_name()
+	e.placeholder_text = "Garajının adı"
+	e.max_length = Game.NAME_MAX
+	m.field(e)
+	e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var save := func():
+		if e.text.strip_edges() == Game.place_name():
+			return
+		if Game.rename(e.text):
+			m.play("good")
+			m.toast("Yeni tabelan asıldı: " + Game.caps(Game.place_name()), 3)
+			m.draw_screen()
+		else:
+			m.toast("Bir ad yazmalısın.")
+	e.text_submitted.connect(func(_t): save.call())
+	m.body.add_child(m.card([m.label("Garajın adı", 36, m.INK, true), m.row([e, _wide(m.button("Değiştir", save, m.YELLOW), 220)]), m.label("En çok %d harf. Tabelada bu yazar." % Game.NAME_MAX, 26, m.MUTED)], Color("e3efe6")))
+	# Büyütme
 	var why := Game.garage_block()
-	m.body.add_child(m.label("Garajını genişlettikçe aynı anda daha çok araba toplarsın. Her adım günlük kirayı 250 TL artırır.", 32))
+	m.body.add_child(m.label("Büyütme", 36, m.INK, true))
+	m.body.add_child(m.label("Garajını genişlettikçe daha çok araba sığar, içi ve dış cephesi de yenilenir. Her adım günlük kirayı 250 TL artırır.", 30, m.MUTED))
 	_steps(Data.GARAGE, Game.s.park, "%d araba sığar")
 	m.foot.add_child(m.button("Geri", m.back, m.PETROL))
 	if why != "son":
@@ -274,8 +384,50 @@ func estate() -> void:
 				m.toast("Paran yetmiyor.")
 			elif Game.grow_garage():
 				m.play("cash")
-				m.toast("Garaj büyüdü! Artık %d araba sığıyor." % Game.slots(), 3)
+				m.toast("Garaj yenilendi! Artık %d araba sığıyor, git bir bak." % Game.slots(), 3)
 				m.draw_screen(), m.GREEN, why != "seviye"))
+
+func _wide(b: Button, w := 300) -> Button:
+	b.size_flags_horizontal = Control.SIZE_SHRINK_END
+	b.custom_minimum_size = Vector2(w, 88)
+	return b
+
+## Gelir ve gider, kalem kalem.
+func _ledger() -> void:
+	var tabs := []
+	for q in [[1, "Bugün"], [7, "7 gün"], [30, "30 gün"]]:
+		var b: Button = m.button(q[1], func():
+			span = q[0]
+			m._keep_scroll(), m.YELLOW if span == q[0] else BEIGE)
+		b.custom_minimum_size.y = 76
+		tabs.append(b)
+	var sum := Game.book_sum(span)
+	var gain := 0
+	var cost := 0
+	for k in sum:
+		gain += sum[k][0]
+		cost += sum[k][1]
+	var net := gain - cost
+	var list := [m.row([m.label("Gelir gider", 36, m.INK, true), m._right(m.label("%s%s" % ["+" if net > 0 else "", Data.money(net)], 38, m.GREEN if net >= 0 else m.RED, true))]), m.row(tabs, 10)]
+	for side in 2:
+		list.append(m.row([m.label(["Giren", "Çıkan"][side], 32, m.INK, true), m._right(m.label(Data.money([gain, cost][side]), 32, [m.GREEN, m.RED][side], true))]))
+		var keys: Array = sum.keys().filter(func(k): return sum[k][side] > 0)
+		keys.sort_custom(func(x, y): return sum[x][side] > sum[y][side])
+		for k in keys:
+			list.append(m.row([m.label("   " + BOOK.get(k, "Diğer"), 28, m.MUTED), m._right(m.label(Data.money(sum[k][side]), 28, m.INK))]))
+	if sum.is_empty():
+		list.append(m.label("Henüz hareket yok.", 28, m.MUTED))
+	m.body.add_child(m.card(list))
+	m.body.add_child(m.button("Sattığın arabaların kâr zararı", func(): m.go("deals"), BEIGE))
+
+## Bekleyen sabit giderler.
+func _fixed() -> void:
+	var list := [m.label("Düzenli giderler", 36, m.INK, true), m.row([m.label("Kira, her sabah", 30), m._right(m.label(Data.money(Game.rent()), 30, m.INK, true))])]
+	if Game.staffed():
+		list.append(m.row([m.label("Selim'in maaşı, %d gün sonra" % maxi(0, Game.s.staff.due - Game.s.day), 30), m._right(m.label(Data.money(Game.wages()), 30, m.INK, true))]))
+	if not Game.s.loan.is_empty():
+		list.append(m.row([m.label("Kredi taksidi, her sabah", 30), m._right(m.label(Data.money(mini(Game.s.loan.daily, Game.s.loan.left)), 30, m.INK, true))]))
+	m.body.add_child(m.card(list))
 
 ## Galeri: satın alma, büyütme, sergideki arabaların fiyatı.
 func gallery() -> void:
@@ -284,7 +436,9 @@ func gallery() -> void:
 	var why := Game.gallery_block()
 	if g == 0:
 		m.body.add_child(m.label("Cadde üstünde koca bir cam salon! Alırsan arabaları burada sergilersin, satış elemanın Selim alıcılarla kendisi ilgilenir. Sen gezerken araba satılır.", 34))
-		m.body.add_child(m.label("Selim sattığı arabadan yüzde 3 pay alır.", 30, m.MUTED))
+		m.body.add_child(m.label("Selim ayda bir maaş (%s) ve sattığı arabadan yüzde 3 pay alır." % Data.money(Data.GALLERY[0].wage), 30, m.MUTED))
+	else:
+		_selim()
 	for c in Game.shown():
 		var v := _lines([m.label(m.model_name(c), 36, m.INK, true), m.label("Maliyetin %s" % Data.money(c.paid + c.spent), 28, m.MUTED), m.label("Fiyatı: " + Data.money(c.listed) if c.listed > 0 else "Fiyat vermedin, satılmaz!", 32, m.GREEN if c.listed > 0 else m.RED, true)])
 		m.body.add_child(m.card([m.row([photo(c, Vector2(250, 160)), v], 20), m.row([m.button("Fiyat ver" if c.listed <= 0 else "Fiyatı değiştir", func():
@@ -292,7 +446,7 @@ func gallery() -> void:
 			m.go("sell", c), m.YELLOW), m.button("Galeriden al", func():
 			if Game.full():
 				m.toast("Garajda yer yok.")
-			elif Game.pay(Game.TOW):
+			elif Game.pay(Game.TOW, "yol"):
 				m._towed(c), BEIGE)])]))
 	_steps(Data.GALLERY, g, "%d araba sergilenir")
 	m.foot.add_child(m.button("Geri", m.back, m.PETROL))
@@ -305,6 +459,42 @@ func gallery() -> void:
 				m.play("cash")
 				m.toast("Hayırlı olsun! Galeri artık senin." if Game.s.gal == 1 else "Galeri büyüdü!", 4)
 				m.draw_screen(), m.GREEN, why != "seviye"))
+
+## Selim'in maaşı, isteği ve keyfi.
+func _selim() -> void:
+	var q: Dictionary = Game.s.staff
+	if q.is_empty():
+		return
+	if q.gone:
+		m.body.add_child(m.card([m.label("Selim işi bıraktı", 36, m.RED, true), m.label("Maaşını alamadı. Alacağını ödersen geri gelir. O yokken galeride araba satılmaz.", 30), m.button("Alacağını öde, geri çağır: " + Data.money(Game.wages()), func():
+			if Game.rehire():
+				m.play("cash")
+				m.draw_screen()
+			else:
+				m.toast("Paran yetmiyor."), m.GREEN)], Color("fbe9e4")))
+		return
+	var left: int = q.due - Game.s.day
+	var rows := [m.row([m.label("Selim, satış elemanı", 36, m.INK, true), m._right(m.label(["Keyfi yok", "İyi", "Çok memnun"][q.mood + 1], 30, [m.RED, m.MUTED, m.GREEN][q.mood + 1], true))]),
+		m.label("Aylık maaşı %s. %s" % [Data.money(Game.wages()), "Maaş gününe %d gün var." % left if left > 0 else "Maaşı gecikti!"], 30, m.INK if left > 0 else m.RED),
+		m.label("Bu ay %d araba sattı." % q.sold, 28, m.MUTED)]
+	if left <= 0:
+		rows.append(m.button("Maaşını şimdi öde: " + Data.money(Game.wages()), func():
+			if Game.pay_staff():
+				m.play("cash")
+				m.draw_screen()
+			else:
+				m.toast("Paran yetmiyor."), m.GREEN))
+	if q.ask != "":
+		rows.append(m.label("Senden prim istiyor: %s" % Data.money(Game.bonus()) if q.ask == "prim" else "Maaşına yüzde 15 zam istiyor.", 32, m.INK, true))
+		rows.append(m.row([m.button("Ver", func():
+			if Game.answer_staff(true):
+				m.play("cash")
+				m.draw_screen()
+			else:
+				m.toast("Paran yetmiyor."), m.GREEN), m.button("Şimdi olmaz", func():
+			Game.answer_staff(false)
+			m.draw_screen(), BEIGE)]))
+	m.body.add_child(m.card(rows))
 
 func raceapp() -> void:
 	_app("Gece Yarışları", "%d galibiyet" % Game.s.wins)
@@ -436,6 +626,10 @@ func market() -> void:
 		tabs.append(b)
 	m.body.add_child(m.row(tabs, 10))
 	if tab == "sat":
+		if Game.shut():
+			m.body.add_child(m.card([m.label("Garajın kapalı, alıcı gelmez.", 32, m.RED, true), m.button("Garajı aç", func():
+				Game.set_shut(false)
+				m.draw_screen(), m.GREEN)], Color("fbe9e4")))
 		_mine()
 		m.nav("market")
 		return

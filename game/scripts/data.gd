@@ -133,7 +133,7 @@ const NEEDS := {"hood": "boyaolcer", "door": "boyaolcer", "obd": "obd"}
 ## Açılış saatleri (dakika). Yazmayan yer hep açıktır.
 const HOURS := {"parts": [510, 1140], "bank": [540, 1020], "mechanic": [480, 1080], "expert": [540, 1080], "scrap": [600, 960], "depot": [720, 1080], "race": [1200, 1500], "seller": [480, 1320]}
 const PLACE_LEVEL := {"bank": 3, "expert": 5, "scrap": 6, "depot": 10, "race": 6, "gallery": 15}
-const PLACES := {"parts": "Oto Yedek Parça", "bank": "Banka", "mechanic": "Necati Usta Tamirhane", "expert": "Oto Ekspertiz", "scrap": "Hurdacı Şeref", "depot": "Depo Mezadı", "race": "Yarış", "gallery": "Usta Galeri"}
+const PLACES := {"parts": "Oto Yedek Parça", "bank": "Banka", "mechanic": "Necati Usta Tamirhane", "expert": "Oto Ekspertiz", "scrap": "Hurdacı Şeref", "depot": "Depo Mezadı", "race": "Yarış", "gallery": "Usta Galeri", "cami": "Mahalle Camii"}
 const DAYS := ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
 const RACE_DAYS := [2, 4, 6]
 
@@ -143,9 +143,23 @@ const MAX_LEVEL := 35
 const GARAGE := [
 	{"price": 35000, "level": 4, "name": "Yan bölmeyi boşalt"}, {"price": 90000, "level": 8, "name": "Arka duvarı yık"}, {"price": 220000, "level": 12, "name": "Yan dükkânı kat"},
 	{"price": 480000, "level": 17, "name": "İkinci yan dükkânı kat"}, {"price": 950000, "level": 22, "name": "Bütün binayı al"}]
-## Galeri: arabayı satış elemanı satar. slots: camekândaki yer, wage: günlük çalışan parası.
+## Galeri: arabayı satış elemanı satar. slots: camekândaki yer, wage: Selim'in aylık maaşı.
 const GALLERY := [
-	{"price": 1500000, "level": 15, "slots": 4, "wage": 3000, "name": "Galeriyi satın al"}, {"price": 1800000, "level": 20, "slots": 6, "wage": 5000, "name": "Salonu genişlet"}, {"price": 3000000, "level": 26, "slots": 8, "wage": 8000, "name": "Bütün salonu aç"}]
+	{"price": 1500000, "level": 15, "slots": 4, "wage": 90000, "name": "Galeriyi satın al"}, {"price": 1800000, "level": 20, "slots": 6, "wage": 150000, "name": "Salonu genişlet"}, {"price": 3000000, "level": 26, "slots": 8, "wage": 240000, "name": "Bütün salonu aç"}]
+## Alıcı yorumları: yıldıza göre. %s arabanın adı.
+const REVIEWS := {
+	5: ["%s tertemiz çıktı, ne dediyse o. Gözüm kapalı tavsiye ederim.", "Dürüst esnaf. Kusurunu saklamadı, fiyatı da makuldü.", "%s aldım, ustaya gösterdim, \"iyi almışsın\" dedi. Sağ olsun.", "İkinci arabamı da buradan alırım. Söz verdi, tuttu."],
+	4: ["%s güzel araba, küçük eksikleri vardı, onları da baştan söyledi.", "Memnunum, pazarlıkta biraz zorladı ama sözünün eri.", "Alışveriş temizdi. %s yolda bırakmadı."],
+	3: ["%s idare eder. Masrafı biraz çıktı.", "Eh işte. Fiyat biraz yüksekti, araba fena değil.", "Kötü değil ama beklediğim kadar da iyi değildi."],
+	2: ["%s aldım, sonradan masraf çıktı. Bilmiyordum dedi, parasını ödedi neyse ki.", "Arabanın kusurunu sonradan öğrendim. Zararımı karşıladı ama canım sıkıldı."],
+	1: ["%s için hatasız dedi, kusurlu çıktı! Sakın güvenmeyin.", "Kusurunu bile bile sakladı. Tazminatını aldım ama bir daha asla.", "Yüzüme bakıp tertemiz dedi. %s aldığıma pişmanım."],
+	"dindar": ["Ehli Müslüman adam, hakkı hukuku bilir. %s dediği gibi çıktı.", "Namazında niyazında, sözüne güvenilir bir usta. Allah razı olsun.", "Kul hakkından korkan esnaf kalmadı derdim, varmış. %s için teşekkürler."],
+	"ayip": ["Camide ön safta görüyoruz, arabada kusur saklıyor. Yakışmadı.", "Namaz kılan adam %s için yalan söyler mi? Çok üzüldüm."]}
+## Camiye düzenli gidince mahallenin sana bakışı: saygı eşiği, kimden, ne der.
+const RESPECT := [
+	[15, "Bakkal Hüseyin", "Usta, seni camide görür olduk. Allah kabul etsin."],
+	[40, "Emekli Rıza Bey", "Evladım, mahallede güzel konuşuyorlar senin için. Böyle devam et."],
+	[75, "Cami cemaati", "Herkes aynı şeyi söylüyor: ehli Müslüman, işinin ehli adam. Arabaya bakacak olanı sana yolluyoruz."]]
 ## Seviye yolunda arabalar ve aletler dışında açılanlar (arabalar, motorlar, egzozlar kendi listelerinden eklenir).
 const UNLOCKS := {
 	3: ["Banka: kredi çekebilirsin"], 4: ["Garajını genişletebilirsin"], 5: ["Oto ekspertiz"], 6: ["Hurdacı Şeref", "Modifiye parçaları", "Gece yarışları: eğlencesine"],

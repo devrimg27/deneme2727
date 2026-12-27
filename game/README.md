@@ -20,6 +20,8 @@ Telefon için ikinci el araba alıp satma oyunu (Godot 4.5.1). İsimler ve metin
 - `scripts/human.gd`: insanların yürüme ve konuşma hareketi (modeller `tools/make_people.py` ile üretilir)
 - `scripts/visit.gd`: alıcının gelip arabaya bakması, yüz yüze satış
 - `scripts/room.gd`: garajın içi (yatak, araba yerleri, alet dolabı)
+- `scripts/decor.gd`: garajın büyütme basamağına göre içi, dışı, tabelası ve kapısı (kapı resimleri `tools/kapi.gd`)
+- `scripts/cami.gd`: şadırvan, cami içi, abdest ve namaz
 - `scripts/places.gd`, `scripts/shop.gd`: yedek parçacı, banka, tamirci, ekspertiz, hurdacı, seviye yolu ve aletlerin 3B hâli
 - `scripts/race.gd`: gece yarışı (402 metre, elle vites)
 - `scripts/voice.gd`: motor ve egzoz sesi (`audio/motor/`, `tools/make_engines.py`)
@@ -33,7 +35,7 @@ Telefon için ikinci el araba alıp satma oyunu (Godot 4.5.1). İsimler ve metin
 
 ## Test
     godot --headless --path game res://tests/tests.tscn   # PART=kurallar, mezat, dikkatli, dikkatsiz, para
-    SHOTS=/klasor sh game/tests/shots.sh        # PART=1..11 ile parçalar aynı anda koşabilir
+    SHOTS=/klasor sh game/tests/shots.sh        # PART=1..14 ile parçalar aynı anda koşabilir
 
     godot --headless --path game res://tests/traffic.tscn  # 10 dakikalık trafik: üst üste binme, yoldan çıkma, tıkanma
 

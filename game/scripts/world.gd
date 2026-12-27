@@ -26,7 +26,8 @@ func _photo(id: String, height := 1.6, radius := 30.0, gain := 1.0) -> void:
 	add_child(i)
 
 func garage() -> World:
-	_photo("garaj", 1.7, 22.0)
+	var p := Game.stage()
+	_photo(Decor.PHOTO[p], 1.7, [15.0, 15.0, 20.0, 22.0, 22.0, 22.0][p], [0.78, 0.86, 0.9, 1.0, 1.0, 1.0][p])
 	var by := {}
 	for w in [["back", Vector3(0, 0, -5.5), Vector3(0, 0, 1)], ["left", Vector3(-5.5, 0, 0), Vector3(1, 0, 0)],
 			["right", Vector3(5.5, 0, 0), Vector3(-1, 0, 0)], ["corner", Vector3(5, 0, -5), Vector3(-1, 0, 1).normalized()]]:
@@ -326,7 +327,23 @@ func town() -> World:
 	_birds()
 	city = City.new().setup(self)
 	add_child(city)
+	front()
+	Cami.street(self)
 	return self
+
+## Garajın dış yüzü: tabela ve cephe büyütme basamağına göre değişir.
+var face: Node3D
+func front() -> void:
+	var key := [Game.stage(), Game.place_name(), Game.shut()]
+	if face and face.get_meta("p") == key:
+		return
+	if face:
+		face.queue_free()
+	face = Node3D.new()
+	face.set_meta("p", key)
+	add_child(face)
+	face.position = town_pos(GARAGE.x, GARAGE.y) + Vector3(0, 0, 3.2)
+	Decor.front(self, face, Game.stage())
 
 ## Ağaçlar ve sokak eşyaları: 56 metrelik bölgelere ayrılır, uzaktaki küçükler çizilmez.
 func _props() -> void:
@@ -471,7 +488,8 @@ func _shutter(p: Node3D, pos: Vector3, w: float, h: float) -> MeshInstance3D:
 
 var units := []
 
-const ROOM := Vector3(12, 4.3, 7.2)
+## İçerinin zayıf ya da güçlü ışığı.
+var glow := 1.0
 var solid := [] # [x0, z0, x1, z1]: gezilen garajda geçilmeyen yerler
 var bays := []
 var board: Label3D
@@ -510,97 +528,20 @@ func _hall(r: Vector3, wall: Material, floor_: Material) -> void:
 		for z in [-0.45, 0.45]:
 			Car.box(self, Vector3(1.9, 0.07, 0.16), Vector3(x * r.x, r.y - 0.36, z * r.z), tube)
 
-## Senin garajın: içinde yürünür. Park yerleri, yatak, alet dolabı, tezgâh.
+## Senin garajın: içinde yürünür. Büyüttükçe görünümü değişir (Decor).
+var lo := Vector3.ZERO
+var hi := Vector3.ZERO
 func room() -> World:
-	var r := ROOM
-	_hall(r, _tex("tugla", 0.45, Color("e3d6c8")), _tex("beton", 0.32, Color("c9c8c4"), 0.55))
-	for x in [-0.6, 0.0, 0.6]:
-		_lamp(Vector3(x * r.x, 3.5, 0.6), 11, 1.5)
-	var paint := Car.mat(Color("e9e2cf"), 0.8)
-	var n := Game.slots()
-	for i in 7:
-		var x := (i - 3) * 3.15
-		bays.append(Vector3(x, 0, -3.6))
-		for s in [-1, 1]:
-			Car.box(self, Vector3(0.08, 0.01, 5.6), Vector3(x + 1.52 * s, 0.005, -3.9), paint)
-		if i >= n:
-			for z in [-2.0, -4.6]:
-				for s in [-0.8, 0.8]:
-					Car.cyl(self, 0.16, 0.5, Vector3(x + s, 0.27, z), Car.mat(Color("e8631a"), 0.7), 0.03)
-					Car.box(self, Vector3(0.36, 0.03, 0.36), Vector3(x + s, 0.02, z), Car.mat(Color("22262a")))
-			var l := _text(self, "GENİŞLET", Vector3(x, 0.02, -3.2), 0.0052, Color("8a8478"))
-			l.rotation.x = -PI / 2
-	# Kepenkler ve çıkış kapısı ön duvarda.
-	for x in [-3.4, 1.8]:
-		_shutter(self, Vector3(x, 1.65, r.z - 0.06), 4.2, 3.3)
-	Car.box(self, Vector3(1.25, 2.3, 0.08), Vector3(6.4, 1.15, r.z - 0.04), Car.mat(Color("2b3a40"), 0.6, 0.3))
-	Car.box(self, Vector3(1.05, 2.1, 0.1), Vector3(6.4, 1.05, r.z - 0.06), Car.mat(Color("8d2f22"), 0.45, 0.2))
-	Car.box(self, Vector3(0.14, 0.04, 0.08), Vector3(6.0, 1.05, r.z - 0.14), Car.mat(Color("d9c07a"), 0.25, 0.9))
-	_text(self, "ÇIKIŞ", Vector3(6.4, 2.55, r.z - 0.09), 0.003, Color("f5b81c")).rotation.y = PI
-	# Yatak: ahşap somya, döşek, yorgan, yastık, başucu lambası, halı.
-	var wood := Car.mat(Color("6e4526"), 0.6)
-	var b := Node3D.new()
-	b.position = Vector3(-10.3, 0, 5.0)
-	add_child(b)
-	Car.box(b, Vector3(1.35, 0.3, 2.15), Vector3(0, 0.2, 0), wood)
-	Car.box(b, Vector3(1.4, 0.95, 0.08), Vector3(0, 0.5, 1.1), wood)
-	Car.box(b, Vector3(1.25, 0.2, 2.05), Vector3(0, 0.43, 0), Car.mat(Color("e8e2d4"), 1.0))
-	Car.box(b, Vector3(1.32, 0.12, 1.45), Vector3(0, 0.52, -0.33), Car.mat(Color("23506b"), 1.0))
-	Car.box(b, Vector3(1.33, 0.125, 0.28), Vector3(0, 0.525, 0.4), Car.mat(Color("d9e4ea"), 1.0))
-	for x in [-0.32, 0.32]:
-		Car.box(b, Vector3(0.52, 0.13, 0.34), Vector3(x, 0.59, 0.8), Car.mat(Color("f5f1e8"), 1.0)).rotation.x = 0.16
-	Car.box(self, Vector3(0.5, 0.5, 0.45), Vector3(-9.25, 0.25, 5.9), wood)
-	Car.cyl(self, 0.05, 0.24, Vector3(-9.25, 0.62, 5.9), Car.mat(Color("c9a35a"), 0.3, 0.8), 0.03)
-	var shade := Car.mat(Color("ffd9a0"), 1.0)
-	shade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	Car.cyl(self, 0.16, 0.2, Vector3(-9.25, 0.82, 5.9), shade, 0.1)
-	_lamp(Vector3(-9.1, 1.2, 5.6), 4.0, 0.9, Color("ffb869"))
-	Car.box(self, Vector3(2.1, 0.02, 2.9), Vector3(-8.3, 0.01, 4.3), Car.mat(Color("7c2d2a"), 1.0))
-	Car.box(self, Vector3(1.8, 0.022, 2.6), Vector3(-8.3, 0.011, 4.3), Car.mat(Color("b98a4a"), 1.0))
-	Car.box(self, Vector3(1.55, 0.024, 2.35), Vector3(-8.3, 0.012, 4.3), Car.mat(Color("7c2d2a"), 1.0))
-	# Alet dolabı: aldığın aletler rafında görünür.
-	var steel := Car.mat(Color("a8231c"), 0.4, 0.3)
-	Car.box(self, Vector3(0.1, 2.1, 3.0), Vector3(r.x - 0.06, 1.25, 2.6), Car.mat(Color("5a6468"), 0.6, 0.3))
-	Car.box(self, Vector3(0.62, 0.86, 3.0), Vector3(r.x - 0.35, 0.43, 2.6), steel)
-	Car.box(self, Vector3(0.68, 0.05, 3.06), Vector3(r.x - 0.35, 0.885, 2.6), Car.mat(Color("3b4145"), 0.5, 0.6))
-	for i in 3:
-		for k in 3:
-			Car.box(self, Vector3(0.03, 0.03, 0.6), Vector3(r.x - 0.67, 0.2 + k * 0.26, 1.6 + i), Car.mat(Color("d5d8da"), 0.25, 0.9))
-	var j := 0
-	for id in Data.ITEMS:
-		if Game.has(id):
-			var it := Node3D.new()
-			add_child(it)
-			Shop.item(it, id)
-			it.position = Vector3(r.x - 0.35, 0.91, 1.35 + (j % 5) * 0.62) if j < 5 else Vector3(r.x - 0.9, 0, -0.1 - (j - 5) * 0.9)
-			it.rotation.y = -PI / 2
-			j += 1
-	_text(self, "ALETLER", Vector3(r.x - 0.12, 2.45, 2.6), 0.003, Color("fff6e5")).rotation.y = -PI / 2
-	board = _text(self, "", Vector3(-r.x + 0.03, 2.1, 1.2), 0.0022, Color("f7f3e6"))
-	board.rotation.y = PI / 2
-	board.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	Car.box(self, Vector3(0.06, 1.5, 2.6), Vector3(-r.x + 0.02 - 0.02, 2.1, 1.2), Car.mat(Color("20352c"), 1.0))
-	for z in [1.2 - 1.32, 1.2 + 1.32]:
-		Car.box(self, Vector3(0.1, 1.6, 0.06), Vector3(-r.x + 0.03, 2.1, z), wood)
-	var props: Node3D = load("res://models/garaj.glb").instantiate()
-	add_child(props)
-	for m in props.get_children():
-		var side := String(m.name).get_slice("_", 0)
-		if side != "back" or String(m.name) in ["back_5", "back_7"]:
-			m.queue_free()
-			continue
-		for k in m.mesh.get_surface_count():
-			var mt: Material = m.mesh.surface_get_material(k)
-			if mt is BaseMaterial3D:
-				mt.albedo_color = Color.WHITE
-				mt.metallic = minf(mt.metallic, 0.3)
-		# Tezgâh sol duvara dayanır.
-		m.transform = Transform3D(Basis(Vector3.UP, PI / 2), Vector3(-6.95, 0, -4.2 + 1.7)) * m.transform
-	solid = [[-11.1, 3.7, -9.5, 6.3], [-9.6, 5.6, -8.9, 6.2], [r.x - 0.75, 1.0, r.x, 4.2], [-12, -2.3, -9.7, 2.3]]
+	Decor.room(self, Game.stage())
+	return self
+
+## Mahalle camiinin içi.
+func cami() -> World:
+	Cami.build(self)
 	return self
 
 func hits(p: Vector3, rad: float) -> bool:
-	if absf(p.x) > ROOM.x - rad or absf(p.z) > ROOM.z - rad:
+	if p.x < lo.x + rad or p.x > hi.x - rad or p.z < lo.z + rad or p.z > hi.z - rad:
 		return true
 	for q in solid:
 		if p.x > q[0] - rad and p.x < q[2] + rad and p.z > q[1] - rad and p.z < q[3] + rad:

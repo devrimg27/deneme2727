@@ -170,8 +170,153 @@ func _ready() -> void:
 		await _part_trade()
 	if part in ["", "13"]:
 		await _part_cabins(["keci", "doruk", "minibus", "akbaba", "makam"])
+	if part in ["", "14"]:
+		await _part_life()
 	print("ARAYÜZ TURU TAMAM ", part)
 	get_tree().quit(0)
+
+## Garajın basamakları, yorumlar, Selim'in maaşı ve cami.
+func _part_life() -> void:
+	close()
+	lv(26)
+	Game.s.cash = 90000000
+	Game.s.garage = []
+	var c := Game.make_car()
+	c.merge({"model": "yoruk", "defects": [], "known": [], "mastered": true}, true)
+	Game.s.garage = [c]
+	for p in 6:
+		m.go("room")
+		close()
+		await frames(8)
+		expect(m.world.get_meta("stage") == p, "garajın %d. hâli" % p)
+		# Yatak, alet dolabı ve kapı her hâlde ulaşılır, araba yerleri duvarın içindedir.
+		var r: Room = m.room
+		for q in [[Room.BED + Vector3(1.2, 0, -0.6), "Yat"], [Room.tools() + Vector3(-0.3, 0, 0), "Alet"], [Room.door(), "Dışarı"]]:
+			r.pos = q[0]
+			await frames(3)
+			expect(r.clear(r.pos) and m.outside.act.visible and m.outside.act.text.begins_with(q[1]), "%d: %s" % [p, q[1]])
+		for i in Game.slots():
+			expect(m.world.bays[i].x + 1.4 < m.world.hi.x, "%d: %d. yer içeride" % [p, i + 1])
+		await snap("60_garaj_%d" % p)
+		if p < 5:
+			expect(Game.grow_garage(), "büyür")
+	# Yorumlar
+	m.go("apps")
+	close()
+	await frames(4)
+	await press("Aç")
+	expect(m.screen == "reviews" and find_label("Senden araba alan herkes"), "yorum sayfası boşken anlatır")
+	for q in [["Üniversiteli Mert", 5], ["Avukat Selin", 4], ["Çiftçi Osman", 5], ["Taksici Haydar", 1], ["Hemşire Derya", 5]]:
+		Game._review(q[0], "Poyraz 1.4", q[1], q[1] == 1)
+	Game.s.faith.respect = 45
+	m.draw_screen()
+	await frames(4)
+	expect(find_label("4,0") and find_label("Mahalle:"), "puan ve mahallenin sözü yazar")
+	await snap("61_yorumlar")
+	await press("Geri")
+	expect(m.screen == "apps", "yorumlardan telefona dönülür")
+	await snap("61_telefon")
+	# Garajım: kapı, hesap, ad
+	Game.s.book.days = []
+	Game.pay(12500, "alim")
+	Game.take_tip(300000)
+	m.go("estate")
+	close()
+	await frames(4)
+	expect(find_label("Garaj açık") and find_label("Bahşişler") and find_label("Araba alımı"), "garajın durumu ve hesabı yazar")
+	await snap("68_garajim")
+	await press("7 gün")
+	expect(m.phone.span == 7 and m.screen == "estate", "haftalık hesap açılır")
+	await press("Garajı kapat")
+	expect(Game.shut() and find_label("Garaj kapalı"), "garaj kapanır")
+	var e: LineEdit = m.body.find_children("*", "LineEdit", true, false)[0]
+	e.grab_focus()
+	await frames(4)
+	expect(e.get_global_rect().position.y < m.get_viewport().get_visible_rect().size.y * 0.35, "yazı alanı klavyenin üstüne kayar")
+	e.text = "Şahin Oto"
+	await press("Değiştir")
+	expect(Game.place_name() == "Şahin Oto", "ad değişir")
+	m.scroll.scroll_vertical = 900
+	await frames(4)
+	await snap("68_garajim_ad")
+	m.outside.enter()
+	close()
+	await frames(6)
+	expect(m.world.face.get_meta("p") == [5, "Şahin Oto", true], "tabela ve kapı dışarıda değişir")
+	m.go("estate")
+	await press("Garajı aç")
+	expect(not Game.shut(), "garaj açılır")
+	m.go("map")
+	await frames(3)
+	expect(not find_label("yok böyle bir yazı"), "harita açılır")
+	# Selim
+	expect(Game.grow_gallery(), "galeri alınır")
+	m.set_meta("gal_from", "apps")
+	m.go("gallery")
+	expect(find_label("Maaş gününe 30 gün var"), "maaş günü yazar")
+	Game.s.staff.ask = "prim"
+	m.draw_screen()
+	await frames(4)
+	await snap("62_selim")
+	await press("Ver")
+	expect(Game.s.staff.mood == 1, "prim verilir")
+	Game.s.staff.gone = true
+	m.draw_screen()
+	await press("Alacağını öde")
+	expect(Game.staffed(), "Selim geri gelir")
+	# Cami: kapıdan girilir, abdest alınır, namaz kılınır.
+	Game.s.faith.respect = 0
+	Game.s.time = 790.0
+	m.outside.enter(Cami.door() + Vector3(0.4, 0, 0.8), PI)
+	close()
+	await frames(20)
+	expect(m.outside.free_at(m.outside.pos), "cami kapısının önü açık")
+	await press("Mahalle Camii")
+	await frames(5)
+	expect(m.screen == "cami" and not m.hud.visible, "camide para göstergesi yok")
+	var cash: int = Game.s.cash
+	await press("500 TL")
+	expect(Game.s.cash == cash - 500, "sadaka verilir")
+	await press("Abdest al")
+	expect(m.screen == "abdest", "şadırvana gidilir")
+	var n := 0
+	while m.screen == "abdest" and n < 1200:
+		n += 1
+		await frames(1)
+		if n == 200:
+			await snap("63_abdest")
+	expect(m.screen == "walk" and Game.washed() and m.outside.free_at(m.outside.pos), "abdest alınır, avluda durulur")
+	await frames(10)
+	expect(m.outside.act.text == "Abdestin var", "şadırvan bilir")
+	m.outside.pos = Cami.door()
+	await frames(10)
+	await press("Mahalle Camii")
+	await frames(4)
+	await snap("64_cami")
+	var t0 := Time.get_ticks_msec()
+	await press("Namaza dur")
+	print("    saf %d ms" % (Time.get_ticks_msec() - t0))
+	expect(not m.sheet.visible and m.cami.row.size() == 5, "cemaatle saf tutulur")
+	n = 0
+	var clock: float = Game.s.time
+	while m.cami.phase == "namaz" and n < 3000:
+		n += 1
+		await frames(1)
+		if n == 330:
+			await snap("65_kiyam")
+		if n == 960:
+			await snap("66_secde")
+		if n == 100:
+			clock = Game.s.time
+		if n == 900:
+			expect(Game.s.time == clock, "namazda saat işlemez")
+	await wait_veil()
+	expect(m.screen == "walk" and Game.prayed(0) and Game.respect() > 0 and Game.s.time >= clock + 20, "namazdan sonra kapıya çıkılır")
+	await frames(10)
+	await snap("67_avlu")
+	m.go("room")
+	await frames(5)
+	expect(m.hud.visible, "gösterge geri gelir")
 
 ## Defter, garaj büyütme, galeri ve jiroskop.
 func _part_trade() -> void:
@@ -1162,14 +1307,14 @@ func _part_places() -> void:
 	close()
 	await frames(30)
 	await snap("71_garaj_ici")
-	m.room.pos = Vector3(0, 0, 4.6)
+	m.room.pos = Vector3(-3.4, 0, 4.6)
 	m.room.cyaw = PI
 	await frames(40)
 	await snap("71_garaj_arabalar")
 	var z0: Vector3 = m.room.pos
 	await hold(m.outside.stick.center(), m.outside.stick.center() + Vector2(0, -130), 60)
 	expect(m.room.pos.distance_to(z0) > 2 and m.room.clear(m.room.pos), "garajda yürünür, arabanın içinden geçilmez")
-	m.room.pos = Room.TOOLS + Vector3(-1.6, 0, 0)
+	m.room.pos = Room.tools() + Vector3(-1.6, 0, 0)
 	m.room.cyaw = PI / 2 - 0.4
 	await frames(40)
 	await snap("71_garaj_alet")
@@ -1178,12 +1323,12 @@ func _part_places() -> void:
 	await press("Kapat")
 	m.room.pos = m.room.at(a) + Vector3(1.55, 0, 0.5)
 	await frames(8)
-	await press("%s: bak" % Data.MODELS[a.model].name)
+	await press("%s: işlem" % Data.MODELS[a.model].name)
 	expect(m.screen == "garage" and m.cur == a, "arabanın yanından işlem ekranı açılır")
 	close()
 	await snap("71_islem")
 	await press("Garajda gez")
-	m.room.pos = Room.DOOR
+	m.room.pos = Room.door()
 	await frames(8)
 	await press("Dışarı çık")
 	expect(m.screen == "walk", "kapıdan sokağa çıkılır")

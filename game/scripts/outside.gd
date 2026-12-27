@@ -84,7 +84,7 @@ func door() -> void:
 
 ## İşyerlerinin kapı önü.
 func place_at(id: String) -> Vector3:
-	var q: Array = {"parts": [World.PARTS, 5.7], "bank": [World.BANK, 5.7], "mechanic": [World.MECHANIC, 4.6], "expert": [World.EXPERT, 4.6], "scrap": [World.SCRAP, 5.2], "depot": [World.DEPOT + Vector2(-0.5, 0), 0.0], "race": [World.RACE, 0.0], "gallery": [World.GALLERY + Vector2(1, 0), -7.6]}[id]
+	var q: Array = {"parts": [World.PARTS, 5.7], "bank": [World.BANK, 5.7], "mechanic": [World.MECHANIC, 4.6], "expert": [World.EXPERT, 4.6], "scrap": [World.SCRAP, 5.2], "depot": [World.DEPOT + Vector2(-0.5, 0), 0.0], "race": [World.RACE, 0.0], "gallery": [World.GALLERY + Vector2(1, 0), -7.6], "cami": [Vector2(28, 14), 8.0]}[id]
 	return World.new_pos(q[0].x, q[0].y) + Vector3(0, 0, q[1])
 
 ## Kapıdaki düğme: kapalıysa saatini, kilitliyse seviyesini söyler.
@@ -100,7 +100,7 @@ func _visit_place(id: String) -> void:
 				for c in Game.s.garage:
 					if not c.has("out") and bs.size() < 4:
 						bs.append(["%s: çekici getirsin, %s" % [Data.MODELS[c.model].name, Data.money(Game.TOW)], func():
-							if Game.pay(Game.TOW):
+							if Game.pay(Game.TOW, "yol"):
 								m.tow_to_mech(c)
 							else:
 								m.toast("Paran yetmiyor.")])
@@ -273,6 +273,9 @@ func _context() -> void:
 		var id := _place_near()
 		t = Data.PLACES[id] + ("" if id == "race" or Game.open(id) and Game.unlocked(id) else ": kapalı")
 		act_do = _visit_place.bind(id)
+	elif Cami.tap_near(pos):
+		t = "Abdestin var" if Game.washed() else "Abdest al"
+		act_do = Callable(m, "toast").bind("Abdestin var, cami kapısı karşıda.") if Game.washed() else m.cami.wash
 	elif not Game.s.lots.is_empty() and Game.open("depot") and pos.distance_to(m.world.town_pos(World.DEPOT.x, World.DEPOT.y)) < 15:
 		t = "Mezata gir"
 		act_do = func():
@@ -285,7 +288,7 @@ func _context() -> void:
 	act.visible = t != ""
 
 func _place_near() -> String:
-	for id in ["parts", "bank", "mechanic", "expert", "scrap", "race", "gallery"]:
+	for id in ["parts", "bank", "mechanic", "expert", "scrap", "race", "gallery", "cami"]:
 		if pos.distance_to(place_at(id)) < {"race": 6.0, "gallery": 5.0}.get(id, 3.4):
 			return id
 	return ""
@@ -322,7 +325,7 @@ func draw_map(at: Vector3, f: float, dt: float) -> void:
 	map.me = at
 	map.face = f
 	map.marks = [[at_garage(), Color("e8694f")]]
-	for id in ["parts", "bank", "mechanic", "expert", "scrap", "gallery"]:
+	for id in ["parts", "bank", "mechanic", "expert", "scrap", "gallery", "cami"]:
 		if Game.unlocked(id):
 			map.marks.append([place_at(id), Color("5fa9dc") if Game.open(id) else Color("8b8f8c")])
 	for q in city().stands.values():
@@ -544,6 +547,7 @@ func show_off(c: Dictionary, here := true) -> bool:
 
 func taxi(p: Vector3, name_: String) -> void:
 	Game.s.cash -= Game.TAXI
+	Game._log("yol")
 	Game.commit()
 	m.play("cash")
 	Game.tick(15)
