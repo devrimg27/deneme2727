@@ -29,5 +29,5 @@ Günde 1000 oyuncu, kişi başı 2 ödüllü (binde 3 dolar) ve 2 ara reklam (bi
 - Oyun parası ve güç veren parça gerçek parayla satılmaz.
 - Reklama tıklatmak, kendi reklamına tıklamak: hesap kapanır, para yanar.
 
-## Yayından önce karar
-Oyundaki **bahisli** ve **ruhsatına** yarış mağaza kurallarında risklidir: yaş sınırını yükseltir, reklam gelirini düşürebilir, "simüle kumar" sayılırsa ret sebebi olabilir. Öneri: mağaza sürümünde bahis yerine sabit ödüllü yarış.
+## Bahisli yarışlar
+Karar: **bahisli** ve **ruhsatına** yarış oyunda kalıyor. Yalnız oyun parasıyla oynanır; oyun parası gerçek parayla satılmaz ve gerçek paraya çevrilmez. Yaş anketinde "simüle bahis" doğru işaretlenir. Bilinen risk: yaş sınırı yükselebilir ya da mağaza ret verebilir; o zaman yerine sabit ödüllü yarış konur.
