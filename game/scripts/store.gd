@@ -10,7 +10,10 @@ const ITEMS := {
 	"motor": {"name": "Özel motor paketi", "about": "Üç özel motor. Her arabana takarsın: seviye, alet ve oyun parası istemez."},
 	"yukseltme": {"name": "Özel yükseltme paketi", "about": "Çift turbo, usta yazılımı, sakız lastik, seramik fren, pist amortisörü ve özel egzoz."},
 	"vitrin": {"name": "Özel jant ve boya paketi", "about": "Üç özel jant, iki özel boya. Jantlar bedava takılır; boyanın yalnız oyundaki işçiliği ödenir."},
-	"hepsi": {"name": "Büyük usta paketi", "about": "Bütün özel paketler ve reklamsız oyun bir arada, ayrı ayrı almaktan ucuz.", "gives": ["motor", "yukseltme", "vitrin", "koleksiyon", "reklamsiz"]},
+	"govde": {"name": "Özel tampon ve hava paketi", "about": "Spor tampon, marşpiyel, difüzör, kanat ve düğmeyle inip kalkan havalı süspansiyon. Her arabana ölçüsüne göre, bedava takılır."},
+	"efsane": {"name": "Efsane arabalar paketi", "about": "Şahan, Toras ve Serçem ilanlara düşmeye başlar, alıp satarsın. Modifiyeli birer tanesi de garajına hediye!"},
+	"arazi": {"name": "Arazi canavarı paketi", "about": "Yırtıcı 4x4 ilanlara düşmeye başlar. Dev lastikli, ışık barlı, şnorkelli bir tanesi de garajına hediye!"},
+	"hepsi": {"name": "Büyük usta paketi", "about": "Bütün özel paketler ve reklamsız oyun bir arada, ayrı ayrı almaktan ucuz.", "gives": ["motor", "yukseltme", "vitrin", "govde", "efsane", "arazi", "koleksiyon", "reklamsiz"]},
 	"reklamsiz": {"name": "Reklamsız oyna", "about": "Araya giren reklamlar tamamen kalkar. Reklam izleyince verilen bütün haklar da reklamsız senin olur. Bir kere ödenir, hep geçerlidir."},
 	"koleksiyon": {"name": "Koleksiyon paketi", "about": "Ebru, kilim ve yıldızlı gece sticker'ları, bukalemun boya, iki özel plaka. Yalnız görünüş; arabayı hızlandırmaz."},
 }
@@ -98,6 +101,17 @@ static func contents(id: String) -> Array:
 		for k in q[1]:
 			if q[1][k].get("pack", "") == id:
 				out.append([q[0], k, q[1][k].name, q[1][k].get("about", {"rim": "Özel jant", "finish": "Özel boya", "skin": "Sticker", "plate": "Özel plaka"}.get(q[0], ""))])
+	for k in Data.MODELS:
+		if Data.MODELS[k].get("pack", "") == id:
+			out.append(["car", k, Data.MODELS[k].name, Data.MODELS[k].about + " %d beygir." % Data.MODELS[k].hp])
+	if out.any(func(q): return q[0] == "car"):
+		out.append(["info", "", "Hazır modifiyeli gelir", "Özel rengi, jantı, lastiği, parçaları takılı. Hepsini garajda istediğin gibi değiştirirsin."])
+		out.append(["info", "", "Alıp satmaya başlarsın", "Bu modeller her gün ikinci el ilanlarına düşer: al, topla, kârla sat."])
+	if id == "govde":
+		out.append(["info", "", Data.RIDES.hava.name, Data.RIDES.hava.about])
+		for k in Data.KITS:
+			if not Data.KITS[k].has("cash"):
+				out.append(["info", "", Data.KITS[k].name, Data.KITS[k].about])
 	if id == "yukseltme":
 		for k in ["turbo", "ecu", "tires", "brakes", "susp"]:
 			out.append([k, "ozel", Data.TUNES[k].ozel.name, Data.TUNES[k].ozel.about])

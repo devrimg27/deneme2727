@@ -3,7 +3,7 @@
 ## Hesap sahibinin yapacakları (kimlik ister, başkası yapamaz)
 1. **Google Play geliştirici hesabı** (tek seferlik kayıt ücreti). Yeni kişisel hesapta önce 12 kişiyle, aralıksız 14 gün kapalı test şart.
 2. **AdMob hesabı.** Uygulama eklenir; bir "ödüllü" ve bir "geçiş" reklam birimi açılır. Gizlilik mesajı (Avrupa izni) da AdMob'da oluşturulur, yoksa reklam gelmeyebilir.
-3. **Play Console'da altı ürün** (tek seferlik): `motor`, `yukseltme`, `vitrin`, `hepsi`, `reklamsiz`, `koleksiyon`. Kimlikler aynen böyle yazılır, sonradan değişmez.
+3. **Play Console'da dokuz ürün** (tek seferlik): `motor`, `yukseltme`, `vitrin`, `hepsi`, `reklamsiz`, `koleksiyon`, `govde`, `efsane`, `arazi`. Kimlikler aynen böyle yazılır, sonradan değişmez.
 4. iPhone için **Apple Developer hesabı** (yılda 99 dolar) ve son derleme için Mac ya da bulut Mac.
 
 ## Paket çıkarmadan önce koda yazılacaklar

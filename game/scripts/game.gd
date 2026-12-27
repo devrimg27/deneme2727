@@ -21,7 +21,7 @@ func _ready() -> void:
 		new_game()
 
 ## Sonradan eklenen alanlar: eski kayıtlara da aynen eklenir.
-const FRESH := {"time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "level_seen": 1, "bank_bad": 0, "gifts": {}, "friends": [], "deals": [], "park": -1, "gal": 0, "trend": {}, "gal_day": 0, "staff": {}, "reviews": [], "soon": [], "votes": 0, "faith": {"day": 0, "done": [], "wudu": 0, "respect": 0, "streak": 0, "last": 0, "seen": 0}, "place": {"name": "Usta Garaj", "shut": false}, "book": {"last": null, "days": []}, "fiyat": {"until": 0, "renew": false, "plan": 0}, "story": {"at": 0, "day": 0}, "guide": -1, "love": Bonds.LOVE, "cafe": Bonds.CAFE}
+const FRESH := {"time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "level_seen": 1, "bank_bad": 0, "gifts": {}, "friends": [], "deals": [], "park": -1, "gal": 0, "trend": {}, "gal_day": 0, "staff": {}, "reviews": [], "soon": [], "votes": 0, "faith": {"day": 0, "done": [], "wudu": 0, "respect": 0, "streak": 0, "last": 0, "seen": 0}, "place": {"name": "Usta Garaj", "shut": false}, "book": {"last": null, "days": []}, "fiyat": {"until": 0, "renew": false, "plan": 0}, "story": {"at": 0, "day": 0}, "guide": -1, "love": Bonds.LOVE, "cafe": Bonds.CAFE, "vault": {}, "pack_wait": {}, "pack_on": []}
 
 func new_game() -> void:
 	s = {"cash": START_CASH, "day": 1, "xp": 0, "rep": 50, "next_id": 1, "debt": 0, "sold": 0,
@@ -363,7 +363,7 @@ func patience_max() -> int:
 static func unlocks(l: int) -> Array:
 	var out := []
 	for k in Data.MODELS:
-		if Data.MODELS[k].level == l:
+		if Data.MODELS[k].level == l and not Data.MODELS[k].has("pack"):
 			out.append(["araba", "Yeni araba: " + Data.MODELS[k].name])
 	for p in PLANS:
 		if p.level == l:
@@ -516,6 +516,8 @@ func _instalment(news: Array) -> void:
 		return
 	var best := {}
 	for c in s.garage:
+		if gifted(c):
+			continue
 		if best.is_empty() or real_value(c) > real_value(best):
 			best = c
 	l.missed = 0
@@ -590,6 +592,8 @@ func tune_cost(c: Dictionary, id: String, step: int) -> int:
 ## Takılı parçaların toplam bedeli.
 func mods_cost(c: Dictionary) -> int:
 	var t := rim_cost(c, String(c.get("rim", "stok"))) + stance_cost(c, "ride", c.get("ride", "stok")) + stance_cost(c, "tread", c.get("tread", "stok")) + exhaust_cost(c, c.get("exhaust", "stok")) + wrap_cost(c, c)
+	for id in c.get("kit", []):
+		t += kit_cost(c, id)
 	if c.get("engine", "stok") != "stok":
 		t += Data.ENGINES[c.engine].price
 	for id in c.get("mods", {}):
@@ -792,12 +796,57 @@ func _km(years: Array, _model: String) -> int:
 	var old := clampf((2016 - years[1]) / 30.0, 0, 1)
 	return int(clampf(rng.randfn(150 + 70 * old, 75), 18, 420)) * 1000 + rng.randi_range(0, 9) * 100
 
-func make_car() -> Dictionary:
-	var keys: Array = Data.MODELS.keys().filter(func(k): return Data.MODELS[k].level <= level())
+## Paketi alınmış, ilana düşebilecek özel modeller.
+func pack_models() -> Array:
+	return Data.MODELS.keys().filter(func(k): return Data.MODELS[k].get("pack", "") in s.pack_on and model_open(k))
+
+## Alınan paketin arabaları hemen değil, 4-5 dakika oynadıktan sonra ilanlara düşmeye başlar. İlk ilanın arabasını döndürür.
+func pack_tick(dt: float, calm := true) -> Dictionary:
+	for id in ["efsane", "arazi"]:
+		if not Store.has(id):
+			s.pack_wait.erase(id)
+			s.pack_on.erase(id)
+		elif not id in s.pack_on:
+			s.pack_wait[id] = float(s.pack_wait.get(id, rng.randf_range(240, 300))) - dt
+			if s.pack_wait[id] <= 0 and calm:
+				s.pack_wait.erase(id)
+				s.pack_on.append(id)
+				var l := pack_models().filter(func(k): return Data.MODELS[k].pack == id)
+				var c := _pack_ad(l[rng.randi() % l.size()])
+				if not c.is_empty():
+					post("Elden Ele", "Yeni ilan: %s! %s. Kaçırma, ilanlara bak." % [Data.MODELS[c.model].name, Data.money(c.ask)])
+				commit()
+				return c
+	return {}
+
+## Paketi alanın ilanlarında her gün en az bir özel araba bulunur.
+func pack_ads() -> void:
+	var l := pack_models()
+	if l.is_empty() or s.market.any(func(c): return c.model in l):
+		return
+	_pack_ad(l[rng.randi() % l.size()])
+
+func _pack_ad(model: String) -> Dictionary:
+	var c := make_car(model)
+	var free: Array = range(World.PARK.size()).filter(func(i): return not s.market.any(func(x): return int(x.spot) == i))
+	if free.is_empty():
+		return {}
+	c.spot = free[rng.randi() % free.size()]
+	s.market.append(c)
+	return c
+
+func make_car(want := "") -> Dictionary:
+	var keys: Array = Data.MODELS.keys().filter(func(k): return not Data.MODELS[k].has("pack") and Data.MODELS[k].level <= level())
 	# Yeni açılan arabalar ilanlarda daha sık çıkar.
 	if keys.size() > 5 and rng.randf() < 0.55:
 		keys = keys.slice(-4)
 	var model: String = keys[rng.randi() % keys.size()]
+	# Paketi alınan özel modeller de ilanlara karışır.
+	var extra := pack_models()
+	if want != "":
+		model = want
+	elif not extra.is_empty() and rng.randf() < 0.07 * extra.size():
+		model = extra[rng.randi() % extra.size()]
 	var years: Array = Data.MODELS[model].years
 	var cols: Array = Data.COLORS.keys()
 	var c := {"id": s.next_id, "model": model, "year": rng.randi_range(years[0], years[1]),
@@ -856,6 +905,7 @@ func _fill_market() -> void:
 	var free: Array = range(World.PARK.size())
 	for c in s.market:
 		c.spot = free.pop_at(rng.randi() % free.size())
+	pack_ads()
 
 func find(id: int, list: String) -> Dictionary:
 	for c in s[list]:
@@ -1147,6 +1197,10 @@ func stance_cost(c: Dictionary, key: String, id: String) -> int:
 
 func set_stance(c: Dictionary, key: String, id: String) -> bool:
 	var k := stance_cost(c, key, id)
+	if key == "ride" and Data.RIDES[id].has("pack"):
+		if not body_pack(c):
+			return false
+		k = 0
 	if s.cash < k:
 		return false
 	s.cash -= k
@@ -1156,6 +1210,121 @@ func set_stance(c: Dictionary, key: String, id: String) -> bool:
 	c[key] = id
 	commit()
 	return true
+
+## Havalı süspansiyon: 0 yerde, 1 yol, 2 havada. Bedavadır, istediği an basar.
+func set_air(c: Dictionary, v: int) -> bool:
+	if c.get("ride", "stok") != "hava" or c.get("air", 1) == v:
+		return false
+	c["air"] = clampi(v, 0, 2)
+	commit()
+	return true
+
+## Gövdenin fabrika hâline göre yüksekliği ve sertlik farkı.
+static func ride_y(c: Dictionary) -> float:
+	return Data.AIR[c.get("air", 1)][1] if c.get("ride", "stok") == "hava" else Data.RIDES[c.get("ride", "stok")].y
+
+static func ride_stiff(c: Dictionary) -> float:
+	return Data.AIR[c.get("air", 1)][2] if c.get("ride", "stok") == "hava" else Data.RIDES[c.get("ride", "stok")].stiff
+
+# --- Tampon, etek, kanat ---
+static func kits_for(model: String) -> Array:
+	var on: Array = CarMeta.M[model].get("kit", [])
+	return Data.KITS.keys().filter(func(k): return k in on)
+
+## Özel tampon paketi ya da arabanın kendi paketi alındıysa bütün parçalar ve havalı süspansiyon bedava takılır.
+func body_pack(c: Dictionary) -> bool:
+	return Store.has("govde") or (Data.MODELS[c.model].has("pack") and model_open(c.model))
+
+func kit_open(c: Dictionary, id: String) -> bool:
+	return Data.KITS[id].has("cash") or body_pack(c)
+
+## Parçanın oyundaki bedeli; arabanın değerine de bu sayılır.
+func kit_cost(c: Dictionary, id: String) -> int:
+	return _round(Data.MODELS[c.model].base * Data.KITS[id].cost, 500)
+
+## Arabaya parça takılmış hâli: birlikte durmayanı indirir.
+static func with_kit(on: Array, id: String) -> Array:
+	return on.filter(func(k): return k != id and k != Data.KITS[id].get("clash", "")) + [id]
+
+## Takar (parasını alır) ya da söker (bedava).
+func set_kit(c: Dictionary, id: String, fit: bool) -> bool:
+	var on: Array = c.get("kit", [])
+	if fit == (id in on) or not id in kits_for(c.model) or (fit and not kit_open(c, id)):
+		return false
+	if fit:
+		var k := 0 if body_pack(c) else kit_cost(c, id)
+		if s.cash < k:
+			return false
+		s.cash -= k
+		if k > 0:
+			_log("modif")
+		c.spent += k
+		c["kit"] = with_kit(on, id)
+	else:
+		c["kit"] = on.filter(func(k): return k != id)
+	commit()
+	return true
+
+# --- Paket arabaları ---
+## Paketi alınmadıkça bu model ilana, mezada, yarışa düşmez.
+func model_open(k: String) -> bool:
+	return not Data.MODELS[k].has("pack") or Store.has(Data.MODELS[k].pack)
+
+## Paketle gelen araba oyuncunundur: satılmaz, hurdaya verilmez, kaybedilmez.
+static func gifted(c: Dictionary) -> bool:
+	return c.get("gift", false)
+
+func gift_of(model: String) -> Dictionary:
+	for c in s.garage:
+		if gifted(c) and c.model == model:
+			return c
+	return {}
+
+func _gift_car(model: String) -> Dictionary:
+	var c := make_car()
+	for k in ["skin", "skin1", "skin2"]:
+		c.erase(k)
+	c.merge(Data.GIFTS[model].duplicate(true), true)
+	c.merge({"model": model, "gift": true, "defects": [], "known": [], "told": [], "dents": [], "mods": {}, "fuel": 100, "ask": 0, "floor": 0, "mastered": true, "vin_known": true, "air": 1, "paid": 0, "spent": 0}, true)
+	return c
+
+## Koleksiyondan garaja getirir: "ok", "var", "full", "paket".
+func bring(model: String) -> String:
+	if not Data.GIFTS.has(model) or not Store.has(Data.MODELS[model].pack):
+		return "paket"
+	if not gift_of(model).is_empty():
+		return "var"
+	if full():
+		return "full"
+	s.garage.append(s.vault[model] if s.vault.has(model) else _gift_car(model))
+	s.vault.erase(model)
+	commit()
+	return "ok"
+
+## Garajda yer açar: araba olduğu gibi koleksiyonda bekler.
+func put_away(c: Dictionary) -> bool:
+	if not gifted(c) or not c in s.garage:
+		return false
+	for k in ["out", "gal", "bay", "show"]:
+		c.erase(k)
+	s.garage.erase(c)
+	s.vault[c.model] = c
+	commit()
+	return true
+
+## İade edilen paketin arabası koleksiyona kalkar, bedava takılmış parçaları sökülür; paket geri gelirse yine takılır.
+func check_gifts() -> bool:
+	var gone: Array = s.garage.filter(func(c): return gifted(c) and not Store.has(Data.MODELS[c.model].pack))
+	for c in gone:
+		put_away(c)
+	for c in s.garage:
+		if body_pack(c):
+			continue
+		if c.has("kit"):
+			c.kit = c.kit.filter(func(k): return Data.KITS[k].has("cash"))
+		if Data.RIDES[c.get("ride", "stok")].has("pack"):
+			c["ride"] = "stok"
+	return not gone.is_empty()
 
 ## Bagaj ilk açıldığında bir kere bakılır: bazen eski sahibinden bir şey kalmıştır.
 func trunk_find(c: Dictionary) -> int:
@@ -1491,6 +1660,8 @@ func settle(l: Dictionary) -> Dictionary:
 	return {"loot": got}
 
 func list_car(c: Dictionary, price: int, honest: bool) -> void:
+	if gifted(c):
+		return
 	c.listed = price
 	c["disclosed"] = honest
 	c.buyers = []
@@ -1875,7 +2046,7 @@ func profit_at(c: Dictionary, price: int) -> int:
 
 func sell(c: Dictionary, b: Dictionary) -> int:
 	# Aynı arabanın parası iki kere alınmaz.
-	if b.offer <= 0 or find(int(c.id), "garage").is_empty():
+	if b.offer <= 0 or gifted(c) or find(int(c.id), "garage").is_empty():
 		return 0
 	var p := profit_at(c, b.offer)
 	c.erase("ozel") # parça arabayla gider, paket oyuncuda kalır
@@ -1962,7 +2133,7 @@ func next_day() -> Array:
 		_log("banka")
 		news.append("Necati Usta'ya borcunu ödedin: " + Data.money(s.debt))
 		s.debt = 0
-	if s.garage.is_empty() and s.cash < 90000:
+	if s.garage.all(gifted) and s.cash < 90000:
 		var loan: int = maxi(LOAN, 130000 - s.cash)
 		s.cash += loan
 		_log("banka")
@@ -2005,6 +2176,8 @@ func scrap_price(c: Dictionary) -> int:
 	return _round(real_value(c) * 0.5, 500)
 
 func scrap(c: Dictionary) -> void:
+	if gifted(c):
+		return
 	_deal(c, scrap_price(c), "hurda")
 	s.profit += scrap_price(c) - int(c.get("paid", 0)) - int(c.get("spent", 0))
 	s.cash += scrap_price(c)
@@ -2027,6 +2200,8 @@ func race_block(c: Dictionary, kind: String) -> String:
 		return "Seviye %d olunca açılır." % Data.RACES[kind].level
 	if s.raced >= RACES_A_NIGHT:
 		return "Bu gecelik bu kadar, polis geliyor!"
+	if kind == "pink" and gifted(c):
+		return "Paketle gelen arabanın ruhsatı devredilmez, o hep senin."
 	if kind == "pink" and is_wreck(c):
 		return "Pert kayıtlı ya da dağılmış arabanın ruhsatı kabul edilmez."
 	if kind == "pink" and "lien" in c.defects:
@@ -2051,7 +2226,7 @@ func make_rival(c: Dictionary, kind: String) -> Dictionary:
 	var b := minf(a, quarter(c))
 	var goal: float = lerpf(a, b, 0.5) * ({"fun": 0.965, "bet": 0.955, "pink": 0.945}[kind] - 0.0012 * mini(s.wins, 30))
 	var want := known_value(c)
-	var keys: Array = Data.MODELS.keys().filter(func(k): return Data.MODELS[k].kg < 1800)
+	var keys: Array = Data.MODELS.keys().filter(func(k): return Data.MODELS[k].kg < 1800 and model_open(k))
 	keys.sort_custom(func(x, y): return absf(Data.MODELS[x].base * 0.8 - want) < absf(Data.MODELS[y].base * 0.8 - want))
 	var car := make_car()
 	var who: Dictionary = Data.RACERS[rng.randi() % Data.RACERS.size()]

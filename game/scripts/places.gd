@@ -335,7 +335,7 @@ func scrap() -> void:
 		m.body.add_child(m.card([m.row([m.phone.photo(c, Vector2(300, 192)), m.phone._lines([m.label(m.model_name(c), 38, m.INK, true), m.label("Pert kayıtlı. " + Game.names(c.known.filter(func(d): return d != "heavy")), 27, m.RED), m.label(Data.money(c.ask), 42, m.INK, true)])], 22),
 			m.button("Al, çekici garaja götürsün", _wreck.bind(c), m.PETROL)]))
 	_spares(true)
-	var home: Array = Game.s.garage
+	var home: Array = Game.s.garage.filter(func(c): return not Game.gifted(c))
 	if not home.is_empty():
 		note("Araba hurdaya ver", m.INK, 36)
 	for c in home:

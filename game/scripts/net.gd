@@ -78,7 +78,7 @@ class Clipboard extends Link:
 static var link: Link = Clipboard.new()
 
 # --- Arkadaş yarışı ---
-const LOOK := ["model", "color", "skin", "skin1", "skin2", "finish", "num", "rim", "exhaust", "plate_style", "engine", "ride", "tread"]
+const LOOK := ["model", "color", "skin", "skin1", "skin2", "finish", "num", "rim", "exhaust", "plate_style", "engine", "ride", "tread", "air"]
 const STEP := 0.2
 
 ## Yarışın kaydı: araba, süre ve her 0,2 saniyede kaç santim gittiği.
@@ -88,6 +88,7 @@ static func challenge(c: Dictionary, time: float, trace: Array) -> Dictionary:
 		if c.has(k):
 			q[k] = c[k]
 	q.merge({"rim": Game.rim(c), "exhaust": Game.exhaust(c), "engine": Game.engine(c)}, true)
+	q["kit"] = c.get("kit", [])
 	return letter("yaris", q)
 
 ## Arkadaştan gelen kayda güvenilmez: yalnız bilinen parçalar ve makul sayılar alınır.
@@ -110,4 +111,6 @@ static func rival(msg: Dictionary) -> Dictionary:
 	for k in ok:
 		if d.get(k) in ok[k]:
 			car[k] = d[k]
+	car["air"] = clampi(int(d.get("air", 1)), 0, 2) if d.get("air", 1) is float or d.get("air", 1) is int else 1
+	car["kit"] = Game.kits_for(d.model).filter(func(k): return k in d.get("kit", [])) if d.get("kit", []) is Array else []
 	return {"who": {"name": msg.name, "line": "402 metreyi %s saniyede geçtim. Sıra sende!" % ("%.2f" % t).replace(".", ",")}, "car": car, "time": t, "hp": car.hp, "react": 0.0, "trace": p}

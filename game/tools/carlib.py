@@ -1,4 +1,5 @@
 """Araba dönüştürücünün geometri yardımcıları: yuvarlatma, iç mekân oturtma, jant ve lastik üretimi."""
+import json,struct,io
 import numpy as np
 from PIL import Image,ImageDraw,ImageFont,ImageFilter
 
@@ -167,6 +168,17 @@ def rim(style):
         M.lathe([(R-.05,.36),(R*.86,.385),(R*.80,.36)],g,48)
         for k in range(7): M.bar(k*tau/7+.2,[(R*.18,0,.13,.42,.10),(R*.4,0,.155,.425,.10),(R*.65,0,.2,.41,.10),(R*.86,0,.27,.375,.08)],g,bev=.25)
         M.lathe([(R*.30,.39),(R*.27,.435),(R*.12,.45),(0,.45)],g,36); M.lathe([(R*.86,.18),(.0,.18)],(.02,.02,.02,0.),24)
+    elif style=='sahan':    # gri plastik kapak: kenarda ince uzun delikler, ortada bijon izleri
+        R=.62; tyre(M,R); g=(.60,.61,.62,.12); barrel(M,R,g,.32,dk)
+        M.lathe([(R-.05,.36),(R*.90,.395),(R*.62,.425),(R*.50,.405),(R*.30,.41),(0,.415)],g,56)
+        for k in range(16): a=k*tau/16; M.bar(a,[(R*.66,0,.060,.424,.02),(R*.88,0,.080,.402,.02)],(.02,.02,.02,0.),bev=.2)
+        M.lathe([(R*.24,.40),(R*.225,.430),(0,.436)],(.52,.53,.54,.2),30)
+        for k in range(4): m=Mesh(); m.lathe([(.040,.400),(.036,.420),(0,.418)],(.05,.05,.05,.1),14); v,n,u,c,i=map(np.concatenate,(m.v,m.n,m.u,m.c,m.i)); a=k*tau/4+.4; M.add(v+[np.cos(a)*R*.40,np.sin(a)*R*.40,0],n,u,c,i)
+    elif style=='yirtici':  # mat siyah, altı çatal kol
+        R=.55; tyre(M,R); g=(.075,.077,.082,.35); barrel(M,R,g,.05,(.02,.02,.02,.1)); disc(M,R)
+        for k in range(6):
+            for q in(-1,1): M.bar(k*tau/6+.1,[(.09,q*.030,.07,.31,.14),(R*.42,q*.040,.062,.355,.13),(R*.70,q*.085,.066,.36,.12),(R*.97,q*.130,.085,.33,.10)],g,(.10,.10,.11,.4))
+        hub(M,.31,.15,g,(.05,.05,.055,.3),6)
     elif style=='beskol':   # beş kollu hafif alaşım
         R=.66; tyre(M,R); barrel(M,R,al,.05,dk); disc(M,R)
         for k in range(5): M.bar(k*tau/5+.3,[(.10,0,.17,.30,.16),(R*.35,0,.165,.345,.16),(R*.6,0,.155,.36,.15),(R*.8,0,.165,.355,.14),(R*.97,0,.215,.33,.12)],al,(.45,.46,.48,.7))
@@ -235,3 +247,41 @@ def tyre_tex(path):
         if c: 
             l=Image.new('L',(900,170),0); ImageDraw.Draw(l).text((10,10),t,font=ff,fill=255); im.paste(c,(x,y(.70)),l)
     a=np.asarray(im.resize((W,H),Image.LANCZOS)).astype(float); a+=r.normal(0,3,a.shape); Image.fromarray(np.clip(a,0,255).astype(np.uint8)).convert('RGB').save(path,quality=88)
+
+
+CT={5121:np.uint8,5123:np.uint16,5125:np.uint32,5126:np.float32}; NC={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4}
+
+class Src:
+    def __init__(s,f):
+        b=open(f,'rb').read(); n=struct.unpack('<I',b[12:16])[0]; s.g=json.loads(b[20:20+n]); s.b=b[28+n:]
+        s.items=[]; 
+        for r in s.g['scenes'][0]['nodes']: s.walk(r,np.eye(4),'')
+    def acc(s,i):
+        a=s.g['accessors'][i]; v=s.g['bufferViews'][a['bufferView']]; t=CT[a['componentType']]; c=NC[a['type']]
+        o=v.get('byteOffset',0)+a.get('byteOffset',0); sz=np.dtype(t).itemsize*c; st=v.get('byteStride') or sz
+        raw=np.frombuffer(s.b,np.uint8,count=st*(a['count']-1)+sz,offset=o)
+        ix=np.arange(a['count'])[:,None]*st+np.arange(sz); return raw[ix].copy().view(t).reshape(a['count'],c)
+    def mat(s,n):
+        if 'matrix' in n: return np.array(n['matrix'],float).reshape(4,4).T
+        m=np.eye(4); x,y,z,w=n.get('rotation',[0,0,0,1])
+        m[:3,:3]=np.array([[1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w)],[2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w)],[2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)]])@np.diag(n.get('scale',[1,1,1]))
+        m[:3,3]=n.get('translation',[0,0,0]); return m
+    def walk(s,i,m,path):
+        n=s.g['nodes'][i]; m=m@s.mat(n); path+='/'+n.get('name','')
+        if 'mesh' in n:
+            for p in s.g['meshes'][n['mesh']]['primitives']:
+                A=p['attributes']; v=s.acc(A['POSITION']).astype(float); v=(np.c_[v,np.ones(len(v))]@m.T)[:,:3]
+                no=s.acc(A['NORMAL']).astype(float)@np.linalg.inv(m[:3,:3]); no/=np.maximum(np.linalg.norm(no,axis=1,keepdims=True),1e-9)
+                mt=s.g['materials'][p['material']]; pb=mt.get('pbrMetallicRoughness',{}); tx=pb.get('baseColorTexture') or mt.get('occlusionTexture')
+                uv=s.acc(A['TEXCOORD_%d'%(tx or {}).get('texCoord',0)]).astype(float) if 'TEXCOORD_0' in A else np.zeros((len(v),2))
+                k=(tx or {}).get('extensions',{}).get('KHR_texture_transform')
+                if k:
+                    c,sn=np.cos(k.get('rotation',0)),np.sin(k.get('rotation',0)); u=uv*k.get('scale',[1,1])
+                    uv=np.c_[c*u[:,0]+sn*u[:,1],-sn*u[:,0]+c*u[:,1]]+k.get('offset',[0,0])
+                idx=s.acc(p['indices']).ravel().astype(np.uint32) if 'indices' in p else np.arange(len(v),dtype=np.uint32)
+                if np.linalg.det(m[:3,:3])<0: idx=idx.reshape(-1,3)[:,::-1].ravel()
+                s.items.append(dict(name=n.get('name','')+'|'+path,mat=mt,v=v,n=no,uv=uv,i=idx))
+        for c in n.get('children',[]): s.walk(c,m,path)
+    def img(s,t):
+        x=s.g['images'][s.g['textures'][t['index']]['source']]; v=s.g['bufferViews'][x['bufferView']]; o=v.get('byteOffset',0)
+        return Image.open(io.BytesIO(s.b[o:o+v['byteLength']])).convert('RGB')

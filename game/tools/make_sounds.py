@@ -90,3 +90,8 @@ for i in range(6):
     for n in [(45, 52, 57), (50, 57, 62), (45, 52, 57), (43, 50, 55), (52, 56, 59), (45, 52, 57)][i]:
         s.at(i * 4, pluck(N(n), s.b * 4, 0.6), 0.35); s.at(i * 4 + 2, pluck(N(n), s.b * 2, 0.6), 0.25)
 save("radyo3", s.x, 0.7)
+# Havalı süspansiyon: hava boşalırken tıslama, sonunda kısa bir oturma sesi.
+rng = np.random.default_rng(17); t = T(1.1)
+x = band(rng.normal(size=len(t)), 1800, 7500) * np.minimum(1, t * 30) * np.exp(-np.maximum(0, t - .55) * 9) * (1 + .15 * np.sin(2 * np.pi * 11 * t))
+x[int(.62 * R):] += low(rng.normal(size=len(t) - int(.62 * R)), 160) * np.exp(-t[:len(t) - int(.62 * R)] * 22) * 6
+save("hava", x, 0.55)

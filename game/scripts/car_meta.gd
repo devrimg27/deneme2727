@@ -61,6 +61,13 @@ const M := {
     0.283,
     1
    ]
+  ],
+  "kit": [
+   "difuzor",
+   "dudak",
+   "kanat",
+   "sis",
+   "yan"
   ]
  },
  "poyraz": {
@@ -123,6 +130,14 @@ const M := {
     0.393,
     1
    ]
+  ],
+  "kit": [
+   "difuzor",
+   "dudak",
+   "hava",
+   "kanat",
+   "sis",
+   "yan"
   ]
  },
  "yoruk": {
@@ -185,6 +200,14 @@ const M := {
     0.378,
     1
    ]
+  ],
+  "kit": [
+   "difuzor",
+   "dudak",
+   "hava",
+   "kanat",
+   "sis",
+   "yan"
   ]
  },
  "lodos": {
@@ -247,6 +270,14 @@ const M := {
     0.574,
     -1
    ]
+  ],
+  "kit": [
+   "difuzor",
+   "dudak",
+   "hava",
+   "kanat",
+   "sis",
+   "yan"
   ]
  },
  "kervan": {
@@ -305,6 +336,14 @@ const M := {
     0.593,
     -1
    ]
+  ],
+  "kit": [
+   "difuzor",
+   "dudak",
+   "hava",
+   "kanat",
+   "sis",
+   "yan"
   ]
  },
  "fistik": {
@@ -363,6 +402,13 @@ const M := {
     0.6,
     -1
    ]
+  ],
+  "kit": [
+   "difuzor",
+   "dudak",
+   "kanat",
+   "sis",
+   "yan"
   ]
  },
  "ruzgar": {
@@ -421,6 +467,14 @@ const M := {
     0.6,
     -1
    ]
+  ],
+  "kit": [
+   "difuzor",
+   "dudak",
+   "hava",
+   "kanat",
+   "sis",
+   "yan"
   ]
  },
  "yayla": {
@@ -479,6 +533,14 @@ const M := {
     0.6,
     -1
    ]
+  ],
+  "kit": [
+   "difuzor",
+   "dudak",
+   "hava",
+   "kanat",
+   "sis",
+   "yan"
   ]
  },
  "karayel": {
@@ -537,6 +599,14 @@ const M := {
     0.6,
     -1
    ]
+  ],
+  "kit": [
+   "difuzor",
+   "dudak",
+   "hava",
+   "kanat",
+   "sis",
+   "yan"
   ]
  },
  "kafile": {
@@ -595,6 +665,13 @@ const M := {
     0.6,
     -1
    ]
+  ],
+  "kit": [
+   "difuzor",
+   "dudak",
+   "kanat",
+   "sis",
+   "yan"
   ]
  },
  "atmaca": {
@@ -653,6 +730,14 @@ const M := {
     0.6,
     -1
    ]
+  ],
+  "kit": [
+   "difuzor",
+   "dudak",
+   "hava",
+   "kanat",
+   "sis",
+   "yan"
   ]
  },
  "bozkir": {
@@ -711,6 +796,14 @@ const M := {
     0.6,
     -1
    ]
+  ],
+  "kit": [
+   "difuzor",
+   "dudak",
+   "hava",
+   "kanat",
+   "sis",
+   "yan"
   ]
  },
  "kasirga": {
@@ -769,6 +862,12 @@ const M := {
     0.6,
     -1
    ]
+  ],
+  "kit": [
+   "difuzor",
+   "dudak",
+   "sis",
+   "yan"
   ]
  },
  "firtina": {
@@ -831,6 +930,12 @@ const M := {
     0.66,
     -1
    ]
+  ],
+  "kit": [
+   "difuzor",
+   "dudak",
+   "sis",
+   "yan"
   ]
  },
  "simsek": {
@@ -893,6 +998,12 @@ const M := {
     0.62,
     -1
    ]
+  ],
+  "kit": [
+   "difuzor",
+   "dudak",
+   "sis",
+   "yan"
   ]
  },
  "doruk": {
@@ -951,6 +1062,14 @@ const M := {
     0.6,
     -1
    ]
+  ],
+  "kit": [
+   "difuzor",
+   "dudak",
+   "hava",
+   "kanat",
+   "sis",
+   "yan"
   ]
  },
  "keci": {
@@ -1009,6 +1128,14 @@ const M := {
     0.6,
     -1
    ]
+  ],
+  "kit": [
+   "difuzor",
+   "dudak",
+   "hava",
+   "kanat",
+   "sis",
+   "yan"
   ]
  },
  "makam": {
@@ -1067,6 +1194,14 @@ const M := {
     0.6,
     -1
    ]
+  ],
+  "kit": [
+   "difuzor",
+   "dudak",
+   "hava",
+   "kanat",
+   "sis",
+   "yan"
   ]
  },
  "minibus": {
@@ -1125,6 +1260,13 @@ const M := {
     0.6,
     -1
    ]
+  ],
+  "kit": [
+   "difuzor",
+   "dudak",
+   "kanat",
+   "sis",
+   "yan"
   ]
  },
  "akbaba": {
@@ -1183,6 +1325,304 @@ const M := {
     0.6,
     -1
    ]
+  ],
+  "kit": [
+   "difuzor",
+   "dudak",
+   "hava",
+   "sis",
+   "yan"
+  ]
+ },
+ "sahin": {
+  "front": 2.024,
+  "back": -2.271,
+  "top": 1.472,
+  "side": 0.788,
+  "axle_f": 1.245,
+  "axle_r": -1.245,
+  "wheel": 0.29,
+  "wheels": [
+   [
+    1.245,
+    0.29,
+    0.7
+   ],
+   [
+    1.245,
+    0.29,
+    -0.7
+   ],
+   [
+    -1.245,
+    0.29,
+    0.69
+   ],
+   [
+    -1.245,
+    0.29,
+    -0.69
+   ]
+  ],
+  "tyre": [
+   0.29,
+   0.175
+  ],
+  "rim": "sahan",
+  "cabin_f": 0.858,
+  "cabin_r": -1.378,
+  "hood": [
+   0.901,
+   0.947
+  ],
+  "steer": [
+   0.4,
+   0.86,
+   -0.35,
+   0.934,
+   -0.358,
+   -0.002
+  ],
+  "plates": [
+   [
+    2.043,
+    0.475,
+    1
+   ],
+   [
+    -2.205,
+    0.71,
+    -1
+   ]
+  ],
+  "kit": [
+   "arka",
+   "dudak",
+   "hava",
+   "kanat",
+   "kas",
+   "on",
+   "panjur",
+   "sis",
+   "yan"
+  ]
+ },
+ "serce": {
+  "front": 1.948,
+  "back": -2.173,
+  "top": 1.461,
+  "side": 0.745,
+  "axle_f": 1.21,
+  "axle_r": -1.21,
+  "wheel": 0.285,
+  "wheels": [
+   [
+    1.21,
+    0.285,
+    0.665
+   ],
+   [
+    1.21,
+    0.285,
+    -0.665
+   ],
+   [
+    -1.21,
+    0.285,
+    0.65
+   ],
+   [
+    -1.21,
+    0.285,
+    -0.65
+   ]
+  ],
+  "tyre": [
+   0.285,
+   0.16
+  ],
+  "rim": "celik",
+  "cabin_f": 0.755,
+  "cabin_r": -1.304,
+  "hood": [
+   0.877,
+   0.929
+  ],
+  "steer": [
+   0.36,
+   0.86,
+   -0.34,
+   0.934,
+   -0.358,
+   -0.002
+  ],
+  "plates": [
+   [
+    1.965,
+    0.44,
+    1
+   ],
+   [
+    -2.12,
+    0.645,
+    -1
+   ]
+  ],
+  "kit": [
+   "arka",
+   "dudak",
+   "hava",
+   "kanat",
+   "kas",
+   "on",
+   "panjur",
+   "sis",
+   "yan"
+  ]
+ },
+ "toros": {
+  "front": 2.123,
+  "back": -2.205,
+  "top": 1.427,
+  "side": 0.748,
+  "axle_f": 1.21,
+  "axle_r": -1.17,
+  "wheel": 0.3,
+  "wheels": [
+   [
+    1.21,
+    0.3,
+    0.665
+   ],
+   [
+    1.21,
+    0.3,
+    -0.665
+   ],
+   [
+    -1.17,
+    0.3,
+    0.655
+   ],
+   [
+    -1.17,
+    0.3,
+    -0.655
+   ]
+  ],
+  "tyre": [
+   0.3,
+   0.165
+  ],
+  "rim": "kapak",
+  "cabin_f": 2.031,
+  "cabin_r": -2.121,
+  "hood": [
+   1.093,
+   0.937
+  ],
+  "steer": [
+   0.33,
+   0.86,
+   -0.34,
+   0.934,
+   -0.358,
+   -0.002
+  ],
+  "plates": [
+   [
+    1.995,
+    0.355,
+    1
+   ],
+   [
+    -2.13,
+    0.6,
+    -1
+   ]
+  ],
+  "plate_on": [
+   2.075,
+   0.468
+  ],
+  "kit": [
+   "arka",
+   "dudak",
+   "hava",
+   "kanat",
+   "on",
+   "panjur",
+   "sis",
+   "yan"
+  ]
+ },
+ "yirtici": {
+  "front": 2.567,
+  "back": -2.905,
+  "top": 1.899,
+  "side": 1.008,
+  "axle_f": 1.62,
+  "axle_r": -1.62,
+  "wheel": 0.42,
+  "wheels": [
+   [
+    1.62,
+    0.42,
+    0.865
+   ],
+   [
+    1.62,
+    0.42,
+    -0.865
+   ],
+   [
+    -1.62,
+    0.42,
+    0.865
+   ],
+   [
+    -1.62,
+    0.42,
+    -0.865
+   ]
+  ],
+  "tyre": [
+   0.42,
+   0.285
+  ],
+  "rim": "yirtici",
+  "cabin_f": 1.011,
+  "cabin_r": -0.963,
+  "hood": [
+   1.203,
+   1.237
+  ],
+  "steer": [
+   0.5,
+   1.18,
+   -0.4,
+   0.934,
+   -0.358,
+   -0.002
+  ],
+  "plates": [
+   [
+    2.565,
+    0.655,
+    1
+   ],
+   [
+    -2.93,
+    0.565,
+    -1
+   ]
+  ],
+  "kit": [
+   "isik",
+   "kapak",
+   "koruma",
+   "paca",
+   "snorkel"
   ]
  }
 }

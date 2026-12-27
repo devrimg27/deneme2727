@@ -11,12 +11,15 @@ Oyun bedava indirilir. Kod tarafı 0.9.0'da hazır; para akması için hesaplar�
 | **Özel motor paketi** | Motor listesinin en başı, Mağaza | Fişek (420), Boğa (760), Anka (1000 beygir); her arabaya takılır |
 | **Özel yükseltme paketi** | Modifiye, egzoz, Mağaza | Çift turbo, yazılım, lastik, fren, amortisör, egzoz |
 | **Özel jant ve boya paketi** | Jant ve boya ekranı, Mağaza | Kral altın, Neon, Elmas jant; Lav ve Elmas tozu boya |
+| **Özel tampon ve hava paketi** | Tampon ve yükseklik ekranı, Mağaza | Spor tampon, marşpiyel, difüzör, kanat..., düğmeyle inip kalkan havalı süspansiyon; ön dudak ve sis farı oyun parasıyla da alınır |
+| **Efsane arabalar paketi** | Mağaza | Şahan, Toras, Serçem modifiyeli gelir, satılmaz; modeller ilanlara da düşer |
+| **Arazi canavarı paketi** | Mağaza | Yırtıcı 4x4, aynı kural |
 | Büyük usta paketi | Mağaza | Hepsi + reklamsız oyun |
 | Koleksiyon paketi | Mağaza ve boya ekranı | Yalnız görünüş. Almadan arabada denenir |
 
 Paketleri herkes görür; almayan altın anahtara basınca satın alma sayfası açılır. Motorun sesi ve kazancı almadan görülür.
 Özel parça bedava takılır, seviye istemez, arabanın değerini oranla artırır (`worth`, `scripts/data.gd`): Anka motor %35, bütün set yaklaşık %80. Araba satılınca paket oyuncuda kalır, yeni arabaya yine takılır.
-Önerilen fiyatlar: motor 99,99, yükseltme 89,99, jant ve boya 59,99, büyük paket 249,99 TL (ayrı ayrı 379,95; büyük paket hep daha ucuz kalmalı).
+Önerilen fiyatlar: motor 99,99, yükseltme 89,99, jant ve boya 59,99, tampon ve hava 79,99, efsane arabalar 149,99, arazi canavarı 99,99, büyük paket 449,99 TL (ayrı ayrı 709,92; büyük paket hep daha ucuz kalmalı).
 
 Sürüşün, pazarlığın ve yarışın ortasında reklam çıkmaz. Fiyatı mağaza söyler, oyunda yazılı fiyat yoktur.
 

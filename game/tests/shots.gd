@@ -177,6 +177,8 @@ func _ready() -> void:
 		await _part_life()
 	if part in ["", "15"]:
 		await _part_bonds()
+	if part in ["", "17"]:
+		await _part_kits()
 	print("ARAYÜZ TURU TAMAM ", part)
 	get_tree().quit(0)
 
@@ -783,15 +785,19 @@ func _part_money() -> void:
 		expect(ok and Game.s.cash == money - cost, "duruş ve lastik takılır, parası düşer (%d, %d, %d)" % [money, cost, Game.s.cash])
 		m.draw_screen()
 		m.car_node.refresh(c)
+		await frames(90)
 		await snap("84_durus_" + q[1])
 	expect(m.car_node.chassis.position.y > 0.15 and m.car_node.wheels[0].get_child_count() == 1, "arazi duruşu gözle görülür")
 	Game.set_stance(c, "ride", "stok"); Game.set_stance(c, "tread", "stok")
 	Game.s.cash = had
 	m.car_node.refresh(c)
+	await frames(90)
 	expect(absf(m.car_node.chassis.position.y) < 0.001 and m.car_node.wheels[0].position.is_equal_approx(m.car_node.wheels[0].get_meta("home")), "fabrika ayarına döner")
 	m.go("exhausts", c)
 	await frames(4)
 	await snap("85_egzoz")
+	m.go("exhausts", c)
+	await frames(4)
 	c.erase("ozel")
 	m.open_pack("hepsi")
 	await frames(3)
@@ -992,6 +998,10 @@ func _part_buy_drive() -> void:
 	close()
 	await frames(50)
 	await snap("9_pazarlik")
+	# Kusurları elle verdik: fiyatı da bu arabaya yakışır olsun ki pazarlık payı kalsın.
+	c.ask = roundi(Game.clean_value(c) * 0.0007) * 1000
+	c.floor = c.ask * 0.9
+	c.counter = 0
 	var ask1: int = c.ask
 	await press("Motor yağ yakıyor")
 	expect(c.ask < ask1 and "oil" in c.argued, "bulguyu söyleyince fiyat düşer")
@@ -1838,3 +1848,104 @@ func _part_race() -> void:
 	close()
 	await frames(30)
 	await snap("84_gece_yuruyus")
+
+## Tampon ekranı, havalı süspansiyonun gözle görülür inip kalkması ve paketle gelen araba.
+func _part_kits() -> void:
+	close()
+	lv(25)
+	var c := Game.make_car()
+	c.model = "poyraz"; c.defects = []; c.known = []; c["mastered"] = true; c.fuel = 100
+	Game.s.garage = [c]
+	Game.s.tools = {"anahtar": true, "kriko": true}
+	m.where = "in"
+	var had: int = Game.s.cash
+	var park: int = Game.s.park
+	var owned: Array = Store.owned.duplicate()
+	Game.s.cash = 9000000
+	m.go("work", c)
+	await frames(4)
+	close()
+	m.go("kits", c)
+	await frames(6)
+	await press("Üstünde gör")
+	await frames(4)
+	expect(m.car_node.kits.values().any(func(l): return l.any(func(q): return q.visible)) and c.get("kit", []).is_empty(), "takmadan üstünde görünür")
+	await snap("87_parca")
+	expect(find_button(m.ui, "Satın al") != null or find_button(m.ui, Store.price("govde")) != null, "özel tampon altın anahtarla satılır")
+	Store.owned = ["govde"]
+	for id in Game.kits_for(c.model):
+		Game.set_kit(c, id, true)
+	Game.set_stance(c, "ride", "hava")
+	m.car_node.refresh(c)
+	m.go("rimshop", c)
+	await frames(70)
+	var y0: float = m.car_node.chassis.position.y
+	await press("Yere indir")
+	await frames(8)
+	var y1: float = m.car_node.chassis.position.y
+	await frames(90)
+	var y2: float = m.car_node.chassis.position.y
+	expect(y2 < y1 and y1 < y0 and absf(y0 - y2 - 0.085) < 0.005, "havalı süspansiyon göz önünde iner: %.3f, %.3f, %.3f" % [y0, y1, y2])
+	await snap("87_hava_yerde")
+	await press("Kaldır")
+	await frames(100)
+	expect(m.car_node.chassis.position.y > y2 + 0.17, "kalkar")
+	await snap("87_hava_kalkik")
+	Game.s.market = Game.s.market.filter(func(q): return not Data.MODELS[q.model].has("pack"))
+	Store.owned = ["efsane", "arazi"]
+	Store.changed.emit()
+	m.where = "in"
+	m.go("room")
+	await frames(3)
+	expect(not Game.s.market.any(func(q): return Data.MODELS[q.model].has("pack")) and Game.s.pack_wait.size() == 2, "paket alınınca araba hemen düşmez")
+	Game.s.pack_wait.efsane = 0.1
+	await frames(20)
+	expect(Game.s.market.any(func(q): return Data.MODELS[q.model].get("pack", "") == "efsane"), "süre dolunca ilana düşer")
+	m.go("rimshop", c)
+	await frames(3)
+	Game.s.park = 4
+	m.open_pack("efsane")
+	await frames(20)
+	await snap("87_efsane")
+	for k in ["sahin", "toros", "serce", "yirtici"]:
+		m.phone._bring(k)
+		await frames(3)
+		var g := Game.gift_of(k)
+		expect(not g.is_empty(), k + " garaja gelir")
+		m.where = "in"
+		m.go("garage", g)
+		close()
+		await frames(40)
+		expect(m.car_node.kits.size() == Game.kits_for(k).size(), k + " parçalarıyla durur")
+		await snap("88_" + k)
+		if k != "sahin":
+			Game.put_away(g)
+	m.where = "in"
+	m.go("room")
+	await frames(20)
+	await snap("88_garaj")
+	# Yolda giderken de düğmeyle iner.
+	var sh := Game.gift_of("sahin")
+	m.start_drive(sh)
+	await frames(40)
+	close()
+	expect(m.screen == "drive" and m.air_b.visible and m.air_b.text == "Yere indir", "sürüşte hava düğmesi görünür")
+	var up: float = m.car_node.chassis.position.y
+	m.air_b.pressed.emit()
+	await frames(80)
+	expect(m.car_node.chassis.position.y < up - 0.07 and m.air_b.text == "Kaldır", "sürüşte iner")
+	await snap("88_surus")
+	sh.erase("out")
+	m.go("garage", c)
+	Store.owned = owned
+	Game.check_gifts()
+	Game.s.vault = {}
+	c.erase("kit")
+	c.erase("air")
+	c["ride"] = "stok"
+	Game.s.cash = had
+	Game.s.park = park
+	m.cur = c
+	m.where = "in"
+	m.go("work", c)
+	await frames(4)

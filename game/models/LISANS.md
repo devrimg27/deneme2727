@@ -36,3 +36,7 @@ Garajların içi ve dışı (`../env/kapi_*.jpg` oyunun kendi görüntüsü, `to
 Motor ve egzoz sesleri (`audio/motor/`, `tools/make_engines.py`), sticker desenleri (`models/sticker/`, `tools/make_stickers.py`) ve gece ışık haritası (`tools/make_lamps.py`) bu proje için hesapla üretildi; dışarıdan kayıt ya da resim kullanılmadı.
 
 Reklam ve satın alma eklentileri: `addons/admob` (godot-admob-plugin 5.1.0, Poing Studios, MIT) ve `addons/GodotGooglePlayBilling` (3.3.0, Godot topluluğu, MIT). Lisans metinleri klasörlerinde.
+
+`toros.glb`: "Renault 12 model" - malawicasa, CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/), https://sketchfab.com/3d-models/renault-12-model-2214c85933f3494eafbdebffc3a5ea4c. Değiştirildi: rozetler atıldı, farlar, içi, kapı araları ve modifiye parçaları yeniden çizildi (`tools/make_yerli.py`).
+
+`sahin.glb`, `serce.glb`, `yirtici.glb` ve bütün `kit_*.glb` parçaları bu proje için sıfırdan çizildi (`tools/make_yerli.py`, `tools/make_kits.py`); hazır model kullanılmadı, marka adı ve amblemi yoktur. `garaj/` içindeki eşyalar Poly Haven'dan (CC0, `tools/make_garage.py`).

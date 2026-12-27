@@ -21,6 +21,10 @@ const MODELS := {
 	"akbaba": {"name": "Akbaba Pist", "base": 2300000, "level": 28, "years": [1990, 1998], "hp": 340, "kg": 1280, "drive": "R", "voice": "i6", "tone": 1.06},
 	"makam": {"name": "Karayel Makam", "base": 2900000, "level": 29, "years": [2010, 2018], "hp": 320, "kg": 1950, "drive": "R", "voice": "v6", "tone": 0.9},
 	"kasirga": {"name": "Kasırga X", "base": 4500000, "level": 31, "years": [1996, 2004], "hp": 480, "kg": 1250, "drive": "R", "voice": "v10", "tone": 1.0},
+	"serce": {"name": "Serçem 1.2", "base": 210000, "level": 1, "years": [1984, 1994], "hp": 60, "kg": 890, "drive": "R", "voice": "i4eski", "tone": 1.06, "pack": "efsane", "about": "Yetmişlerin yuvarlak farlı, krom tamponlu mahalle arabası."},
+	"toros": {"name": "Toras 1.4", "base": 260000, "level": 1, "years": [1989, 2000], "hp": 70, "kg": 920, "drive": "F", "voice": "i4eski", "tone": 0.98, "pack": "efsane", "about": "Köy yolunun da şehrin de emektarı."},
+	"sahin": {"name": "Şahan 1.6", "base": 290000, "level": 1, "years": [1988, 2002], "hp": 83, "kg": 1010, "drive": "R", "voice": "i4eski", "tone": 0.92, "pack": "efsane", "about": "Kutu gibi, arkadan itişli, modifiyenin kralı."},
+	"yirtici": {"name": "Yırtıcı 4x4", "base": 2600000, "level": 1, "years": [2019, 2023], "hp": 210, "kg": 2350, "drive": "R", "voice": "dizel", "tone": 1.0, "pack": "arazi", "about": "Geniş çamurluklu, dev lastikli arazi pikabı."},
 	"simsek": {"name": "Şimşek Konsept", "base": 7800000, "level": 35, "years": [2018, 2024], "hp": 510, "kg": 1380, "drive": "R", "voice": "v8", "tone": 1.16},
 }
 
@@ -241,8 +245,40 @@ const RIDES := {
 	"yer": {"name": "Yere yapışık", "about": "Hava yastıklı, çamurluk lastiğe iner", "y": -0.075, "cost": 0.05, "stiff": 0.25},
 	"basik": {"name": "Basık", "about": "Bir parmak boşluk kalır, sokakta en çok sevilen", "y": -0.042, "cost": 0.025, "stiff": 0.12},
 	"stok": {"name": "Fabrika yüksekliği", "about": "Geldiği gibi", "y": 0.0, "cost": 0.0, "stiff": 0.0},
+	"hava": {"name": "Havalı süspansiyon", "about": "Düğmeye basınca iner, basınca kalkar. Yolda giderken bile!", "y": 0.0, "cost": 0.08, "stiff": 0.05, "pack": "govde"},
 	"yuksek": {"name": "Yükseltilmiş", "about": "Tümsek ve bozuk yol dert olmaz", "y": 0.075, "cost": 0.03, "stiff": -0.08},
 	"arazi": {"name": "Arazi yüksekliği", "about": "Off-road takımı, herkese yukarıdan bakarsın", "y": 0.15, "cost": 0.06, "stiff": -0.16},
+}
+## Havalı süspansiyonun üç konumu (car.air): düğme yazısı, gövde yüksekliği, sertlik farkı.
+const AIR := [["Yere indir", -0.085, 0.2], ["Yol yüksekliği", 0.0, 0.05], ["Kaldır", 0.095, -0.1]]
+
+## Modifiye parçaları: her biri ayrı takılıp sökülür. cost: araba fiyatına oranı. cash: oyun parasıyla da alınır, ötekiler "govde" paketinden
+## (paket arabalarında arabanın kendi paketinden) çıkar ve bedava takılır.
+## clash: birlikte durmayan parça (yenisi takılınca eskisi iner). Hangi modele hangisinin olduğu CarMeta.M[model].kit içindedir.
+const KITS := {
+	"on": {"name": "Spor ön tampon", "about": "Büyük ızgaralı, dudaklı özel tampon", "cost": 0.04, "level": 1, "clash": "dudak"},
+	"dudak": {"name": "Ön dudak", "about": "Tamponun altına inen spoyler", "cost": 0.015, "level": 6, "cash": true, "clash": "on"},
+	"yan": {"name": "Yan marşpiyel", "about": "Kapıların altında, arabayı alçak gösterir", "cost": 0.02, "level": 1},
+	"arka": {"name": "Spor arka tampon", "about": "Difüzörlü, çift egzoz çıkışlı", "cost": 0.035, "level": 1},
+	"difuzor": {"name": "Arka difüzör", "about": "Kanatçıklı alt parça, çift krom uç", "cost": 0.02, "level": 1},
+	"kanat": {"name": "Arka kanat", "about": "Arkaya duruş veren spoyler", "cost": 0.02, "level": 1},
+	"sis": {"name": "Sarı sis farı", "about": "Eski usul sarı cam", "cost": 0.008, "level": 6, "cash": true},
+	"panjur": {"name": "Arka cam panjuru", "about": "Doksanların modası", "cost": 0.012, "level": 1},
+	"kas": {"name": "Far kaşı", "about": "Arabaya kızgın bakış verir", "cost": 0.006, "level": 1},
+	"hava": {"name": "Kaput hava girişi", "about": "Kaputun üstünde kepçe", "cost": 0.015, "level": 1},
+	"isik": {"name": "Tavan ışık barı", "about": "Tavanda boydan boya ledli bar", "cost": 0.012, "level": 1},
+	"koruma": {"name": "Ön koruma demiri", "about": "Kalın boru, önden heybet verir", "cost": 0.015, "level": 1},
+	"snorkel": {"name": "Şnorkel", "about": "Derin sudan geçen hava borusu", "cost": 0.008, "level": 1},
+	"paca": {"name": "Çamur paçalığı", "about": "Dört tekerin arkasında", "cost": 0.004, "level": 1},
+	"kapak": {"name": "Kasa kapağı", "about": "Kasayı kilitli kapatır", "cost": 0.012, "level": 1},
+}
+
+## Araba paketleriyle garaja gelen hazır modifiyeli arabalar.
+const GIFTS := {
+	"sahin": {"year": 1998, "km": 61000, "color": "Yarış kırmızısı", "kit": ["on", "yan", "arka", "kanat", "sis", "kas"], "ride": "hava", "tread": "genis", "rim": "klasik", "exhaust": "cift", "plate": "34 SHN 88"},
+	"toros": {"year": 1996, "km": 74000, "color": "Turkuaz", "kit": ["dudak", "yan", "sis", "kanat"], "ride": "hava", "tread": "genis", "rim": "yildiz", "exhaust": "spor", "plate": "06 TRS 12"},
+	"serce": {"year": 1990, "km": 58000, "color": "Limon", "kit": ["dudak", "yan", "sis", "panjur"], "ride": "hava", "tread": "genis", "rim": "klasik", "exhaust": "spor", "plate": "35 SRC 24"},
+	"yirtici": {"year": 2023, "km": 9000, "color": "Turuncu", "kit": ["isik", "koruma", "snorkel", "paca"], "ride": "yuksek", "tread": "arazi", "rim": "stok", "exhaust": "cift", "plate": "61 YRT 44"},
 }
 ## Lastik ölçüsü. r: çap, w: genişlik katı, lug: dişli arazi tabanı.
 const TREADS := {
@@ -270,7 +306,7 @@ const LOOT := [
 ## GIZLILIK.md'nin kısası. Mağaza sayfasına uzun olanın adresi yazılır.
 const PRIVACY := "Oyun adını, telefon numaranı, rehberini ya da konumunu istemez. Kaydın telefonunda durur; Android yedeğin açıksa Google hesabına da yedeklenir.\n\nReklamlı sürümde reklamı Google AdMob gösterir ve bunun için reklam kimliği gibi cihaz bilgilerini kullanır. Satın almaları Google Play ya da App Store yürütür, kart bilgilerin bize gelmez.\n\nArkadaşına gönderdiğin yarış kodunda yalnız yazdığın ad, rastgele bir oyuncu numarası, araban ve süren vardır."
 
-const CREDITS := "Çekirge, Poyraz, Yörük, Lodos ve Kervan modelleri: Daniel Zhabotinsky (sketchfab.com/DanielZhabotinsky). Fıstık, Rüzgâr, Yayla, Karayel, Bozkır, Atmaca, Kafile, Kasırga, Keçi, Doruk, Minibüs, Akbaba, Makam: \"Generic passenger car pack\", Comrade1280. Fırtına GT: \"130\", mononofu (sketchfab.com/guest248). Şimşek Konsept: \"Car Concept\", Eric Chadwick, (c) 2024 Darmstadt Graphics Group GmbH. Garaj eşyaları: \"Garage\", EugeneUA. Hepsi CC BY 4.0, değiştirilerek kullanıldı.\n\nSokak dokuları, eşyaları ve gökyüzü: Poly Haven (CC0).\nİnsanlar ve hareketleri: Microsoft Rocketbox, Copyright (c) Microsoft Corporation, MIT lisansı.\nSürüş modeli: Marco Monster ve spacejack/carphysics2d çalışmaları temel alındı.\nYazı tipi: Baloo 2, SIL OFL.\nReklam eklentisi: Poing Studios, MIT. Satın alma eklentisi: Godot Foundation, MIT.\nMotor: Godot."
+const CREDITS := "Toras modeli: Renault 12 by malawicasa (sketchfab.com, CC-BY 4.0), değiştirildi. Çekirge, Poyraz, Yörük, Lodos ve Kervan modelleri: Daniel Zhabotinsky (sketchfab.com/DanielZhabotinsky). Fıstık, Rüzgâr, Yayla, Karayel, Bozkır, Atmaca, Kafile, Kasırga, Keçi, Doruk, Minibüs, Akbaba, Makam: \"Generic passenger car pack\", Comrade1280. Fırtına GT: \"130\", mononofu (sketchfab.com/guest248). Şimşek Konsept: \"Car Concept\", Eric Chadwick, (c) 2024 Darmstadt Graphics Group GmbH. Garaj eşyaları: \"Garage\", EugeneUA. Hepsi CC BY 4.0, değiştirilerek kullanıldı.\n\nSokak dokuları, eşyaları ve gökyüzü: Poly Haven (CC0).\nİnsanlar ve hareketleri: Microsoft Rocketbox, Copyright (c) Microsoft Corporation, MIT lisansı.\nSürüş modeli: Marco Monster ve spacejack/carphysics2d çalışmaları temel alındı.\nYazı tipi: Baloo 2, SIL OFL.\nReklam eklentisi: Poing Studios, MIT. Satın alma eklentisi: Godot Foundation, MIT.\nMotor: Godot."
 
 const SPOTS := {
 	"engine": {"name": "Yağ çubuğu", "ok": "Yağ temiz, rengi yerinde.", "bad": "Yağ kapağında süt gibi köpük var!"},

@@ -88,6 +88,53 @@ static func skin(src: BaseMaterial3D, kind: String, own := false) -> ShaderMater
 static func _glow(m: ShaderMaterial, c: Color, back := false) -> void:
 	m.set_shader_parameter("glow_back" if back else "glow", Vector3(c.r, c.g, c.b))
 
+## Modelin bir ağına malzemesini verir ve hangi parçaya ait olduğunu yazar.
+func _dress(m: MeshInstance3D, by: Dictionary) -> void:
+	var src: StandardMaterial3D = m.mesh.surface_get_material(0)
+	m.owner = null
+	var id := String(m.name)
+	var kind := id.get_slice("_", id.get_slice_count("_") - 1)
+	var part := id.get_slice("_", 0) if "_" in id and id.find("_") > 1 else ""
+	if part != "":
+		by.get_or_add(part, []).append(m)
+	if part.begins_with("kit"):
+		kits.get_or_add(part.substr(3), []).append(m)
+		m.visible = false
+	elif part in ["bumperf", "bumperr"]:
+		stock_bumpers.get_or_add(part, []).append(m)
+	if kind == "paint":
+		var pm := paint(part if part != "" else "body")
+		pm.set_shader_parameter("tex", src.albedo_texture)
+		m.material_override = pm
+	elif kind == "glass":
+		if glass == null:
+			glass = ShaderMaterial.new()
+			glass.shader = preload("res://scripts/camlar.gdshader")
+		m.material_override = glass
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	elif kind == "lens":
+		if _lens == null:
+			_lens = ShaderMaterial.new()
+			_lens.shader = preload("res://scripts/camlar.gdshader")
+			_lens.set_shader_parameter("tint", Color(0.55, 0.6, 0.62, 0.1))
+		m.material_override = _lens
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	elif kind == "lamp":
+		var lm := skin(src, "lamp", true)
+		m.material_override = lm
+		if not part.begins_with("kit"):
+			lamps[part] = lm
+	elif part in ["brake", "reverse"]:
+		var bm := skin(src, part, true)
+		m.material_override = bm
+		(brake_mats if part == "brake" else reverse_mats).append(bm)
+	else:
+		m.material_override = skin(src, kind)
+		if kind == "interior":
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if lite:
+				m.visibility_range_end = 16
+
 func build(c: Dictionary, simple := false) -> Car:
 	lite = simple
 	set_meta("model", c.model)
@@ -102,46 +149,17 @@ func build(c: Dictionary, simple := false) -> Car:
 	extent = Vector3(maxf(d.front, -d.back), d.top, d.side)
 	var by := {}
 	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
-		var src: StandardMaterial3D = m.mesh.surface_get_material(0)
-		m.owner = null
-		var id := String(m.name)
-		var kind := id.get_slice("_", id.get_slice_count("_") - 1)
-		var part := id.get_slice("_", 0) if "_" in id and id.find("_") > 1 else ""
-		if part != "":
-			by.get_or_add(part, []).append(m)
-		if kind == "paint":
-			var pm := paint(part if part != "" else "body")
-			pm.set_shader_parameter("tex", src.albedo_texture)
-			m.material_override = pm
-		elif kind == "glass":
-			if glass == null:
-				glass = ShaderMaterial.new()
-				glass.shader = preload("res://scripts/camlar.gdshader")
-			m.material_override = glass
-			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		elif kind == "lamp":
-			var lm := skin(src, "lamp", true)
-			m.material_override = lm
-			lamps[part] = lm
-		elif part in ["brake", "reverse"]:
-			var bm := skin(src, part, true)
-			m.material_override = bm
-			(brake_mats if part == "brake" else reverse_mats).append(bm)
-		else:
-			m.material_override = skin(src, kind)
-			if kind == "interior":
-				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				if lite:
-					m.visibility_range_end = 16
+		_dress(m, by)
 	_wheels(d)
 	for part in by:
-		if not lite and not part in ["brake", "reverse"]:
+		if not lite and not part in ["brake", "reverse"] and not part.begins_with("kit"):
 			_pivot(part, by[part], d)
+	_hang(by)
 	steer_axis = Vector3(d.steer[3], d.steer[4], d.steer[5]).normalized()
 	for p in d.plates:
 		var on: Node3D = parts.get("bumperf") if int(p[2]) > 0 else null
 		_plate(on if on else chassis, Vector3(p[0], p[1], 0) - (on.position if on else Vector3.ZERO), int(p[2]), c)
-	if parts.has("rearr"):
+	if c.model == "kervan":
 		_cargo(d)
 	tail = Vector3(d.back + 0.03, 0.25, d.side * 0.45)
 	_blob(d.side)
@@ -180,6 +198,9 @@ func build(c: Dictionary, simple := false) -> Car:
 	return self
 
 var wheel_r := 0.3
+var kits := {} # modifiye parçaları: ad -> ağlar (Data.KITS)
+var stock_bumpers := {} # fabrika tamponlarının ağları; spor tampon takılınca gizlenir
+static var _lens: ShaderMaterial
 static var _rim_glb := {}
 
 func _wheels(d: Dictionary) -> void:
@@ -220,7 +241,8 @@ func _pivot(part: String, ms: Array, d: Dictionary) -> void:
 		"doorl", "doorr":
 			at = Vector3(b.end.x, 0, b.end.z if part == "doorr" else b.position.z)
 		"rearl", "rearr":
-			at = Vector3(b.get_center().x, 0, b.end.z if part == "rearr" else b.position.z)
+			# Kasanın arka kapısı ortadan, binek arabanınki ön kenarından döner.
+			at = Vector3(b.get_center().x if get_meta("model") == "kervan" else b.end.x, 0, b.end.z if part == "rearr" else b.position.z)
 		"steer":
 			at = Vector3(d.steer[0], d.steer[1], d.steer[2])
 	var p := Node3D.new()
@@ -250,7 +272,7 @@ func open_part(part: String, on: bool, secs := 0.45) -> void:
 	opened[part] = on
 	var r := Vector3.ZERO
 	if on:
-		r[SWING[part][0]] = SWING[part][1]
+		r[SWING[part][0]] = SWING[part][1] * (0.58 if part in ["rearl", "rearr"] and get_meta("model") != "kervan" else 1.0)
 	create_tween().tween_property(parts[part], "rotation", r, secs).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT if on else Tween.EASE_IN)
 
 func close_all() -> void:
@@ -417,7 +439,7 @@ var broken := ""
 var bay := "hood"
 
 func is_luggage(part: String) -> bool:
-	return part in ["rearl", "rearr"] or part == ("hood" if bay == "trunk" else "trunk")
+	return part in ["rearl", "rearr"] and get_meta("model") == "kervan" or part == ("hood" if bay == "trunk" else "trunk")
 
 var dome: OmniLight3D
 
@@ -706,18 +728,25 @@ static func puffs(tone: Color, many: int, life: float) -> CPUParticles3D:
 
 var plates := []
 
+var plate_n: Node3D # ön plaka
 func _plate(parent: Node3D, pos: Vector3, side: int, c: Dictionary) -> void:
-	var b := box(parent, Vector3(0.02, 0.11, 0.46), pos, mat(Color("f2f2ee")))
-	box(parent, Vector3(0.021, 0.11, 0.045), pos + Vector3(0, 0, 0.2075 * side), mat(Color("1b3f9c")))
+	var n := Node3D.new()
+	n.position = pos
+	parent.add_child(n)
+	if side > 0:
+		plate_n = n
+		n.set_meta("home", pos)
+	var b := box(n, Vector3(0.02, 0.11, 0.46), Vector3.ZERO, mat(Color("f2f2ee")))
+	box(n, Vector3(0.021, 0.11, 0.045), Vector3(0, 0, 0.2075 * side), mat(Color("1b3f9c")))
 	var t := Label3D.new()
 	plates.append([b, t])
 	t.font_size = 48
 	t.outline_size = 0
 	t.modulate = Color("16181a")
 	t.pixel_size = 0.0014
-	t.position = pos + Vector3(0.013 * side, 0, 0)
+	t.position = Vector3(0.013 * side, 0, 0)
 	t.rotation.y = PI / 2 * side
-	parent.add_child(t)
+	n.add_child(t)
 	_plates(c)
 
 func _plates(c: Dictionary) -> void:
@@ -729,6 +758,8 @@ func _plates(c: Dictionary) -> void:
 
 ## Görünümü aracın kusurlarına göre günceller.
 func refresh(c: Dictionary, dirt := -1.0, fog := -1.0, fogs := []) -> void:
+	if not c.get("kit", []).is_empty():
+		_fetch_kit()
 	var col := Data.rgb(c.color)
 	for id in paints:
 		var k := col
@@ -803,12 +834,14 @@ func _tread(id: String) -> void:
 		_turn(w, w.get_meta("spin", 0.0))
 		for l in w.get_children():
 			l.queue_free()
-		if q.get("lug", false):
+		if q.get("lug", false) or id == "stok" and get_meta("model") == "yirtici":
 			if _lugs == null:
 				_lugs = _lug_mesh(w.mesh.get_aabb())
 			var n := MeshInstance3D.new()
 			n.mesh = _lugs
 			n.material_override = mat(Color("17181a"), 0.95)
+			if not q.get("lug", false):
+				n.scale = Vector3(0.968, 0.968, 0.99) # fabrika arazi lastiği: dişleri daha kısa
 			w.add_child(n)
 
 ## Arazi lastiğinin dişleri: ortada iki sıra çapraz takoz, omuzlarda yanağa dönen iri takozlar.
@@ -903,11 +936,57 @@ func night_lights(on: bool) -> void:
 	if beam:
 		beam.visible = on
 
+## Gövde yeni yüksekliğine göz önünde, hava yastığı gibi yavaşça gelir. İlk kuruluşta hemen oturur.
+var lift_t: Tween
+func _lift(y: float) -> void:
+	var was: float = get_meta("ride_y", y)
+	if is_equal_approx(was, y) and has_meta("ride_y"):
+		return
+	var first := not has_meta("ride_y") or lite or not is_inside_tree()
+	set_meta("ride_y", y)
+	if lift_t:
+		lift_t.kill()
+	if first:
+		chassis.position.y = y
+		return
+	lift_t = create_tween()
+	lift_t.tween_property(chassis, "position:y", y, 0.35 + absf(y - was) * 4.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+## Kapağa takılan parçalar kapakla birlikte açılır.
+func _hang(by: Dictionary) -> void:
+	for q in [["kithava", "hood"], ["kitkanat", "trunk"], ["kiton", "bumperf"], ["kitdudak", "bumperf"], ["kitsis", "bumperf"]]:
+		if by.has(q[0]) and parts.has(q[1]) and is_instance_valid(parts[q[1]]):
+			for m: MeshInstance3D in by[q[0]]:
+				m.reparent(parts[q[1]], false)
+				m.position = -parts[q[1]].get_meta("home")
+
+## Hazır modellerin modifiye parçaları ayrı dosyadadır, yalnız takılınca yüklenir (tools/make_kits.py).
+func _fetch_kit() -> void:
+	var f := "res://models/kit_%s.glb" % get_meta("model")
+	if kits.is_empty() and ResourceLoader.exists(f):
+		var n: Node3D = Kit.scene(f).instantiate()
+		chassis.add_child(n)
+		var by := {}
+		for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+			_dress(m, by)
+		_hang(by)
+
 ## Takılan parçaların görünen hâli: basık duruş, egzoz ucu, cam filmi, mat boya.
 func _mods(c: Dictionary) -> void:
+	var on: Array = c.get("kit", [])
+	for k in kits:
+		for m in kits[k]:
+			m.visible = k in on
+	for q in [["bumperf", "on"], ["bumperr", "arka"]]:
+		for m in stock_bumpers.get(q[0], []):
+			m.visible = not (kits.has(q[1]) and q[1] in on)
+	var up: Array = CarMeta.M[c.model].get("plate_on", [])
+	if plate_n and not up.is_empty():
+		var at: Array = CarMeta.M[c.model].plates[0]
+		plate_n.position = plate_n.get_meta("home") + (Vector3(up[0] - at[0], up[1] - at[1], 0) if "on" in on else Vector3.ZERO)
 	var ride: String = c.get("ride", "stok")
 	_tread(c.get("tread", "stok"))
-	chassis.position.y = Data.RIDES[ride].y + get_meta("grow", 0.0) * 2.0 if ride != "stok" else get_meta("grow", 0.0) * 2.0 - 0.035 * mini(Game.mod(c, "susp"), 2)
+	_lift(Game.ride_y(c) + get_meta("grow", 0.0) * 2.0 if ride != "stok" else get_meta("grow", 0.0) * 2.0 - 0.035 * mini(Game.mod(c, "susp"), 2))
 	for t in tips:
 		t.queue_free()
 	tips.clear()

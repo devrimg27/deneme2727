@@ -498,7 +498,7 @@ func _plans() -> void:
 		m.body.add_child(m.card(rows, Color("fffdf7") if Game.level() >= p.level else Color("e9e2d0")))
 
 func _price_form() -> void:
-	var keys: Array = Data.MODELS.keys()
+	var keys: Array = Data.MODELS.keys().filter(Game.model_open)
 	var step := func(n: int):
 		query.model = keys[posmod(keys.find(query.model) + n, keys.size())]
 		query.c = {}
@@ -693,7 +693,7 @@ func store() -> void:
 		var q: Dictionary = Store.ITEMS[id]
 		var have := Store.has(id)
 		m.body.add_child(m.card([m.label(("✓ " if have else "") + q.name, 40, m.GREEN if have else m.INK, true), m.label(q.about, 30, m.MUTED),
-			m.button("Senin, içine bak", m.open_pack.bind(id), m.GREEN) if have else m.gold("İçine bak: " + Store.price(id), m.open_pack.bind(id))], m.GOLD_CARD if id in ["motor", "yukseltme", "vitrin", "hepsi"] else Color("fffdf7")))
+			m.button("Senin, içine bak", m.open_pack.bind(id), m.GREEN) if have else m.gold("İçine bak: " + Store.price(id), m.open_pack.bind(id))], m.GOLD_CARD if id in ["motor", "yukseltme", "vitrin", "govde", "efsane", "arazi", "hepsi"] else Color("fffdf7")))
 	m.body.add_child(m.label("Ödemeyi %s alır. Oyun parası gerçek parayla satılmaz." % ("App Store" if OS.get_name() == "iOS" else "Google Play"), 28, m.MUTED))
 	if Store.bill:
 		m.body.add_child(m.button("Satın aldıklarımı geri yükle", func():
@@ -722,9 +722,20 @@ func pack(id: String) -> void:
 			var a := [m.label("★ " + x[2], 35, m.INK, true), m.label(x[3] + (", %d beygir" % Data.ENGINES[x[1]].hp if x[0] == "engine" else ""), 29, m.MUTED)]
 			if x[0] in ["engine", "exhaust"]:
 				m.body.add_child(m.card([m.row([_lines(a), m._small("Dinle", func(): m.voice.demo(Game.with_special(c, x[0], x[1])))])], m.GOLD_CARD))
+			elif x[0] == "car":
+				var g: Dictionary = Data.GIFTS[x[1]].duplicate(true)
+				g.merge({"id": 7000 + Data.MODELS.keys().find(x[1]), "model": x[1], "defects": [], "mods": {}, "air": 0})
+				var p := photo(g, Vector2(300, 192))
+				var rows := [m.row([p, _lines(a)], 22)]
+				if Store.has(k):
+					rows.append(_bring_b(x[1]))
+				m.body.add_child(m.card(rows, m.GOLD_CARD))
 			else:
 				m.body.add_child(m.card(a, m.GOLD_CARD))
-	m.body.add_child(m.label("Bir kere ödenir, hep senin kalır; oyuna baştan başlasan da silinmez. Özel parçalar arabanın değerini artırır; arabayı satınca paket sende kalır, yeni arabana yine takarsın.", 28, m.MUTED))
+	if id in ["efsane", "arazi"]:
+		m.body.add_child(m.label("Bir kere ödenir, hep senin kalır; oyuna baştan başlasan da silinmez. Aldıktan 4-5 dakika sonra bu modeller ikinci el ilanlarına düşmeye başlar: alır, toplar, satarsın. Yanında hediye gelen modifiyeli araba ise hep senindir, o satılmaz; garajda yer lazımsa koleksiyona kaldırırsın.", 28, m.MUTED))
+	else:
+		m.body.add_child(m.label("Bir kere ödenir, hep senin kalır; oyuna baştan başlasan da silinmez. Özel parçalar arabanın değerini artırır; arabayı satınca paket sende kalır, yeni arabana yine takarsın.", 28, m.MUTED))
 	if id == "hepsi" and not Store.has(id) and q.gives.any(Store.has):
 		m.body.add_child(m.label("Dikkat: bazı paketler zaten senin. Büyük paketin fiyatından düşülmez.", 30, m.RED, true))
 	m.foot.add_child(m.button("Geri", m.back, m.PETROL))
@@ -738,6 +749,21 @@ func pack(id: String) -> void:
 		m.foot.add_child(m.button("Açılıyor..." if Store.busy else "Satın al: " + Store.price(id), func():
 			Store.buy(id)
 			m.draw_screen(), m.GREEN, not Store.busy))
+
+## Paketle gelen arabayı garaja getirir ya da nerede olduğunu gösterir.
+func _bring_b(model: String) -> Button:
+	if not Game.gift_of(model).is_empty():
+		return m.button("Garajında, git", func(): m.go("garage", Game.gift_of(model)), m.GREEN)
+	return m.button("Garajıma getir", _bring.bind(model), m.YELLOW)
+
+func _bring(model: String) -> void:
+	match Game.bring(model):
+		"ok":
+			m.play("cash")
+			m.toast("%s garajında! Hayırlı olsun." % Data.MODELS[model].name, 3)
+			m.draw_screen()
+		"full":
+			m.toast("Garajda yer yok. Bir araba sat ya da garajını genişlet, araban seni bekler.", 3.4)
 
 # --- İlan listesi ---
 func market() -> void:
@@ -792,7 +818,9 @@ func _mine() -> void:
 		var v := _lines([m.label(m.model_name(c), 38, m.INK, true), m.label("%d beygir, %s" % [roundi(Game.power(c)), m.km(c)], 30, m.MUTED),
 			m.label("İlanda: " + Data.money(c.listed) if c.listed > 0 else "İlanda değil", 34, m.GREEN if c.listed > 0 else m.MUTED, true)])
 		var b: Button
-		if c.listed > 0:
+		if Game.gifted(c):
+			b = m.button("Hediye araban, satılmaz", Callable(), m.PETROL, false)
+		elif c.listed > 0:
 			b = m.button("%d alıcı geliyor" % c.buyers.size() if c.buyers.size() > 0 else "İlanda, bekleniyor", func(): m.go("buyers", c), m.GREEN)
 		else:
 			b = m.button("İlan ver", func():

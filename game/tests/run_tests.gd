@@ -23,6 +23,7 @@ func _ready() -> void:
 		_money()
 		_codes()
 		_packs()
+		_kits()
 	if not part in ["", "kurallar"]:
 		_end()
 		return
@@ -369,7 +370,7 @@ func _packs() -> void:
 	check(Game.real_value(c) == v, "iade edilince değer de eski hâline döner")
 	check(absf(Game.power(c) - hp) < 0.01, "hepsi iade edilince araba eski hâline döner")
 	Store.buy("hepsi")
-	check(["motor", "yukseltme", "vitrin", "koleksiyon", "reklamsiz"].all(Store.has) and not Store.sells("motor"), "büyük paket hepsini açar")
+	check(["motor", "yukseltme", "vitrin", "govde", "efsane", "arazi", "koleksiyon", "reklamsiz"].all(Store.has) and not Store.sells("motor"), "büyük paket hepsini açar")
 	Game.set_special(c, "rim", "kral")
 	var x := Net.rival(Net.unpack(Net.pack(Net.challenge(c, 12.0, range(1, 60).map(func(i): return i * 7.0))), "yaris"))
 	check(x.car.rim == "kral" and x.car.exhaust == "ejderha", "arkadaş özel parçaları görür")
@@ -387,6 +388,104 @@ func _packs() -> void:
 	Store.owned = []
 	Store.prices = {}
 	Store.bill = null
+
+## Tampon, kanat, havalı süspansiyon ve paketle gelen arabalar.
+func _kits() -> void:
+	Game.new_game()
+	Store.owned = []
+	for k in Data.MODELS:
+		var l := Game.kits_for(k)
+		check(l.size() >= 4 and l.size() == CarMeta.M[k].kit.size(), "%s: %d özel parça: %s" % [k, l.size(), ", ".join(l)])
+		for id in l:
+			if Data.KITS[id].has("clash"):
+				check(Data.KITS[Data.KITS[id].clash].clash == id, "çakışma iki yönlü: " + id)
+	var c := Game.make_car()
+	c.model = "poyraz"
+	c.defects = []
+	Game.s.garage = [c]
+	Game.s.cash = 0
+	check(not Game.set_kit(c, "dudak", true) and not c.has("kit"), "parasız parça takılmaz")
+	Game.s.cash = 1000000
+	var v := Game.clean_value(c)
+	var cost := Game.kit_cost(c, "dudak")
+	check(Game.set_kit(c, "dudak", true) and Game.s.cash == 1000000 - cost and c.spent >= cost, "ön dudak takılır, parası düşer (%d)" % cost)
+	check(not Game.set_kit(c, "dudak", true) and Game.s.cash == 1000000 - cost, "aynı parça iki kere satılmaz")
+	check(Game.clean_value(c) > v and Game.clean_value(c) - v < cost, "değer artar ama takıp satmak para basmaz")
+	check(not Game.set_kit(c, "kanat", true) and not Game.set_stance(c, "ride", "hava"), "paketsiz özel parça ve havalı süspansiyon takılmaz")
+	Store.owned = ["govde"]
+	cost = Game.s.cash
+	check(Game.set_kit(c, "kanat", true) and Game.set_stance(c, "ride", "hava") and Game.s.cash == cost, "paketi alan bedava takar")
+	Store.owned = []
+	Game.check_gifts()
+	check(c.kit == ["dudak"] and c.ride == "stok", "iade edilince paketin parçaları sökülür, parayla alınan kalır")
+	Store.owned = ["efsane"]
+	c.model = "sahin"
+	c.kit = ["dudak"]
+	check(Game.set_kit(c, "on", true) and c.kit == ["on"], "spor tampon ön dudağı indirir")
+	check(not Game.set_kit(c, "snorkel", true), "bu arabaya olmayan parça takılmaz")
+	Game.set_kit(c, "kanat", true)
+	var x := Net.rival(Net.unpack(Net.pack(Net.challenge(c, 15.0, range(1, 70).map(func(i): return i * 6.0))), "yaris"))
+	check(x.car.kit == ["on", "kanat"], "arkadaş özel tamponu görür")
+	check(Game.set_kit(c, "on", false) and c.kit == ["kanat"], "sökülür")
+	check(not Game.set_air(c, 0), "havalı süspansiyon yoksa inip kalkmaz")
+	Game.set_stance(c, "ride", "hava")
+	Game.set_air(c, 0)
+	var low := Game.ride_y(c)
+	var stiff := CarPhysics.new().setup(c).stiff
+	Game.set_air(c, 2)
+	check(Game.ride_y(c) - low > 0.15 and CarPhysics.new().setup(c).stiff < stiff, "düğmeyle iner kalkar, inince sertleşir")
+	# Paket arabaları
+	Game.s.xp = Game.xp_for(20)
+	Store.owned = []
+	for i in 300:
+		if Data.MODELS[Game.make_car().model].has("pack"):
+			check(false, "alınmayan paketin arabası ilana düştü")
+	check(Game.bring("sahin") == "paket" and not Game.kits_for("sahin").is_empty(), "paketsiz araba gelmez")
+	Store.owned = ["efsane"]
+	Game._fill_market()
+	Game.pack_ads()
+	var has_pack := func(): return Game.s.market.any(func(q): return Data.MODELS[q.model].has("pack"))
+	check(not has_pack.call() and Game.pack_tick(235).is_empty() and not has_pack.call(), "alınır alınmaz ilana düşmez")
+	check(Game.pack_tick(70, false).is_empty() and Data.MODELS[Game.pack_tick(1).model].pack == "efsane" and has_pack.call() and Game.pack_tick(400).is_empty(), "4-5 dakika sonra bir kere düşer")
+	Game._fill_market()
+	var ad: Array = Game.s.market.filter(func(q): return q.model in ["sahin", "toros", "serce"])
+	var spots := {}
+	for q in Game.s.market:
+		spots[int(q.spot)] = true
+	check(spots.size() == Game.s.market.size(), "her ilan ayrı yerde durur")
+	check(not ad.is_empty(), "paketi alanın ilanına özel araba düşer")
+	Game.s.garage = []
+	Game.s.cash = 9000000
+	ad[0].counter = 0
+	Game._buy(ad[0], ad[0].ask)
+	Game.list_car(ad[0], 100000, true)
+	check(ad[0].listed == 100000 and Game.sell(ad[0], {"name": "Ali", "offer": 300000, "seen": []}) != 0 and not ad[0] in Game.s.garage, "ilandan alınan özel araba normal satılır")
+	var seen := {}
+	for i in 600:
+		seen[Game.make_car().model] = true
+	check(seen.has("sahin") and seen.has("toros") and seen.has("serce") and not seen.has("yirtici"), "yalnız alınan paketin modelleri ilana karışır")
+	Game.s.garage = []
+	Game.s.park = 2
+	var cash: int = Game.s.cash
+	check(["sahin", "toros", "serce"].all(func(k): return Game.bring(k) == "ok") and Game.bring("sahin") == "var" and Game.bring("yirtici") == "paket" and Game.s.cash == cash, "üç araba bedava, birer kere gelir")
+	for k in Data.GIFTS:
+		var g: Dictionary = Data.GIFTS[k]
+		check(g.kit.all(func(q): return q in Game.kits_for(k)) and Data.RIMS.has(g.rim) and Data.RIDES.has(g.ride) and Data.TREADS.has(g.tread) and Data.EXHAUSTS.has(g.exhaust) and (Data.PAINTS.has(g.color) or Data.COLORS.has(g.color)), k + ": hazır parçaları oyunda var")
+	var s := Game.gift_of("sahin")
+	Game.list_car(s, 100000, true)
+	Game.scrap(s)
+	check(s.listed == 0 and s in Game.s.garage and Game.sell(s, {"name": "Ali", "offer": 500000, "seen": []}) == 0 and Game.race_block(s, "pink") != "" and Game.s.cash == cash, "paket arabası satılmaz, hurdaya ve ruhsatına gitmez")
+	Game.set_kit(s, "kanat", false)
+	check(Game.put_away(s) and Game.gift_of("sahin").is_empty(), "koleksiyona kalkar")
+	var data = JSON.parse_string(JSON.stringify(Game.s))
+	Game._open(data)
+	check(Game.bring("sahin") == "ok" and not "kanat" in Game.gift_of("sahin").kit, "kayıttan sonra bıraktığın gibi gelir")
+	Store.owned = []
+	check(Game.check_gifts() and Game.s.garage.is_empty() and Game.s.vault.size() == 3, "iade edilince üçü de koleksiyona kalkar")
+	Store.owned = ["hepsi"]
+	Game.s.park = 0
+	check(Game.bring("yirtici") == "ok" and Game.bring("toros") == "ok" and Game.bring("sahin") == "full", "yer yoksa bekler")
+	Store.owned = []
 
 func _codes() -> void:
 	Game.new_game()
@@ -876,7 +975,7 @@ func _rules() -> void:
 	Game.s.xp = Game.xp_for(35) + 99999
 	check(Game.level() == 35 and Game.level_progress() == 1.0 and _grown() == 7 and Game.listings() == 10, "en son seviye 35")
 	Game.s.xp = 0
-	check(Game.level() == 1 and Data.MODELS.keys().filter(func(k): return Data.MODELS[k].level == 1).size() == 1, "başta tek model")
+	check(Game.level() == 1 and Data.MODELS.keys().filter(func(k): return Data.MODELS[k].level == 1 and not Data.MODELS[k].has("pack")).size() == 1, "başta tek model")
 	for i in 40:
 		seen[Game.make_car().model] = true
 	check(seen.size() == 1, "kapalı araba ilana düşmez")

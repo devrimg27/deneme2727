@@ -8,42 +8,7 @@ from PIL import Image
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import carlib
 from carlib import smooth,pieces,pick,refit,norm
 SRC,OUT=sys.argv[1:3]; os.makedirs(OUT,exist_ok=True); META={}
-CT={5121:np.uint8,5123:np.uint16,5125:np.uint32,5126:np.float32}; NC={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4}
-
-class Src:
-    def __init__(s,f):
-        b=open(f'{SRC}/{f}.glb','rb').read(); n=struct.unpack('<I',b[12:16])[0]; s.g=json.loads(b[20:20+n]); s.b=b[28+n:]
-        s.items=[]; 
-        for r in s.g['scenes'][0]['nodes']: s.walk(r,np.eye(4),'')
-    def acc(s,i):
-        a=s.g['accessors'][i]; v=s.g['bufferViews'][a['bufferView']]; t=CT[a['componentType']]; c=NC[a['type']]
-        o=v.get('byteOffset',0)+a.get('byteOffset',0); sz=np.dtype(t).itemsize*c; st=v.get('byteStride') or sz
-        raw=np.frombuffer(s.b,np.uint8,count=st*(a['count']-1)+sz,offset=o)
-        ix=np.arange(a['count'])[:,None]*st+np.arange(sz); return raw[ix].copy().view(t).reshape(a['count'],c)
-    def mat(s,n):
-        if 'matrix' in n: return np.array(n['matrix'],float).reshape(4,4).T
-        m=np.eye(4); x,y,z,w=n.get('rotation',[0,0,0,1])
-        m[:3,:3]=np.array([[1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w)],[2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w)],[2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)]])@np.diag(n.get('scale',[1,1,1]))
-        m[:3,3]=n.get('translation',[0,0,0]); return m
-    def walk(s,i,m,path):
-        n=s.g['nodes'][i]; m=m@s.mat(n); path+='/'+n.get('name','')
-        if 'mesh' in n:
-            for p in s.g['meshes'][n['mesh']]['primitives']:
-                A=p['attributes']; v=s.acc(A['POSITION']).astype(float); v=(np.c_[v,np.ones(len(v))]@m.T)[:,:3]
-                no=s.acc(A['NORMAL']).astype(float)@np.linalg.inv(m[:3,:3]); no/=np.maximum(np.linalg.norm(no,axis=1,keepdims=True),1e-9)
-                mt=s.g['materials'][p['material']]; pb=mt.get('pbrMetallicRoughness',{}); tx=pb.get('baseColorTexture') or mt.get('occlusionTexture')
-                uv=s.acc(A['TEXCOORD_%d'%(tx or {}).get('texCoord',0)]).astype(float) if 'TEXCOORD_0' in A else np.zeros((len(v),2))
-                k=(tx or {}).get('extensions',{}).get('KHR_texture_transform')
-                if k:
-                    c,sn=np.cos(k.get('rotation',0)),np.sin(k.get('rotation',0)); u=uv*k.get('scale',[1,1])
-                    uv=np.c_[c*u[:,0]+sn*u[:,1],-sn*u[:,0]+c*u[:,1]]+k.get('offset',[0,0])
-                idx=s.acc(p['indices']).ravel().astype(np.uint32) if 'indices' in p else np.arange(len(v),dtype=np.uint32)
-                if np.linalg.det(m[:3,:3])<0: idx=idx.reshape(-1,3)[:,::-1].ravel()
-                s.items.append(dict(name=n.get('name','')+'|'+path,mat=mt,v=v,n=no,uv=uv,i=idx))
-        for c in n.get('children',[]): s.walk(c,m,path)
-    def img(s,t):
-        x=s.g['images'][s.g['textures'][t['index']]['source']]; v=s.g['bufferViews'][x['bufferView']]; o=v.get('byteOffset',0)
-        return Image.open(io.BytesIO(s.b[o:o+v['byteLength']])).convert('RGB')
+Src=lambda f:carlib.Src(f'{SRC}/{f}.glb')
 
 def save(im,size,kind):
     im=im.resize((min(size,im.width),min(size,im.height)),Image.LANCZOS); h=hashlib.md5(im.tobytes()).hexdigest()[:8]; f=f'{kind}_{h}.jpg'
@@ -86,7 +51,7 @@ def pbr(r,m=0,c=(1,1,1,1)): return dict(pbrMetallicRoughness=dict(baseColorFacto
 def glassy(a): return dict(alphaMode='BLEND',**pbr(.06,.2,(1,1,1,a)))
 box=lambda it:(np.min([x['v'].min(0) for x in it],0),np.max([x['v'].max(0) for x in it],0))
 # Her arabanın kendi jantı
-RIM=dict(cekirge='celik',fistik='kapak',poyraz='beskol',yoruk='klasik',ruzgar='cift',yayla='beskol',karayel='cift',bozkir='is',firtina='altin',atmaca='yildiz',lodos='turbin',kafile='kapak',kervan='is',kasirga='pist',simsek='kanat',doruk='cift',keci='is',makam='klasik',minibus='celik',akbaba='pist')
+RIM=dict(cekirge='celik',fistik='kapak',poyraz='beskol',yoruk='klasik',ruzgar='cift',yayla='beskol',karayel='cift',bozkir='is',firtina='altin',atmaca='yildiz',lodos='turbin',kafile='kapak',kervan='is',kasirga='pist',simsek='kanat',doruk='cift',keci='is',makam='klasik',minibus='celik',akbaba='pist',sahin='sahan',toros='kapak',serce='celik',yirtici='yirtici')
 def both(name,parts):
     """Yakın model (oynayan parçalar ayrı) ve trafik için birleşik sade model."""
     write(name,{k:v for k,v in parts.items() if k!='wheel'}); L={}
@@ -109,6 +74,8 @@ def meta(name,parts):
 DOORS=dict(cekirge=[(-.15,.27),(.79,.27),(.79,.74),(.47,1.22),(-.13,1.22)],
     poyraz=[(-.55,.27),(.72,.27),(.72,.82),(.45,1.06),(.1,1.26),(-.25,1.33),(-.52,1.33)],
     yoruk=[(-.17,.25),(.86,.25),(.87,.65),(.76,.9),(.28,1.29),(-.26,1.29)],
+    sahin=[(-.115,.262),(.86,.262),(.86,.87),(.79,.962),(.33,1.33),(-.115,1.345)],serce=[(-.125,.262),(.82,.262),(.82,.86),(.735,.945),(.31,1.35),(-.125,1.372)],
+    toros=[(-.17,.31),(.79,.31),(.79,.80),(.40,1.22),(.10,1.32),(-.17,1.335)],yirtici=[(0,.50),(1.09,.50),(1.09,1.12),(.96,1.245),(.36,1.73),(0,1.755)],
     lodos=[(-.17,.28),(.97,.28),(1.09,.93),(.72,1.19),(.36,1.36),(-.25,1.42)],
     kervan=[(1.36,1.0),(2.55,1.0),(2.66,1.3),(2.46,2.12),(1.36,2.12)])
 
@@ -395,10 +362,43 @@ def concept():
     d=meta('simsek',dict(paint=P['paint'],glass=P['glass'],hood=P['hood_paint'],wheel=(W4,))); st=np.concatenate([x['v'] for x in P['steer_interior'][0]]); ax=np.array([.93,-.36,0]); c=(st.min(0)+st.max(0))/2
     d['steer']=[round(float(q),3) for q in(*c,*ax)]; d['plates']=[[d['front']+.01,.30,1],[d['back']-.01,.62,-1]]; print(d,{k:sum(len(x['i'])//3 for x in v[0]) for k,v in P.items()}); both('simsek',P)
 
+# Kendi çizdiğimiz arabaların malzemeleri: renk, pürüz, metal. Hepsi tek dokuda durur, araba az parçayla çizilir.
+PAL=dict(black=((30,30,32),.55,0),rubber=((16,16,16),.75,0),dark=((8,8,8),.95,0),liner=((22,22,23),.9,0),chrome=((214,217,222),.20,.62),steel=((150,150,154),.35,1),silver=((178,180,184),.4,.8),red=((112,4,5),.15,0),orange=((205,84,4),.15,0),white=((222,222,222),.15,0),yellow=((236,178,30),.12,0),smoke=((56,24,22),.10,0),mirror=((225,228,232),.04,1),cloth=((92,86,78),.95,0),redp=((160,14,12),.4,0))
+def drawn(name,seat,door_z=.22):
+    """tools/make_yerli.py çıktısı. seat: fit() ölçüleri."""
+    Z=np.load(f'{SRC}/{name}.npz'); P={}; wh=[]; ks=list(PAL)
+    im=np.repeat(np.repeat(np.array([[PAL[k][0] for k in ks]],np.uint8),16,0),32,1); mr=np.repeat(np.repeat(np.array([[[255,round(PAL[k][1]*255),round(PAL[k][2]*255)] for k in ks]],np.uint8),16,0),32,1)
+    tx,mx=save(Image.fromarray(im),1024,'body').replace('body','body'),save(Image.fromarray(mr),1024,'body'); white=save(Image.fromarray(np.dstack([np.full((8,8),255,np.uint8)]*2+[np.zeros((8,8),np.uint8)])),8,'body')
+    for k in Z.files:
+        n,m=(k.split('|')+[''])[:2]; q=Z[k].reshape(-1,6).astype(float)
+        if n=='wheel':
+            for sx in(1,-1):
+                for sz in(1,-1): v=q[(np.sign(q[:,0])==sx)&(np.sign(q[:,2])==sz)]; wh.append(dict(v=v[:,:3]))
+            continue
+        u,ii=np.unique(q.round(5),axis=0,return_inverse=True); uv=np.zeros((len(u),2))
+        if m: uv[:]=[(ks.index(m)+.5)/len(ks),.5]
+        kind=n.split('_')[-1]; n=n.replace('body_paint','paint').replace('trim2','trim'); mt=pbr(.3) if kind=='paint' else glassy(.4) if kind=='glass' else pbr(.08,.55,(.90,.92,.94,1)) if kind=='lamp' else glassy(.15) if kind=='lens' else dict(pbr(1,1),mr=mx)
+        P.setdefault(n,([],white if kind=='paint' else tx if m else None,mt))[0].append(dict(name=n,v=u[:,:3],n=norm(u[:,3:]),uv=uv,i=ii.ravel().astype(np.uint32)))
+    it,ax=fit(np.array(seat[0]),*seat[1:]); side=max(np.abs(x['v'][:,2]).max() for x in P['doorr_paint'][0]); I,t2,m2=it['interior']
+    for g,sd in(('doorr',1),('doorl',-1)):
+        a,I=door(I,DOORS[name],sd,side-door_z)
+        if a: P[g+'_interior']=(a,t2,m2)
+    P['interior']=(I,t2,m2); P['steer_interior']=it['steer_interior']
+    M={k:v for k,v in P.items() if not k.startswith('kit')}
+    d=meta(name,dict(M,glass=(sum((v[0] for k,v in M.items() if k.endswith('glass')),[]),),hood=P['hood_paint'],wheel=(wh,))); d['steer']=ax
+    d['plates']=[[seat_ for seat_ in q] for q in PLATE[name]]
+    if name=='toros': d['plate_on']=[2.075,.468] # spor tampon takılınca plaka ağzın üstüne çıkar
+    print(name,d); write(name,P); L={}
+    for k,v in P.items(): L.setdefault(k if k.startswith('kit') or k.split('_')[0] in('brake','reverse','lampl','lampr') and not k.endswith(('lens','trim')) else k.split('_')[-1],[[],*v[1:]])[0].extend(v[0])
+    write(name+'_s',{k:tuple(v) for k,v in L.items()})
+PLATE=dict(sahin=[[2.043,.475,1],[-2.205,.71,-1]],serce=[[1.965,.44,1],[-2.12,.645,-1]],toros=[[1.995,.355,1],[-2.13,.60,-1]],yirtici=[[2.565,.655,1],[-2.93,.565,-1]])
+def yerli():
+    drawn('sahin',([.40,.86,-.35],(-.42,1.10),-1.15,1.38,.70,.80)); drawn('serce',([.36,.86,-.34],(-.45,1.10),-1.10,1.40,.69,.72)); drawn('toros',([.33,.86,-.34],(-.48,1.10),-1.15,1.38,.70,.70)); drawn('yirtici',([.50,1.18,-.40],(-.35,1.45),-.86,1.83,.80,.98,.56))
+
 def rims():
     """Ortak jantlar: r sağ, l sol taraf."""
     carlib.tyre_tex(f'{OUT}/lastik.jpg'); m=dict(pbr(.85,.1))
-    S=dict(celik='celik',**{'is':'is'},kapak='kapak',beskol='beskol',cift='cift',turbin='turbin',klasik='klasik',pist='pist',yildiz='beskol',altin='klasik',kanat='turbin',kral='kral',neon='neon',elmas='elmas')
+    S=dict(celik='celik',**{'is':'is'},kapak='kapak',beskol='beskol',cift='cift',turbin='turbin',klasik='klasik',pist='pist',yildiz='beskol',altin='klasik',kanat='turbin',kral='kral',neon='neon',elmas='elmas',sahan='sahan',yirtici='yirtici')
     for n,st in S.items():
         M=carlib.rim(st); q={}
         for sd in'rl':
@@ -425,7 +425,7 @@ if __name__=='__main__' and len(sys.argv)<4 or 'araba' in sys.argv[3:]:
     for a in(('ukr','cekirge'),('milano','poyraz'),('fair','yoruk'),('kiri','lodos'),('lct','kervan')): zhabotinsky(*a)
     for a in(('Compact','fistik'),('Hatchback','ruzgar'),('Wagon','yayla'),('Sedan','karayel'),('minivan','kafile'),('Coupe','atmaca'),('Pickup','bozkir'),('Sport','kasirga')):
         PACK=Src('pack'); pack(*a)
-    new_ones(); firtina(); concept(); rims()
+    new_ones(); firtina(); concept(); yerli(); rims()
     open(f'{OUT}/../scripts/car_meta.gd','w').write('class_name CarMeta\n## tools/convert_cars.py üretir, elle değiştirme.\nconst M := '+json.dumps(META,indent=1)+'\n')
 
 def garage(src):
@@ -460,5 +460,6 @@ def garage(src):
     write('garaj',parts)
     print('garaj',sum(len(x['i'])//3 for p in parts.values() for x in p[0]),'üçgen',len(parts),'parça')
 if 'yeni' in sys.argv[3:]: new_ones(); json.dump(META,open(f'{OUT}/meta.json','w'))
+if 'yerli' in sys.argv[3:]: yerli(); json.dump(META,open(f'{OUT}/yerli.json','w')); rims()
 if 'jant' in sys.argv[3:]: rims()
 if 'garaj' in sys.argv[3:]: garage('garA')

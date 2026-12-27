@@ -20,7 +20,7 @@ var rng := RandomNumberGenerator.new()
 func setup(w: World) -> City:
 	world = w
 	rng.seed = 5
-	var ms := ["fistik", "karayel", "yayla", "ruzgar", "bozkir", "poyraz", "lodos", "cekirge", "yoruk", "kervan", "kafile", "atmaca", "doruk", "keci", "minibus"]
+	var ms := ["fistik", "karayel", "yayla", "ruzgar", "bozkir", "poyraz", "lodos", "cekirge", "yoruk", "kervan", "kafile", "atmaca", "doruk", "keci", "minibus", "sahin", "toros"]
 	for i in 16:
 		var a := _agent([[17, 19], [23, 19], [18, 22], [16, 23], [23, 25], [19, 16], [20, 20], [24, 22], [18, 25], [21, 27], [22, 16], [30, 21], [36, 21], [9, 19], [30, 14], [27, 27]][i], 1.75)
 		a["slowpoke"] = i % 3 == 1
