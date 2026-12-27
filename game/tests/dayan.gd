@@ -167,9 +167,11 @@ func _ready() -> void:
 		m.go("market")
 		await frames(20)
 		await say("ilanlar")
-		m.go("map")
+		m.go("walk")
+		m.harita.open()
 		await frames(20)
 		await say("harita")
 		if OS.has_environment("AYRINTI"):
 			await parts("harita")
+		m.harita.close()
 	get_tree().quit()

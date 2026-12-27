@@ -20,6 +20,7 @@ uniform int dent_n = 0;
 // Sticker (tools/make_stickers.py): r ve g iki renk, b yazı. num: kapı numarası (0: yok).
 uniform bool skin_on = false;
 uniform sampler2D skin : repeat_disable, filter_linear_mipmap_anisotropic, hint_default_black;
+uniform bool skin_left = false; // sol yüzün yazısı alfa kanalında
 uniform vec3 skin1 : source_color = vec3(1.0);
 uniform vec3 skin2 : source_color = vec3(0.0);
 uniform int num = 0;
@@ -52,8 +53,8 @@ vec3 wrap(vec3 c, vec3 n) {
 	bool side = a.z >= a.y * 0.9 && a.z >= a.x;
 	vec2 uv = vec2(p.x / extent.x * 0.49 + 0.5, 0.0);
 	uv.y = side ? 0.495 * (1.0 - clamp(p.y / extent.y, 0.01, 0.99)) : 0.505 + 0.49 * (1.0 - clamp(p.z / extent.z * 0.5 + 0.5, 0.01, 0.99));
-	vec3 s = texture(skin, uv).rgb;
-	if (side && n.z < 0.0) s.b = texture(skin, vec2(1.0 - uv.x, uv.y)).b;
+	vec4 s = texture(skin, uv);
+	if (side && n.z < 0.0) s.b = skin_left ? 1.0 - s.a : texture(skin, vec2(1.0 - uv.x, uv.y)).b;
 	c = mix(c, skin1, s.r);
 	c = mix(c, skin2, max(s.g, s.b));
 	return c;

@@ -5,7 +5,7 @@ extends Control
 const W := 640.0
 const H := 240.0
 var font: Font
-var d := {"kmh": 0.0, "rpm": 0.0, "gear": "P", "fuel": 50.0, "heat": 0.5, "km": 0, "trip": 0.0, "top": 200.0, "on": false, "sig": 0, "blink": false, "beam": false, "hand": false, "engine": false, "oil": false, "brake": false, "dark": 0.0}
+var d := {"kmh": 0.0, "rpm": 0.0, "gear": "P", "fuel": 50.0, "heat": 0.5, "km": 0, "trip": 0.0, "top": 200.0, "on": false, "sig": 0, "blink": false, "beam": false, "hand": false, "lamps": [], "dark": 0.0}
 
 func _dial(c: Vector2, r: float, v: float, n: int, step: int, red: float) -> void:
 	draw_circle(c, r, Color("0b0f12"))
@@ -31,10 +31,6 @@ func _bar(p: Vector2, v: float, a: String, b: String, bad: bool) -> void:
 	draw_rect(Rect2(p, Vector2(150 * clampf(v, 0.02, 1), 9)), Color("ff5a3c") if bad else Color("cfe6ee"))
 	_t(p + Vector2(-13, 12), a, 18)
 	_t(p + Vector2(163, 12), b, 18)
-
-func _lamp(p: Vector2, s: String, on: bool, col: Color) -> void:
-	if on:
-		_t(p, s, 19, col)
 
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, W, H), Color("12171a"))
@@ -62,9 +58,20 @@ func _draw() -> void:
 		draw_arc(Vector2(x - 4, 28), 11, PI * 0.5, PI * 1.5, 12, Color("52a8ff"), 4, true)
 		for i in 3:
 			draw_line(Vector2(x + 2, 20 + i * 8), Vector2(x + 14, 20 + i * 8), Color("52a8ff"), 3, true)
-	_lamp(Vector2(x - 88, 232), "MOTOR", d.engine or not on, Color("ffb020"))
-	_lamp(Vector2(x - 28, 232), "YAĞ", d.oil or not on, Color("ff4030"))
-	_lamp(Vector2(x + 26, 232), "FREN", d.brake, Color("ff4030"))
-	_lamp(Vector2(x + 90, 232), "EL FRENİ", d.hand, Color("ff4030"))
+	# Kontakta motor çalışmadan bütün lambalar yanar, gerçek arabadaki gibi.
+	var all := ["motor", "yag", "fren", "vites", "hararet", "direksiyon", "lastik"]
+	var lit := {}
+	for q in d.lamps:
+		if not q[2] or Lamba.dim():
+			lit[q[0]] = q[1]
+	for i in all.size():
+		var k: String = all[i]
+		var c := Vector2(x - 87 + i * 25, 221)
+		if not on:
+			Lamba.draw(self, k, c, 10.5, Lamba.RED if k in ["yag", "fren", "hararet"] else Lamba.AMBER)
+		else:
+			Lamba.draw(self, k, c, 10.5, lit.get(k, Color("222b30")))
+	draw_arc(Vector2(x + 90, 221), 9, 0, TAU, 20, Lamba.RED if d.hand else Color("222b30"), 2, true)
+	_t(Vector2(x + 90, 227), "P", 16, Lamba.RED if d.hand else Color("222b30"))
 	if d.dark > 0:
 		draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, d.dark))

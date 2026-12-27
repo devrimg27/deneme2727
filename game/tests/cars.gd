@@ -1,7 +1,7 @@
 extends Node3D
 ## Her modeli mahallenin ışığında yakından çeker: SHOTS=klasör ONLY=ad,ad VIEW=on,arka,yakin,teker,ic
 const VIEWS := {"on": [Vector3(4.3, 1.5, 3.2), Vector3(0.3, 0.55, 0)], "arka": [Vector3(-4.6, 1.6, 3.0), Vector3(-0.3, 0.6, 0)],
-	"yakin": [Vector3(3.1, 0.95, 1.5), Vector3(1.4, 0.6, 0.3)], "teker": [Vector3(1.9, 0.6, 2.4), Vector3(1.0, 0.45, 0.8)]}
+	"yakin": [Vector3(3.1, 0.95, 1.5), Vector3(1.4, 0.6, 0.3)], "yan": [Vector3(0.0, 1.5, 7.0), Vector3(0, 0.9, 0)], "sol": [Vector3(0.0, 1.5, -7.0), Vector3(0, 0.9, 0)], "teker": [Vector3(1.9, 0.6, 2.4), Vector3(1.0, 0.45, 0.8)]}
 func _ready() -> void:
 	Game.autosave = false
 	Game.new_game()
@@ -38,7 +38,11 @@ func _ready() -> void:
 		var c := {"id": 1, "model": k, "color": ["Kiremit", "Beyaz", "Gece mavisi", "Hardal", "Turkuaz"][i % 5] if not OS.has_environment("RENK") else OS.get_environment("RENK"), "defects": Array(defects), "plate": "34 KM %d" % (100 + i), "kit": Array(OS.get_environment("KIT").split(",", false)), "ride": OS.get_environment("YUK") if OS.has_environment("YUK") else "stok"}
 		if OS.has_environment("ISIK"):
 			c.merge({"neon": "turkuaz", "cam": "duman", "yazi": "Hatalıysam ara", "yazi_yer": "iki"})
+		if OS.has_environment("HIZMET") and k in ["karayel", "minibus"]:
+			c = City.service_car("polis" if k == "karayel" else "ambulans")
 		var n := Car.new().build(c, OS.has_environment("SADE"))
+		if OS.has_environment("HIZMET"):
+			w.city._bar(n, "polis" if k == "karayel" else "ambulans")
 		n.position = at
 		n.rotation.y = 0.35
 		add_child(n)

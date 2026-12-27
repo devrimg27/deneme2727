@@ -22,26 +22,77 @@ static func lean() -> float:
 	return asin(clampf(g.x / g.length(), -1, 1)) if g.length() >= 1 else 0.0
 
 func track() -> Rect2:
-	return Rect2(edge, size.y - 230, 500, 180)
+	return Rect2(edge - 8, size.y - 362, 400, 344)
 
 func pedal(i: int) -> Rect2:
 	return Rect2(size.x - edge - (2 - i) * 222 + 18, size.y - 340, 204, 310)
+
+## Otomatik vites: P park, R geri, N boş, D ileri.
+const SEL := ["P", "R", "N", "D"]
+var sel := "D"
+var kmh := 0.0
+var knob_y := 3.0
+## Giderken P ya da R'ye geçirmeye kalkınca bir artar.
+var refused := 0
+var changed := 0
+## Direksiyonun gerçek dönüşü (radyan); tam sonu LOCK.
+const LOCK := 1.9
+var turn := 0.0
+
+func lever() -> Rect2:
+	return Rect2(size.x - edge - 2 * 222 - 124, size.y - 324, 124, 292)
+
+func choose(k: String) -> void:
+	if k == sel:
+		return
+	if kmh > 4 and (k in ["P", "R"] or sel == "R" and k == "D"):
+		refused += 1
+		return
+	sel = k
+	changed += 1
+
+## Parmağın değdiği yere göre pedal: üst yarısı tam basar, aşağı kaydırdıkça hafifler.
+func _press(i: int, at: Vector2) -> float:
+	var r := pedal(i)
+	return clampf(remap((r.end.y - at.y) / r.size.y, 0.0, 0.5, 0.25, 1.0), 0.25, 1.0)
 
 func _input(e: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
 	if e is InputEventScreenTouch:
 		if e.pressed:
-			fingers[e.index] = {"from": e.position, "at": e.position}
+			var on := ""
+			if lever().grow(12).has_point(e.position):
+				on = "vites"
+			elif track().grow(50).has_point(e.position):
+				on = "simit"
+			for i in 2:
+				if pedal(i).grow(20).has_point(e.position):
+					on = str(i)
+					Input.vibrate_handheld(14)
+			fingers[e.index] = {"from": e.position, "at": e.position, "on": on, "a": (e.position - track().get_center()).angle()}
+			_lever(e.index)
 		else:
 			fingers.erase(e.index)
 	elif e is InputEventScreenDrag and fingers.has(e.index):
 		fingers[e.index].at = e.position
+		_lever(e.index)
+
+func _lever(i: int) -> void:
+	var k: Dictionary = fingers[i]
+	if k.on == "vites":
+		var r := lever()
+		var want: String = SEL[clampi(int((k.at.y - r.position.y) / r.size.y * 4), 0, 3)]
+		if want != k.get("ask", ""):
+			k.ask = want
+			choose(want)
 
 func _process(dt: float) -> void:
+	knob_y = lerpf(knob_y, SEL.find(sel), minf(1, dt * 16))
 	if not visible:
 		fingers.clear()
 		steer = 0
+		turn = 0
 		gas = 0
 		brake = 0
 		look = Vector2.ZERO
@@ -49,7 +100,7 @@ func _process(dt: float) -> void:
 	var s := Input.get_axis("ui_left", "ui_right")
 	var g := float(Input.is_action_pressed("ui_up"))
 	var b := float(Input.is_action_pressed("ui_down"))
-	var t := track()
+	var c := track().get_center()
 	if gyro:
 		var v := lean() * (-1.0 if flip else 1.0)
 		v = signf(v) * maxf(0.0, absf(v) - 0.025) / 0.55
@@ -57,43 +108,93 @@ func _process(dt: float) -> void:
 		if s == 0:
 			s = tilt
 	var see := Vector2.ZERO
+	var held := false
 	for k in fingers.values():
-		if k.from.y < size.y - 400 and k.from.distance_to(k.at) > 26:
-			see = ((k.from - k.at) / size.x * 2.6).clamp(-Vector2.ONE, Vector2.ONE)
-		if t.grow(60).has_point(k.from):
-			var v := clampf((k.at.x - t.get_center().x) / (t.size.x * 0.42), -1, 1)
-			# Küçük ölü bölge, ortada daha hassas.
-			s = 0.0 if absf(v) < 0.06 else signf(v) * pow(absf(v), 1.35)
-		elif pedal(1).grow(20).has_point(k.at):
-			g = 1
-		elif pedal(0).grow(20).has_point(k.at):
-			b = 1
+		match k.on:
+			"simit":
+				held = true
+				var q: Vector2 = k.at - c
+				if k.from.distance_to(c) < 70:
+					# Göbekten tutup yana çekmek de olur.
+					turn = clampf(q.x / 190.0, -1, 1) * LOCK
+				else:
+					if q.length() > 45:
+						turn = clampf(turn + wrapf(q.angle() - k.a, -PI, PI), -LOCK, LOCK)
+					k.a = q.angle()
+			"0", "1":
+				# Parmak kalkmadan bir pedaldan ötekine geçilebilir.
+				var i := int(k.on)
+				if pedal(1 - i).has_point(k.at):
+					i = 1 - i
+				if i == 1:
+					g = maxf(g, _press(1, k.at))
+				else:
+					b = maxf(b, _press(0, k.at))
+			"":
+				if k.from.distance_to(k.at) > 26:
+					see = ((k.from - k.at) / size.x * 2.6).clamp(-Vector2.ONE, Vector2.ONE)
+	if held:
+		var v := turn / LOCK
+		s = 0.0 if absf(v) < 0.03 else signf(v) * pow(absf(v), 1.25)
+	elif s != 0:
+		turn = lerpf(turn, s * LOCK, minf(1, dt * 14))
+	else:
+		# Bırakınca simit kendi kendine toplar.
+		turn = move_toward(turn, 0, dt * (2.0 + absf(turn) * 5.0))
+		var v := turn / LOCK
+		s = signf(v) * pow(absf(v), 1.25)
 	steer = s
 	look = look.lerp(see, minf(1, dt * 9))
 	gas = move_toward(gas, g, dt * 5)
 	brake = move_toward(brake, b, dt * 7)
 	queue_redraw()
 
+const WHEEL := preload("res://ui/direksiyon.png")
+const PEDALS := [preload("res://ui/fren.png"), preload("res://ui/gaz.png")]
+const GATE := preload("res://ui/vites.png")
+const TOP := preload("res://ui/topuz.png")
+
 func _draw() -> void:
 	var f := get_theme_default_font()
 	var t := track()
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.07, 0.13, 0.15, 0.55)
-	box.set_corner_radius_all(int(t.size.y / 2))
-	draw_style_box(box, t)
-	var c := t.get_center() + Vector2(steer * t.size.x * 0.36, 0)
-	draw_circle(c, 82, Color("f5b81c"))
-	draw_circle(c, 56, Color("17262b"))
-	for a in [PI / 2, PI * 1.17, PI * 1.83]:
-		draw_line(c, c + Vector2.from_angle(a + steer * 1.4) * 64, Color("f5b81c"), 15)
+	var c := t.get_center()
+	draw_circle(c + Vector2(0, 8), 160, Color(0, 0, 0, 0.16))
+	draw_set_transform(c, turn)
+	draw_texture_rect(WHEEL, Rect2(-176, -176, 352, 352), false, Color(1, 1, 1, 0.95))
+	draw_set_transform(Vector2.ZERO)
 	if gyro:
-		draw_string(f, t.position + Vector2(0, t.size.y + 38), "Telefonu direksiyon gibi çevir", HORIZONTAL_ALIGNMENT_CENTER, t.size.x, 28, Color.WHITE)
+		draw_string_outline(f, t.position + Vector2(0, -14), "Telefonu direksiyon gibi çevir", HORIZONTAL_ALIGNMENT_CENTER, t.size.x, 28, 8, Color(0, 0, 0, 0.6))
+		draw_string(f, t.position + Vector2(0, -14), "Telefonu direksiyon gibi çevir", HORIZONTAL_ALIGNMENT_CENTER, t.size.x, 28, Color.WHITE)
 	for i in 2:
-		var r := pedal(i)
-		var on := brake if i == 0 else gas
-		var p := StyleBoxFlat.new()
-		p.bg_color = (Color("c4402c") if i == 0 else Color("2f7d4f")).lightened(on * 0.25)
-		p.bg_color.a = 0.65 + on * 0.3
-		p.set_corner_radius_all(34)
-		draw_style_box(p, r.grow(-on * 8))
-		draw_string(f, r.position + Vector2(0, r.size.y / 2 + 14), "FREN" if i == 0 else "GAZ", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 42, Color.WHITE)
+		press(self, PEDALS[i], pedal(i), brake if i == 0 else gas)
+	# Vites kolu
+	var r := lever()
+	draw_texture_rect(GATE, r, false)
+	for i in 4:
+		var y := r.position.y + r.size.y * (0.14 + 0.24 * i)
+		var on: bool = SEL[i] == sel
+		var col := (Color("ff5a48") if i < 2 else Color("4be07a")) if on else Color(1, 1, 1, 0.45)
+		draw_string(f, Vector2(r.position.x + 64, y + 15), SEL[i], HORIZONTAL_ALIGNMENT_CENTER, 48, 46 if on else 34, col)
+	var p := Vector2(r.position.x + 38, r.position.y + r.size.y * (0.14 + 0.24 * knob_y))
+	draw_circle(p + Vector2(0, 7), 36, Color(0, 0, 0, 0.4))
+	draw_texture_rect(TOP, Rect2(p - Vector2(38, 38), Vector2(76, 76)), false)
+
+## Pedal basıldıkça içeri yatar: üstü uzaklaşır, kararır, gölgesi kısalır. Yanındaki çubuk ne kadar bastığını gösterir.
+static func press(on: CanvasItem, tex: Texture2D, r: Rect2, v: float) -> void:
+	var w := r.size.x
+	var h := w * tex.get_height() / tex.get_width()
+	var p := r.position + Vector2(0, (r.size.y - h) / 2)
+	var top := 0.07 * v * w
+	var drop := 0.09 * v * h
+	var quad := PackedVector2Array([p + Vector2(top, drop), p + Vector2(w - top, drop), p + Vector2(w, h), p + Vector2(0, h)])
+	var uv := PackedVector2Array([Vector2.ZERO, Vector2(1, 0), Vector2.ONE, Vector2(0, 1)])
+	var dark := PackedVector2Array()
+	for q in quad:
+		dark.append(q + Vector2(0, 14 * (1 - v) + 3))
+	on.draw_colored_polygon(dark, Color(0, 0, 0, 0.35), uv, tex)
+	on.draw_colored_polygon(quad, Color(1, 1, 1).darkened(0.24 * v), uv, tex)
+	var green := tex == PEDALS[1]
+	if v > 0.02:
+		var x := r.end.x + 2.0 if green else r.position.x - 9.0
+		on.draw_rect(Rect2(x, p.y + 12, 7, h - 24), Color(0, 0, 0, 0.5))
+		on.draw_rect(Rect2(x, p.y + 12 + (h - 24) * (1 - v), 7, (h - 24) * v), Color("4be07a") if green else Color("ff5a48"))

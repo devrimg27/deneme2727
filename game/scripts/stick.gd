@@ -13,7 +13,11 @@ var blockers: Array = []
 func center() -> Vector2:
 	return Vector2(edge + 200, size.y - 210)
 
+var map: MiniMap
+
 func _over_button(p: Vector2) -> bool:
+	if map and p.distance_to(map.global_position + map.size / 2) < map.size.x / 2 + 14:
+		return true
 	for root in blockers:
 		if is_instance_valid(root) and root.is_visible_in_tree():
 			for b in [root] + root.find_children("*", "BaseButton", true, false):

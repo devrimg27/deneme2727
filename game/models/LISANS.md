@@ -11,7 +11,7 @@ parçalar birleştirildi, boya oyunun kendi malzemesiyle değiştirildi (`tools/
 | yoruk | "Fairheaven LT '80" https://sketchfab.com/3d-models/fairheaven-lt-80-low-poly-model-e2678da920cc4be68dbc193727919ffb | Daniel Zhabotinsky |
 | lodos | "Kiri '10" https://sketchfab.com/3d-models/kiri-10-low-poly-model-7fd6e15785fa4aa9bfd6e31eb7c97ba6 | Daniel Zhabotinsky |
 | kervan | "LCT 3000 '07" https://sketchfab.com/3d-models/lct-3000-07-low-poly-model-3be03b6a43aa41898c9ca806b8787052 | Daniel Zhabotinsky |
-| fistik, ruzgar, yayla, karayel, kafile, atmaca, bozkir, kasirga, keci, doruk, minibus, akbaba, makam | "Generic passenger car pack" https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5 | Comrade1280 (https://sketchfab.com/comrade1280) |
+| fistik, ruzgar, yayla, karayel, kafile, atmaca, bozkir, kasirga, keci, doruk, minibus, akbaba, makam ambulans (minibus kasasından, `tools/make_ambulans.py`) | "Generic passenger car pack" https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5 | Comrade1280 (https://sketchfab.com/comrade1280) |
 | simsek | "Car Concept" https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept (logolar çıkarıldı, `tools/car_concept.py`) | Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH |
 | garaj | "Garage" https://sketchfab.com/3d-models/garage-c7a6f6ac23ba4f90abf778ffeb44b7a9 | EugeneUA (https://sketchfab.com/EugeneUA) |
 
@@ -24,6 +24,8 @@ parçalar birleştirildi, boya oyunun kendi malzemesiyle değiştirildi (`tools/
 > The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 >
 > THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Polis ve ambulans giydirmesi, trafik levhaları ve siren sesi bu oyun için çizildi (`tools/make_trafik.py`).
 
 CC0 (atıf gerekmez): `mekan/` içindeki kafe ve kuaför eşyaları Poly Haven'dan (`tools/make_interior.py`), garajın yansımaları (`../env/`) Poly Haven empty_workshop ve small_hangar_01, çim dokusu ambientCG Grass004 (https://ambientcg.com), gece göğü Poly Haven kloppenheim_02; son ikisi `petroulacl/fps-buildings-env-kit` derlemesinden alındı. `sehir/`, `doku/` ve `../env/` içindeki yüzey dokuları, sokak eşyaları, ağaç kabuğu ve gökyüzü Poly Haven'dan (https://polyhaven.com). Binalar, yollar ve tabelalar bu proje için üretildi (`tools/make_town.py`, `tools/make_town_art.py`, `tools/make_props.py`, `tools/make_trees.py`); tabelalardaki adlar hayalîdir.
 

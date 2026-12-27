@@ -364,7 +364,7 @@ const BUYERS := [
 ]
 
 static func rgb(id: String) -> Color:
-	return Color(String(COLORS.get(id, PAINTS.get(id, "888888"))))
+	return Color(String(COLORS.get(id, PAINTS.get(id, id if id.is_valid_html_color() else "888888"))))
 
 static func money(v: float) -> String:
 	var s := str(absi(roundi(v)))

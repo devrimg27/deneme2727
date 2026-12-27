@@ -181,6 +181,10 @@ func _ready() -> void:
 		await _part_kits()
 	if part in ["", "18"]:
 		await _part_style()
+	if part in ["", "19"]:
+		await _part_story()
+	if part in ["", "20"]:
+		await _part_faults()
 	print("ARAYÜZ TURU TAMAM ", part)
 	get_tree().quit(0)
 
@@ -278,6 +282,7 @@ func _part_guide() -> void:
 	Game.s.guide = -1
 	g.boot()
 	expect(not g.active() and m.screen == "room", "eski oyuncuya tanıtım çıkmaz")
+	close()
 	m.settings()
 	await press("Tanıtımı izle")
 	await frames(10)
@@ -304,12 +309,13 @@ func _part_bonds() -> void:
 	var c := Game.make_car()
 	c.merge({"model": "poyraz", "defects": [], "known": [], "fuel": 40}, true)
 	Game.s.garage = [c]
-	m.go("map")
 	close()
+	m.harita.open()
 	await frames(4)
-	expect(find_button(m.ui, "NAZAR BAYAN KUAFÖRÜ") != null and find_button(m.ui, "ZÜLEYHA SARE KAFE") != null, "ikisi de haritada")
+	expect(find_button(m.harita, "Nazar'ın Kuaförü") != null and find_button(m.harita, "Züleyha Sare Kafe") != null, "ikisi de haritada")
+	m.harita.close()
 	for id in ["kuafor", "kafe"]:
-		expect(m.town.route(m.outside.at_garage(), Venue.door(id)).size() > 1, "yol gösterilir: " + id)
+		expect(m.harita.plan.route(m.outside.at_garage(), Venue.door(id)).size() > 1, "yol gösterilir: " + id)
 	m.outside.enter(Venue.door("kuafor"), 0.0)
 	close()
 	await frames(20)
@@ -537,9 +543,10 @@ func _part_life() -> void:
 	m.go("estate")
 	await press("Garajı aç")
 	expect(not Game.shut(), "garaj açılır")
-	m.go("map")
+	m.harita.open()
 	await frames(3)
-	expect(not find_label("yok böyle bir yazı"), "harita açılır")
+	expect(m.harita.visible and find_button(m.harita, "Şahin Oto") != null, "harita açılır, garajın adı üstünde")
+	m.harita.close()
 	# Selim
 	expect(Game.grow_gallery(), "galeri alınır")
 	m.set_meta("gal_from", "apps")
@@ -942,13 +949,13 @@ func _wall_spot() -> Vector3:
 	for i in 80:
 		var p: Vector3 = m.world.town_pos(10, 14) + Vector3((i % 40) * 7, 0, (i / 40) * 70)
 		var free := func(d: float) -> bool:
-			for x in [-1.3, 0.0, 1.3]:
-				if m._hit(Vector2(p.x + x, p.z - d)):
+			for k in 14:
+				if m._hit(Vector2(p.x - 1.3 + (k % 7) * 0.43, p.z - d - (0.5 if k > 6 else 0.0))):
 					return false
 			return true
-		if m.world._val(p) != 0 or not range(-3, 9).all(free):
+		if m.world._val(p) != 0 or not range(-3, 10).all(free) or (m.town.city.parked + m.town.city.stands.values() + m.town.city.folk).any(func(q): return q.pos.distance_to(p - Vector3(0, 0, 5)) < 7):
 			continue
-		if m.world._val(p - Vector3(0, 0, 7)) == 1 and range(9, 13).any(func(d): return m.world._val(p - Vector3(0, 0, d)) == 2):
+		if m.world._val(p - Vector3(0, 0, 7)) == 1 and range(10, 14).any(func(d): return m.world._val(p - Vector3(0, 0, d)) == 2):
 			return p
 	assert(false, "duvar yeri yok")
 	return Vector3.ZERO
@@ -1098,6 +1105,42 @@ func _part_buy_drive() -> void:
 		q.pressed = false
 		Input.parse_input_event(q)
 	await frames(200)
+	# Kademeli pedal, elle çevrilen direksiyon ve vites kolu.
+	var pd: Pad = m.pad
+	var touch := func(at: Vector2, on: bool):
+		var t := InputEventScreenTouch.new()
+		t.index = 3; t.pressed = on; t.position = xf * at
+		Input.parse_input_event(t)
+	m.drive.set_velocity(Vector2.ZERO)
+	var foot := Rect2(pd.pedal(1))
+	touch.call(Vector2(foot.get_center().x, foot.end.y - 20), true)
+	await frames(40)
+	expect(pd.gas > 0.2 and pd.gas < 0.6, "pedalın altı hafif basar (%.2f)" % pd.gas)
+	touch.call(foot.get_center(), false)
+	await frames(30)
+	touch.call(pd.track().get_center() + Vector2(0, -140), true)
+	await frames(3)
+	for i in 8:
+		var dr := InputEventScreenDrag.new()
+		dr.index = 3; dr.position = xf * (pd.track().get_center() + Vector2.from_angle(-PI / 2 - (i + 1) * 0.17) * 140)
+		Input.parse_input_event(dr)
+		await frames(1)
+	await frames(2)
+	expect(pd.steer < -0.5 and absf(pd.turn + 1.36) < 0.1, "direksiyon parmakla döner (%.2f, %.2f)" % [pd.steer, pd.turn])
+	touch.call(Vector2.ZERO, false)
+	await frames(90)
+	expect(pd.steer == 0.0, "bırakınca toplar")
+	m.drive.set_velocity(Vector2.ZERO)
+	for q in [["P", 0], ["R", 1], ["N", 2], ["D", 3]]:
+		var lr := pd.lever()
+		touch.call(lr.position + Vector2(60, lr.size.y * (0.125 + 0.25 * q[1])), true)
+		await frames(3)
+		expect(pd.sel == q[0], "vites kolu %s'ye geçer" % q[0])
+		touch.call(Vector2.ZERO, false)
+		await frames(2)
+	pd.kmh = 30.0
+	pd.choose("R")
+	expect(pd.sel == "D" and pd.refused > 0, "giderken geri vitese geçmez")
 	# Kaldırıma çıkılır, duvara vurunca sac göçer ve araba durur, geri vitesle kurtulunur.
 	var hit := _wall_spot()
 	m.town.city.traffic.clear()
@@ -1109,12 +1152,20 @@ func _part_buy_drive() -> void:
 	for i in 200:
 		await frames(1)
 		high = maxf(high, m.car_node.position.y)
-	expect(high > 0.12, "araba kaldırıma çıkar")
+	if high < 0.12:
+		for k in 30:
+			var q: Vector2 = m.drive.pos + Vector2(-0.95 + (k % 5) * 0.48, -1.4 - k / 5 * 0.3)
+			if m._hit(q):
+				print("    engel ", q, " duvar ", m.world.blocked(Vector3(q.x, 0, q.y)), " şey ", City.touch(m.bumps, Vector3(q.x, 0, q.y)), " ", m.bumps.map(func(b): return [b.pos, b.get("kind", ""), b.get("c", {}).get("model", b.get("look", ""))]))
+	expect(high > 0.12, "araba kaldırıma çıkar (%s'den %s'e, %s)" % [hit, m.car_node.position, m.modal.visible])
 	var stuck: Vector2 = m.drive.pos
 	expect(not m._hit(stuck) and stuck.distance_to(Vector2(hit.x, hit.z)) < 14 and m.drive.kmh() < 8, "duvar arabayı durdurur")
 	expect("dent" in c.defects and c.dents.size() > 0 and m.car_node.dented.size() > 0, "çarpınca sac göçer")
-	m.pad.gas = 0.0; m.pad.brake = 1.0
+	m.pad.sel = "R"
 	await frames(200)
+	m.pad.gas = 0.0
+	await frames(60)
+	m.pad.sel = "D"
 	expect(m.drive.pos.distance_to(stuck) > 2, "geri vitesle kurtulur")
 	m.set_process(false)
 	var cf: Transform3D = m.car_node.global_transform
@@ -1353,9 +1404,9 @@ func _part_worlds() -> void:
 	Game.s.level_seen = 10
 	for q in Game.s.market:
 		q.loc = true
-	m.go("map")
+	m.harita.open()
 	await snap("20_harita")
-	await press("MEZAT")
+	await press("Depo Mezadı")
 	await press("Taksiyle git")
 	expect(m.screen == "walk", "mezata taksiyle gidilir")
 	close()
@@ -1384,12 +1435,13 @@ func _part_worlds() -> void:
 	Game.s.lots = []
 	m.auc = {}
 	m.where = "in"
-	m.go("map")
+	m.home()
+	await frames(3)
+	m.harita.open()
 	var n0: int = Game.s.market.filter(func(q): return not q.gone).size()
 	await frames(3)
-	expect(m.pins.get_child_count() >= n0 + 7, "haritada garaj, işyerleri ve bütün ilanlar var")
-	await tap("USTA GARAJ")
-	expect(m.screen == "room", "haritadan garaja gidilir")
+	expect(m.harita.spots.size() >= n0 + 7, "haritada garaj, işyerleri ve bütün ilanlar var")
+	m.harita.close()
 	m.go("catalog")
 	await snap("19_katalog")
 	if OS.get_environment("ICON") != "":
@@ -2003,6 +2055,124 @@ func _judge_test() -> void:
 	Engine.max_fps = cap
 
 ## Neon, gardırop, tabela, usta kartı ve çok oyunculu sayfası.
+## Büyük harita, hikâye ve mahkeme.
+func _part_story() -> void:
+	close()
+	lv(10, 660)
+	Game.s.day = 9
+	Game.s.sold = 3
+	Game.s.yol = Story.YOL.duplicate(true)
+	Game.s.yol.day = 9 # haber kendiliğinden gelip haritayı kapatmasın
+	Game.s.cash = 400000
+	var c := Game.make_car()
+	c.merge({"model": "ruzgar", "defects": [], "known": [], "fuel": 90}, true)
+	Game.s.garage = [c]
+	for q in Game.s.market:
+		q.loc = true
+	m.outside.enter(Harita.home_pos(), 0.0)
+	await wait_veil()
+	close()
+	# Mini haritaya dokununca büyür
+	var small: Control = m.outside.map
+	expect(small.is_visible_in_tree(), "sokakta mini harita var")
+	await touch(small.get_global_rect().get_center())
+	expect(m.harita.visible and get_tree().paused, "mini haritaya dokununca büyük harita açılır, oyun bekler")
+	await snap("190_buyuk_harita")
+	await press("Nazar'ın Kuaförü")
+	expect(m.outside.goal != null and m.outside.goal.distance_to(Venue.door("kuafor")) < 12 and m.harita.route.size() > 1, "kuaför seçilince yolu çizilir")
+	await snap("191_harita_yol")
+	await press("Yola çık")
+	expect(not m.harita.visible and not get_tree().paused and m.outside.goal != null, "harita kapanır, yol mini haritada kalır")
+	await frames(20)
+	await snap("192_mini_yol")
+	m.harita.open()
+	await press("Yolu kapat")
+	expect(m.outside.goal == null, "yol kapanır")
+	m.back()
+	expect(not m.harita.visible and not get_tree().paused, "geri tuşu haritayı kapatır")
+	# Arabadayken de açılır
+	# Hikâye
+	Game.s.yol.day = 0
+	expect(Story.call_due() == 0, "hikâyenin ilk haberi hazır")
+	m._saga_call(0)
+	await snap("193_hikaye_haber")
+	await press("Yol tarifi ver")
+	expect(m.harita.visible and m.outside.goal.distance_to(Story.stop().pos) < 1, "hikâyenin yolu çizilir")
+	m.harita.close()
+	var at: Vector3 = Story.stop().pos
+	m.outside.enter(at + Vector3(0, 0, 3), 0.0)
+	await wait_veil()
+	for i in 60:
+		await frames(5)
+		if m.modal.visible:
+			break
+	expect(m.modal.visible and find_label("Yadigâr"), "yerine varınca Necati Usta anlatır")
+	await snap("194_hikaye")
+	await press("O arabayı bulup")
+	expect(int(Game.s.yol.at) == 1 and Story.parts() == ["Fotoğraf"], "cevap verilir, fotoğraf bulunur")
+	await press("Devam")
+	close()
+	m.go("apps")
+	await frames(3)
+	close()
+	await snap("195_telefon")
+	m.go("hikaye")
+	await snap("196_yadigar")
+	# Mahkeme
+	Game.sue({"id": 1, "who": "Hakan Bey", "car": "Rüzgar", "price": 420000, "cost": 60000, "found": ["gasket", "km"]})
+	m._sued(Game.s.cases[0])
+	await snap("197_dava_haberi")
+	await press("Dosyaya bak")
+	expect(m.screen == "dava" and find_label("Hakan Bey"), "dava dosyası açılır")
+	await snap("198_mahkeme")
+	close()
+
+## Arızalar yolda hissedilir, lambaları göstergede yanar.
+func _part_faults() -> void:
+	close()
+	lv(6, 660)
+	Game.s.yol.day = Game.s.day
+	Game.s.day = Game.s.yol.day
+	var c := Game.make_car()
+	c.merge({"id": 4, "model": "ruzgar", "defects": ["gearbox", "brakes", "tires", "gasket", "electric"], "known": [], "fuel": 90}, true)
+	Game.s.garage = [c]
+	var a: Vector3 = World.new_pos(30, 19) + Vector3(0, 0, 1.75)
+	m.start_drive(c, [a.x, a.z, 0.0])
+	await wait_veil()
+	close()
+	m.town.city.traffic.clear()
+	m.town.city.next_patrol = 1e9
+	m.town.city.next_ambulance = 1e9
+	m.ctl.on = true
+	m.ctl.hand = false
+	m.pad.set_process(false); m.pad.set_process_input(false)
+	m.pad.gas = 1.0; m.pad.brake = 0.0; m.pad.steer = 0.0
+	var z0: float = m.drive.pos.y
+	var most := 0.0
+	for i in 200:
+		await frames(3)
+		most = maxf(most, absf(m.drive.pos.y - z0))
+		if most > 1.0:
+			m.drive.pos.y = z0 # yolda tut, duvara gitmesin
+			m.drive.angle = 0.0
+		if m.drive.grind > 0:
+			break
+	expect(m.drive.cap == 1 and m.drive.gear <= 1 and m.drive.grind > 0, "şanzıman arızalı: 3. vitese geçmez, hırlar")
+	expect(most > 1.0, "direksiyon bir yana çeker")
+	expect(m.dials.lamps.size() == 6, "göstergede altı lamba yanar: %d" % m.dials.lamps.size())
+	m.drive.hot = 0.95
+	await frames(30)
+	m.cabin = false
+	await frames(12)
+	await snap("200_ariza")
+	m.cabin = true
+	await frames(30)
+	await snap("201_ariza_kabin")
+	m.cabin = false
+	m.pad.gas = 0.0
+	await frames(30)
+	m.pad.set_process(true); m.pad.set_process_input(true)
+
 func _part_style() -> void:
 	close()
 	_judge_test()

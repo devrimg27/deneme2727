@@ -17,6 +17,9 @@ func _ready() -> void:
 		_simulate("dikkatli", true)
 	if part in ["", "dikkatsiz"]:
 		_simulate("dikkatsiz", false)
+	if part in ["", "mezat"]:
+		_court()
+		_yadigar()
 	if part in ["", "para"]:
 		_old_saves()
 		_voices()
@@ -132,6 +135,99 @@ func _ready() -> void:
 	_end()
 
 ## Güncelleme sözü: eski sürümlerin gerçek kaydı açılır, para, gün ve arabalar aynen durur.
+## Gizlenen kusur: alıcı ekspertize sokar, dava açar.
+func _court() -> void:
+	Game.new_game()
+	Game.s.cash = 500000
+	var most := 0.0
+	for i in 200:
+		var q := Game.sue({"id": -5, "who": "x", "car": "y", "price": 300000, "cost": i * 4000, "found": ["gasket"]})
+		most = maxf(most, float(q.claim) / 300000)
+		if q.claim < 300000 * 0.07:
+			most = 9
+	check(most <= 0.46, "istenen tazminat arabanın fiyatını bulmaz")
+	check(Game.s.cases.size() <= 12, "eski dosyalar silinir")
+	Game.s.cases = []
+	Game.s.rep = 60
+	var c := Game.make_car()
+	c.paid = 100000
+	Game.s.garage = [c]
+	Game.sell(c, {"name": "Alıcı", "offer": 200000, "seen": []})
+	var q := Game.sue({"id": int(c.id), "who": "Alıcı", "car": "y", "price": 200000, "cost": 40000, "found": []})
+	check(Game.s.rep < 60 and Game.open_cases().size() == 1, "dava açılınca itibar düşer")
+	var cash: int = Game.s.cash
+	var won: int = Game.s.deals[0].profit
+	check(Game.make_peace(q) and Game.s.cash == cash - Game.settle_fee(q) and Game.s.deals[0].profit == won - q.paid and q.paid < q.claim, "anlaşınca daha az ödenir, deftere işler")
+	check(not Game.make_peace(q) and not Game.hire_lawyer(q), "kapanan dosya yeniden açılmaz")
+	var stars := {}
+	var pay := {}
+	for side in ["kendin", "avukat"]:
+		pay[side] = 0
+		for i in 300:
+			Game.s.cases = []
+			Game.s.cash = 900000
+			q = Game.sue({"id": -5, "who": "x", "car": "y", "price": 200000, "cost": 40000, "found": []})
+			if side == "avukat" and not Game.hire_lawyer(q):
+				pay[side] = 1e9
+			Game._judge(q, [])
+			pay[side] += q.paid
+			stars[Game.s.reviews[0].stars] = true
+			if q.paid > 200000 * 0.6:
+				check(false, "ceza fiyatın altında kalır")
+	check(pay.avukat < pay.kendin, "avukat ortalamada kazandırır: %d < %d" % [pay.avukat / 300, pay.kendin / 300])
+	check(stars.keys().max() <= 2, "davalık alıcı en çok iki yıldız verir")
+	Game.s.cases = []
+	var t0 := Game.trust()
+	Game.s.cases = [{"stage": "kayip", "day": Game.s.day}]
+	check(Game.trust() < t0, "kaybedilen dava güveni düşürür")
+	Game.s.complaints = []
+	Game.s.cases = []
+	for i in 40:
+		Game.s.complaints.append({"id": -9, "day": 0, "who": "x", "car": "y", "cost": 5000, "price": 100000, "lied": false})
+	Game.next_day()
+	check(Game.s.cases.is_empty(), "bilmeden satana dava açılmaz")
+	cash = Game.s.cash
+	Game.ticket("kirmizi", 5000, "x")
+	check(Game.s.cash == cash - 5000 and Game.s.book[0].size() > 0 if Game.s.has("book") and Game.s.book is Array and not Game.s.book.is_empty() else Game.s.cash == cash - 5000, "trafik cezası kesilir")
+
+## Büyük hikâye: haber, durak, cevap, parça, son araba.
+func _yadigar() -> void:
+	for pick in 2:
+		Game.new_game()
+		check(Story.call_due() == -1, "ilk satıştan önce haber gelmez")
+		Game.s.sold = 1
+		Game.s.cash = 5000000
+		var plan := World.new()
+		for i in Story.SAGA.size():
+			Game.s.xp = Game.xp_for(Story.SAGA[i].level)
+			Game.s.day += 1
+			if Story.call_due() != i or not Story.stop().is_empty():
+				check(false, "%d. bölümün sırası gelir" % i)
+			Story.saga().call = true
+			var at: Dictionary = Story.stop()
+			if plan.route(Harita.home_pos(), at.pos).size() < 2 and at.pos.distance_to(Harita.home_pos()) > 5:
+				check(false, "%d. bölümün yeri yolda" % i)
+			if Story.live(i, pick) == "" or Story.live(i, pick) != "":
+				check(false, "%d. bölüm bir kez yaşanır" % i)
+			if i < Story.SAGA.size() - 1:
+				check(Story.call_due() == -1, "aynı gün ikinci bölüm gelmez") if i == 0 else null
+		check(Story.call_due() == -1 and Story.stop().is_empty() and Story.parts().size() == 8, "hikâye biter, sekiz parça toplanır: %d" % Story.parts().size())
+		var y: Array = Game.s.garage.filter(func(c): return c.get("yadigar", false))
+		check(y.size() == 1 and y[0].plate == "34 YDG 74", "Yadigâr garaja gelir")
+		Game.heirloom()
+		check(Game.s.garage.filter(func(c): return c.get("yadigar", false)).size() == 1, "ikincisi verilmez")
+		Game.scrap(y[0])
+		check(y[0] in Game.s.garage, "Yadigâr hurdaya verilmez")
+		if pick == 1:
+			for id in World.SIGHTS:
+				if plan.route(Harita.home_pos(), World.new_pos(World.SIGHTS[id][1], World.SIGHTS[id][2])).size() < 2:
+					check(false, "yol bulunur: " + id)
+			for k in World.PARK.size():
+				if plan.route(Harita.home_pos(), City.spot(k).pos).size() < 2:
+					check(false, "satıcıya yol bulunur: %d" % k)
+			check(plan.limit(World.GARAGE) in [30, 50] and World.OLD_SPOTS < World.PARK.size(), "yeni satıcı yerleri ve hız sınırı")
+		plan.free()
+
 func _old_saves() -> void:
 	for v in ["0.6", "0.7", "0.8"]:
 		var d = JSON.parse_string(FileAccess.get_file_as_string("res://tests/eski/%s.json" % v))
@@ -595,6 +691,8 @@ func _worth() -> void:
 		if Game.s.deals[0].fine == 0 and Game.s.complaints.is_empty():
 			Game.s.complaints.append({"id": int(c.id), "day": 0, "who": "x", "car": "x", "cost": 5000})
 		Game.next_day()
+		if Game.s.cases.any(func(q): return q.stage == "kayip"):
+			break
 	fine = Game.s.deals[0].fine
 	check(fine > 0 and Game.s.deals[0].profit == p - fine, "tazminat defterdeki kârdan düşer")
 	for i in 14:
@@ -1213,6 +1311,28 @@ func _physics() -> void:
 	var a := {"model": "poyraz", "defects": [], "mods": {}}
 	var b := {"model": "poyraz", "defects": [], "exhaust": "cift", "engine": "i4t", "mods": {"turbo": 2, "tires": 2}}
 	check(_run(b, 8, 1, 0, 0).kmh() > _run(a, 8, 1, 0, 0).kmh() + 15, "modifiyeli araba belirgin hızlı")
+	# Arızalar sürüşü etkiler.
+	var broken := func(d: Array, id := 4) -> Dictionary: return {"id": id, "model": "poyraz", "defects": d, "mods": {}}
+	for id in [4, 6]:
+		var g := _run(broken.call(["gearbox"], id), 25, 1, 0, 0)
+		check(g.gear == g.cap and g.cap < 4 and g.grind > 2 and g.kmh() < 125, "şanzıman arızalı: %d. vitesten yukarı çıkmaz, %d km/s" % [g.cap + 1, g.kmh()])
+	var far := func(d: Array) -> float:
+		var q := _run(broken.call(d), 12, 1, 0, 0)
+		q.set_velocity(Vector2(cos(q.angle), -sin(q.angle)) * 80 / 3.6)
+		var from := q.pos
+		while q.vx > 0.1:
+			q.step(1.0 / 120, 0, 0.7, 0)
+		return from.distance_to(q.pos)
+	check(far.call(["brakes"]) > far.call([]) * 1.5, "balata bitik: 80'den %d m yerine %d m'de durur" % [far.call([]), far.call(["brakes"])])
+	var straight := absf(_run(a, 8, 0.6, 0, 0).pos.y)
+	var drift := absf(_run(broken.call(["tires"]), 8, 0.6, 0, 0).pos.y)
+	check(straight < 0.01 and drift > 2 and drift < 40, "kabak lastik çeker: 8 sn'de %.1f m" % drift)
+	check(_run(broken.call(["tires"], 5), 8, 0.6, 0, 0).pos.y * _run(broken.call(["tires"], 4), 8, 0.6, 0, 0).pos.y < 0, "kimi araba sağa, kimi sola çeker")
+	var hot := _run(broken.call(["gasket"]), 60, 1, 0, 0)
+	check(hot.hot > 0.75 and hot.kmh() < _run(a, 60, 1, 0, 0).kmh() - 20, "conta yanık: hararet yapar, çekişi düşer")
+	_run({}, 60, 0, 0, 0, hot)
+	check(hot.hot < 0.5, "durunca soğur")
+	check(_run(broken.call(["electric"]), 12, 1, 0, 0).kmh() < _run(a, 12, 1, 0, 0).kmh() - 1, "beyin arızası motoru tekletir")
 	check(_run(a, 4, 0, 1, 0).vx < -2, "fren basılı kalınca geri gider")
 	check(_run(a, 3, 0.5, 0, 1).angle < -0.3, "sağ direksiyon sağa döner")
 

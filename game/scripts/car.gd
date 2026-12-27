@@ -140,7 +140,10 @@ func build(c: Dictionary, simple := false) -> Car:
 	lite = simple
 	set_meta("model", c.model)
 	var d: Dictionary = CarMeta.M[c.model]
-	var n: Node3D = Kit.scene("res://models/%s%s.glb" % [c.model, "_s" if lite else ""]).instantiate()
+	if c.has("body"):
+		# Ambulans: yüksek tavanlı ayrı kasa, tekerleri minibüsünki.
+		d = d.merged({"top": 2.55}, true)
+	var n: Node3D = Kit.scene("res://models/%s%s.glb" % [c.get("body", c.model), "_s" if lite else ""]).instantiate()
 	chassis = Node3D.new()
 	add_child(chassis)
 	chassis.add_child(n)
@@ -896,6 +899,7 @@ func _look(c: Dictionary) -> void:
 		p.set_shader_parameter("skin_on", q.skin != "yok")
 		if q.skin != "yok":
 			p.set_shader_parameter("skin", load("res://models/sticker/%s.png" % q.skin))
+			p.set_shader_parameter("skin_left", q.skin in ["polis", "ambulans"])
 		p.set_shader_parameter("skin1", Data.rgb(q.skin1))
 		p.set_shader_parameter("skin2", Data.rgb(q.skin2))
 		p.set_shader_parameter("num", int(q.num))

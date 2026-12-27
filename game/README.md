@@ -7,7 +7,7 @@ Telefon için ikinci el araba alıp satma oyunu (Godot 4.5.1). İsimler ve metin
 - `scripts/main.gd`: ekranlar ve dokunma
 - `scripts/loading.gd`: açılış ve yüklenme perdesi, ipuçları (görseller `kapak/`, `tools/make_cover.py`; logo `tools/make_logo.py`; ikon `tools/make_icon.py`)
 - `scripts/car.gd`, `scripts/car_meta.gd`: arabaların kurulması (modeller `tools/convert_cars.py` ile hazırlanır)
-- `scripts/car_physics.gd`, `scripts/pad.gd`: sürüş fiziği ve dokunmatik direksiyon
+- `scripts/car_physics.gd`, `scripts/pad.gd`, `scripts/tus.gd`: sürüş fiziği; elle çevrilen direksiyon, kademeli pedallar, P-R-N-D kolu ve yuvarlak düğmeler (resimler `tools/make_kumanda.py` ile çizilir)
 - `scripts/cabin.gd`, `scripts/gauge.gd`, `scripts/dash_meta.gd`: kontak, sinyal, silecek, radyo... ve çalışan gösterge paneli (yerini `tools/fit_dash.tscn` hesaplar)
 - `scripts/skid.gd`: teker izleri
 - `scripts/kit.gd`: model deposu ve açılışta ön yükleme
@@ -26,7 +26,8 @@ Telefon için ikinci el araba alıp satma oyunu (Godot 4.5.1). İsimler ve metin
 - `scripts/venue.gd`: Nazar Bayan Kuaförü ve Züleyha Sare Kafe, dışı ve içi
 - `scripts/bonds.gd`: sevgili ve Züleyha Sare ile yakınlık, konuşmalar, lüks araba fırsatları (kurallar)
 - `scripts/guide.gd`: yeni oyuncuya tanıtım filmi ve ilk arabayı aldırıp sattıran görevler
-- `scripts/story.gd`: Deniz ve Kaç Eder? uygulamasının hikâyesi (seviyeyle açılan bölümler)
+- `scripts/kural.gd`: hız levhaları, radar, trafik cezası; `scripts/harita.gd`: büyük harita
+- `scripts/story.gd`: büyük hikâye (Yadigâr), Deniz ve Kaç Eder? uygulamasının hikâyesi (seviyeyle açılan bölümler)
 - `scripts/social.gd`: kuaför, kafe, yanında yürüyen ve yan koltukta oturan sevgili, buluşma ekranı
 - `scripts/places.gd`, `scripts/shop.gd`: yedek parçacı, banka, tamirci, ekspertiz, hurdacı, seviye yolu ve aletlerin 3B hâli
 - `scripts/race.gd`: gece yarışı (402 metre, elle vites)
@@ -47,6 +48,7 @@ Telefon için ikinci el araba alıp satma oyunu (Godot 4.5.1). İsimler ve metin
     SHOTS=/klasor sh game/tests/shots.sh        # PART=1..14 ile parçalar aynı anda koşabilir
 
     godot --headless --path game res://tests/traffic.tscn  # 10 dakikalık trafik: üst üste binme, yoldan çıkma, tıkanma
+    godot --headless --path game --fixed-fps 60 res://tests/kural.tscn     # polis, ambulans, radar, ceza (sollama.tscn: yol kapanınca sollama)
 
     godot --headless --path game res://tests/hiz.tscn      # kurma süreleri ve kare başına işlem
     TUR=6 godot --path game --fixed-fps 60 res://tests/dayan.tscn   # hafıza büyüyor mu, bir karede ne çiziliyor (AYRINTI=1, BOOT=1)

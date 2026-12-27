@@ -15,7 +15,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 g = (wp.xz + MAP0) / MAPS;
+	vec2 g = mapuv(wp.xz);
 	sun = textureLod(shade, g, 0.0).r;
 	float w = texture(col, vec3(wp.xz / 3.1, 1.0)).g + texture(col, vec3(wp.xz / 13.0, 4.0)).g * 0.5;
 	ALBEDO = mix(vec3(0.56, 0.55, 0.51), vec3(0.62, 0.38, 0.05), tone);

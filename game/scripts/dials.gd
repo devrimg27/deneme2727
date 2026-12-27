@@ -8,6 +8,10 @@ var gear := "1"
 var fuel := 50.0
 var top := 200.0
 var font: Font
+var limit := 0 # yolun hız sınırı, 0: gösterme
+var radar := false
+var bare := false # kabinde yalnız uyarı lambaları
+var lamps := [] # yanan uyarı lambaları (Lamba.of)
 
 func _arc(c: Vector2, r: float, v: float, red: float, ticks: int) -> void:
 	draw_circle(c, r + 10, Color(0.05, 0.09, 0.1, 0.88))
@@ -24,6 +28,13 @@ func _text(p: Vector2, t: String, s: int, col := Color.WHITE) -> void:
 	draw_string(font, p - Vector2(100, 0), t, HORIZONTAL_ALIGNMENT_CENTER, 200, s, col)
 
 func _draw() -> void:
+	for i in lamps.size():
+		var p := Vector2(28 + i * 62, 30 if bare else 340)
+		draw_circle(p, 27, Color(0.05, 0.09, 0.1, 0.88))
+		if not lamps[i][2] or Lamba.dim():
+			Lamba.draw(self, lamps[i][0], p, 18, lamps[i][1])
+	if bare:
+		return
 	var a := Vector2(120, 122)
 	var b := Vector2(330, 142)
 	_arc(b, 82, rpm / 7500.0, 0.85, 7)
@@ -31,6 +42,17 @@ func _draw() -> void:
 	_text(a + Vector2(0, 62), str(roundi(kmh)), 46)
 	_text(a + Vector2(0, 90), "km/s", 22, Color("aab4b5"))
 	_text(b + Vector2(0, 52), gear, 42, Color("f5b81c"))
+	if limit > 0:
+		var s := Vector2(470, 196)
+		var over := kmh > limit * 1.1
+		if over and int(Time.get_ticks_msec() / 250) % 2 == 0:
+			draw_circle(s, 60, Color(1, 0.75, 0.1, 0.9))
+		draw_circle(s, 50, Color("c4161c"))
+		draw_circle(s, 39, Color("f3f3ef"))
+		_text(s + Vector2(0, 16), str(limit), 46, Color("c4161c") if over else Color("15181a"))
+		if radar:
+			draw_rect(Rect2(s.x - 58, s.y - 100, 116, 38), Color("144a9e"))
+			_text(s + Vector2(0, -72), "RADAR", 28)
 	var low := fuel < 12
 	draw_rect(Rect2(0, 250, 412, 16), Color(0.05, 0.09, 0.1, 0.88))
 	draw_rect(Rect2(3, 253, 406 * fuel / 100.0, 10), Color("e2553d") if low else Color("7fc08f"))

@@ -28,7 +28,7 @@ var heat := 0.2
 var clock := 0.0
 var blink := false
 var knobs := {}
-var start_b: Button
+var start_b: Tus
 var view: SubViewport
 var gauge: Gauge
 var panel: MeshInstance3D
@@ -43,88 +43,19 @@ var turned := 0.0
 ## Orta düğmelerin merkezi.
 var mid := 960.0
 
-class Knob extends Button:
-	var kind := ""
-	var lit := false
-	var col := Color("f5b81c")
-	func _draw() -> void:
-		var r := Rect2(Vector2.ZERO, size)
-		var s := StyleBoxFlat.new()
-		s.bg_color = Color(0.06, 0.1, 0.12, 0.8) if not lit else Color(col.darkened(0.55), 0.92)
-		s.border_color = col if lit else Color(1, 1, 1, 0.22)
-		s.set_border_width_all(4 if lit else 2)
-		s.set_corner_radius_all(20)
-		if is_pressed():
-			r = r.grow(-4)
-		draw_style_box(s, r)
-		var k := col.lightened(0.25) if lit else Color("e8eef0")
-		var o := Vector2(size.x / 2, size.y * 0.37)
-		match kind:
-			"motor":
-				draw_arc(o, 19, -PI * 0.32, PI * 1.32, 24, k, 6, true)
-				draw_line(o + Vector2(0, -24), o + Vector2(0, -3), k, 6, true)
-			"beam":
-				draw_arc(o + Vector2(-2, 0), 17, PI * 0.5, PI * 1.5, 16, k, 5, true)
-				draw_line(o + Vector2(-2, -17), o + Vector2(-2, 17), k, 5)
-				for i in 3:
-					draw_line(o + Vector2(6, -12 + i * 12), o + Vector2(24, -12 + i * 12), k, 4)
-			"left", "right":
-				var d := -1.0 if kind == "left" else 1.0
-				draw_colored_polygon(PackedVector2Array([o + Vector2(26 * d, 0), o + Vector2(0, -20), o + Vector2(0, -8), o + Vector2(-22 * d, -8), o + Vector2(-22 * d, 8), o + Vector2(0, 8), o + Vector2(0, 20)]), k)
-			"hazard":
-				for q in [22.0, 11.0]:
-					var p := PackedVector2Array()
-					for i in 4:
-						p.append(o + Vector2(0, 4) + Vector2.from_angle(-PI / 2 + i * TAU / 3) * q)
-					draw_polyline(p, Color("ff5a48") if not lit else k, 5, true)
-			"hand":
-				draw_arc(o, 15, 0, TAU, 24, k, 4, true)
-				draw_arc(o, 24, -PI * 0.3, PI * 0.3, 10, k, 4, true)
-				draw_arc(o, 24, PI * 0.7, PI * 1.3, 10, k, 4, true)
-				draw_string(get_theme_default_font(), o + Vector2(-20, 10), "P", HORIZONTAL_ALIGNMENT_CENTER, 40, 26, k)
-			"wipe":
-				draw_arc(o + Vector2(0, 18), 34, -PI * 0.82, -PI * 0.18, 16, k, 4, true)
-				draw_line(o + Vector2(0, 18), o + Vector2(17, -13), k, 6, true)
-				draw_circle(o + Vector2(0, 18), 5, k)
-			"radio":
-				draw_circle(o + Vector2(-9, 13), 8, k)
-				draw_circle(o + Vector2(13, 9), 8, k)
-				draw_line(o + Vector2(-3, 13), o + Vector2(-3, -17), k, 5)
-				draw_line(o + Vector2(19, 9), o + Vector2(19, -21), k, 5)
-				draw_line(o + Vector2(-3, -15), o + Vector2(19, -19), k, 8)
-			"window":
-				draw_polyline(PackedVector2Array([o + Vector2(-24, 16), o + Vector2(-10, -18), o + Vector2(24, -18), o + Vector2(24, 16), o + Vector2(-24, 16)]), k, 4, true)
-				draw_line(o + Vector2(6, -8), o + Vector2(6, 8), k, 4)
-				draw_line(o + Vector2(-1, 2), o + Vector2(6, 9), k, 4)
-				draw_line(o + Vector2(13, 2), o + Vector2(6, 9), k, 4)
-			"dome":
-				draw_circle(o, 11, k)
-				for i in 8:
-					var q := Vector2.from_angle(i * TAU / 8)
-					draw_line(o + q * 16, o + q * 23, k, 4, true)
-			"washer":
-				for i in 3:
-					draw_arc(o + Vector2(0, 20), 20 + i * 9, -PI * (0.62 + i * 0.05), -PI * (0.38 - i * 0.05), 8, k, 4, true)
-				draw_circle(o + Vector2(0, 16), 5, k)
-			"horn":
-				draw_colored_polygon(PackedVector2Array([o + Vector2(-22, -6), o + Vector2(-8, -6), o + Vector2(10, -19), o + Vector2(10, 19), o + Vector2(-8, 6), o + Vector2(-22, 6)]), k)
-				draw_arc(o + Vector2(10, 0), 14, -PI * 0.3, PI * 0.3, 8, k, 4, true)
-		draw_string(get_theme_default_font(), Vector2(0, size.y - 13), NAMES[kind], HORIZONTAL_ALIGNMENT_CENTER, size.x, 25, Color.WHITE)
-
 func setup(main) -> void:
 	m = main
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for k in KEYS:
-		var b := Knob.new()
-		b.kind = k
-		b.focus_mode = Control.FOCUS_NONE
+		var b := Tus.new()
+		b.setup(k, NAMES[k])
 		b.pressed.connect(tap.bind(k))
-		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
-			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 		add_child(b)
 		knobs[k] = b
-	start_b = m.button("MOTORU ÇALIŞTIR", tap.bind("motor"), m.YELLOW)
+	start_b = Tus.new().setup("motor", "MOTORU ÇALIŞTIR")
+	start_b.col = Color("ff4a36")
+	start_b.pressed.connect(tap.bind("motor"))
 	add_child(start_b)
 	for n in ["mars", "mars_uzun", "mars_yok", "tik", "tak", "dugme", "elfren", "silecek", "cam", "loop_ruzgar", "radyo1", "radyo2", "radyo3"]:
 		var p := AudioStreamPlayer.new()
@@ -367,7 +298,7 @@ func step(dt: float, inside: bool) -> void:
 	# Hararet: conta yanıksa ibre kırmızıya gider.
 	var hot := 0.5
 	if Game.sick(c, "gasket"):
-		hot = 0.97
+		hot = 0.62 + 0.38 * p.hot
 	elif Game.sick(c, "oil"):
 		hot = 0.66
 	heat = move_toward(heat, hot if on else 0.2, dt * (0.03 if on else 0.01))
@@ -399,7 +330,7 @@ func step(dt: float, inside: bool) -> void:
 		d.on = on
 		d.kmh = p.kmh()
 		d.rpm = p.rpm
-		d.gear = ("P" if hand and p.kmh() < 1 else ("R" if p.gear < 0 else ("N" if p.kmh() < 0.5 and m.pad.gas < 0.05 else str(p.gear + 1))))
+		d.gear = m.pad.sel if m.pad.sel in ["P", "N"] else ("P" if hand and p.kmh() < 1 else ("R" if p.gear < 0 else ("N" if p.kmh() < 0.5 and m.pad.gas < 0.05 else str(p.gear + 1))))
 		d.fuel = float(c.fuel) if on or crank > 0 else 0.0
 		d.heat = heat
 		d.km = c.get("km", 0)
@@ -408,9 +339,7 @@ func step(dt: float, inside: bool) -> void:
 		d.blink = blink
 		d.beam = beam
 		d.hand = hand
-		d.oil = Game.sick(c, "oil")
-		d.engine = Game.sick(c, "oil") or Game.sick(c, "gasket") or "electric" in c.defects or "gearbox" in c.defects
-		d.brake = "brakes" in c.defects
+		d.lamps = Lamba.of(c, p)
 		d.dark = 0.55 if crank > 0 and fmod(clock, 0.2) < 0.1 else (0.35 if "electric" in c.defects and on and fmod(clock, 5.3) < 0.09 else 0.0)
 		gauge.queue_redraw()
 	_place(inside)
@@ -434,25 +363,26 @@ func _place(inside: bool) -> void:
 	size = m.ui.size
 	# Direksiyonla pedalların arasındaki boşluk.
 	var a: float = m.edge + 520
-	var z: float = size.x - m.edge - 450
+	var z: float = size.x - m.edge - 610
 	mid = (a + z) / 2
 	var w := minf((z - a - 50) / 6.0, 150)
 	a = mid - w * 3 - 25
-	var y := size.y - 134
+	var y := size.y - 146
 	for i in KEYS.size():
 		var k: String = KEYS[i]
-		var b: Knob = knobs[k]
+		var b: Tus = knobs[k]
 		b.visible = i < 6 or inside
 		b.disabled = k == "window" and glass_l.is_empty()
 		b.modulate.a = 0.4 if b.disabled else 1.0
-		b.size = Vector2(w, 104)
-		b.position = Vector2(a + (i % 6) * (w + 10), y - 114 * (i / 6))
+		b.size = Vector2(w, 122)
+		b.position = Vector2(a + (i % 6) * (w + 10), y - 128 * (i / 6))
 		var l := lit(k)
 		b.col = Color("ff5a48") if k in ["hand", "hazard"] else (Color("4be07a") if k in ["left", "right", "motor"] else Color("f5b81c"))
 		if l != b.lit:
 			b.lit = l
 			b.queue_redraw()
 	start_b.visible = not on and crank <= 0
-	start_b.size = Vector2(560, 116)
-	start_b.position = Vector2(mid - 280, size.y - (400 if inside else 270))
-	start_b.modulate = Color.WHITE.lerp(Color(1.25, 1.2, 1.0), 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.006))
+	start_b.size = Vector2(300, 226)
+	start_b.position = Vector2(mid - 150, size.y - (516 if inside else 388))
+	start_b.lit = fmod(Time.get_ticks_msec() / 1000.0, 1.1) < 0.6
+	start_b.queue_redraw()

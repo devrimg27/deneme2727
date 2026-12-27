@@ -9,11 +9,19 @@ varying vec3 wn;
 varying float sun;
 // Haritanın kuzeybatı köşesi ve boyu (scripts/world.gd ORIGIN, COLS, ROWS)
 const vec2 MAP0 = vec2(287.0, 301.0);
-const vec2 MAPS = vec2(728.0, 406.0);
+const vec2 MAPS = vec2(1232.0, 406.0);
+
+// Işık haritaları iki kattır: üstte batı yarısı, altta doğu yarısı.
+vec2 mapuv(vec2 p) {
+	vec2 u = (p + MAP0) / MAPS;
+	float e = step(0.5, u.x);
+	const vec2 q = vec2(0.0004, 0.0003); // iki kat birbirine bulaşmasın
+	return vec2(clamp(u.x * 2.0 - e, q.x, 1.0 - q.x), (clamp(u.y, q.y * 2.0, 1.0 - q.y * 2.0) + e) * 0.5);
+}
 
 // Sokak lambalarının ışığı (tools/make_lamps.py): kuş bakışı harita, yukarı çıktıkça söner.
 vec3 lamps(vec3 p) {
-	vec3 l = textureLod(lamp_map, (p.xz + MAP0) / MAPS, 0.0).rgb;
+	vec3 l = textureLod(lamp_map, mapuv(p.xz), 0.0).rgb;
 	return l * l * 3.4 * exp(-max(p.y - 1.5, 0.0) * 0.33);
 }
 

@@ -7,6 +7,7 @@ var walls := []
 ## Fotoğraf ortamı: görüntü jpg, ışık ve yansıma hdr.
 var photo := ""
 var city: City
+var rules: Kural
 
 func _photo(id: String, height := 1.6, radius := 30.0, gain := 1.0) -> void:
 	photo = id
@@ -53,41 +54,41 @@ func garage() -> World:
 	return self
 
 const T := 14.0
-## Harf haritası. # sokak, = çevre yolu, a-d apartman, V villa, O kule, C cami, L galeri, I depo, Z halı saha, p otopark, n kır, h tepe, f tarla, s kumsal, P meydan, tTg park.
+## Harf haritası. # sokak, = çevre yolu, a-d apartman, V villa, O kule, C cami, L galeri, I depo, Z halı saha, K saat kulesi, Q stadyum, E hastane, A okul, J rakip galeri, U liman, p otopark, n kır, h tepe, f tarla, s kumsal, P meydan, tTg park.
 const TOWN := [
-	"hhhhhhhnhhhhhnnnhhhhhhhhhnnnhhhhhhnnnnhhhhhhhhhhhhhh",
-	"hhhhhhhnhhhhhnnnhhhhhhhhhnnnhhhhhhnnnnnnnnnnnnnnnnhh",
-	"hhhhhhhnhhhhhnnnnnnnnnnnnnnhhhhhhhnnn==========nnnhh",
-	"hhhhhhhnhhhhhnnnnnnnnnnnnnnhhhnnnnnn==nnnnnnnn==nnnh",
-	"hhhhhhhnnnnnnn=============hhhnnnnn==nffffffnnn==nnh",
-	"hhnnnnnnnnnnn==nnnnn#nnnnn==nnnnnn==hnffffffnnnn==nh",
-	"hhnnnnnnnnnn==nnnnnV#Vfffff==nnnn==hhnffffffnnnnn=nh",
-	"hhnnnnnnnnn==nnnnnnV#Vfffffn======nhhnffffffnhhnn=nh",
-	"hhnnnn======hhhhhnnV#Vfffffnnn#nnnnnnnffffffnhhnn=nh",
-	"hhnnn==nnnnnhhhhhnnV#Vnnnnnnnn#nnnnnnnnnnnnnnhhnn=nh",
-	"hhnn==nnnnnnhhhhhnnV###########nnnnnnnnnnnnnnnnnn=nh",
-	"hnn==nnnnnnnnnnnnnnV#tZZZZnVVV#############nnnnnn=nh",
-	"hn==nnnnnnnnnnnnnnnV#tZZZZnVVV#OOPOO#OOPOO#bbtnnn=nh",
-	"hn=VVVVVVnnnnnnnnnnV#tZZZZnCCC#OOPOO#OOPOO#bbtnnn=nh",
-	"hn=#######nnnntttTtt#TtttttCCC#ppPpp#ppPpp#bbtnnn=nh",
-	"hn=VVVVVV#VnnntTcbcT#cbcTtTCCC#############bbtnnn=nh",
-	"hn=nttttV#VnnnTb#########cTccc#OOTOO#OOTOO#bbtnnn=nh",
-	"hn=nttttV#Vnnntc#abaPcda#btccc#OOTOO#OOTOO#bbtnnn=nh",
-	"hn=nVVVVV#VnnnTd#cTYGBTb#cTccc#ppTpp#aaTaa#bbtnnn=nh",
-	"hn=##############################################=nh",
-	"hn=nVVVVV#VVVVTa#dab#cda#aTddd#LLLpp#ccccc#IIInnn=nh",
-	"hn=nnnnnV#tttttc#TgF#PTb#ctddd#LLLpp#ggggg#IIInnn=nh",
-	"hn=nnnnnV#VVVVTb#########bTddd#ppppp#bbbbb#pppppn=nh",
-	"hn==nnnnV########aSW#bad#########################=nh",
-	"hnn==fnnV#VVVVTa#TMX#DHc#aTaaa#IIIpp#IIIpp#IIInnn=nh",
-	"hnnn==nnV#tnnntT#########Ttaaa#IIIpp#IIIpp#IIInn==nh",
-	"hnnnn==nV#tnnnPPPP#PPP#PPPPttt#ttttt#ttttt#tttn==nnh",
-	"hnnnnn=========###########======================nnnh",
-	"ssssssssssssssPPPPPPPPPPPPPsssssssssssssssssssssssss",
+	"hhhhhhhnhhhhhnnnhhhhhhhhhnnnhhhhhhnnnnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+	"hhhhhhhnhhhhhnnnhhhhhhhhhnnnhhhhhhnnnnnnnnnnnnnnnnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+	"hhhhhhhnhhhhhnnnnnnnnnnnnnnhhhhhhhnnn==========nnnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+	"hhhhhhhnhhhhhnnnnnnnnnnnnnnhhhnnnnnn==nnnnnnnn==nnnnnnnnnnnnnVVVVVVVVVVVVVnnnnnhhhhhhhhh",
+	"hhhhhhhnnnnnnn=============hhhnnnnn==nffffffnnn==nnnnnnnnnnnV#############Vnnhhhhhhnhhhh",
+	"hhnnnnnnnnnnn==nnnnn#nnnnn==nnnnnn==hnffffffnnnn==nfffffffnnV#VVVVVVVVVVV#Vnnhhhhhhnhhhh",
+	"hhnnnnnnnnnn==nnnnnV#Vfffff==nnnn==hhnffffffnnnnn=nfffffffnnV#VttgtttgttV#Vnnhhhhhhnhhhh",
+	"hhnnnnnnnnn==nnnnnnV#Vfffffn======nhhnffffffnhhnn=nnnnnnnnnnV#VtttttttttV#Vnnnnnnnnnhhhh",
+	"hhnnnn======hhhhhnnV#Vfffffnnn#nnnnnnnffffffnhhnn=================================nnhhhh",
+	"hhnnn==nnnnnhhhhhnnV#Vnnnnnnnn#nnnnnnnnnnnnnnhhnn=nnbbb#ccccc#ddddd#ababa#ccccc#b==nhhhh",
+	"hhnn==nnnnnnhhhhhnnV###########nnnnnnnnnnnnnnnnnn=nnaba#ccacc#dbdbd#bbbbb#ctctc#bb==nnhh",
+	"hnn==nnnnnnnnnnnnnnV#tZZZZnVVV#############nnnnnn=##############################ttt==nhh",
+	"hn==nnnnnnnnnnnnnnnV#tZZZZnVVV#OOPOO#OOPOO#bbtnnn=nndtd#EEEpp#aaaaa#OOPOO#QQQQQ#cTTc=nhh",
+	"hn=VVVVVVnnnnnnnnnnV#tZZZZnCCC#OOPOO#OOPOO#bbtnnn=nntTd#EEEpp#aTTTa#OOPOO#QQQQQ#cTTc=nhh",
+	"hn=#######nnnntttTtt#TtttttCCC#ppPpp#ppPpp#bbtnnn=nnddd#ttTtt#aaaaa#ppPpp#QQQQQ#cccc=nhh",
+	"hn=VVVVVV#VnnntTcbcT#cbcTtTCCC#############bbtnnn=########################QQQQQ#####=nhh",
+	"hn=nttttV#VnnnTb#########cTccc#OOTOO#OOTOO#bbtnnn=nnVVV#AAAgt#PPPPP#OOPOO#QQQQQ#bbbb=nhh",
+	"hn=nttttV#Vnnntc#abaPcda#btccc#OOTOO#OOTOO#bbtnnn=nnttV#AAAtt#PPKPP#OOPOO#QQQQQ#bTTb=nhh",
+	"hn=nVVVVV#VnnnTd#cTYGBTb#cTccc#ppTpp#aaTaa#bbtnnn=nnVVV#tTttt#PPPPP#TtPtT#QQQQQ#bbbb=nhh",
+	"hn=##############################################=##################################=nhh",
+	"hn=nVVVVV#VVVVTa#dab#cda#aTddd#LLLpp#ccccc#IIInnn=nnVVV#dcdcd#abcba#JJJpp#IIIpp#aaaa=nhn",
+	"hn=nnnnnV#tttttc#TgF#PTb#ctddd#LLLpp#ggggg#IIInnn=nnttV#dTTTd#bTgTb#JJJpp#IIIpp#aTTa=nhn",
+	"hn=nnnnnV#VVVVTb#########bTddd#ppppp#bbbbb#pppppn=nnVVV#cdcdc#abcba#ppppp#ppppp#aaaa=nhn",
+	"hn==nnnnV########aSW#bad#########################=##################################=nhn",
+	"hnn==fnnV#VVVVTa#TMX#DHc#aTaaa#IIIpp#IIIpp#IIInnn=nnVVV#PPtttPtttPP#IIIppIIIppnttttn=nhn",
+	"hnnn==nnV#tnnntT#########Ttaaa#IIIpp#IIIpp#IIInn==nnntt#PPtTtTtTtPP#IIIppIIIppntttn==nhn",
+	"hnnnn==nV#tnnnPPPP#PPP#PPPPttt#ttttt#ttttt#tttn==nntttt#tttgttttgtt#pppppppppppttn==nnhn",
+	"hnnnnn=========###########=========================###############################=nnnnn",
+	"ssssssssssssssPPPPPPPPPPPPPsssssssssssssssssssssssssPPPPPPPPPPPPPPPUUUUUUUUUUUUUUUssssss",
 ]
 ## Dünyanın sıfır noktasındaki kare.
 const ORIGIN := Vector2i(20, 21)
-const COLS := 52
+const COLS := 88
 const ROWS := 29
 const GARAGE := Vector2(20, 18)
 const STATION := Vector2(18, 23)
@@ -106,7 +107,17 @@ const PARK := [[18, 16, 0, -1, "Fırın Sokak"], [22, 16, 0, 1, "Çarşı Caddes
 	[19, 25, 0, 1, "İskele Sokak"], [20, 21, 1, 1, "Çeşme Meydanı"], [17, 27, 0, 1, "Sahil Yolu"], [18, 19, 0, -1, "Park Karşısı"],
 	[5, 14, 0, 1, "Villalar Sokağı"], [12, 23, 0, -1, "Bahçeli Evler"], [9, 17, 1, 1, "Zeytinlik Yolu"], [33, 15, 0, 1, "İş Merkezi"],
 	[39, 11, 0, -1, "Kuleler Caddesi"], [30, 13, 1, -1, "Cami Sokağı"], [39, 19, 0, 1, "Yeni Mahalle"], [27, 23, 0, -1, "Galeriler Sitesi"],
-	[42, 20, 1, -1, "Depolar Yolu"], [24, 10, 0, -1, "Halı Saha Yanı"]]
+	[42, 20, 1, -1, "Depolar Yolu"], [24, 10, 0, -1, "Halı Saha Yanı"],
+	[58, 11, 0, 1, "Hastane Caddesi"], [64, 19, 0, -1, "Saat Kulesi Meydanı"], [67, 13, 1, -1, "Plaza Caddesi"], [73, 13, 1, 1, "Stadyum Yolu"],
+	[70, 19, 0, -1, "Oto Galericiler"], [79, 21, 1, 1, "Liman Mahallesi"], [58, 15, 0, 1, "Okul Sokağı"], [61, 21, 1, -1, "Çınarlı Sokak"],
+	[67, 4, 0, -1, "Tepe Villaları"], [80, 23, 0, 1, "Liman Yolu"], [52, 19, 0, 1, "Bağ Evleri"], [59, 27, 0, 1, "Kordon"],
+	[76, 11, 0, -1, "Tribün Sokak"], [70, 15, 0, 1, "Yeni Plazalar"]]
+## İlk 22 yer eski mahallededir; Yeni Şehir'deki satıcılar sonradan açılır.
+const OLD_SPOTS := 22
+## Haritadaki gezilecek yerler: ad, sütun, satır, ne olduğu.
+const SIGHTS := {"kule": ["Saat Kulesi", 64, 18.5, "Yeni Şehir'in meydanı"], "stadyum": ["Stadyum", 76, 11.6, "Yeni Şehir Stadı"], "okul": ["Çınar Ortaokulu", 57, 15.6, "Bahçesi yola bakar"], "hastane": ["Devlet Hastanesi", 57, 11.6, "Acil girişi yandadır"],
+	"liman": ["Liman", 74, 27.6, "Gemiler buraya yanaşır"], "fener": ["Deniz Feneri", 83, 27.6, "Dalgakıranın ucunda"], "tayfun": ["Tayfun Motors", 69, 19.5, "Yeni Şehir'in galerisi"], "tepe": ["Tepe Villaları", 67, 4.5, "Yukarıdaki sakin sokak"],
+	"plaza": ["İş Merkezi", 36, 15.5, "Cam kuleler"], "halisaha": ["Halı Saha", 20, 13.5, "Mahalle maçları burada"], "sahil": ["Sahil Yolu", 20, 27.5, "Çay bahçesi ve rıhtım"], "kordon": ["Kordon", 59, 27.6, "Yeni Şehir'in deniz kenarı"]}
 var posts: Array[Vector3] = []
 var _grid: PackedByteArray
 
@@ -159,6 +170,10 @@ func surface(p: Vector3) -> String:
 var _near := {}
 
 ## Yakındaki direk ve ağaçlar: 6 metrelik karelere ayrılmış liste.
+## Bina duvarı mı? Direk ve ağaçlar sayılmaz.
+func wall_at(p: Vector3) -> bool:
+	return _val(p) == 2
+
 func posts_at(p: Vector3) -> Array:
 	return _near.get(Vector2i(floori(p.x / 6), floori(p.z / 6)), [])
 
@@ -204,6 +219,25 @@ static var _tan := {}
 ## Çevre yolunun kavşak olmayan karesi: içinden kıvrılarak geçilir.
 func chain(c: Vector2i) -> bool:
 	return _road(c.x, c.y) and TOWN[c.y][c.x] == "=" and arms(c).size() == 2
+
+## Yolun hız sınırı (km/s): sokak 50, okul ve hastane önü 30, sahil yolu 70, çevre yolu 90.
+static var _slow := {}
+func limit(c: Vector2i) -> int:
+	if _slow.is_empty():
+		for y in ROWS:
+			for x in COLS:
+				if TOWN[y][x] in "AE":
+					for dy in range(-1, 2):
+						for dx in range(-1, 2):
+							_slow[Vector2i(x + dx, y + dy)] = true
+	if not is_road(c):
+		return 50
+	if TOWN[c.y][c.x] == "#":
+		return 30 if _slow.has(c) else (70 if c.y == 27 else 50)
+	return 70 if c.y == 27 else 90
+
+func cell_of(p: Vector3) -> Vector2i:
+	return Vector2i(roundi(p.x / T) + ORIGIN.x, roundi(p.z / T) + ORIGIN.y)
 
 ## (c) karesinden d yönüne çıkarken yolun doğrultusu.
 func tangent(c: Vector2i, d: int) -> Vector3:
@@ -325,7 +359,10 @@ func town() -> World:
 			blocks_far.append([m, false])
 		elif part.begins_with("L"):
 			m.visibility_range_begin = DETAIL
+			m.visibility_range_end = 560.0 # daha uzağı ufuk çizgisinde seçilmez
 			blocks_far.append([m, true])
+		elif part.begins_with("z"):
+			m.visibility_range_end = 720.0
 		for i in m.mesh.get_surface_count():
 			m.set_surface_override_material(i, skins[m.mesh.surface_get_material(i).resource_name.get_slice(".", 0)])
 	# Canlı gölge: arabalar ve insanlar binanın gölgesine girince kararsın diye kaba kutular.
@@ -341,19 +378,22 @@ func town() -> World:
 	add_child(sh)
 	_hide_behind()
 	_props()
-	Car.box(self, Vector3(2400, 0.1, 1000), Vector3(77, -0.2, -395), Car.mat(Color("5b6644"), 1.0))
+	Car.box(self, Vector3(2900, 0.1, 1000), Vector3(329, -0.2, -395), Car.mat(Color("5b6644"), 1.0))
 	var sea := MeshInstance3D.new()
 	sea.mesh = PlaneMesh.new()
-	sea.mesh.size = Vector2(3000, 900)
-	sea.position = Vector3(77, -1.5, 555)
+	sea.mesh.size = Vector2(3600, 900)
+	sea.position = Vector3(329, -1.5, 555)
 	sea.material_override = _skin("deniz", {"dalga": "dalga.png"})
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sea)
-	for i in 16:
-		_boat(Vector3(-240 + i * 97 % 640, -1.4, 128 + i * 17 % 60), i)
+	for i in 22:
+		_boat(Vector3(-240 + i * 97 % 1140, -1.4, 134 + i * 17 % 60), i)
 	_birds()
+	_clock_hands()
 	city = City.new().setup(self)
 	add_child(city)
+	rules = Kural.new().setup(self)
+	add_child(rules)
 	front()
 	Cami.street(self)
 	Venue.street(self)
@@ -380,6 +420,24 @@ func _hide_behind() -> void:
 	add_child(q)
 
 const IN := 1.6
+
+## Saat kulesinin akrep ve yelkovanı oyunun saatini gösterir.
+var hands := []
+func _clock_hands() -> void:
+	for q in TownData.CLOCK:
+		for k in 2:
+			var h := Node3D.new()
+			add_child(h)
+			h.position = Vector3(q[0], q[1], q[2]) + Vector3(q[3], q[4], q[5]) * (0.02 + k * 0.02)
+			h.basis = Basis(Vector3.UP, atan2(q[3], q[5]))
+			var b := Car.box(h, Vector3([0.13, 0.08][k], [0.7, 1.05][k], 0.02), Vector3(0, [0.27, 0.42][k], 0), Car.mat(Color("15181a"), 0.6))
+			b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			b.visibility_range_end = 160
+			hands.append([h, h.basis, k])
+
+func set_clock(mins: float) -> void:
+	for q in hands:
+		q[0].basis = q[1] * Basis(Vector3.BACK, -TAU * (mins / 720.0 if q[2] == 0 else mins / 60.0))
 
 ## Garajın dış yüzü: tabela ve cephe büyütme basamağına göre değişir.
 var face: Node3D

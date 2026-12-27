@@ -301,8 +301,8 @@ static func lift(w: World, pos: Vector3, c: Color) -> void:
 static func poster(w: World, pos: Vector3, ry: float, size: Vector2, cell: int) -> void:
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = load(World.SKIN + "levha.jpg")
-	m.uv1_scale = Vector3(0.5, 0.125, 1)
-	m.uv1_offset = Vector3((cell % 2) * 0.5, (cell / 2) * 0.125, 0)
+	m.uv1_scale = Vector3(0.5, 0.0625, 1)
+	m.uv1_offset = Vector3((cell % 2) * 0.5, (cell / 2) * 0.0625, 0)
 	m.roughness = 0.6
 	var q := MeshInstance3D.new()
 	q.mesh = QuadMesh.new()

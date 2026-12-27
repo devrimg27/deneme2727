@@ -26,6 +26,8 @@ var vy := 0.0
 var yaw := 0.0
 var rpm := 900.0
 var gear := 0
+## Vites kolu: 1 ileri, -1 geri, 2 boşta; 0 iken frene basılı tutunca kendiliğinden geri gider.
+var sel := 0
 var steer := 0.0
 var ax := 0.0
 var ay := 0.0
@@ -38,6 +40,19 @@ var hand := false
 ## Yarışta vitesi oyuncu atar.
 var manual := false
 var worn := false
+## Arızalar. cap: şanzımanın geçebildiği son vites (4: sağlam), pull: direksiyonun çektiği yan ve ağırlığı,
+## leaky: conta yanık, hot: hararet 0..1, sparks: beyin arızası motoru tekletir, cut: şu an tekliyor.
+var cap := 4
+var pull := 0.0
+var bias := 0.0
+var leaky := false
+var hot := 0.0
+var sparks := false
+var cut := false
+var braking := false
+var clock := 0.0
+var grind := 0 # vitesin geçmeyip hırladığı sayısı
+var _grind_at := -9.0
 ## Lastiklerin zorlanması 0..1 (ön, arka): teker izi ve cıyaklama buna bakar.
 var scrub_f := 0.0
 var scrub_r := 0.0
@@ -49,10 +64,18 @@ func setup(c: Dictionary, wheelbase := 2.5) -> CarPhysics:
 	rear = m.drive == "R"
 	base = wheelbase
 	mu = 0.92 + 0.07 * Game.mod(c, "tires") - (0.14 if "tires" in c.defects else 0.0)
-	stop = 1.0 + 0.1 * Game.mod(c, "brakes") - (0.35 if "brakes" in c.defects else 0.0)
+	stop = 1.0 + 0.1 * Game.mod(c, "brakes") - (0.55 if "brakes" in c.defects else 0.0)
 	worn = "tires" in c.defects or "brakes" in c.defects
 	stiff = 1.0 + 0.35 * Game.mod(c, "susp") + Game.ride_stiff(c)
 	cda = 1.0 if m.kg < 3000 and m.kg > 1700 else (3.2 if m.kg >= 3000 else 0.66)
+	var id := int(c.get("id", 0))
+	var side := 1.0 if id % 2 == 0 else -1.0
+	# Şanzıman vuruyorsa kimi arabada 2'den, kiminde 3'ten yukarı geçmez.
+	cap = 1 + id / 2 % 2 if "gearbox" in c.defects else 4
+	pull = side * ((0.07 if "tires" in c.defects else 0.0) + (0.06 if "chassis" in c.defects else 0.0) + (0.04 if "heavy" in c.defects else 0.0))
+	bias = side * 0.2 if "brakes" in c.defects else 0.0
+	leaky = Game.sick(c, "gasket")
+	sparks = "electric" in c.defects
 	if Game.sick(c, "oil") or Game.sick(c, "gasket"):
 		hp *= 0.85
 	var top := pow(hp * 745.7 * 0.85 / (0.5 * 1.2 * cda), 1.0 / 3.0)
@@ -76,12 +99,24 @@ func tire(slip: float, load: float, used: float) -> float:
 	var left := sqrt(maxf(0.05, 1.0 - used * used))
 	return -mu * load * left * sin(1.35 * atan(9.0 * slip))
 
+## Geçmeyen vites: hırlar, araba silkelenir.
+func no_gear() -> void:
+	_grind_at = clock
+	grind += 1
+	shift = 0.55
+
 func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 	# Direksiyon elden hızlı, merkeze daha yavaş döner.
-	var want := wheel * max_steer()
+	clock += dt
+	braking = brake > 0.3 and vx > 2.0
+	# Kabak lastik ve eğri şase hep bir yana çeker; balata bitikse frende de savurur.
+	var drag := (pull * (1.0 + 0.45 * sin(clock * 0.8)) + bias * brake * float(gear >= 0)) * clampf((vx - 2.0) / 9.0, 0, 1)
+	var want := clampf(wheel + drag, -1.0, 1.0) * max_steer()
 	steer = move_toward(steer, want, dt * (1.6 if absf(want) > absf(steer) else 2.4) * (0.35 + 0.65 / (1.0 + absf(vx) * 0.05)))
 	var back := gear < 0
-	if vx < 0.6 and brake > 0.1 and gas < 0.1:
+	if sel != 0:
+		back = sel < 0
+	elif vx < 0.6 and brake > 0.1 and gas < 0.1:
 		back = true
 	elif gas > 0.1 and vx > -0.6:
 		back = false
@@ -91,13 +126,23 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 		gear = 0
 	var ratio: float = 3.4 if back else GEARS[gear]
 	var wheel_rpm := absf(vx) / R * 60.0 / TAU * ratio * final
-	var pedal := (brake if back else gas) * float(on)
+	var pedal := (brake if back else gas) * float(on and sel != 2)
+	if leaky:
+		# Su eksildikçe yüklendiğin her an ısınır, kaynayınca motor çeker gitmez.
+		hot = clampf(hot + dt * (pedal * 0.022 + 0.002 if on and pedal > 0.15 else -0.012), 0.0, 1.0)
+		pedal *= lerpf(1.0, 0.4, clampf((hot - 0.75) * 5.0, 0, 1))
+	cut = sparks and on and fmod(clock, 11.0) > 10.35
+	if cut and fmod(clock, 0.24) < 0.17:
+		pedal = 0.0
 	shift = maxf(0.0, shift - dt)
 	rpm = lerpf(rpm, 0.0 if not on else clampf(maxf(wheel_rpm, 900.0 + pedal * 1900.0 * float(gear <= 0)), 900.0, LIMIT + 200), minf(1.0, dt * 14.0))
 	if not back and shift <= 0.0 and not manual:
 		if gear < 4 and wheel_rpm > lerpf(2600.0, 5900.0, gas):
-			gear += 1
-			shift = 0.28
+			if gear < cap:
+				gear += 1
+				shift = 0.28 if cap == 4 else 0.6
+			elif cap < 4 and clock - _grind_at > 2.6:
+				no_gear()
 		elif gear > 0 and wheel_rpm / GEARS[gear] * GEARS[gear - 1] < lerpf(1900.0, 4600.0, gas):
 			gear -= 1
 			shift = 0.2

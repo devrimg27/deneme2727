@@ -21,7 +21,7 @@ func _ready() -> void:
 		new_game()
 
 ## Sonradan eklenen alanlar: eski kayıtlara da aynen eklenir.
-const FRESH := {"time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "level_seen": 1, "bank_bad": 0, "gifts": {}, "friends": [], "deals": [], "park": -1, "gal": 0, "trend": {}, "gal_day": 0, "staff": {}, "reviews": [], "soon": [], "votes": 0, "faith": {"day": 0, "done": [], "wudu": 0, "respect": 0, "streak": 0, "last": 0, "seen": 0}, "place": {"name": "Usta Garaj", "shut": false}, "book": {"last": null, "days": []}, "fiyat": {"until": 0, "renew": false, "plan": 0}, "story": {"at": 0, "day": 0}, "guide": -1, "love": Bonds.LOVE, "cafe": Bonds.CAFE, "vault": {}, "pack_wait": {}, "pack_on": [], "me": {"on": {}, "own": []}, "sign": {"zemin": "stok", "yazi": "stok", "neon": false, "slogan": ""}, "card": {"theme": "petrol", "car": 0, "friends": []}}
+const FRESH := {"time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "level_seen": 1, "bank_bad": 0, "gifts": {}, "friends": [], "deals": [], "park": -1, "gal": 0, "trend": {}, "gal_day": 0, "staff": {}, "reviews": [], "soon": [], "votes": 0, "faith": {"day": 0, "done": [], "wudu": 0, "respect": 0, "streak": 0, "last": 0, "seen": 0}, "place": {"name": "Usta Garaj", "shut": false}, "book": {"last": null, "days": []}, "fiyat": {"until": 0, "renew": false, "plan": 0}, "story": {"at": 0, "day": 0}, "yol": Story.YOL, "cases": [], "guide": -1, "love": Bonds.LOVE, "cafe": Bonds.CAFE, "vault": {}, "pack_wait": {}, "pack_on": [], "me": {"on": {}, "own": []}, "sign": {"zemin": "stok", "yazi": "stok", "neon": false, "slogan": ""}, "card": {"theme": "petrol", "car": 0, "friends": []}}
 
 func new_game() -> void:
 	s = {"cash": START_CASH, "day": 1, "xp": 0, "rep": 50, "next_id": 1, "debt": 0, "sold": 0,
@@ -819,6 +819,10 @@ func pack_tick(dt: float, calm := true) -> Dictionary:
 				return c
 	return {}
 
+## Satıcıların durduğu yerler. Yeni Şehir seviye 4'te hikâyeyle açılır; daha önce uzak gelmesin.
+func places_open() -> Array:
+	return range(World.PARK.size() if level() >= 4 else World.OLD_SPOTS)
+
 ## Paketi alanın ilanlarında her gün en az bir özel araba bulunur.
 func pack_ads() -> void:
 	var l := pack_models()
@@ -828,7 +832,7 @@ func pack_ads() -> void:
 
 func _pack_ad(model: String) -> Dictionary:
 	var c := make_car(model)
-	var free: Array = range(World.PARK.size()).filter(func(i): return not s.market.any(func(x): return int(x.spot) == i))
+	var free: Array = places_open().filter(func(i): return not s.market.any(func(x): return int(x.spot) == i))
 	if free.is_empty():
 		return {}
 	c.spot = free[rng.randi() % free.size()]
@@ -902,7 +906,7 @@ func _fill_market() -> void:
 			break
 		s.market[0] = make_car()
 	# Her satıcı mahallenin başka bir köşesinde bekler.
-	var free: Array = range(World.PARK.size())
+	var free: Array = places_open()
 	for c in s.market:
 		c.spot = free.pop_at(rng.randi() % free.size())
 	pack_ads()
@@ -1288,6 +1292,16 @@ func _gift_car(model: String) -> Dictionary:
 	c.merge({"model": model, "gift": true, "defects": [], "known": [], "told": [], "dents": [], "mods": {}, "fuel": 100, "ask": 0, "floor": 0, "mastered": true, "vin_known": true, "air": 1, "paid": 0, "spent": 0}, true)
 	return c
 
+## Dedenin kırmızı Çekirge'si: hikâyenin sonunda gelir, hiç satılmaz.
+func heirloom() -> void:
+	if s.garage.any(func(c): return c.get("yadigar", false)):
+		return
+	var c := make_car("cekirge")
+	for k in ["skin", "skin1", "skin2"]:
+		c.erase(k)
+	c.merge({"year": 1974, "km": 1974, "color": "Yarış kırmızısı", "rim": "klasik", "exhaust": "spor", "plate": "34 YDG 74", "gift": true, "yadigar": true, "defects": [], "known": [], "told": [], "dents": [], "mods": {}, "fuel": 100, "ask": 0, "floor": 0, "mastered": true, "vin_known": true, "air": 1, "paid": 0, "spent": 0}, true)
+	s.garage.append(c)
+
 ## Koleksiyondan garaja getirir: "ok", "var", "full", "paket".
 func bring(model: String) -> String:
 	if not Data.GIFTS.has(model) or not Store.has(Data.MODELS[model].pack):
@@ -1303,7 +1317,7 @@ func bring(model: String) -> String:
 
 ## Garajda yer açar: araba olduğu gibi koleksiyonda bekler.
 func put_away(c: Dictionary) -> bool:
-	if not gifted(c) or not c in s.garage:
+	if not gifted(c) or not c in s.garage or c.get("yadigar", false):
 		return false
 	for k in ["out", "gal", "bay", "show"]:
 		c.erase(k)
@@ -1314,7 +1328,7 @@ func put_away(c: Dictionary) -> bool:
 
 ## İade edilen paketin arabası koleksiyona kalkar, bedava takılmış parçaları sökülür; paket geri gelirse yine takılır.
 func check_gifts() -> bool:
-	var gone: Array = s.garage.filter(func(c): return gifted(c) and not Store.has(Data.MODELS[c.model].pack))
+	var gone: Array = s.garage.filter(func(c): return gifted(c) and not c.get("yadigar", false) and not Store.has(Data.MODELS[c.model].pack))
 	for c in gone:
 		put_away(c)
 	for c in s.garage:
@@ -1342,7 +1356,7 @@ func trunk_find(c: Dictionary) -> int:
 	return i
 
 ## Test sürüşü: satıcının sabrından iki hak yer, yoldayken belli olan kusurları ele verir.
-const ROAD_FAULTS := ["gearbox", "oil", "brakes"]
+const ROAD_FAULTS := ["gearbox", "oil", "brakes", "gasket", "tires", "electric"]
 
 func can_test(c: Dictionary) -> bool:
 	return c.patience >= 2 and not c.get("tested", false)
@@ -1799,7 +1813,7 @@ func rating() -> float:
 ## Alıcıların güveni: -1.5 ile +0.9 arası. Az yorum az etkiler.
 func trust() -> float:
 	var n: int = s.reviews.size()
-	return (rating() * n + 16.0) / (n + 4.0) - 4.0
+	return (rating() * n + 16.0) / (n + 4.0) - 4.0 - 0.25 * mini(2, guilty())
 
 func _stars(c: Dictionary, b: Dictionary) -> int:
 	var x := 4.3 - minf(1.2, loss_of(c, c.defects) * 2.5)
@@ -1811,6 +1825,93 @@ func _stars(c: Dictionary, b: Dictionary) -> int:
 		x -= 0.3
 	x += clampf((0.95 - b.offer / maxf(b.get("max", b.offer), 1.0)) * 4.0, -0.4, 0.4) + respect() * 0.003
 	return clampi(roundi(x + rng.randf_range(-0.5, 0.5)), 2, 5)
+
+# --- Trafik cezası ---
+func ticket(kind: String, cost: int, text: String) -> void:
+	s.cash -= cost
+	_log("ceza")
+	s.profit -= cost
+	post("Trafik Şubesi", "%s Ceza: %s, hesabından kesildi." % [text, Data.money(cost)])
+	commit()
+
+# --- Mahkeme ---
+## Bile bile saklanan kusuru alıcı sonradan ekspertizde görürse dava açar. Dosya s.cases içinde durur.
+const COURT_DAYS := 3
+## Vekil seçenekleri: kazanma, indirimli kapanma payı.
+const COURT := {"avukat": [0.3, 0.45], "kendin": [0.08, 0.2]}
+
+## Son on beş günde kaybedilen davalar: alıcılar duyar, güven düşer.
+func guilty() -> int:
+	return s.cases.filter(func(k): return k.stage == "kayip" and int(s.day) - int(k.day) < 15).size()
+
+func open_cases() -> Array:
+	return s.cases.filter(func(k): return k.stage == "dava")
+
+## Dava açılır. İstenen para arabanın fiyatını hiç bulmaz: en az yüzde 8'i, en çok yüzde 45'i.
+func sue(k: Dictionary) -> Dictionary:
+	var price: int = int(k.get("price", int(k.cost) * 5))
+	var q := {"id": int(k.get("id", -1)), "who": k.who, "car": k.car, "price": price, "claim": _round(clampf(k.cost * 1.35, price * 0.08, price * 0.45), 500), "found": k.get("found", []), "day": s.day + COURT_DAYS, "stage": "dava", "side": "kendin", "told": false, "paid": 0}
+	s.cases.push_front(q)
+	while s.cases.size() > 12:
+		s.cases.pop_back()
+	s.rep = maxi(0, s.rep - 6)
+	post(q.who, "%s ekspertize soktum%s. Bunu bile bile sakladın! Dava açtım, tazminat istiyorum: %s. Mahkemede görüşürüz." % [q.car, ", rapor elimde: " + names(q.found) if not q.found.is_empty() else ", kusurları tek tek çıktı", Data.money(q.claim)])
+	return q
+
+func settle_fee(q: Dictionary) -> int:
+	return _round(q.claim * 0.7, 500)
+
+func lawyer_fee(q: Dictionary) -> int:
+	return maxi(5000, _round(q.claim * 0.12, 500))
+
+func _fine(q: Dictionary, n: int) -> void:
+	s.cash -= n
+	_log("tazminat")
+	s.profit -= n
+	q.paid += n
+	for x in s.deals:
+		if int(x.id) == int(q.id):
+			x.fine += n
+			x.profit -= n
+
+## Duruşmadan önce anlaşma: daha az öder, puan daha az düşer.
+func make_peace(q: Dictionary) -> bool:
+	if q.stage != "dava" or s.cash < settle_fee(q):
+		return false
+	_fine(q, settle_fee(q))
+	q.stage = "anlasma"
+	q.told = true
+	q.day = s.day
+	_review(q.who, q.car, 2)
+	s.rep = maxi(0, s.rep - 4)
+	commit()
+	return true
+
+func hire_lawyer(q: Dictionary) -> bool:
+	if q.stage != "dava" or q.side == "avukat" or s.cash < lawyer_fee(q):
+		return false
+	_fine(q, lawyer_fee(q))
+	q.side = "avukat"
+	commit()
+	return true
+
+## Duruşma günü: kazanılır, indirimle kapanır ya da kaybedilir (yüzde 10 mahkeme masrafıyla).
+func _judge(q: Dictionary, news: Array) -> void:
+	var odds: Array = COURT[q.side]
+	var r := rng.randf()
+	q.told = false
+	if r < odds[0]:
+		q.stage = "kazandi"
+		_review(q.who, q.car, 2)
+		news.append("Mahkeme: %s davayı kaybetti, tazminat ödemiyorsun. Ama yorumunu yazdı." % q.who)
+		return
+	var part: bool = r < odds[0] + odds[1]
+	var n := _round(q.claim * (0.6 if part else 1.1), 500)
+	_fine(q, n)
+	q.stage = "kayip"
+	_review(q.who, q.car, 1, true)
+	s.rep = maxi(0, s.rep - (10 if part else 16))
+	news.append("Mahkeme %s haklı buldu (%s). Ödediğin tazminat: %s%s" % [q.who, q.car, Data.money(n), ", hâkim indirim yaptı." if part else ", masraflarla birlikte."])
 
 ## lied: kusuru bile bile sakladın.
 func _review(who: String, car: String, stars: int, lied := false) -> void:
@@ -1901,6 +2002,8 @@ func _greeting(line: String) -> String:
 	var n: int = s.reviews.size()
 	if respect() >= 40 and rng.randf() < 0.3:
 		return ["Seni camiden tanırım usta, sözüne güvenirim.", "Mahallede ehli Müslüman adam diyorlar senin için, ona geldim."][rng.randi() % 2]
+	if guilty() > 0 and rng.randf() < 0.4:
+		return "Seninle mahkemelik olan varmış, duydum. Ekspertize sokmadan almam."
 	if n >= 5 and rating() >= 4.4 and rng.randf() < 0.3:
 		return "Yorumlarını okudum, herkes memnun. Hayırlısı bakalım."
 	if n >= 3 and rating() < 2.8 and rng.randf() < 0.5:
@@ -2177,7 +2280,7 @@ func sell(c: Dictionary, b: Dictionary) -> int:
 	else:
 		# Bilerek sakladığın kusur tam, haberin olmayan yarım tazminat.
 		var guilt := loss_of(c, hidden.filter(func(d): return d in c.known)) + 0.4 * loss_of(c, hidden.filter(func(d): return not d in c.known))
-		s.complaints.append({"id": int(c.id), "day": s.day + 2, "who": b.name, "car": Data.MODELS[c.model].name, "cost": int(clean_value(c) * guilt * 0.8), "lied": hidden.any(func(d): return d in c.known)})
+		s.complaints.append({"id": int(c.id), "day": s.day + 2, "who": b.name, "car": Data.MODELS[c.model].name, "price": b.offer, "found": hidden.slice(0, 3), "cost": int(clean_value(c) * guilt * 0.8), "lied": hidden.any(func(d): return d in c.known)})
 	s.garage.erase(c)
 	for q in s.chats:
 		if q.car == c.id and not q.done:
@@ -2203,8 +2306,12 @@ func next_day() -> Array:
 		if k.day <= s.day:
 			s.complaints.erase(k)
 			var bad: bool = k.get("lied", true)
-			if rng.randf() >= 0.6:
+			# Bilerek saklanan kusur ekspertizde daha kolay ortaya çıkar ve mahkemelik olur.
+			if rng.randf() >= (0.6 if bad else 0.55):
 				_review(k.who, k.car, 4 if rng.randf() < 0.6 else 5)
+			elif bad and k.cost > 0:
+				var q := sue(k)
+				news.append("%s sattığın %s için dava açtı! Duruşma %d. günde. Telefondaki Mahkeme sayfasına bak." % [q.who, q.car, q.day])
 			else:
 				_review(k.who, k.car, 1 if bad else 2, bad)
 				s.cash -= k.cost
@@ -2216,6 +2323,9 @@ func next_day() -> Array:
 						q.profit -= k.cost
 				s.rep = maxi(0, s.rep - 12)
 				news.append("%s satıştan sonra kusur buldu (%s). Ödediğin tazminat: %s" % [k.who, k.car, Data.money(k.cost)])
+	for q in open_cases():
+		if q.day <= s.day:
+			_judge(q, news)
 	for q in s.soon.duplicate():
 		if q.day <= s.day:
 			s.soon.erase(q)

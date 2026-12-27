@@ -37,6 +37,7 @@ func build(ui: Control) -> void:
 	map = MiniMap.new()
 	map.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	map.size = Vector2(240, 240)
+	map.tapped.connect(func(): m.harita.open())
 	ui.add_child(map)
 	panel = PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", m.style(Color(m.INK, 0.86), 22, 20))
@@ -50,6 +51,7 @@ func build(ui: Control) -> void:
 	stick.add_child(act)
 	tel = m.button("Telefon", func(): m.go("apps"), m.PETROL)
 	stick.add_child(tel)
+	stick.map = map
 	stick.blockers = [act, tel, m.pins, m.hud, panel]
 	hide()
 
@@ -326,6 +328,7 @@ func _hud(dt: float) -> void:
 	if goal != null and pos.distance_to(goal) < 7:
 		m.toast("Geldin: " + goal_name)
 		set_goal(null)
+	m.story_stop(pos)
 
 func draw_map(at: Vector3, f: float, dt: float) -> void:
 	map.visible = true

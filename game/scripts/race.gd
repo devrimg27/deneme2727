@@ -221,6 +221,11 @@ func _input(e: InputEvent) -> void:
 func shift() -> void:
 	if t < GO or my_time > 0 or me.shift > 0 or me.gear >= 4:
 		return
+	if me.gear >= me.cap:
+		me.no_gear()
+		m.play("disli")
+		_say("GEÇMİYOR!")
+		return
 	var r := me.rpm
 	me.gear += 1
 	m.play("clunk")
@@ -460,7 +465,11 @@ class Panel_ extends Control:
 		draw_string(f, c + Vector2(-100, 134), "km/s   %d. vites" % (r.me.gear + 1), HORIZONTAL_ALIGNMENT_CENTER, 200, 25, cream)
 		# Düğmeler
 		var ready: bool = r.t >= Race.GO and r.me.rpm >= Race.SWEET[0] and r.me.gear < 4
-		for q in [[Vector2(r.m.edge + 190, h - 190), "GAZ", Color("2f7d4f") if not r.gas else Color("4be36b")], [Vector2(w - r.m.edge - 190, h - 190), "VİTES", Color("f5b81c") if not ready else Color("4be36b")]]:
-			draw_circle(q[0], 142, ink)
-			draw_circle(q[0], 128, q[2])
-			draw_string(f, q[0] + Vector2(-130, 20), q[1], HORIZONTAL_ALIGNMENT_CENTER, 260, 60, ink)
+		Pad.press(self, Pad.PEDALS[1], Rect2(r.m.edge + 80, h - 400, 236, 360), float(r.gas))
+		var o := Vector2(w - r.m.edge - 190, h - 190)
+		var hue := Color("4be36b") if ready else Color("f5b81c")
+		draw_circle(o, 150, Color(hue, 0.32 if ready else 0.12))
+		draw_texture_rect(Tus.BASE, Rect2(o - Vector2(142, 142), Vector2(284, 284)), false)
+		draw_arc(o, 118, 0, TAU, 60, hue, 9, true)
+		draw_colored_polygon(PackedVector2Array([o + Vector2(0, -88), o + Vector2(-38, -44), o + Vector2(38, -44)]), hue)
+		draw_string(f, o + Vector2(-130, 24), "VİTES", HORIZONTAL_ALIGNMENT_CENTER, 260, 56, cream)
