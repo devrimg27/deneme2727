@@ -31,6 +31,7 @@ Kayıt (`kayit.json`), paket hakları ve taşınan kayıt kodu `scripts/kilit.gd
 - Reklam içerir: evet. Uygulama içi satın alma: evet.
 - Veri güvenliği: AdMob cihaz kimliği ve reklam etkileşimi toplar; oyun başka veri toplamaz.
 - Gizlilik adresi: deponun ana dalındaki `GIZLILIK.md`.
+- İletişim e-postası: `Nexvorastudioss@gmail.com` (oyundaki "Bize yaz" ile aynı).
 
 ## iPhone
 `TEAM=... sh tools/ios_hazirla.sh` Xcode projesini çıkarır (Linux'ta denendi, hatasız çıkıyor; Mac'te derlenmedi). Aynı oyun, aynı reklam kodu. Satın alma için Godot'nun InAppStore eklentisi Mac'te derlenip eklenecek; oyundaki karşılığı `Billing.Apple` yazıldı ama gerçek App Store'da denenmedi. Bugün Xcode 26 ve iOS 26 SDK şart.

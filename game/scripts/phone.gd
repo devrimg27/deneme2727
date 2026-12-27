@@ -45,7 +45,8 @@ func apps() -> void:
 		["harita", "Harita", Color("1f8a8f"), func(): m.harita.open()], ["banka", "Banka", Color("123a6b"), func(): m.go("bankapp")], ["yol", "Seviye yolu", Color("c4402c"), func(): m.go("road")],
 		["alet", "Aletlerim", Color("7a4d2a"), func(): m.go("tools")], ["bayrak", "Yarışlar", Color("5b2a9c"), func(): m.go("raceapp")], ["ayar", "Ayarlar", Color("5a6468"), m.settings], ["fiyat", "Kaç Eder?", Color("0f8a5f"), open_price],
 		["giysi", "Gardırop", Color("b0417c"), m.styler.open_wear], ["dunya", "Çok oyunculu", Color("3a1d6e"), func(): m.go("cokoyuncu")],
-		["kitap", "Yadigâr", Color("8d1c22"), func(): m.go("hikaye")], ["terazi", "Mahkeme" + (" (%d)" % Game.open_cases().size() if not Game.open_cases().is_empty() else ""), Color("4b3a5e"), func(): m.go("dava")]]
+		["kitap", "Yadigâr", Color("8d1c22"), func(): m.go("hikaye")], ["terazi", "Mahkeme" + (" (%d)" % Game.open_cases().size() if not Game.open_cases().is_empty() else ""), Color("4b3a5e"), func(): m.go("dava")],
+		["mesaj", "Bize yaz", Color("c4402c"), Bildir.open.bind(m)]]
 	m.body.add_child(m.gold("Mağaza: özel motorlar ve paketler", func():
 		m.set_meta("store_from", "apps")
 		m.go("store")))
@@ -66,7 +67,7 @@ func apps() -> void:
 			b.set_meta("tag", q[1])
 			var g := Glyph.new()
 			g.kind = q[0]
-			g.badge = n if q[0] == "mesaj" else (Game.open_cases().size() if q[0] == "terazi" else 0)
+			g.badge = n if q[1].begins_with("Mesajlar") else (Game.open_cases().size() if q[0] == "terazi" else 0)
 			g.font = m.bold
 			g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			g.set_anchors_preset(Control.PRESET_FULL_RECT)

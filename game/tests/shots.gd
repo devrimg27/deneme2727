@@ -187,6 +187,8 @@ func _ready() -> void:
 		await _part_reel()
 	if part in ["", "20"]:
 		await _part_faults()
+	if part in ["", "22"]:
+		await _part_mail()
 	print("ARAYÜZ TURU TAMAM ", part)
 	get_tree().quit(0)
 
@@ -2352,3 +2354,60 @@ func _part_style() -> void:
 	await frames(40)
 	await snap("96_gece_neon")
 	Store.owned = owned
+
+## Bize yaz: mail hazırlanır, oyuncu kendi uygulamasından gönderir.
+func _part_mail() -> void:
+	close()
+	lv(6, 660)
+	var urls := []
+	var works := [true]
+	Bildir.opener = func(u: String) -> int:
+		urls.append(u)
+		return OK if works[0] else FAILED
+	m.settings()
+	await frames(3)
+	var box: Control = m.modal.get_child(m.modal.get_child_count() - 1).get_child(0)
+	expect(m.modal.get_global_rect().grow(1).encloses(box.get_global_rect()), "ayarlar ekrana sığar")
+	await snap("210_ayarlar")
+	await press("Bize yaz")
+	await frames(3)
+	var e: TextEdit = m.modal.find_children("*", "TextEdit", true, false)[-1]
+	box = m.modal.get_child(m.modal.get_child_count() - 1).get_child(0)
+	expect(m.modal.get_global_rect().grow(1).encloses(box.get_global_rect()), "yazma kartı ekrana sığar")
+	expect(e.get_global_rect().end.y < m.ui.size.y * 0.42, "klavye yazılanı kapatmaz: %d / %d" % [e.get_global_rect().end.y, m.ui.size.y])
+	await snap("211_bize_yaz")
+	await press("Maili hazırla")
+	expect(urls.is_empty() and m.modal.visible, "boş mesaj gitmez")
+	await press("Öneri")
+	var text := "Şanzıman çok güzel & hızlı!\nBir de kırmızı ışıkta %50 bekleme olsun?"
+	e.text = text
+	e.text_changed.emit()
+	await snap("212_yazildi")
+	await press("Vazgeç")
+	expect(not m.modal.visible and Bildir.draft == text, "vazgeçince yazılan kaybolmaz")
+	Bildir.open(m)
+	await frames(3)
+	e = m.modal.find_children("*", "TextEdit", true, false)[-1]
+	expect(e.text == text, "yeniden açınca yazdığın durur")
+	await press("Maili hazırla")
+	expect(urls.size() == 1 and urls[0].begins_with("mailto:" + Bildir.MAIL + "?subject=") and urls[0].count("&") == 1 and urls[0].count("?") == 1 and not " " in urls[0] and not "\n" in urls[0], "mail bağlantısı düzgün")
+	var body: String = urls[0].split("&body=")[1].uri_decode().replace("\r\n", "\n")
+	expect(body.begins_with(text) and "Sürüm: " in body and "seviye 6" in body and urls[0].split("&body=")[0].uri_decode().contains("[Öneri] Hurdadan Zirveye"), "yazılan, konu ve telefon bilgisi mailde")
+	await snap("213_hazir")
+	await press("Mesajı kopyala")
+	expect(m.modal.visible and find_label(Bildir.MAIL), "kopyalayınca pencere açık kalır")
+	await press("Tamam")
+	expect(Bildir.draft == "" and not m.modal.visible, "gönderilince yazı temizlenir")
+	works[0] = false
+	Bildir.draft = "ğ".repeat(Bildir.MOST)
+	Bildir.send(m)
+	expect(find_label("Mail uygulaması açılmadı") and urls[1].length() < 9000, "mail uygulaması yoksa adres ve kopyalama çıkar: %d" % urls[1].length())
+	Bildir.draft = ""
+	m.modal.visible = false
+	m.go("apps")
+	await frames(3)
+	m.modal.visible = false
+	m.scroll.scroll_vertical = 99999
+	await frames(3)
+	await snap("214_telefon")
+	Bildir.opener = Callable()

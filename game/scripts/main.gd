@@ -157,7 +157,8 @@ func _ready() -> void:
 		if screen in ["store", "pack", "apps", "work", "engines", "exhausts", "rimshop", "kits", "isik", "paint", "plate"] and not booting and not modal.visible:
 			draw_screen())
 	Engine.max_fps = 60
-	var at := first_level(Game.s.get("gfx_at"), OS.get_memory_info().physical / 1e9 if OS.has_feature("mobile") else 16.0, OS.has_feature("mobile") and FileAccess.file_exists(MARK))
+	crashed = OS.has_feature("mobile") and FileAccess.file_exists(MARK)
+	var at := first_level(Game.s.get("gfx_at"), OS.get_memory_info().physical / 1e9 if OS.has_feature("mobile") else 16.0, crashed)
 	best = at[1]
 	quality({"guzel": 0, "orta": 2, "hizli": 3}.get(Game.s.get("gfx", "oto"), at[0]))
 	_mark(true)
@@ -282,6 +283,7 @@ func judge(fps: float) -> void:
 func _keep_level() -> void:
 	Game.s["gfx_at"] = [level, best]
 
+var crashed := false # geçen sefer düzgün kapanmadı
 var MARK := Kilit.at("acik")
 ## Açılışta hangi kademe? Oyun geçen sefer düzgün kapanmadıysa (telefon dondu, sistem kapattı) bir kademe hafif açılır.
 static func first_level(kept, ram_gb: float, crashed: bool) -> Array:
@@ -3283,6 +3285,7 @@ func settings() -> void:
 	var film := [["Hikâyenin fragmanı", guide.trailer.bind(true)], ["Tanıtımı izle", guide.film.bind(true)]] if screen in ["room", "garage"] else []
 	ask("Ayarlar", "Hurdadan Zirveye, sürüm " + str(ProjectSettings.get_setting("application/config/version")), [
 		["Kapat", Callable()],
+		["Bize yaz: hata, öneri", Bildir.open.bind(self)],
 		["Sürüş ve jiroskop", drive_settings],
 		["Görüntü ve hız", gfx_settings],
 		["Araba kataloğu", func(): go("catalog")],

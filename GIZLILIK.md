@@ -1,4 +1,4 @@
-# Al Sat Usta Gizlilik Metni
+# Hurdadan Zirveye Gizlilik Metni
 
 Son güncelleme: 27 Aralık 2026
 
@@ -10,8 +10,10 @@ Son güncelleme: 27 Aralık 2026
 
 **Arkadaş yarışı.** Kodu sen gönderirsin. İçinde yazdığın ad, rastgele bir oyuncu numarası, arabanın özellikleri ve yarış süren vardır.
 
+**Bize yaz.** Hata, öneri ve sorularını kendi mail uygulamandan sen gönderirsin; oyun kendiliğinden bir şey göndermez. Mailin altına telefonunun modeli, Android sürümü, hafızası, ekran boyu ve oyundaki günün ve seviyen yazılır; göndermeden önce görür, istersen silersin. Bize mail adresin ve yazdıkların ulaşır; bunları yalnız sana cevap vermek ve hatayı düzeltmek için kullanırız.
+
 **Çocuklar.** Oyun 13 yaşından küçükler için hazırlanmadı.
 
 **Silme.** Oyunu silince telefondaki bütün veriler silinir. Google yedeğini Google hesabı ayarlarından silebilirsin.
 
-**İletişim.** Mağaza sayfasındaki geliştirici e-posta adresi.
+**İletişim.** Nexvorastudioss@gmail.com
