@@ -470,7 +470,7 @@ func _shop(job: String) -> void:
 	if job == "wheel":
 		m.body.add_child(m.label("Jantlar", 36, m.INK, true))
 		for id in Data.RIMS:
-			if id == c.get("rim", "stok"):
+			if id == c.get("rim", "stok") or Data.RIMS[id].has("pack"):
 				continue
 			m.body.add_child(m.button("%s: %s" % [Data.RIMS[id].name, Data.money(Game.rim_cost(c, id)) if id != "stok" else "bedava"], func():
 				if Game.set_rim(c, id):

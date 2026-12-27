@@ -19,6 +19,10 @@ E = {
  "v8": ([(a * 90, b) for a, b in enumerate([0, 1, 0, 0, 1, 0, 1, 1])], [(0, 95, 1), (2.2, 125, .85)], 1.25, .10, {}),
  "v10": ([(i * 72, i % 2) for i in range(10)], [(0, 300, 1), (.5, 380, .8)], .8, .12, {}),
  "v12": ([(i * 60, i % 2) for i in range(12)], [(0, 340, 1), (.3, 460, .85)], .6, .10, {"hum": .2}),
+ # Özel motor paketi
+ "fisek": (even(4), [(0, 215, 1), (.35, 520, .45)], 1.15, .14, {"turbo": .55}),
+ "boga": ([(a * 90, b) for a, b in enumerate([0, 1, 0, 0, 1, 0, 1, 1])], [(0, 80, 1), (2.6, 112, .95)], 1.5, .14, {"blower": .5}),
+ "anka": ([(i * 60, i % 2) for i in range(12)], [(0, 300, 1), (.45, 520, .95)], .9, .10, {"turbo": .22, "hum": .15}),
  "dizel": (even(4), [(0, 105, 1)], 1.0, .35, {"knock": 1.1, "turbo": .10}),
 }
 RPM = {"dizel": (850, 2000, 3800)}
@@ -55,6 +59,7 @@ for name, (fire, pipes, hard, mech, ex) in E.items():
         hz = lambda v: round(v * N / R) * R / N
         if "fan" in ex: x += sum(np.sin(TAU * hz(rpm / 60 * 11 * m) * t + m) / m for m in (1, 2)) * ex["fan"]
         if "turbo" in ex: x += (np.sin(TAU * hz(2600 + 1700 * li) * t + .6 * np.sin(TAU * hz(9) * t)) * .5 + noise(2500 + 1500 * li, 5200 + 1700 * li) * .6) * ex["turbo"] * (.15 + .5 * li)
+        if "blower" in ex: x += sum(np.sin(TAU * hz(rpm / 60 * 2.1 * 6 * k) * t + k) / k for k in (1, 2, 3)) * ex["blower"] * (.3 + .35 * li)   # kompresör vınlaması
         if "hum" in ex: x += np.sin(TAU * hz(rpm / 60 * 1.5) * t) * ex["hum"]
         save(f"{name}_{li}", x)
 # Gaz kesince egzozdan patlama

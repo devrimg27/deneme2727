@@ -53,7 +53,7 @@ func setup(c: Dictionary, wheelbase := 2.5) -> CarPhysics:
 	worn = "tires" in c.defects or "brakes" in c.defects
 	stiff = 1.0 + 0.35 * Game.mod(c, "susp")
 	cda = 1.0 if m.kg < 3000 and m.kg > 1700 else (3.2 if m.kg >= 3000 else 0.66)
-	if "oil" in c.defects or "gasket" in c.defects:
+	if Game.sick(c, "oil") or Game.sick(c, "gasket"):
 		hp *= 0.85
 	var top := pow(hp * 745.7 * 0.85 / (0.5 * 1.2 * cda), 1.0 / 3.0)
 	final = PEAK * TAU / 60.0 * R / (top * GEARS[-1])

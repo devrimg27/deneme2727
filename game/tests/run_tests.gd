@@ -21,6 +21,7 @@ func _ready() -> void:
 		_old_saves()
 		_money()
 		_codes()
+		_packs()
 	if not part in ["", "kurallar"]:
 		_end()
 		return
@@ -163,7 +164,7 @@ func _old_saves() -> void:
 func _money() -> void:
 	Game.new_game()
 	Store.owned = []
-	check(not Store.open() and not Store.can_gift("tow") and not Store.can_break(), "eklenti yokken reklam ve mağaza görünmez")
+	check(not Store.sells("motor") and not Store.trial() and not Store.can_gift("tow") and not Store.can_break(), "eklenti yokken reklam çıkmaz, bir şey satılmaz")
 	var a := Sahte.Rek.new()
 	var b := Sahte.Mag.new()
 	Store.setup(a, b)
@@ -257,6 +258,71 @@ func _money() -> void:
 	Game.boost(c)
 	Game.tick(12)
 	check(Game.s.chats.size() >= 2, "öne çıkan ilana alıcılar hemen yazar (%d)" % Game.s.chats.size())
+
+## Özel paketler: herkes görür, alan takar; değer ve oyun parası üretmez, iade edilince geri gider.
+func _packs() -> void:
+	Game.new_game()
+	Store.owned = []
+	var b := Sahte.Mag.new()
+	for id in Store.ITEMS:
+		b.list[id] = "1 TL"
+		check(id == "hepsi" or id == "reklamsiz" or Store.contents(id).size() >= 3, "%s paketinin içi dolu: %d" % [id, Store.contents(id).size()])
+	Store.setup(null, b)
+	Game.s.cash = 0
+	for model in Data.MODELS:
+		var top: Array = Game.engines_for({"model": model})
+		check(not top.any(func(k): return Data.ENGINES[k].has("pack")) and Data.ENGINES.anka.hp > Data.MODELS[model].hp, "%s: özel motor oyun parasıyla satılmaz, en güçlüsü yine özel" % model)
+	var c := Game.make_car()
+	c.model = "poyraz"
+	c.defects = ["oil"]
+	c.known = ["oil"]
+	c.erase("engine")
+	c.mods = {"turbo": 1}
+	Game.s.garage = [c]
+	var hp := Game.power(c)
+	var v := Game.real_value(c)
+	var q := Game.quarter(c)
+	check(not Game.set_special(c, "engine", "anka") and Game.power(c) == hp and Game.power(Game.with_special(c, "engine", "anka")) > hp * 3, "almayan takamaz ama ne kazandıracağını görür")
+	c["ozel"] = {"engine": "anka"}
+	check(Game.power(c) == hp, "kayda elle yazılan özel parça çalışmaz")
+	c.erase("ozel")
+	Store.buy("motor")
+	Store.buy("yukseltme")
+	check(Game.set_special(c, "engine", "anka") and Game.power(c) > hp * 3 and Game.s.cash == 0 and Voice.voice_of(c) == "anka", "alan bedava takar, ses değişir (%d beygir)" % Game.power(c))
+	for k in ["turbo", "ecu", "tires", "brakes", "susp"]:
+		check(Game.set_special(c, k, "ozel") and Game.mod(c, k) == 3 and Game.own_mod(c, k) == (1 if k == "turbo" else 0), "%s özel parçası takılır" % k)
+	Game.set_special(c, "exhaust", "ejderha")
+	var q2 := Game.quarter(c)
+	check(q2 < q - 3 and q2 > 6.0, "gerçekten hızlandırır: %.1f → %.1f sn" % [q, q2])
+	check(Game.real_value(c) == v and not Game.sick(c, "oil"), "arabanın fiyatı artmaz, eski motorun dumanı tütmez")
+	var r := Game.make_rival(c, "bet")
+	check(r.time > q2 and r.time < q2 + 8 and not Data.RIMS[r.car.rim].has("pack"), "rakip yine yarışabilir: %.1f sn" % r.time)
+	check(not Game.set_special(c, "rim", "kral"), "alınmayan paketin jantı takılmaz")
+	b.account = ["yukseltme"]
+	b.restore()
+	check(Game.engine(c) == "stok" and Game.mod(c, "turbo") == 3, "iade edilen paketin motoru gider, öteki kalır")
+	b.account = []
+	b.restore()
+	check(absf(Game.power(c) - hp) < 0.01, "hepsi iade edilince araba eski hâline döner")
+	Store.buy("hepsi")
+	check(["motor", "yukseltme", "vitrin", "koleksiyon", "reklamsiz"].all(Store.has) and not Store.sells("motor"), "büyük paket hepsini açar")
+	Game.set_special(c, "rim", "kral")
+	var x := Net.rival(Net.unpack(Net.pack(Net.challenge(c, 12.0, range(1, 60).map(func(i): return i * 7.0))), "yaris"))
+	check(x.car.rim == "kral" and x.car.exhaust == "ejderha", "arkadaş özel parçaları görür")
+	Game.s.cash = 100000
+	Game.s.xp = Game.xp_for(20)
+	check(Game.set_rim(c, "yildiz") and Game.rim(c) == "yildiz", "başka jant takınca özel jant sökülür")
+	var data = JSON.parse_string(JSON.stringify(Game.s))
+	Game._open(data)
+	check(Game.engine(Game.s.garage[0]) == "anka", "kayıttan sonra özel motor durur")
+	c = Game.s.garage[0]
+	var y := {"name": "Ali", "offer": 100000, "seen": []}
+	Game.sell(c, y)
+	check(not c.has("ozel") and Store.has("motor"), "satılan arabayla özel parça gitmez")
+	check(b.account.size() == 1 and Store.price("motor") == "1 TL", "fiyat mağazadan gelir")
+	Store.owned = []
+	Store.prices = {}
+	Store.bill = null
 
 func _codes() -> void:
 	Game.new_game()

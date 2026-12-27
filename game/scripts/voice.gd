@@ -40,8 +40,8 @@ func _init(name_ := "Motor") -> void:
 	low = AudioServer.get_bus_effect(i, 2)
 
 static func voice_of(c: Dictionary) -> String:
-	var e: String = c.get("engine", "")
-	return Data.ENGINES[e].voice if e != "" and Data.ENGINES.has(e) else Data.MODELS[c.model].voice
+	var e := Game.engine(c)
+	return Data.ENGINES[e].voice if Data.ENGINES.has(e) else Data.MODELS[c.model].voice
 
 func setup(c: Dictionary, exhaust := "") -> void:
 	stop()

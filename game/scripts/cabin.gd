@@ -304,10 +304,10 @@ func _crank() -> void:
 		m.toast("Depo boş, motor almıyor.")
 		say("mars_yok")
 		return
-	fail = "electric" in c.defects and randf() < 0.35 or "gasket" in c.defects and randf() < 0.2
+	fail = "electric" in c.defects and randf() < 0.35 or Game.sick(c, "gasket") and randf() < 0.2
 	var sick := false
 	for d in ["oil", "gasket", "electric"]:
-		sick = sick or d in c.defects
+		sick = sick or (d in c.defects if d == "electric" else Game.sick(c, d))
 	var n := "mars_yok" if fail else ("mars_uzun" if sick else "mars")
 	crank = {"mars": 0.75, "mars_uzun": 1.7, "mars_yok": 1.3}[n]
 	say(n)
@@ -338,7 +338,7 @@ func step(dt: float, inside: bool) -> void:
 			else:
 				on = true
 				Input.vibrate_handheld(60)
-				if "oil" in c.defects or "gasket" in c.defects:
+				if Game.sick(c, "oil") or Game.sick(c, "gasket"):
 					m.tip("smoke", "Necati Usta", "Kaputtan duman çıkıyorsa motor hastadır!\n\nBeyaz buhar: conta yanmış. Mavi duman: motor yağ yakıyor. Göstergedeki ışıklara da bak, sonra atölyede hallederiz.")
 	elif not on and m.pad.gas > 0.6 and p.kmh() < 1 and not has_meta("told"):
 		set_meta("told", true)
@@ -361,9 +361,9 @@ func step(dt: float, inside: bool) -> void:
 		flash[k].visible = blink and (sig == 2 or sig == side)
 	# Hararet: conta yanıksa ibre kırmızıya gider.
 	var hot := 0.5
-	if "gasket" in c.defects:
+	if Game.sick(c, "gasket"):
 		hot = 0.97
-	elif "oil" in c.defects:
+	elif Game.sick(c, "oil"):
 		hot = 0.66
 	heat = move_toward(heat, hot if on else 0.2, dt * (0.03 if on else 0.01))
 	if fume:
@@ -403,8 +403,8 @@ func step(dt: float, inside: bool) -> void:
 		d.blink = blink
 		d.beam = beam
 		d.hand = hand
-		d.oil = "oil" in c.defects
-		d.engine = "oil" in c.defects or "gasket" in c.defects or "electric" in c.defects or "gearbox" in c.defects
+		d.oil = Game.sick(c, "oil")
+		d.engine = Game.sick(c, "oil") or Game.sick(c, "gasket") or "electric" in c.defects or "gearbox" in c.defects
 		d.brake = "brakes" in c.defects
 		d.dark = 0.55 if crank > 0 and fmod(clock, 0.2) < 0.1 else (0.35 if "electric" in c.defects and on and fmod(clock, 5.3) < 0.09 else 0.0)
 		gauge.queue_redraw()

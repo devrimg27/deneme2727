@@ -8,7 +8,15 @@ Oyun bedava indirilir. Kod tarafı 0.9.0'da hazır; para akması için hesaplar�
 | Ödüllü reklam | Çekici, benzin, ilanı öne çıkar, sabah kiranın yarısı, satışta bahşiş | Oyuncu isterse izler. Her hak oyun gününde bir kere, gerçek günde en çok 15 |
 | Ara reklam | Gün bitince, araba satılınca | İlk 2 oyun gününde yok, araları en az 6 dakika, gerçek günde en çok 8 |
 | Reklamsız paket | Telefondaki Mağaza | Tek ödeme. Ara reklam kalkar, ödüllü haklar reklamsız gelir |
+| **Özel motor paketi** | Motor listesinin en başı, Mağaza | Fişek (420), Boğa (760), Anka (1000 beygir); her arabaya takılır |
+| **Özel yükseltme paketi** | Modifiye, egzoz, Mağaza | Çift turbo, yazılım, lastik, fren, amortisör, egzoz |
+| **Özel jant ve boya paketi** | Jant ve boya ekranı, Mağaza | Kral altın, Neon, Elmas jant; Lav ve Elmas tozu boya |
+| Büyük usta paketi | Mağaza | Hepsi + reklamsız oyun |
 | Koleksiyon paketi | Mağaza ve boya ekranı | Yalnız görünüş. Almadan arabada denenir |
+
+Paketleri herkes görür; almayan altın anahtara basınca satın alma sayfası açılır. Motorun sesi ve kazancı almadan görülür.
+Özel parça bedava takılır, seviye istemez, araba satılınca oyuncuda kalır ve satış fiyatını artırmaz: gerçek para oyun parasına dönüşmez.
+Önerilen fiyatlar: motor 99,99, yükseltme 89,99, jant ve boya 59,99, büyük paket 249,99 TL (ayrı ayrı 379,95; büyük paket hep daha ucuz kalmalı).
 
 Sürüşün, pazarlığın ve yarışın ortasında reklam çıkmaz. Fiyatı mağaza söyler, oyunda yazılı fiyat yoktur.
 
@@ -16,7 +24,7 @@ Sürüşün, pazarlığın ve yarışın ortasında reklam çıkmaz. Fiyatı ma�
 1. **Ödüllü reklamı ana gelir yap.** Tür olarak en çok ödenen reklamdır ve oyuncuyu kızdırmaz.
 2. **Reklamsız paketi ucuz tut.** Öneri 79,99 TL civarı; mağazada sonradan değiştirilebilir.
 3. **Her ay yeni bir görünüş paketi.** Koleksiyon paketi ilk örnek. 29,99 ile 59,99 TL arası; bayram, milli takım renkleri, retro gibi temalar. Gerçek marka ve kulüp adı kullanılmaz.
-4. **Büyük paket.** Reklamsız + bütün görünüşler, ayrı ayrı almaktan ucuz.
+4. **Büyük paketi öne çıkar.** Kişi başı en çok geliri genelde toplu paket getirir.
 5. **Arkadaş yarışı oyuncu getirir.** Paylaşılan her kod bedava reklamdır.
 6. **Türkçeden sonra İngilizce.** Zengin ülkelerde bir reklam izlenmesi Türkiye'dekinin birkaç katı öder.
 7. **Çok oyunculu gelince aylık sezon kartı** (yalnız görünüş ödülleri).
@@ -26,7 +34,7 @@ Aşağıdaki birim fiyatlar **varsayımdır**, gerçeğini AdMob ekranı göster
 Günde 1000 oyuncu, kişi başı 2 ödüllü (binde 3 dolar) ve 2 ara reklam (binde 1,5 dolar): günde yaklaşık 9 dolar, ayda yaklaşık 270 dolar. Üstüne satın almalar. Yani asıl iş oyuncu sayısını büyütmek.
 
 ## Yapılmayacaklar
-- Oyun parası ve güç veren parça gerçek parayla satılmaz.
+- Oyun parası gerçek parayla satılmaz. (Güç veren özel parçalar oyun sahibinin kararıyla paket olarak satılır.)
 - Reklama tıklatmak, kendi reklamına tıklamak: hesap kapanır, para yanar.
 
 ## Bahisli yarışlar

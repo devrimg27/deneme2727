@@ -5,7 +5,12 @@ extends Node
 signal changed
 
 ## Ürün kimlikleri Play Console ve App Store Connect'teki ile aynı olmalı. Yayından sonra değişmez.
+## Sıra, mağazadaki sıradır. gives: içindeki öteki paketler.
 const ITEMS := {
+	"motor": {"name": "Özel motor paketi", "about": "Üç özel motor. Her arabana takarsın: seviye, alet ve oyun parası istemez."},
+	"yukseltme": {"name": "Özel yükseltme paketi", "about": "Çift turbo, usta yazılımı, sakız lastik, seramik fren, pist amortisörü ve özel egzoz."},
+	"vitrin": {"name": "Özel jant ve boya paketi", "about": "Üç özel jant, iki özel boya. Jantlar bedava takılır; boyanın yalnız oyundaki işçiliği ödenir."},
+	"hepsi": {"name": "Büyük usta paketi", "about": "Bütün özel paketler ve reklamsız oyun bir arada, ayrı ayrı almaktan ucuz.", "gives": ["motor", "yukseltme", "vitrin", "koleksiyon", "reklamsiz"]},
 	"reklamsiz": {"name": "Reklamsız oyna", "about": "Araya giren reklamlar tamamen kalkar. Reklam izleyince verilen bütün haklar da reklamsız senin olur. Bir kere ödenir, hep geçerlidir."},
 	"koleksiyon": {"name": "Koleksiyon paketi", "about": "Ebru, kilim ve yıldızlı gece sticker'ları, bukalemun boya, iki özel plaka. Yalnız görünüş; arabayı hızlandırmaz."},
 }
@@ -63,14 +68,40 @@ func _notification(what: int) -> void:
 
 # --- Haklar ---
 func has(id: String) -> bool:
-	return id in owned
+	return id in owned or owned.any(func(x): return id in ITEMS[x].get("gives", []))
 
 func sells(id: String) -> bool:
-	return prices.has(id) and not has(id)
+	var gives: Array = ITEMS[id].get("gives", [])
+	return prices.has(id) and not has(id) and (gives.is_empty() or not gives.all(has))
 
-## Mağaza ekranı yalnız satacak ya da gösterecek bir şey varken açılır.
-func open() -> bool:
-	return not prices.is_empty() or not owned.is_empty()
+## Mağazasız deneme APK'sı: paketler oyunda denensin diye bedava açılıp kapanır. Play Store paketinde bu özellik yoktur.
+func trial() -> bool:
+	return bill == null and OS.has_feature("deneme")
+
+func trial_set(id: String, on: bool) -> void:
+	if not trial():
+		return
+	owned.erase(id)
+	if on:
+		owned.append(id)
+	said = "Deneme için %s: %s" % ["açıldı" if on else "kapatıldı", ITEMS[id].name]
+	_apply()
+
+## Satın alma düğmesinin yazısı.
+func price(id: String) -> String:
+	return prices.get(id, "Bedava dene" if trial() else "Satın al")
+
+## Paketin içindekiler: [tür, kimlik, ad, açıklama]. tür: engine, exhaust, rim, TUNES adı, finish, skin, plate.
+static func contents(id: String) -> Array:
+	var out := []
+	for q in [["engine", Data.ENGINES], ["rim", Data.RIMS], ["finish", Data.FINISHES], ["skin", Data.SKINS], ["plate", Data.PLATES], ["exhaust", Data.EXHAUSTS]]:
+		for k in q[1]:
+			if q[1][k].get("pack", "") == id:
+				out.append([q[0], k, q[1][k].name, q[1][k].get("about", {"rim": "Özel jant", "finish": "Özel boya", "skin": "Sticker", "plate": "Özel plaka"}.get(q[0], ""))])
+	if id == "yukseltme":
+		for k in ["turbo", "ecu", "tires", "brakes", "susp"]:
+			out.append([k, "ozel", Data.TUNES[k].ozel.name, Data.TUNES[k].ozel.about])
+	return out
 
 func buy(id: String) -> void:
 	if busy or not sells(id):

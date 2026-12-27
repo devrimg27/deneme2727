@@ -238,10 +238,9 @@ func mechanic() -> void:
 		_row(q.name, "Değere etkisi: -%s   Süre: %s" % [Data.money(roundf(Game.clean_value(c) * q.loss / 1000) * 1000), _mins(Game.FIX_MINS.get(d, 60))], m.button(Data.money(Game.fix_cost(c, d)), func(): _fix(c, d), m.PETROL))
 	if not any:
 		note("Bilinen bir arıza yok." if c.get("mastered", false) else "Gözle görünen bir arıza yok. Emin olmak için lifte aldır.")
-	if Game.level() >= 6:
-		m.body.add_child(m.button("Modifiye: motor, egzoz, boya", func(): m.go("work"), m.GREEN))
-	else:
-		note("Modifiye işleri seviye 6'da açılır.", m.MUTED, 28)
+	m.body.add_child(m.button("Modifiye: motor, egzoz, boya", func(): m.go("work"), m.GREEN))
+	if Game.level() < 6:
+		note("Oyun parasıyla alınan parçalar seviye 6'da açılmaya başlar.", m.MUTED, 28)
 	m.foot.add_child(m.button("Arabayı al, çık", m.leave_bay, m.PETROL))
 	m.tip("mechanic", "Necati Usta", "Hoş geldin evlat! Arabayı lifte alıp mekaniğine bakarım, bozuğu tamir ederim. Her iş zaman alır, saate dikkat et.\n\nBoyayı ve elektroniği yandaki ekspertiz daha iyi görür.")
 

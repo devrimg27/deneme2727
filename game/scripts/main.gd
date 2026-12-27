@@ -134,7 +134,7 @@ func _ready() -> void:
 	Game.changed.connect(_hud)
 	Game.event.connect(_event)
 	Store.changed.connect(func():
-		if screen in ["store", "apps", "paint", "plate"] and not booting and not modal.visible:
+		if screen in ["store", "pack", "apps", "work", "engines", "exhausts", "rimshop", "paint", "plate"] and not booting and not modal.visible:
 			draw_screen())
 	quality({"orta": 2, "hizli": 3}.get(Game.s.get("gfx", "oto"), 0))
 	_hud()
@@ -719,8 +719,12 @@ func back() -> void:
 		go("work")
 	elif screen in ["apps", "tools"]:
 		home()
-	elif screen in ["msgs", "bankapp", "road", "raceapp", "store"]:
+	elif screen in ["msgs", "bankapp", "road", "raceapp"]:
 		go("apps")
+	elif screen == "store":
+		go(get_meta("store_from", "apps"))
+	elif screen == "pack":
+		go(get_meta("pack_from", "store"))
 	elif screen == "friends":
 		go("raceapp")
 	elif screen == "thread":
@@ -1143,7 +1147,7 @@ func go(name: String, c := {}) -> void:
 		where = "in"
 	if name in ["msgs", "thread"]:
 		note_b.visible = false
-	if not name in ["parts", "bank", "mechanic", "work", "engines", "exhausts", "paint", "plate", "rimshop"] and is_instance_valid(places.folk):
+	if not name in ["parts", "bank", "mechanic", "work", "engines", "exhausts", "paint", "plate", "rimshop", "store", "pack"] and is_instance_valid(places.folk):
 		places.folk.queue_free()
 	if where != "mech" and is_instance_valid(car_node) and name in ["garage", "work"]:
 		car_node.position = Vector3.ZERO
@@ -1199,6 +1203,9 @@ func _s_friends() -> void:
 
 func _s_store() -> void:
 	phone.store()
+
+func _s_pack() -> void:
+	phone.pack(get_meta("pack", "motor"))
 
 func _s_parts() -> void:
 	places.parts()
@@ -1500,6 +1507,12 @@ func _s_garage() -> void:
 	nav("garage")
 	tip("garage", "Necati Usta", "Arabaya dokun: kapı, kaput, bagaj açılır. Bagaja bir bak, bazen içinde bir şey unuturlar.\n\nŞimdilik garajında tamir yapamazsın, benim dükkâna getir. Seviye 8 olunca yedek parçacıdan anahtar takımı al, işi kendin yap. Her masraf kâr getirmez, tamir fiyatını değere etkisiyle karşılaştır.")
 
+func _fix_w(l: Label) -> Label:
+	_right(l)
+	l.size_flags_horizontal = Control.SIZE_SHRINK_END
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	return l
+
 func _fit(b: Button) -> Button:
 	b.size_flags_horizontal = Control.SIZE_FILL
 	b.custom_minimum_size = Vector2(340, 92)
@@ -1723,7 +1736,10 @@ func _s_work() -> void:
 	body.add_child(_gain("Son hız", f[1] / 360.0, f[1] / 360.0, "%d km/s" % f[1]))
 	if _home():
 		body.add_child(label("Aletin olan işi burada bedava işçilikle yaparsın. Kalanı tamircide.", 29, MUTED))
-	for q in [["engines", "Motor", Data.ENGINES[c.engine].name if c.get("engine", "stok") != "stok" else "Orijinal motor"], ["exhausts", "Egzoz", Data.EXHAUSTS[Game.exhaust(c)].name], ["paint", "Boya ve sticker", c.color], ["rimshop", "Jant", Data.RIMS[c.get("rim", "stok")].name], ["plate", "Plaka", c.plate]]:
+	body.add_child(gold("Özel motor ve yükseltme paketleri", func():
+		set_meta("store_from", "work")
+		go("store")))
+	for q in [["engines", "Motor", Data.ENGINES[Game.engine(c)].name if Game.engine(c) != "stok" else "Orijinal motor"], ["exhausts", "Egzoz", Data.EXHAUSTS[Game.exhaust(c)].name], ["paint", "Boya ve sticker", c.color], ["rimshop", "Jant", Data.RIMS[Game.rim(c)].name], ["plate", "Plaka", c.plate]]:
 		var b := button("Seç", func():
 			if q[0] == "paint":
 				set_meta("look", Game.look_of(c))
@@ -1731,7 +1747,7 @@ func _s_work() -> void:
 		body.add_child(card([row([phone._lines([label(q[1], 36, INK, true), label(q[2], 29, MUTED)]), _fit(b)])]))
 	for id in Data.TUNES:
 		var q: Dictionary = Data.TUNES[id]
-		var at := Game.mod(c, id)
+		var at := Game.own_mod(c, id)
 		var t := [label("%s  %s" % [q.name, "●".repeat(at) + "○".repeat(q.steps.size() - at)], 36, INK, true)]
 		var b: Button
 		if at >= q.steps.size():
@@ -1743,7 +1759,10 @@ func _s_work() -> void:
 				gain = ", +%d beygir" % roundi(Game.base_hp(c) * (q.power[at] - (q.power[at - 1] if at > 0 else 0.0)))
 			t.append(label(q.steps[at] + gain, 29, MUTED))
 			b = _buy_b(q.level[at], q.tool, Game.tune_cost(c, id, at), _tune.bind(id))
-		body.add_child(card([row([phone._lines(t), _fit(b)])]))
+		var rows := [row([phone._lines(t), _fit(b)])]
+		if q.has("ozel"):
+			rows.append(card([row([phone._lines([label("★ " + q.ozel.name, 33, Color("9a6a0c"), true), label(q.ozel.about + (", +%d beygir" % roundi(Game.base_hp(c) * q.ozel.power) if q.ozel.has("power") else ""), 27, MUTED)]), _fit(special_b(c, id, "ozel"))])], GOLD_CARD))
+		body.add_child(card(rows))
 	foot.add_child(button("Geri", func(): go("garage" if _home() else "mechanic"), PETROL))
 	tip("work", "Necati Usta", "Modifiyeyi herkes sevmez. Aile babası verdiğin paranın yarısını bile görmez, ama Meraklı Tolga gibi hastası fazlasını öder. Doğru alıcıyı bekle.\n\nAsıl işe yaradığı yer gece yarışları!")
 
@@ -1780,8 +1799,12 @@ class Gain extends Control:
 		_bar(minf(now, then), Color("17343b"))
 
 func _swap(id: String, key: String, val) -> Array:
-	var x := cur.duplicate()
+	var x := cur.duplicate(true)
 	x[key] = val
+	x.get("ozel", {}).erase(key)
+	return _compare(x)
+
+func _compare(x: Dictionary) -> Array:
 	var a := Game.figures(cur)
 	var b := Game.figures(x)
 	return [_gain("Hızlanma", _quick(a[0]), _quick(b[0]), "%.1f → %.1f sn" % [a[0], b[0]]), _gain("Son hız", a[1] / 360.0, b[1] / 360.0, "%d → %d km/s" % [a[1], b[1]])]
@@ -1789,20 +1812,29 @@ func _swap(id: String, key: String, val) -> Array:
 func _s_engines() -> void:
 	_stage()
 	var c := cur
-	var now: String = c.get("engine", "stok")
+	var now := Game.engine(c)
 	body.add_child(row([label("Motor seç", 44, INK, true), _right(label("%d beygir" % roundi(Game.power(c)), 40, GREEN, true))]))
+	_special_title("Özel motorlar")
+	for id in Data.ENGINES:
+		var q: Dictionary = Data.ENGINES[id]
+		if not q.has("pack"):
+			continue
+		var x := Game.with_special(c, "engine", id)
+		var on: bool = now == id
+		body.add_child(card([row([label("★ " + q.name, 38, Color("9a6a0c"), true), _fix_w(label("%d beygir" % q.hp, 34, RED, true))]), label(q.about if q.hp > Data.MODELS[c.model].hp else q.about + ". Bu arabanın kendi motoru daha güçlü.", 29, MUTED)] + _compare(x) + [row([button("Dinle", func(): voice.demo(x), Color("e6d9b8")), special_b(c, "engine", id)])], Color("e3f0de") if on else GOLD_CARD))
 	body.add_child(label("Yeşil çubuk, arabanın ne kadar hızlanacağını gösterir. “Dinle”ye bas, sesini duy.", 30, MUTED))
 	var list := Game.engines_for(c)
 	for id in list:
 		var q: Dictionary = Data.ENGINES[id]
 		var mine: bool = id == now
-		var x := c.duplicate()
+		var x := c.duplicate(true)
 		x["engine"] = id
+		x.get("ozel", {}).erase("engine")
 		var hear := button("Dinle", func(): voice.demo(x), Color("e6d9b8"))
-		var b := button("✓ Takılı", Callable(), GREEN, false) if mine else _buy_b(q.level, "vinc", q.price, _set_engine.bind(id))
+		var b := button("✓ Takılı", Callable(), GREEN, false) if mine else button("Altta duruyor", Callable(), PETROL, false) if id == c.get("engine", "stok") else _buy_b(q.level, "vinc", q.price, _set_engine.bind(id))
 		body.add_child(card([row([label(("✓ " if mine else "○ ") + q.name, 40, GREEN if mine else INK, true), _right(label("%d beygir" % q.hp, 34, RED, true))]), label(q.about, 29, MUTED)] + _swap(id, "engine", id) + [row([hear, b])], Color("e3f0de") if mine else Color("fffdf7")))
 	if list.is_empty():
-		body.add_child(label("Bu arabanın motoru zaten canavar, daha güçlüsü sığmaz.", 34))
+		body.add_child(label("Bu arabaya parçacıdaki motorlardan daha güçlüsü sığmaz.", 34))
 	else:
 		body.add_child(label("Büyük motorlar küçük arabaların kaputuna sığmaz.", 28, MUTED))
 	foot.add_child(button("Geri", func(): go("work"), PETROL))
@@ -1818,11 +1850,21 @@ func _s_exhausts() -> void:
 	var c := cur
 	body.add_child(label("Egzoz seç", 44, INK, true))
 	body.add_child(label("Her egzozun sesi başka. Önce dinle, sonra tak.", 30, MUTED))
+	_special_title("Özel egzoz")
 	for id in Data.EXHAUSTS:
 		var q: Dictionary = Data.EXHAUSTS[id]
+		if not q.has("pack"):
+			continue
+		var x := Game.with_special(c, "exhaust", id)
+		body.add_child(card([row([label("★ " + q.name, 38, Color("9a6a0c"), true), _fix_w(label("+%d beygir" % roundi(Game.base_hp(c) * q.power), 32, RED, true))]), label(q.about, 29, MUTED)] + _compare(x) + [row([button("Dinle", func(): voice.demo(x), Color("e6d9b8")), special_b(c, "exhaust", id)])], Color("e3f0de") if id == Game.exhaust(c) else GOLD_CARD))
+	body.add_child(label("Parçacı egzozları", 38, INK, true))
+	for id in Data.EXHAUSTS:
+		var q: Dictionary = Data.EXHAUSTS[id]
+		if q.has("pack"):
+			continue
 		var mine: bool = id == Game.exhaust(c)
 		var hear := button("Dinle", func(): voice.demo(c, id), Color("e6d9b8"))
-		var b := button("✓ Takılı", Callable(), GREEN, false) if mine else _buy_b(q.level, "kriko", Game.exhaust_cost(c, id), _set_exhaust.bind(id))
+		var b := button("✓ Takılı", Callable(), GREEN, false) if mine else button("Altta duruyor", Callable(), PETROL, false) if id == c.get("exhaust", "stok") else _buy_b(q.level, "kriko", Game.exhaust_cost(c, id), _set_exhaust.bind(id))
 		body.add_child(card([row([label(("✓ " if mine else "○ ") + q.name, 38, GREEN if mine else INK, true), _right(label("+%d beygir" % roundi(Game.base_hp(c) * q.power), 32, RED, true))]), label(q.about, 29, MUTED)] + _swap(id, "exhaust", id) + [row([hear, b])], Color("e3f0de") if mine else Color("fffdf7")))
 	foot.add_child(button("Geri", func(): go("work"), PETROL))
 
@@ -1858,8 +1900,16 @@ func _s_rimshop() -> void:
 	_stage()
 	var c := cur
 	body.add_child(label("Jant seç", 44, INK, true))
+	_special_title("Özel jantlar")
 	for id in Data.RIMS:
-		var mine: bool = id == c.get("rim", "stok")
+		if not Data.RIMS[id].has("pack"):
+			continue
+		body.add_child(card([label("★ " + Data.RIMS[id].name, 36, Color("9a6a0c"), true), row([button("Üstünde gör", func(): car_node.refresh(Game.with_special(c, "rim", id)), Color("e6d9b8")), special_b(c, "rim", id)])], Color("e3f0de") if id == Game.rim(c) else GOLD_CARD))
+	body.add_child(label("Parçacı jantları", 38, INK, true))
+	for id in Data.RIMS:
+		if Data.RIMS[id].has("pack"):
+			continue
+		var mine: bool = id == Game.rim(c)
 		var b := button("✓ Takılı", Callable(), GREEN, false) if mine else _buy_b(6, "kriko", Game.rim_cost(c, id), func():
 			if Game.set_rim(c, id):
 				_fitted("Jantlar takılıyor", 45, "%s jantlar takıldı." % Data.RIMS[id].name, false)
@@ -1868,7 +1918,9 @@ func _s_rimshop() -> void:
 		if not mine and Game.level() >= 6 and _lack("kriko") == "":
 			b.text = Data.money(Game.rim_cost(c, id)) if id != "stok" else "Bedava"
 		body.add_child(card([row([label(Data.RIMS[id].name, 36, INK, true), _fit(b)])]))
-	foot.add_child(button("Geri", func(): go("work"), PETROL))
+	foot.add_child(button("Geri", func():
+		car_node.refresh(c)
+		go("work"), PETROL))
 
 # --- Boya, sticker, plaka ---
 func _swatches(title: String, key: String, look: Dictionary, names_: Array) -> void:
@@ -1892,23 +1944,81 @@ func _swatches(title: String, key: String, look: Dictionary, names_: Array) -> v
 	if not items.is_empty():
 		body.add_child(row(items, 9))
 
-## Paket parçası, paket alındıysa ya da satılıyorsa listede görünür; alınmadan da arabada denenebilir.
-func pack_shown(q: Dictionary) -> bool:
-	return not q.has("pack") or Store.has(q.pack) or Store.sells(q.pack)
+# --- Özel paketler (gerçek para) ---
+## Herkes görür; paketi olmayan altın anahtara basınca satın alma sayfası açılır.
+const GOLD := Color("d9a12b")
+const GOLD_CARD := Color("fff0c4")
 
-func _pack_foot() -> void:
-	foot.add_child(button("Koleksiyon paketi: %s" % Store.prices.get("koleksiyon", ""), func(): go("store"), GREEN))
+class KeyIcon extends Control:
+	## Halkalı araba anahtarı: kumandalı baş, dişli uç, küpe.
+	func _draw() -> void:
+		var k := minf(size.x, size.y) / 100.0
+		draw_set_transform(size / 2, -0.6, Vector2(k, k))
+		var d := Color("2a1c05")
+		var s := StyleBoxFlat.new()
+		s.bg_color = d
+		s.set_corner_radius_all(14)
+		draw_style_box(s, Rect2(-22, -20, 44, 40))
+		draw_circle(Vector2(-6, 0), 5, Color("ffd97a"))
+		draw_circle(Vector2(9, 0), 5, Color("ffd97a"))
+		draw_rect(Rect2(20, -6, 32, 12), d)
+		draw_colored_polygon(PackedVector2Array([Vector2(30, 5), Vector2(35, 15), Vector2(40, 5), Vector2(45, 13), Vector2(50, 5)]), d)
+		draw_arc(Vector2(-33, 0), 13, 0, TAU, 24, d, 5, true)
+
+## Altın anahtarlı düğme.
+func gold(t: String, cb: Callable) -> Button:
+	var b := button(t, cb, GOLD)
+	for k in ["normal", "hover", "pressed"]:
+		var s: StyleBoxFlat = b.get_theme_stylebox(k)
+		s.content_margin_left = 92
+	var i := KeyIcon.new()
+	i.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	i.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	i.offset_left = 10
+	i.offset_right = 92
+	b.add_child(i)
+	return b
+
+func open_pack(id: String) -> void:
+	if screen != "pack":
+		set_meta("pack_from", screen)
+	set_meta("pack", id)
+	go("pack")
+
+func _pack_foot(id: String) -> void:
+	foot.add_child(gold(Store.ITEMS[id].name, open_pack.bind(id)))
+
+## Özel parçanın düğmesi: paketi olan takar ve söker, olmayan anahtarı görür.
+func special_b(c: Dictionary, key: String, id: String) -> Button:
+	var p := Game.special_pack(key)
+	if not Store.has(p):
+		return gold(Store.price(p), open_pack.bind(p))
+	if Game.special(c, key) == id:
+		return button("✓ Takılı, sök", _set_special.bind(key, ""), GREEN)
+	return button("Tak, bedava", _set_special.bind(key, id), YELLOW)
+
+func _set_special(key: String, id: String) -> void:
+	var name_: String = Data.TUNES[key].name if Data.TUNES.has(key) else {"engine": "Motor", "exhaust": "Egzoz", "rim": "Jant"}[key]
+	if not Game.set_special(cur, key, id):
+		return
+	if id == "":
+		_fitted("%s sökülüyor" % name_, 15, "Eski parça yerine takıldı.", key in ["engine", "exhaust"])
+	else:
+		var n: String = {"engine": Data.ENGINES, "exhaust": Data.EXHAUSTS, "rim": Data.RIMS}[key][id].name if not Data.TUNES.has(key) else Data.TUNES[key].ozel.name
+		_fitted("%s takılıyor" % n, 30, "%s takıldı! %d beygir." % [n, roundi(Game.power(cur))], key in ["engine", "exhaust"])
+
+func _special_title(t: String) -> void:
+	body.add_child(label(t, 38, Color("9a6a0c"), true))
+	body.add_child(label("Seviye, alet ve oyun parası istemez. Arabayı satınca parça sende kalır, satış fiyatını artırmaz.", 27, MUTED))
 
 func _chips(look: Dictionary, key: String, table: Dictionary, per: int) -> void:
 	var items := []
 	for id in table:
 		var q: Dictionary = table[id]
-		if not pack_shown(q):
-			continue
 		var ok: bool = Game.level() >= q.level
 		var b := button(q.name if ok else "%s\nseviye %d" % [q.name, q.level], func():
 			look[key] = id
-			_keep_scroll(), YELLOW if look[key] == id else Color("e6d9b8"), ok)
+			_keep_scroll(), YELLOW if look[key] == id else (GOLD_CARD if q.has("pack") else Color("e6d9b8")), ok)
 		b.custom_minimum_size.y = 84
 		b.add_theme_font_size_override("font_size", 27)
 		items.append(b)
@@ -1958,9 +2068,10 @@ func _s_paint() -> void:
 	foot.add_child(button("Vazgeç", func():
 		car_node.refresh(c)
 		go("work"), PETROL))
-	if [Data.SKINS[look.skin], Data.FINISHES[look.finish]].any(func(q): return q.has("pack") and not Store.has(q.pack)) and [look.skin, look.finish] != [c.get("skin", "yok"), c.get("finish", "parlak")]:
-		_pack_foot()
-		return
+	for q in [[Data.SKINS[look.skin], look.skin, c.get("skin", "yok")], [Data.FINISHES[look.finish], look.finish, c.get("finish", "parlak")]]:
+		if q[0].has("pack") and not Store.has(q[0].pack) and q[1] != q[2]:
+			_pack_foot(q[0].pack)
+			return
 	if home_ and not Game.has("tabanca"):
 		foot.add_child(button("Boya tabancası lazım", func(): toast("Boya tabancası oto yedek parçacıda (seviye 13). Şimdilik tamircide boyat.", 3.4), Color("e6d9b8")))
 		return
@@ -1999,8 +2110,6 @@ func _s_plate() -> void:
 	else:
 		var items := []
 		for id in Data.PLATES:
-			if not pack_shown(Data.PLATES[id]):
-				continue
 			var b := button(Data.PLATES[id].name, func():
 				set_meta("plate_style", id)
 				_keep_scroll(), Color(String(Data.PLATES[id].bg)))
@@ -2031,7 +2140,7 @@ func _s_plate() -> void:
 		go("work"), PETROL))
 	var cost := (Data.PLATE_COST if st != c.get("plate_style", "stok") else 0) + (Data.PLATE_TEXT if get_meta("plate_text") != c.plate else 0)
 	if q.has("pack") and not Store.has(q.pack) and st != c.get("plate_style", "stok"):
-		_pack_foot()
+		_pack_foot(q.pack)
 		return
 	foot.add_child(button("Tak: %s" % Data.money(cost), func():
 		if Game.set_plate(c, st, get_meta("plate_text")):
@@ -2156,7 +2265,7 @@ func _drive_step(dt: float) -> void:
 	_level(screech, clampf(maxf(drive.scrub_f, drive.scrub_r) * 0.9 - 0.15, 0, 1) if v > 8 else 0.0)
 	car_node.pose(drive, dt)
 	car_node.lights(brake > 0.1 and drive.gear >= 0, drive.gear < 0)
-	car_node.smoke.emitting = ctl.on and "oil" in c.defects and gas > 0.3
+	car_node.smoke.emitting = ctl.on and Game.sick(c, "oil") and gas > 0.3
 	voice.update(drive.rpm, gas if drive.gear >= 0 else brake, ctl.on, cabin, dt)
 	car_node.night_lights(ctl.beam and night_at > 0.35)
 	if ctl.beam and night_at <= 0.35 and not car_node.get_meta("beam", false):

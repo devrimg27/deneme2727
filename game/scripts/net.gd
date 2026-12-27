@@ -87,6 +87,7 @@ static func challenge(c: Dictionary, time: float, trace: Array) -> Dictionary:
 	for k in LOOK:
 		if c.has(k):
 			q[k] = c[k]
+	q.merge({"rim": Game.rim(c), "exhaust": Game.exhaust(c), "engine": Game.engine(c)}, true)
 	return letter("yaris", q)
 
 ## Arkadaştan gelen kayda güvenilmez: yalnız bilinen parçalar ve makul sayılar alınır.

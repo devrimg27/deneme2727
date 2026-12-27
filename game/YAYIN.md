@@ -3,13 +3,15 @@
 ## Hesap sahibinin yapacakları (kimlik ister, başkası yapamaz)
 1. **Google Play geliştirici hesabı** (tek seferlik kayıt ücreti). Yeni kişisel hesapta önce 12 kişiyle, aralıksız 14 gün kapalı test şart.
 2. **AdMob hesabı.** Uygulama eklenir; bir "ödüllü" ve bir "geçiş" reklam birimi açılır. Gizlilik mesajı (Avrupa izni) da AdMob'da oluşturulur, yoksa reklam gelmeyebilir.
-3. **Play Console'da iki ürün** (tek seferlik): `reklamsiz` ve `koleksiyon`. Kimlikler aynen böyle yazılır, sonradan değişmez.
+3. **Play Console'da altı ürün** (tek seferlik): `motor`, `yukseltme`, `vitrin`, `hepsi`, `reklamsiz`, `koleksiyon`. Kimlikler aynen böyle yazılır, sonradan değişmez.
 4. iPhone için **Apple Developer hesabı** (yılda 99 dolar) ve son derleme için Mac ya da bulut Mac.
 
 ## Paket çıkarmadan önce koda yazılacaklar
 - `scripts/ads.gd` içindeki `REAL`: iki reklam birimi kimliği
 - `project.godot` içindeki `admob/general/android/app_id`
 - `sh tools/yayin.sh`: `build/al-sat-usta.aab`. Kimlikler ya da gizli anahtar eksikse kendisi durur.
+
+Deneme APK'sında (`custom_features="deneme"`) paketler bedava açılıp denenir. Bu özellik Play Store paketine konmaz; `yayin.sh` bunu denetler.
 
 ## Güncelleme sözü
 Play Store güncellemeyi eski oyunun üstüne kurar ve çoğunlukla yalnız değişen kısmı indirir. Bunun bozulmaması için:

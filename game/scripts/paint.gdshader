@@ -25,7 +25,7 @@ uniform vec3 skin2 : source_color = vec3(0.0);
 uniform int num = 0;
 uniform sampler2D digits : repeat_disable, filter_linear_mipmap;
 uniform vec3 num_at = vec3(0.0, 0.6, 0.24);
-// 0 parlak, 1 mat, 2 metalik, 3 inci, 4 krom, 5 galaksi, 6 altın, 7 bukalemun
+// 0 parlak, 1 mat, 2 metalik, 3 inci, 4 krom, 5 galaksi, 6 altın, 7 bukalemun, 8 lav, 9 elmas tozu
 uniform int finish = 0;
 varying vec3 p;
 varying vec3 pn;
@@ -97,6 +97,14 @@ void fragment() {
 		float st = hash(floor(p * 70.0));
 		body += vec3(1.6) * step(0.988, st) * (1.0 - smoothstep(0.1, 0.45, length(fract(p * 70.0) - 0.5)));
 	}
+	float ember = 0.0;
+	if (finish == 8) {
+		// Kararmış kabuk, çatlaklarından kor akar.
+		vec3 q = p * 3.2 + vec3(0.0, 0.0, TIME * 0.05);
+		float vein = abs(noise(q) - 0.5) + abs(noise(q * 2.3 + 7.0) - 0.5) * 0.55;
+		ember = (1.0 - smoothstep(0.03, 0.13, vein)) * (0.75 + 0.25 * sin(TIME * 1.7 + p.x * 3.0));
+		body = base * 0.10 + vec3(0.015);
+	}
 	if (skin_on) body = wrap(body, pn);
 	if (num > 0) body = number(body, pn);
 	vec3 k = mix(vec3(t.b * t.b), mix(body, coat, smoothstep(0.15, 0.55, mk.b + (n - 0.5) * 0.15)) * t.r, t.g);
@@ -139,6 +147,14 @@ void fragment() {
 		} else if (finish == 3) {
 			ALBEDO = mix(ALBEDO, ALBEDO.gbr * 1.25 + vec3(0.06), pow(1.0 - clamp(nv, 0.0, 1.0), 1.4) * clean * 0.9);
 			deep *= 1.5;
+		} else if (finish == 9) {
+			// Işıltı bakış açısıyla yanıp söner.
+			vec3 g = floor(p * 30.0);
+			float st = hash(g + floor(vec3(dot(normalize(CAMERA_POSITION_WORLD - wp), vec3(9.0, 7.0, 5.0)))));
+			float dot_ = 1.0 - smoothstep(0.1, 0.5, length(fract(p * 30.0) - 0.5));
+			ALBEDO = mix(ALBEDO, vec3(0.62, 0.74, 0.95), 0.3 * pow(1.0 - clamp(nv, 0.0, 1.0), 1.5) * clean);
+			deep = deep * 1.6 + (0.35 + 0.65 * cos(6.2832 * (st * 40.0 + vec3(0.0, 0.33, 0.67)))) *  step(0.72, st) * dot_ * 4.5 * clamp(1.0 - length(fwidth(p)) * 20.0, 0.6, 1.0);
+			coat_ *= 1.5;
 		} else if (finish == 7) {
 			// Bakış açısı değiştikçe renk döner: mor, turkuaz, altın.
 			float h = clamp(nv, 0.0, 1.0) * 1.5 + dot(nn, vec3(0.25, 0.3, 0.15));
@@ -153,6 +169,7 @@ void fragment() {
 			deep *= 0.2;
 		}
 		EMISSION = (deep * clean + coat_ * gloss) * ao * smoothstep(-0.35, 0.25, nn.y + 0.35);
+		EMISSION += mix(vec3(1.5, 0.16, 0.01), vec3(2.2, 1.1, 0.25), ember * ember) * ember * clean;
 		ALBEDO *= mix(1.0, 0.72, clean);
 	}
 	flake = clean * (1.0 - matte);

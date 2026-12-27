@@ -361,7 +361,7 @@ def concept():
 def rims():
     """Ortak jantlar: r sağ, l sol taraf."""
     carlib.tyre_tex(f'{OUT}/lastik.jpg'); m=dict(pbr(.85,.1))
-    S=dict(celik='celik',**{'is':'is'},kapak='kapak',beskol='beskol',cift='cift',turbin='turbin',klasik='klasik',pist='pist',yildiz='beskol',altin='klasik',kanat='turbin')
+    S=dict(celik='celik',**{'is':'is'},kapak='kapak',beskol='beskol',cift='cift',turbin='turbin',klasik='klasik',pist='pist',yildiz='beskol',altin='klasik',kanat='turbin',kral='kral',neon='neon',elmas='elmas')
     for n,st in S.items():
         M=carlib.rim(st); q={}
         for sd in'rl':
@@ -411,4 +411,5 @@ def garage(src):
         parts['%s_%d'%(w,len(parts))]=(it,tx,mt)
     write('garaj',parts)
     print('garaj',sum(len(x['i'])//3 for p in parts.values() for x in p[0]),'üçgen',len(parts),'parça')
+if 'jant' in sys.argv[3:]: rims()
 if 'garaj' in sys.argv[3:]: garage('garA')

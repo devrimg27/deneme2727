@@ -40,8 +40,9 @@ func apps() -> void:
 	var list := [["ilan", "İlanlar", Color("f5b81c"), func(): _tab("al")], ["satis", "Satışlarım", Color("2f7d4f"), func(): _tab("sat")], ["mesaj", "Mesajlar" + (" (%d)" % n if n > 0 else ""), Color("2f6fd0"), func(): m.go("msgs")],
 		["harita", "Harita", Color("1f8a8f"), func(): m.go("map")], ["banka", "Banka", Color("123a6b"), func(): m.go("bankapp")], ["yol", "Seviye yolu", Color("c4402c"), func(): m.go("road")],
 		["alet", "Aletlerim", Color("7a4d2a"), func(): m.go("tools")], ["bayrak", "Yarışlar", Color("5b2a9c"), func(): m.go("raceapp")], ["ayar", "Ayarlar", Color("5a6468"), m.settings]]
-	if Store.open():
-		m.body.add_child(m.button("Mağaza: reklamsız oyna, özel görünüş" if not Store.has("reklamsiz") else "Mağaza", func(): m.go("store"), m.GREEN))
+	m.body.add_child(m.gold("Mağaza: özel motorlar ve paketler", func():
+		m.set_meta("store_from", "apps")
+		m.go("store")))
 	for i in range(0, list.size(), 3):
 		var r := []
 		for q in list.slice(i, i + 3):
@@ -267,22 +268,56 @@ func _pick_car(r: Dictionary) -> void:
 # --- Mağaza (gerçek para) ---
 func store() -> void:
 	_app("Mağaza", "gerçek para")
-	if Store.said != "":
-		m.body.add_child(m.label(Store.said, 32, m.GREEN if Store.said.begins_with("Teş") else m.RED, true))
+	_said()
 	for id in Store.ITEMS:
 		var q: Dictionary = Store.ITEMS[id]
-		if not Store.has(id) and not Store.sells(id):
-			continue
-		var b: Button = m.button("Senin" if Store.has(id) else ("Açılıyor..." if Store.busy else "Satın al: " + Store.prices[id]), func():
-			Store.buy(id)
-			m.draw_screen(), m.GREEN, Store.sells(id) and not Store.busy)
-		m.body.add_child(m.card([m.label(q.name, 40, m.INK, true), m.label(q.about, 30, m.MUTED), b]))
-	m.body.add_child(m.label("Ödemeyi %s alır. Oyun parası ve güçlü parça gerçek parayla satılmaz, hepsi oynayarak kazanılır." % ("App Store" if OS.get_name() == "iOS" else "Google Play"), 28, m.MUTED))
+		var have := Store.has(id)
+		m.body.add_child(m.card([m.label(("✓ " if have else "") + q.name, 40, m.GREEN if have else m.INK, true), m.label(q.about, 30, m.MUTED),
+			m.button("Senin, içine bak", m.open_pack.bind(id), m.GREEN) if have else m.gold("İçine bak: " + Store.price(id), m.open_pack.bind(id))], m.GOLD_CARD if id in ["motor", "yukseltme", "vitrin", "hepsi"] else Color("fffdf7")))
+	m.body.add_child(m.label("Ödemeyi %s alır. Oyun parası gerçek parayla satılmaz." % ("App Store" if OS.get_name() == "iOS" else "Google Play"), 28, m.MUTED))
 	if Store.bill:
 		m.body.add_child(m.button("Satın aldıklarımı geri yükle", func():
 			Store.bill.restore()
 			m.toast("Hesabındaki satın alımlar sorgulandı.", 3), BEIGE))
-	m.foot.add_child(m.button("Geri", func(): m.go("apps"), m.PETROL))
+	m.foot.add_child(m.button("Geri", func(): m.go(m.get_meta("store_from", "apps")), m.PETROL))
+
+func _said() -> void:
+	if Store.said != "":
+		m.body.add_child(m.label(Store.said, 32, m.GREEN if Store.said.begins_with("Teş") or Store.said.begins_with("Den") else m.RED, true))
+
+## Satın alma sayfası: paketin içinde ne varsa tek tek yazar, motor ve egzoz dinlenir.
+func pack(id: String) -> void:
+	var q: Dictionary = Store.ITEMS[id]
+	_app(q.name, "senin" if Store.has(id) else "gerçek para")
+	_said()
+	m.body.add_child(m.label(q.about, 32))
+	var c: Dictionary = m.cur if m.cur in Game.s.garage else {"id": 1, "model": "ruzgar", "defects": [], "mods": {}}
+	for k in [id] + q.get("gives", []):
+		var list := Store.contents(k)
+		if k != id:
+			m.body.add_child(m.label(("✓ " if Store.has(k) else "") + Store.ITEMS[k].name, 36, Color("9a6a0c"), true))
+			if list.is_empty():
+				m.body.add_child(m.label(Store.ITEMS[k].about, 29, m.MUTED))
+		for x in list:
+			var a := [m.label("★ " + x[2], 35, m.INK, true), m.label(x[3] + (", %d beygir" % Data.ENGINES[x[1]].hp if x[0] == "engine" else ""), 29, m.MUTED)]
+			if x[0] in ["engine", "exhaust"]:
+				m.body.add_child(m.card([m.row([_lines(a), m._small("Dinle", func(): m.voice.demo(Game.with_special(c, x[0], x[1])))])], m.GOLD_CARD))
+			else:
+				m.body.add_child(m.card(a, m.GOLD_CARD))
+	m.body.add_child(m.label("Bir kere ödenir, hep senin kalır; oyuna baştan başlasan da silinmez. Özel parçalar araba satılınca sende kalır ve satış fiyatını artırmaz.", 28, m.MUTED))
+	if id == "hepsi" and not Store.has(id) and q.gives.any(Store.has):
+		m.body.add_child(m.label("Dikkat: bazı paketler zaten senin. Büyük paketin fiyatından düşülmez.", 30, m.RED, true))
+	m.foot.add_child(m.button("Geri", m.back, m.PETROL))
+	if Store.trial():
+		m.foot.add_child(m.button("Denemeyi kapat", Store.trial_set.bind(id, false), BEIGE) if id in Store.owned else m.button("Bedava dene", Store.trial_set.bind(id, true), m.GREEN, not Store.has(id)))
+	elif Store.has(id):
+		m.foot.add_child(m.button("Senin", Callable(), m.GREEN, false))
+	elif not Store.sells(id):
+		m.foot.add_child(m.button("Mağazaya bağlanılamadı", Callable(), m.GREEN, false))
+	else:
+		m.foot.add_child(m.button("Açılıyor..." if Store.busy else "Satın al: " + Store.price(id), func():
+			Store.buy(id)
+			m.draw_screen(), m.GREEN, not Store.busy))
 
 # --- İlan listesi ---
 func market() -> void:

@@ -614,8 +614,8 @@ func _blob(side: float) -> void:
 
 ## Hasta motorun dumanı kaputun kenarından tüter: conta yanıksa beyaz buhar, yağ yakıyorsa mavi-gri.
 func engine_smoke(c: Dictionary) -> CPUParticles3D:
-	var steam: bool = "gasket" in c.defects
-	if not steam and not "oil" in c.defects:
+	var steam: bool = Game.sick(c, "gasket")
+	if not steam and not Game.sick(c, "oil"):
 		return null
 	var old := smoke
 	var at: Vector3 = spots.engine
@@ -744,8 +744,8 @@ func refresh(c: Dictionary, dirt := -1.0, fog := -1.0, fogs := []) -> void:
 		var low: bool = "bumper" in c.defects
 		parts.bumperf.rotation.x = 0.13 if low else 0.0
 		parts.bumperf.position = parts.bumperf.get_meta("home") + (Vector3(0.05, -0.05, 0) if low else Vector3.ZERO)
-	_rims(String(c.get("rim", "stok")))
-	dull(float("rims" in c.defects))
+	_rims(Game.rim(c))
+	dull(float("rims" in c.defects and Game.special(c, "rim") == ""))
 	var dl: Array = c.get("dents", [])
 	dents([[half, 0.55, extent.z * 0.55, 0.14]] if dl.is_empty() and "dent" in c.defects else dl)
 
@@ -765,6 +765,10 @@ func _rims(id: String) -> void:
 		_rim_glb[style] = [n.get_node("l").mesh, n.get_node("r").mesh]
 		var m: ShaderMaterial = skin(n.get_node("r").mesh.surface_get_material(0), "wheel")
 		m.set_shader_parameter("vcol", true)
+		if id != "stok" and Data.RIMS[id].has("glow"):
+			# Malzeme jantlar arasında ortak; ışıklı olan kendi kopyasını alır.
+			m = m.duplicate()
+			m.set_shader_parameter("neon", Data.RIMS[id].glow)
 		_rim_glb[style].append(m)
 		n.free()
 	for w: MeshInstance3D in wheels:
@@ -848,7 +852,7 @@ func night_lights(on: bool) -> void:
 
 ## Takılan parçaların görünen hâli: basık duruş, egzoz ucu, cam filmi, mat boya.
 func _mods(c: Dictionary) -> void:
-	chassis.position.y = -0.035 * Game.mod(c, "susp")
+	chassis.position.y = -0.035 * mini(Game.mod(c, "susp"), 2)
 	for t in tips:
 		t.queue_free()
 	tips.clear()

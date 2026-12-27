@@ -34,6 +34,9 @@ func _ready() -> void:
 				"plate_style": Data.PLATES.keys()[n % 10], "skin": skins[(n + 1) % skins.size()] if page < 2 else "yok", "skin1": ["Beyaz", "Limon", "Siyah", "Altın"][n % 4], "skin2": ["Siyah", "Turuncu", "Buz mavisi", "Fuşya"][(n + 1) % 4], "num": n * 7 % 100 if page < 2 else 0, "finish": fins[n % 7] if page > 0 else "parlak", "exhaust": "titan"}
 			if OS.has_environment("PAKET"):
 				c.merge({"skin": ["ebru", "kilim", "yildizli", "yok", "yok", "ebru", "kilim", "yildizli", "yok"][i], "skin1": ["Turuncu", "Beyaz", "Limon"][i % 3], "skin2": ["Beyaz", "Siyah", "Buz mavisi"][i % 3], "color": ["Kırmızı", "Siyah", "Mor", "Mor", "Siyah", "Mavi", "Beyaz", "Siyah", "Beyaz"][i], "finish": "bukalemun" if i in [3, 4, 8] else "parlak", "num": 0, "plate_style": ["nazar", "gece"][i % 2]}, true)
+			if OS.has_environment("VITRIN"):
+				Store.owned = ["vitrin"]
+				c.merge({"skin": "yok", "num": 0, "defects": [], "color": ["Kırmızı", "Siyah", "Mor", "Beyaz", "Siyah", "Mavi"][i % 6], "finish": ["lav", "elmas"][i % 2], "ozel": {"rim": ["kral", "neon", "elmas"][i % 3]}}, true)
 			var k := Car.new().build(c)
 			add_child(k)
 			k.position = Vector3((i % 3 - 1) * 5.6, 0, (i / 3 - 1) * 4.6)

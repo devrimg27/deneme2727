@@ -16,6 +16,8 @@ uniform vec3 glow_back = vec3(0.0);
 varying float ox;
 uniform bool vcol = false;
 uniform float dull = 0.0;
+// Işıklı jantın yalnız mavi çizgileri parlar.
+uniform float neon = 0.0;
 varying float ro;
 varying vec3 f0;
 
@@ -47,7 +49,7 @@ void fragment() {
 	METALLIC = 0.0;
 	SPECULAR = 0.0;
 	ROUGHNESS = 1.0;
-	EMISSION = env_ref(CAMERA_POSITION_WORLD, nn, ro * 0.8) * f * shine * mix(1.0, 0.35, ro * (1.0 - m)) + c * fill * (0.7 + 0.3 * nn.y) + c * (ox > 0.0 || glow.r > 0.0 && glow_back.r == 0.0 ? glow : glow_back);
+	EMISSION = env_ref(CAMERA_POSITION_WORLD, nn, ro * 0.8) * f * shine * mix(1.0, 0.35, ro * (1.0 - m)) + c * fill * (0.7 + 0.3 * nn.y) + c * (ox > 0.0 || glow.r > 0.0 && glow_back.r == 0.0 ? glow : glow_back) + c * neon * step(0.3, c.b - c.r);
 }
 
 void light() {

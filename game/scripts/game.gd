@@ -237,7 +237,54 @@ func _instalment(news: Array) -> void:
 	news.append("Banka %s aracına el koydu, borcundan %s düştü." % [Data.MODELS[best.model].name, Data.money(got)])
 
 # --- Araçlar ---
+## Paketten takılan özel parça ("engine", "exhaust", "rim" ya da TUNES adı) ya da "". Paket iade edilirse alttaki parça geri çalışır.
+## "dene" işareti: satın almadan önce listede ne kazandıracağını göstermek için.
+func special(c: Dictionary, key: String) -> String:
+	var id := String(c.get("ozel", {}).get(key, ""))
+	return id if id != "" and (c.has("dene") or Store.has(special_pack(key))) else ""
+
+static func special_pack(key: String) -> String:
+	return {"engine": "motor", "rim": "vitrin"}.get(key, "yukseltme")
+
+## Özel parçayı takar; id "" ise söker. Bedavadır, alet ve seviye istemez, arabanın değerine yazılmaz.
+func set_special(c: Dictionary, key: String, id: String) -> bool:
+	if id != "" and not Store.has(special_pack(key)):
+		return false
+	var q: Dictionary = c.get_or_add("ozel", {})
+	if id == "":
+		q.erase(key)
+	else:
+		q[key] = id
+	commit()
+	return true
+
+## Denemek için kopya: arabaya bu özel parça takılsa nasıl olur?
+func with_special(c: Dictionary, key: String, id: String) -> Dictionary:
+	var x := c.duplicate(true)
+	x["dene"] = true
+	for k in x.get("ozel", {}).keys():
+		if special(c, k) == "":
+			x.ozel.erase(k)
+	x.get_or_add("ozel", {})[key] = id
+	return x
+
+func engine(c: Dictionary) -> String:
+	var q := special(c, "engine")
+	return q if Data.ENGINES.has(q) else c.get("engine", "stok")
+
+func rim(c: Dictionary) -> String:
+	var q := special(c, "rim")
+	return q if Data.RIMS.has(q) else String(c.get("rim", "stok"))
+
+## Özel motor takılıyken eski motorun yağ ve conta derdi yolda hissedilmez (araba satılırken durur).
+func sick(c: Dictionary, d: String) -> bool:
+	return d in c.defects and special(c, "engine") == ""
+
+## Çalışan kademe: özel parça üçüncü kademe sayılır.
 func mod(c: Dictionary, id: String) -> int:
+	return 3 if special(c, id) != "" else own_mod(c, id)
+
+func own_mod(c: Dictionary, id: String) -> int:
 	return int(c.get("mods", {}).get(id, 0))
 
 func tune_cost(c: Dictionary, id: String, step: int) -> int:
@@ -245,19 +292,20 @@ func tune_cost(c: Dictionary, id: String, step: int) -> int:
 
 ## Takılı parçaların toplam bedeli.
 func mods_cost(c: Dictionary) -> int:
-	var t := rim_cost(c, String(c.get("rim", "stok"))) + exhaust_cost(c, exhaust(c)) + wrap_cost(c, c)
+	var t := rim_cost(c, String(c.get("rim", "stok"))) + exhaust_cost(c, c.get("exhaust", "stok")) + wrap_cost(c, c)
 	if c.get("engine", "stok") != "stok":
 		t += Data.ENGINES[c.engine].price
 	for id in c.get("mods", {}):
 		if Data.TUNES.has(id):
-			for i in mod(c, id):
+			for i in own_mod(c, id):
 				t += tune_cost(c, id, i)
 	if c.get("plate_style", "stok") != "stok":
 		t += Data.PLATE_COST
 	return t
 
 func exhaust(c: Dictionary) -> String:
-	return c.get("exhaust", "stok")
+	var q := special(c, "exhaust")
+	return q if Data.EXHAUSTS.has(q) else c.get("exhaust", "stok")
 
 func exhaust_cost(c: Dictionary, id: String) -> int:
 	return _round(Data.MODELS[c.model].base * Data.EXHAUSTS[id].cost, 500)
@@ -269,11 +317,11 @@ func power(c: Dictionary) -> float:
 	var k: float = 1.0 + Data.EXHAUSTS[exhaust(c)].power
 	for id in ["ecu", "turbo"]:
 		if mod(c, id) > 0:
-			k += Data.TUNES[id].power[mod(c, id) - 1]
+			k += Data.TUNES[id].ozel.power if special(c, id) != "" else Data.TUNES[id].power[mod(c, id) - 1]
 	return base_hp(c) * k
 
 func base_hp(c: Dictionary) -> float:
-	return c.hp if c.has("hp") else float(Data.ENGINES[c.engine].hp if c.get("engine", "stok") != "stok" else Data.MODELS[c.model].hp)
+	return c.hp if c.has("hp") else float(Data.ENGINES[engine(c)].hp if engine(c) != "stok" else Data.MODELS[c.model].hp)
 
 ## Motor bölmesinin büyüklüğü 1..3.
 func bay(c: Dictionary) -> int:
@@ -281,7 +329,7 @@ func bay(c: Dictionary) -> int:
 	return 1 if q.kg < 1000 else (2 if q.kg < 1350 and q.hp < 300 else 3)
 
 func engines_for(c: Dictionary) -> Array:
-	return Data.ENGINES.keys().filter(func(k): return Data.ENGINES[k].hp > Data.MODELS[c.model].hp and Data.ENGINES[k].size <= bay(c))
+	return Data.ENGINES.keys().filter(func(k): return not Data.ENGINES[k].has("pack") and Data.ENGINES[k].hp > Data.MODELS[c.model].hp and Data.ENGINES[k].size <= bay(c))
 
 ## Kâğıt üstünde hız: [0-100 saniye, son hız]. Motor listesindeki çubuklar için.
 func figures(c: Dictionary) -> Array:
@@ -667,6 +715,7 @@ func set_rim(c: Dictionary, id: String) -> bool:
 	s.cash -= rim_cost(c, id)
 	c.spent += rim_cost(c, id)
 	c["rim"] = id
+	c.get("ozel", {}).erase("rim")
 	commit()
 	return true
 
@@ -781,12 +830,13 @@ func _pay_mod(c: Dictionary, lv: int, price: float, home: bool) -> String:
 	return "ok"
 
 func tune(c: Dictionary, id: String, home := false) -> String:
-	var step := mod(c, id)
+	var step := own_mod(c, id)
 	if step >= Data.TUNES[id].steps.size():
 		return "max"
 	var r := _pay_mod(c, Data.TUNES[id].level[step], tune_cost(c, id, step), home)
 	if r == "ok":
 		c.get_or_add("mods", {})[id] = step + 1
+		c.get("ozel", {}).erase(id)
 		commit()
 	return r
 
@@ -796,6 +846,7 @@ func set_engine(c: Dictionary, id: String, home := false) -> String:
 	var r := _pay_mod(c, Data.ENGINES[id].level, Data.ENGINES[id].price, home)
 	if r == "ok":
 		c["engine"] = id
+		c.get("ozel", {}).erase("engine")
 		# Yeni motorun yağı da contası da sağlam.
 		for d in ["oil", "gasket"]:
 			c.defects.erase(d)
@@ -804,11 +855,12 @@ func set_engine(c: Dictionary, id: String, home := false) -> String:
 	return r
 
 func set_exhaust(c: Dictionary, id: String, home := false) -> String:
-	if exhaust(c) == id:
+	if c.get("exhaust", "stok") == id or Data.EXHAUSTS[id].has("pack"):
 		return "max"
 	var r := _pay_mod(c, Data.EXHAUSTS[id].level, exhaust_cost(c, id), home)
 	if r == "ok":
 		c["exhaust"] = id
+		c.get("ozel", {}).erase("exhaust")
 		commit()
 	return r
 
@@ -1242,6 +1294,7 @@ func profit_at(c: Dictionary, price: int) -> int:
 
 func sell(c: Dictionary, b: Dictionary) -> int:
 	var p := profit_at(c, b.offer)
+	c.erase("ozel") # özel parçalar oyuncuda kalır
 	s.cash += b.offer
 	s.profit += p
 	s.sold += 1
@@ -1390,7 +1443,7 @@ func make_rival(c: Dictionary, kind: String) -> Dictionary:
 	var years: Array = Data.MODELS[model].years
 	car.merge({"model": model, "year": rng.randi_range((years[0] + years[1]) / 2, years[1]), "defects": [], "known": [], "told": [], "color": Data.PAINTS.keys()[rng.randi() % Data.PAINTS.size()],
 		"skin": Data.SKINS.keys()[rng.randi_range(2, 12)], "skin1": ["Beyaz", "Siyah", "Altın", "Limon"][rng.randi() % 4], "skin2": Data.PAINTS.keys()[rng.randi() % Data.PAINTS.size()],
-		"num": rng.randi_range(1, 99), "exhaust": ["spor", "cift", "titan"][rng.randi() % 3], "rim": Data.RIMS.keys()[rng.randi_range(1, Data.RIMS.size() - 1)], "mods": {"tires": 1}}, true)
+		"num": rng.randi_range(1, 99), "exhaust": ["spor", "cift", "titan"][rng.randi() % 3], "rim": Data.RIMS.keys()[rng.randi_range(1, 4)], "mods": {"tires": 1}}, true)
 	var lo := 20.0
 	var hi := 1600.0
 	for i in 9:

@@ -20,6 +20,8 @@ if [ "$1" = test ]; then
 	export GODOT_ANDROID_KEYSTORE_RELEASE_PATH GODOT_ANDROID_KEYSTORE_RELEASE_USER GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD
 	exec_out=build/al-sat-usta-test.apk
 else
+	# Bedava deneme düğmesi yalnız mağazasız APK içindir.
+	sed -n '/^name="Play Store"/,/^\[preset.1.options\]/p' export_presets.cfg | grep -q deneme && { echo "DUR: Play Store paketinde deneme özelliği açık."; exit 1; }
 	# Deneme kimliğiyle yayınlanan oyun kuruş kazandırmaz.
 	grep -A1 'const REAL' scripts/ads.gd | grep -q '"odul": "ca-app-pub-' || { echo "DUR: scripts/ads.gd içindeki REAL boş, reklam kimlikleri yazılmamış."; exit 1; }
 	grep -q 'android/app_id="ca-app-pub-3940256099942544' project.godot && { echo "DUR: project.godot içindeki AdMob uygulama kimliği hâlâ deneme kimliği."; exit 1; }
