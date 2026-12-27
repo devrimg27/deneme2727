@@ -284,6 +284,7 @@ func step(dt: float, me: Vector3, cars_only := false) -> void:
 			q.man.tick(dt, d, _seen(q.man))
 	clock += dt
 	_lamps()
+	_blocks(dt)
 	for i in traffic.size():
 		_drive(traffic[i], i, dt, me)
 	for w in walkers:
@@ -376,7 +377,7 @@ func _lamps() -> void:
 const DIRS := World.DIRS
 
 func _agent(at: Array, lane: float) -> Dictionary:
-	var a := {"cell": Vector2i(at[0], at[1]), "dir": 0, "lane": lane, "t": rng.randf() * 0.4, "v": 0.0, "car": null, "man": null, "wait": 0.0, "crash": 0.0, "go": 0, "pos": Vector3.ZERO, "stop": 0.0, "side": 0.0, "blind": false, "dodge": 0.0}
+	var a := {"cell": Vector2i(at[0], at[1]), "dir": 0, "lane": lane, "t": rng.randf() * 0.4, "v": 0.0, "car": null, "man": null, "wait": 0.0, "crash": 0.0, "go": 0, "pos": Vector3.ZERO, "stop": 0.0, "side": 0.0, "blind": false, "pass": false}
 	for d in 4:
 		if world.is_road(a.cell - DIRS[d]):
 			a.dir = d
@@ -406,7 +407,8 @@ func _recycle(a: Dictionary, me: Vector3, near: float, far: float) -> void:
 	a.cell = c
 	a.t = 0.1
 	a.stop = 0.0
-	a.dodge = 0.0
+	a.pass = false
+	a.side = 0.0
 	for k in 4:
 		if world.is_road(c - DIRS[k]) and rng.randf() < 0.7:
 			a.dir = k
@@ -492,13 +494,14 @@ var claims := {}
 
 ## Kavşağa girebilir mi? Işığa ve içerideki arabalara bakar.
 func _may_enter(a: Dictionary, c: Vector2i) -> bool:
+	if a in claims.get(c, []) and (a.pass or not has_light(c)):
+		return true
 	if has_light(c) and (light(c, a.out) != 2 or (a.v < 2 and left(c, a.out) < 2)):
 		return false
+	# Aynı yönden gelenler peş peşe girer, diğerleri kavşağın boşalmasını bekler.
 	for o in claims.get(c, []):
 		if o == a:
 			return true
-	# Aynı yönden gelenler peş peşe girer, diğerleri kavşağın boşalmasını bekler.
-	for o in claims.get(c, []):
 		if o.go != a.out and o.crash <= 0:
 			return false
 	claims.get_or_add(c, []).append(a)
@@ -512,16 +515,13 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 	var f := _way(a)
 	var free := 99.0
 	var ahead_car := {}
-	var still := true
-	for q in hazards:
-		var d: Vector3 = q - a.pos
-		var ahead := d.dot(f)
-		if ahead > 0 and ahead < 15 and (d - f * ahead).length() < 2.0 and ahead - 5.4 < free:
-			free = ahead - 5.4
+	var close := blocks.filter(func(q): return absf(q.x - a.pos.x) < 24 and absf(q.z - a.pos.z) < 24)
 	for j in traffic.size():
 		if j == i:
 			continue
 		var o: Dictionary = traffic[j]
+		if o.crash > 0:
+			continue
 		var d: Vector3 = o.pos - a.pos
 		var ahead := d.dot(f)
 		if ahead > 0 and ahead < 17 and (d - f * ahead).length() < 1.9 and ahead - 5.4 < free:
@@ -530,43 +530,66 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 				continue
 			free = ahead - 5.4
 			ahead_car = o
-			still = o.crash > 0
 	for w in walkers + folk:
 		if w.man and w.get("cross", false):
 			var d: Vector3 = w.man.position - a.pos
 			var ahead := d.dot(f)
 			if ahead > 0 and ahead < 12 and (d - f * ahead).length() < 2.2:
 				free = minf(free, ahead - 4.2)
-				still = false
 	# Dur çizgisi: ışık ya da dolu kavşak.
 	var next: Vector2i = a.cell + DIRS[a.out]
 	var rest: float = (1.0 - a.t) * a.len
+	var red := false
 	if _arms(next) >= 3 and rest > 4.0:
 		if rest < 15 and not (rest < 9 and _may_enter(a, next)):
 			free = minf(free, rest - 5.0)
-			still = false
+			red = has_light(next) and light(next, a.out) != 2
 	elif _arms(a.cell) < 3 or a.t > 0.8:
 		if claims.has(a.cell):
 			claims[a.cell].erase(a)
 	a.stop = maxf(0, a.stop - dt)
-	if a.dodge > 0 or (a.wait > 3.5 and still and free < 3 and _clear_side(a, i, f)):
-		# Yolu kapatan kazanın ya da bırakılmış arabanın yanından geçer.
-		a.dodge = 11.0 if a.dodge <= 0 else a.dodge - a.v * dt
-		free = maxf(free, 4.0)
-	a.side = lerpf(a.side, -3.3 if a.dodge > 1.5 else 0.0, minf(1, dt * 1.6))
+	# Yolu kapatan araba: arkasında bekler, uzun sürerse karşı şerit boşken yanından geçer.
+	if a.pass:
+		if not _clear_side(a, i, f, 16.0) and _reach(a, close, 0.0, 7.0) >= 2.0:
+			a.pass = false
+			if claims.has(next):
+				claims[next].erase(a)
+		elif _reach(a, close, 0.0, 16.0) >= 16.0:
+			a.pass = false
+	var back := false
+	if not close.is_empty():
+		var gap := _reach(a, close, -PASS if a.pass else 0.0, 16.0)
+		if gap < 16:
+			free = minf(free, gap - (0.8 if a.pass else 4.4))
+			# Dibine girmişse önce biraz geri alır.
+			back = not a.pass and gap < 3.9 and a.wait > 2.0 and a.t > 0.12 and _free_back(a, i, f)
+			if not a.pass and a.wait > 3.0 and not red:
+				# Kavşağa sığmayacaksa sabreder; ışık bekleyenin önüne kırmaz.
+				var room: bool = _arms(next) < 3 or rest > gap + 15
+				if still_t > 3.0 and _clear_side(a, i, f) and _reach(a, close, -PASS, 16.0) >= 16.0 and (room or a.wait > 14 and (not has_light(next) or left(next, a.out) > 8.2 and left(next, a.out) < 9.6) and _may_enter(a, next)):
+					a.pass = true
+					free = 4.0
+				elif a.wait > a.get("honk", 4.0):
+					a["honk"] = a.wait + rng.randf_range(5, 9)
+					honked.emit(a.pos)
 	var top := 8.8 if a.dir == a.out else 4.6
 	if a.curve:
 		top = (11.0 if a.get("slowpoke", false) else 15.0) if a.dir == a.out else 11.0
+	if a.pass or absf(a.side) > 0.3:
+		top = 4.5
 	var want := 0.0 if a.stop > 0 else clampf(free * 1.1, 0, top)
-	if a.dodge > 0:
-		want = minf(want, 3.0)
 	if a.blind and not ahead_car.is_empty():
 		want = 8.5
 	a.v = move_toward(a.v, want, dt * (9.0 if want < a.v else 2.6))
 	a.wait = a.wait + dt if a.v < 0.3 else 0.0
+	if a.v > 1:
+		a.erase("honk")
+	# Yana ancak ilerlerken kayar: direksiyon kırar gibi.
+	var go: float = -0.9 * dt if back else a.v * dt
+	a.side = _shift(a.side, -PASS if a.pass else 0.0, absf(go))
 	var old: Vector3 = a.pos
 	var was: Vector2i = a.cell
-	_advance(a, a.v * dt)
+	_advance(a, go)
 	if a.cell != was:
 		if claims.has(was):
 			claims[was].erase(a)
@@ -574,6 +597,8 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 	var mv: Vector3 = a.pos - old
 	if a.blind and not ahead_car.is_empty() and a.pos.distance_to(ahead_car.pos) < 4.5:
 		_bang(a, ahead_car)
+	if mv.length() > 0.004 and not back:
+		a["angle"] = lerp_angle(a.get("angle", atan2(-mv.z, mv.x)), atan2(-mv.z, mv.x), minf(1, dt * 7))
 	var far := a.pos.distance_to(me) as float
 	if far > 200:
 		_recycle(a, me, 95, 165)
@@ -590,23 +615,80 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 		a.car.refresh(a.c)
 		add_child(a.car)
 		a["slow"] = false
-	if mv.length() > 0.004:
-		a["angle"] = lerp_angle(a.get("angle", atan2(-mv.z, mv.x)), atan2(-mv.z, mv.x), minf(1, dt * 7))
 	a.car.position = a.pos
 	a.car.rotation.y = a.get("angle", 0.0)
 	var slow: bool = a.v < 0.4 or want < a.v - 0.3
 	if slow != a.get("slow", false):
 		a["slow"] = slow
 		a.car.lights(slow, false)
-	a.car.roll(a.v * dt)
+	a.car.roll(go)
 
-## Karşı şerit boş mu?
-func _clear_side(a: Dictionary, i: int, f: Vector3) -> bool:
-	if _arms(a.cell) >= 3:
-		return false
+## Sollarken yana ne kadar açılır (m) ve bir metre yolda en çok ne kadar kayar.
+const PASS := 3.35
+const TURN := 0.55
+## Yolu kapatabilecek duran her şey: oyuncu, arabaları, kaza yapanlar. Arabalar üç noktayla anlatılır.
+var blocks := []
+var still_t := 0.0
+var _last := Vector3.INF
+signal honked(at: Vector3)
+
+static func body_of(p: Vector3, angle: float) -> Array:
+	var f := Vector3(cos(angle), 0, -sin(angle)) * 1.6
+	return [p, p + f, p - f]
+
+func _blocks(dt: float) -> void:
+	blocks = hazards.duplicate()
+	for q in stands.values():
+		if q.mine:
+			blocks.append_array(body_of(q.pos, q.angle))
+	if not wreck.is_empty():
+		for q in [wreck.a, wreck.b]:
+			blocks.append_array(body_of(q.pos, q.get("angle", 0.0)))
+	var p: Vector3 = hazards[0] if not hazards.is_empty() else Vector3.ZERO
+	still_t += dt
+	if p.distance_to(_last) > 0.5:
+		_last = p
+		still_t = 0.0
+
+func _shift(side: float, to: float, m: float) -> float:
+	return move_toward(side, to, m * TURN * clampf(absf(to - side) / 0.9, 0.25, 1.0))
+
+## Şeridi to kadar yana alarak giderse kaç metre sonra bir şeye değer? Yol boşsa far döner.
+func _reach(a: Dictionary, near: Array, to: float, far: float) -> float:
+	var side: float = a.side
+	var s := 0.0
+	var o := Vector3(DIRS[a.out].x, 0, DIRS[a.out].y)
+	while s < far:
+		var t: float = a.t + s / a.len
+		var p: Vector3 = _at(a, minf(1, t)) + o * maxf(0, t - 1) * a.len
+		var f := (_at(a, minf(1, t + 0.05)) - _at(a, minf(1, t + 0.05) - 0.06)).normalized()
+		var r := Vector3(-f.z, 0, f.x)
+		var n: float = _shift(side, to, 0.8)
+		var nose := (f + r * (n - side) / 0.8).normalized()
+		p += r * side
+		for q: Vector3 in near:
+			for k in [1.5, 0.0, -1.6]:
+				var d: Vector3 = q - p - nose * k
+				if d.x * d.x + d.z * d.z < 3.2 and (s > 0.1 or d.dot(nose) > 0.3):
+					return s
+		side = n
+		s += 0.8
+	return far
+
+func _free_back(a: Dictionary, i: int, f: Vector3) -> bool:
 	for j in traffic.size():
 		var d: Vector3 = traffic[j].pos - a.pos
-		if j != i and traffic[j].crash <= 0 and d.dot(f) > 0 and d.length() < 26 and _way(traffic[j]).dot(f) < 0.3:
+		if j != i and d.dot(f) < 0 and d.dot(f) > -7.0 and (d - f * d.dot(f)).length() < 2.2:
+			return false
+	return true
+
+## Karşı şerit boş mu?
+func _clear_side(a: Dictionary, i: int, f: Vector3, far := 45.0) -> bool:
+	for j in traffic.size():
+		var o: Dictionary = traffic[j]
+		var d: Vector3 = o.pos - a.pos
+		var k := d.dot(f)
+		if j != i and o.crash <= 0 and k > 0 and k < far and (d - f * k).length() < 9 and _way(o).dot(f) < 0.3 and (o.v > 0.3 or k < 20):
 			return false
 	return true
 
@@ -810,7 +892,7 @@ func _walk(a: Dictionary, dt: float, me: Vector3) -> void:
 	for p in hazards:
 		var d: Vector3 = a.pos + side - p
 		d.y = 0
-		var r: float = 2.6 if hazard_car else 0.9
+		var r: float = 1.9 if hazard_car else 0.9
 		if d.length() < r:
 			push += d.normalized() * (r - d.length())
 	for l: Vector3 in world.posts_at(a.pos):

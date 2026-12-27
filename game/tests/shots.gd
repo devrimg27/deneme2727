@@ -568,11 +568,12 @@ func _part_life() -> void:
 	expect(Game.s.cash == cash - 500, "sadaka verilir")
 	await press("Abdest al")
 	expect(m.screen == "abdest", "şadırvana gidilir")
+	expect("abdest almaya" in Konus.last and Konus.last_who == "oyuncu", "abdeste niyet edilir")
 	var n := 0
-	while m.screen == "abdest" and n < 1200:
+	while m.screen == "abdest" and n < 1500:
 		n += 1
 		await frames(1)
-		if n == 200:
+		if n == 390:
 			await snap("63_abdest")
 	expect(m.screen == "walk" and Game.washed() and m.outside.free_at(m.outside.pos), "abdest alınır, avluda durulur")
 	await frames(10)
@@ -586,23 +587,45 @@ func _part_life() -> void:
 	await press("Namaza dur")
 	print("    saf %d ms" % (Time.get_ticks_msec() - t0))
 	expect(not m.sheet.visible and m.cami.row.size() == 5, "cemaatle saf tutulur")
+	expect("öğle namazının farzını" in Konus.last and "uydum imama" in Konus.last, "namaza niyet edilir")
+	var heard := {}
 	n = 0
 	var clock: float = Game.s.time
-	while m.cami.phase == "namaz" and n < 3000:
+	while m.cami.phase == "namaz" and n < 3600:
 		n += 1
 		await frames(1)
-		if n == 330:
+		heard[Konus.last] = Konus.last_who
+		if n == 740:
 			await snap("65_kiyam")
-		if n == 960:
+		if n == 1550:
 			await snap("66_secde")
 		if n == 100:
 			clock = Game.s.time
 		if n == 900:
 			expect(Game.s.time == clock, "namazda saat işlemez")
+	expect(heard.get("Allahu ekber", "") == "imam" and heard.has("Esselamu aleykum ve rahmetullah") and heard.has("Semiallahu limen hamideh. Rabbena lekel hamd."), "imam tekbir ve selamı sesli verir")
 	await wait_veil()
 	expect(m.screen == "walk" and Game.prayed(0) and Game.respect() > 0 and Game.s.time >= clock + 20, "namazdan sonra kapıya çıkılır")
 	await frames(10)
 	await snap("67_avlu")
+	# İkindi vakti girince ezan okunur, saat ağırlaşır.
+	Game.s.time = 928.0
+	await frames(150)
+	expect(m.ezan.playing() and m.ezan.which == 1 and m.ezan.pace() < 0.5, "ikindi ezanı okunur")
+	var at: float = Game.s.time
+	await frames(300)
+	expect(Game.s.time - at < 2.5, "ezan boyunca saat yavaş akar")
+	m.ezan.t = Ezan.SHORT
+	await frames(3)
+	expect(not m.ezan.playing() and m.ezan.pace() == 1.0, "ezan bitince saat normale döner")
+	# Ayak sesi: ayak yere değdikçe, zemine göre.
+	var steps: int = m.steps.count
+	await hold(m.outside.stick.center(), m.outside.stick.center() + Vector2(0, -130), 120)
+	print("    2 saniyede adım: ", m.steps.count - steps, " zemin: ", m.steps.surface)
+	expect(m.steps.count - steps in range(3, 13), "koşarken ayak sesi adımla gelir")
+	steps = m.steps.count
+	await frames(60)
+	expect(m.steps.count - steps <= 1, "dururken ayak sesi yok")
 	m.go("room")
 	await frames(5)
 	expect(m.hud.visible, "gösterge geri gelir")

@@ -37,7 +37,13 @@ static func spot_at(id: String) -> Vector3:
 
 func say(s: String) -> void:
 	line = s
-	speak = clampf(s.length() * 0.055, 1.2, 5.0)
+	speak = maxf(1.2, Konus.say(s, speaker(s), m.screen))
+
+## Sözü kim söylüyor: tırnak ya da ad ile başlayan sevgilinindir.
+func speaker(s: String) -> String:
+	if m.screen == "bulusma" or s.begins_with("“") or s.begins_with(title() + ":"):
+		return LOOKS.elif
+	return LOOKS.nazar if m.screen == "kuafor" else LOOKS.zuleyha
 
 # --- Yanında yürüyen, yan koltukta oturan sevgili ---
 func _own(p: Node) -> void:
@@ -131,9 +137,12 @@ func ride(dt: float) -> void:
 	if m.drive.kmh() > 125 and ride_t > 6:
 		ride_t = 0
 		m.toast("%s: Biraz yavaş, korkuyorum!" % title(), 2.6)
+		Konus.say("Biraz yavaş, korkuyorum!", LOOKS.elif, "drive")
 	elif ride_t > 40:
 		ride_t = 0
-		m.toast("%s: %s" % [title(), ROAD_TALK[Game.rng.randi() % ROAD_TALK.size()]], 3.0)
+		var s: String = ROAD_TALK[Game.rng.randi() % ROAD_TALK.size()]
+		m.toast("%s: %s" % [title(), s], 3.0)
+		Konus.say(s, LOOKS.elif, "drive")
 
 ## Oturan insan: duruş, nefes, konuşurken baş ve ağız.
 func _pose(h: Human, p: Dictionary, dt: float, look := 0.0) -> void:

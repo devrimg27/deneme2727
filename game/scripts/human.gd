@@ -46,6 +46,10 @@ var floor_at := Callable()
 var legs := []
 var feet := [0.0, 0.0]
 var debt := 0.0
+## Ayak yere değince çağrılır (hangi ayak).
+var foot := Callable()
+var reach := [0.0, 0.0]
+var ahead := [false, false]
 
 func build(who: String) -> Human:
 	var n: Node3D = Kit.scene("res://models/insan/%s.glb" % who).instantiate()
@@ -115,6 +119,8 @@ func step(dt: float) -> void:
 	else:
 		_play(pose if pose != "" else idle)
 	ap.advance(dt)
+	if foot.is_valid():
+		_steps()
 	var hold := ap.current_animation in ["mesaj", "ara"]
 	if hold and handset == null:
 		_handset()
@@ -137,6 +143,16 @@ func step(dt: float) -> void:
 	if jaw >= 0:
 		var o := talking * (0.035 + 0.04 * sin(t * 13) + 0.03 * sin(t * 7.3))
 		sk.set_bone_pose_rotation(jaw, sk.get_bone_rest(jaw).basis.get_rotation_quaternion() * Quaternion(AX, maxf(0, o)))
+
+## Öne uzanan ayak geri dönmeye başladığı an yere basmış demektir.
+func _steps() -> void:
+	for i in 2:
+		var z: float = sk.get_bone_global_pose(legs[i][2]).origin.z
+		var fwd: bool = z > reach[i] + 0.002 or (ahead[i] and z > reach[i] - 0.002)
+		if ahead[i] and not fwd and speed > 0.3 and z > sk.get_bone_global_pose(legs[1 - i][2]).origin.z:
+			foot.call(i)
+		ahead[i] = fwd
+		reach[i] = z
 
 ## Uzaktakiler daha seyrek oynatılır; arada geçen süre birikir. Kameranın arkasındakiler hiç oynatılmaz.
 func tick(dt: float, far: float, seen := true) -> void:

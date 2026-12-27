@@ -30,6 +30,8 @@ Telefon için ikinci el araba alıp satma oyunu (Godot 4.5.1). İsimler ve metin
 - `scripts/social.gd`: kuaför, kafe, yanında yürüyen ve yan koltukta oturan sevgili, buluşma ekranı
 - `scripts/places.gd`, `scripts/shop.gd`: yedek parçacı, banka, tamirci, ekspertiz, hurdacı, seviye yolu ve aletlerin 3B hâli
 - `scripts/race.gd`: gece yarışı (402 metre, elle vites)
+- `scripts/konus.gd`: insanların sesi (telefonun Türkçe seslendirmesi), `scripts/ezan.gd`: ezan, `scripts/adim.gd`: ayak sesleri
+- `models/cami/`: caminin içi (`tools/make_mosque_art.js`, sonra `tools/make_mosque.py`). Mağazasız APK için şablona seslendirme izni: `tools/konusma_izni.py`
 - `scripts/voice.gd`: motor ve egzoz sesi (`audio/motor/`, `tools/make_engines.py`)
 - `models/sticker/`: sticker desenleri (`tools/make_stickers.py`), `models/sehir/lamba.png`: gece ışıkları (`tools/make_lamps.py`)
 - `scripts/store.gd`: gerçek para (satın alınan haklar, reklam sıklığı, ödüllü reklam), `scripts/ads.gd`: AdMob, `scripts/billing.gd`: Google Play ve App Store

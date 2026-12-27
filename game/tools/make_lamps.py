@@ -18,5 +18,6 @@ for c, r, dx, dz, rad, col, g in [(4, 9, 0, 0, 13, (.85, .95, 1), .9), (5, 9, 0,
     a = T(c, r); add(a[0] + dx, a[1] + dz, rad, col, g)
 for a in range(4):   # galeri salonu
     for b in range(2): add((32 - 20) * 14 - 13.5 + a * 9, (20.5 - 21) * 14 - .5 + b * 8, 9, (.95, .97, 1), .8)
+for dx, dz, rad, g in ((0, 8.4, 9, 1.0), (-7.5, 8.4, 8, .8), (7.5, 8.4, 8, .8), (0, 13.5, 6, .7), (-12, 6, 6, .8), (12, 6, 6, .8), (-12, -5, 8, .7), (12, -5, 8, .7), (0, -14, 9, .6)): add((28 - 20) * 14 + dx, (14 - 21) * 14 + dz, rad, (1, .8, .52), g * .3)   # cami
 print(len(P["lamba"]), "lamba", out.max())
 Image.fromarray((np.clip(1 - np.exp(-out), 0, 1) ** .5 * 255).astype("u1")).save(sys.argv[2])

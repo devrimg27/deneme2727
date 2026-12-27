@@ -16,14 +16,14 @@ R = random.Random(2727)
 SCALE = {ASF: 5.0, ASF2: 9.0, PARKE: 1.6, PLAKA: 2.4, BETON: 3.0, SIVA: 3.4, ESKI: 3.0, TUGLA: 1.5, KIREMIT: 1.8, CIM: 3.0, GRANIT: 1.6, MOZAIK: 1.4, MERMER: 1.8, CAKIL: 2.5, KUM: 4.0, ORMAN: 4.0}
 # Boya paleti: shader ile aynı sıra (sehir.gdshader)
 PAL = [(1, 1, 1), (.93, .88, .76), (.89, .82, .69), (.86, .76, .62), (.84, .69, .59), (.77, .60, .53), (.80, .84, .80), (.66, .74, .70), (.70, .78, .84), (.56, .64, .70), (.92, .90, .86), (.76, .74, .70),
-       (.88, .78, .74), (.62, .58, .52), (.95, .92, .70), (.50, .52, .50), (.27, .28, .29), (.37, .38, .39), (.62, .20, .17), (.18, .38, .50), (.20, .38, .27), (.75, .52, .10), (.95, .95, .93), (.36, .22, .13)]
+       (.88, .78, .74), (.62, .58, .52), (.95, .92, .70), (.50, .52, .50), (.27, .28, .29), (.37, .38, .39), (.62, .20, .17), (.18, .38, .50), (.20, .38, .27), (.75, .52, .10), (.95, .95, .93), (.36, .22, .13), (.60, .625, .64)]
 WALLS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 10, 1, 2]
 
 class Buf:
     def __init__(s): s.p, s.uv, s.lt, s.n = [], [], [], []
     def q(s, a, b, c, d, uv, l=0, t=0, n=None):
         s.p.append((a, b, c, d)); s.uv.append(uv); s.lt.append((l, t)); s.n.append(n)
-MATS = ["yuzey", "pencere", "vitrin", "tabela", "raf", "demir", "boya", "zemin", "isik", "kule", "levha"]
+MATS = ["yuzey", "pencere", "vitrin", "tabela", "raf", "demir", "boya", "zemin", "isik", "kule", "levha", "cami", "camicam"]
 chunks = {}
 cur = (0, 0)
 def B(m):
@@ -838,26 +838,122 @@ def parking(c, r):
             a = x - 7 + i * 2.8; q = [V(a - .05, .032, z + s * 6.8), V(a + .05, .032, z + s * 6.8), V(a + .05, .032, z + s * 2.2), V(a - .05, .032, z + s * 2.2)]; q = q if s > 0 else q[::-1]; B("boya").q(*q, [(p[0], p[2]) for p in q], 0, 0)
     if (c + r) % 2: put("lamba", x + 6.9, .02, z, 0); post(x + 6.9, z, .16)
 
+def cami_pic(o, u, w, y0, y1, x0, x1, v0, v1, mat="cami"):
+    """tools/make_mosque_art.js dis.png içinden bir parça (piksel, 2048x1024)."""
+    e = 1.5; U0, U1, V0, V1 = (x0 + e) / 2048, (x1 - e) / 2048, (v0 + e) / 1024, (v1 - e) / 1024
+    B(mat).q(o + UP * y0, o + u * w + UP * y0, o + u * w + UP * y1, o + UP * y1, [(U0, V1), (U1, V1), (U1, V0), (U0, V0)])
+def niche(o, u, x, y, w, h, x0, mat, deep=.24, t=10):
+    n = np.cross(u, UP); p = o + u * x; q = p - n * deep; cami_pic(q, u, w, y, y + h, x0, x0 + 512, 0, 1024, mat)
+    def f(a, b, c, d): B("yuzey").q(a, b, c, d, [(0, 0), (.1, 0), (.1, .1), (0, .1)], SIVA, t)
+    y0, y1 = UP * y, UP * (y + h); f(p + y0, q + y0, q + y1, p + y1); f(q + u * w + y0, p + u * w + y0, p + u * w + y1, q + u * w + y1); f(q + y1, q + u * w + y1, p + u * w + y1, p + y1); f(p + y0, p + u * w + y0, q + u * w + y0, q + y0)
+    hz = abs(u[0]) > .5; S_ = lambda a, b: (a, b, .1) if hz else (.1, b, a)
+    for c, k in ((u * w / 2 + UP * (y - .07), (w + .3, .14)), (u * w / 2 + UP * (y + h + .06), (w + .3, .12)), (-u * .07 + UP * (y + h / 2), (.14, h)), (u * (w + .07) + UP * (y + h / 2), (.14, h))): box(p + c + n * .04, S_(*k), SIVA, t)
+def arch(a, b, d, y0, y1, top, th, l, t, N=12):
+    """İki sütun arası sivri kemer: a-b yatay noktalar, d: kalınlık yönü."""
+    u = b - a; w = np.linalg.norm(u); f = lambda k: y0 + (y1 - y0) * (1 - abs(2 * k - 1) ** 1.9) ** .72; sc = SCALE[l]
+    for i in range(N):
+        k0, k1 = i / N, (i + 1) / N; p0, p1 = a + u * k0, a + u * k1; h0, h1 = f(k0), f(k1); tt = t if i % 2 or l != SIVA else 5
+        for s_ in (1, -1):
+            e = d * th / 2 * s_; q = [p0 + e + UP * h0, p1 + e + UP * h1, p1 + e + UP * top, p0 + e + UP * top]; uv = [(k0 * w / sc, -h0 / sc), (k1 * w / sc, -h1 / sc), (k1 * w / sc, -top / sc), (k0 * w / sc, -top / sc)]
+            if np.cross(q[1] - q[0], q[3] - q[0]) @ (d * s_) < 0: q = [q[1], q[0], q[3], q[2]]; uv = [uv[1], uv[0], uv[3], uv[2]]
+            B("yuzey").q(*q, uv, l, t)
+        e = d * th / 2; q = [p0 + e + UP * h0, p0 - e + UP * h0, p1 - e + UP * h1, p1 + e + UP * h1]
+        if np.cross(q[1] - q[0], q[3] - q[0])[1] > 0: q = q[::-1]
+        B("yuzey").q(*q, [(0, 0), (.1, 0), (.1, .1), (0, .1)], SIVA, tt)
+def prism(c, prof, l, t, n=8, a0=0.0):
+    c = V(*c); s_ = SCALE.get(l, 3.0)
+    for (r0, y0), (r1, y1) in zip(prof[:-1], prof[1:]):
+        for i in range(n):
+            a, b = a0 + i * math.tau / n, a0 + (i + 1) * math.tau / n; P_ = lambda q, r, y: c + V(math.cos(q) * r, y, math.sin(q) * r); w = 2 * max(r0, r1) * math.sin(math.pi / n) / s_; h0, h1 = (y0, y1) if y1 != y0 else (r0, r1)
+            B("yuzey").q(P_(b, r0, y0), P_(a, r0, y0), P_(a, r1, y1), P_(b, r1, y1), [(w * (i + 1), -h0 / s_), (w * i, -h0 / s_), (w * i, -h1 / s_), (w * (i + 1), -h1 / s_)], l, t)
+KUR = 24   # kurşun kaplama
+def lead(c, rad, n, k, ribs, flat_=.92):
+    dome(c, rad, SIVA, KUR, n, k, flat_); c = V(*c)
+    for i in range(ribs):   # kurşun levhaların kenet çizgileri
+        q = i * math.tau / ribs; s = V(-math.sin(q), 0, math.cos(q)) * (.035 if rad > 4 else .022)
+        for j in range(k):
+            f0, f1 = j / k * math.pi / 2, (j + 1) / k * math.pi / 2; P_ = lambda f: c + V(math.cos(q) * math.cos(f), math.sin(f) * flat_, math.sin(q) * math.cos(f)) * (rad + .035); a, b = P_(f0), P_(f1); tt = 1 - .8 * j / k; u2 = 1 - .8 * (j + 1) / k
+            B("yuzey").q(a + s * tt, a - s * tt, b - s * u2, b + s * u2, [(0, 0), (.1, 0), (.1, .1), (0, .1)], SIVA, 17)
+def alem(c, k=1.0):
+    c = V(*c); smooth_ring(tuple(c), [(.02, 0), (.10 * k, .1 * k), (.05 * k, .3 * k), (.2 * k, .52 * k), (.05 * k, .78 * k), (.13 * k, .96 * k), (.035 * k, 1.14 * k), (.03 * k, 1.5 * k)], SIVA, 21, 10)
+    m = c + UP * 1.82 * k   # hilal
+    for i in range(14):
+        W_ = lambda j: .09 * k * math.sin(math.pi * j / 14) + .004; a = math.radians(120 + 300 * i / 14); b = math.radians(120 + 300 * (i + 1) / 14); P_ = lambda q, r: m + V(math.cos(q) * r, math.sin(q) * r, 0)
+        ro = .33 * k; p = [P_(a, ro - W_(i) * 1.6), P_(b, ro - W_(i + 1) * 1.6), P_(b, ro), P_(a, ro)]
+        for z_ in (.03, -.03):
+            q = [v + V(0, 0, z_ * k) for v in p]; q = q if np.cross(q[1] - q[0], q[3] - q[0])[2] * z_ > 0 else q[::-1]; B("yuzey").q(*q, [(0, 0), (.1, 0), (.1, .1), (0, .1)], SIVA, 21)
+def column(x, z, y1, r, l=SIVA, t=22, y0=H):
+    smooth_ring((x, y0, z), [(r * 1.55, 0), (r * 1.55, .14), (r * 1.2, .2), (r * 1.28, .27), (r, .34), (r * .9, y1 - y0 - .5), (r * 1.08, y1 - y0 - .46), (r * .95, y1 - y0 - .4), (r * 1.7, y1 - y0 - .08), (r * 1.7, y1 - y0)], l, t, 18)
 def mosque(c, r):
-    x, z = (c + 1 - OX) * T, (r + 1 - OY) * T; poly([(x - 21, z - 21), (x + 21, z - 21), (x + 21, z + 21), (x - 21, z + 21)], H - .002, PLAKA)
-    Z = z - 3; w = 9.5; h = 9.5; block.append([x - w, Z - w, x + w, Z + w, 0, h + 5]); solid.append([x - w - .2, Z - w - .2, x + w + .2, Z + w + .2])
-    for o, u in ((V(x + w, H, Z + w), V(0, 0, -1)), (V(x + w, H, Z - w), V(-1, 0, 0)), (V(x - w, H, Z - w), V(0, 0, 1)), (V(x - w, H, Z + w), V(1, 0, 0))):
-        n = np.cross(UP, u) * -1; n = V(-u[2], 0, u[0]) * 1.0; n = np.cross(u, UP)
+    x, z = (c + 1 - OX) * T, (r + 1 - OY) * T; poly([(x - 21, z - 21), (x + 21, z - 21), (x + 21, z + 21), (x - 21, z + 21)], H - .002, PLAKA, 10); poly([(x - 10.4, z + 6.4), (x + 10.4, z + 6.4), (x + 10.4, z + 20.9), (x - 10.4, z + 20.9)], H + .004, MERMER, 10)
+    for i in range(4): poly([(x - 10.4, z + 11 + i * 3), (x + 10.4, z + 11 + i * 3), (x + 10.4, z + 11.18 + i * 3), (x - 10.4, z + 11.18 + i * 3)], H + .008, GRANIT, 22)
+    Z = z - 3; w = 9.5; h = 9.5; ST_ = MERMER; tc = 0; block.append([x - w, Z - w, x + w, Z + w, 0, h + 5]); solid.append([x - w - .2, Z - w - .2, x + w + .2, Z + w + .2])
+    for s, (o, u) in enumerate(((V(x + w, H, Z + w), V(0, 0, -1)), (V(x + w, H, Z - w), V(-1, 0, 0)), (V(x - w, H, Z - w), V(0, 0, 1)), (V(x - w, H, Z + w), V(1, 0, 0)))):
+        n = np.cross(u, UP); hz = abs(u[0]) > .5; S_ = lambda a, b, d: (a, b, d) if hz else (d, b, a)
         for i in range(5):
             q = o + u * i * 3.8
-            for y, k in ((1.2, 0), (5.6, 5)): cell_wall(q, u, 3.8, 0 if y < 2 else 4.6, 4.6 if y < 2 else h, MERMER, 10, [(1.15, y, 1.5, 2.5 if y < 2 else 2.2)]); opening(q, u, n, 1.15, y, 1.5, 2.5 if y < 2 else 2.2, MERMER, 10, k + i % 3)
-    box((x, h + H + .25, Z), (19.8, .5, 19.8), MERMER, 10); flat(x - w, Z - w, x + w, Z + w, h + H + .52, SIVA, 9)
-    smooth_ring((x, h + .5, Z), [(7.6, 0), (7.6, 2.6)], MERMER, 10); dome((x, h + 3.1, Z), 7.7, SIVA, 9); tube((x, h + 10, Z), (x, h + 12.4, Z), .09, SIVA, 21, 6); dome((x, h + 12.3, Z), .3, SIVA, 21, 8, 3)
-    for i in range(16): q = i * math.tau / 16; box((x + math.cos(q) * 7.6, h + 1.9, Z + math.sin(q) * 7.6), (.2, 1.5, .8), SIVA, 17, -q, skip="cd")
-    for a, b in ((1, 1), (1, -1), (-1, 1), (-1, -1)): smooth_ring((x + a * 7.4, h + .5, Z + b * 7.4), [(1.9, 0), (1.9, 1.2)], MERMER, 10, 16); dome((x + a * 7.4, h + 1.7, Z + b * 7.4), 1.95, SIVA, 9, 16, 5)
+            if s == 3 and i == 2: wall(q, u, 3.8, 0, 4.9, ST_, tc)
+            else: cell_wall(q, u, 3.8, 0, 4.9, ST_, tc, [(1.0, .75, 1.8, 3.6)]); niche(q, u, 1.0, .75, 1.8, 3.6, 0, "cami")
+            cell_wall(q, u, 3.8, 4.9, h, ST_, tc, [(1.2, 5.6, 1.4, 2.8)]); niche(q, u, 1.2, 5.6, 1.4, 2.8, 512, "camicam")
+        for i in range(6):   # payandalar
+            a = o + u * min(max(i * 3.8, .45), 18.55); d = .5 if i in (0, 5) else .22; ww = 1.0 if i in (0, 5) else .56
+            if s == 3 and 0 < i < 5: box(a + n * .06 + UP * 7.2, S_(ww, 4.4, .12), ST_, tc, skip="d")
+            else: box(a + n * d / 2 + UP * h / 2, S_(ww, h, d), ST_, tc, skip="d"); 
+        if s != 3: box(o + u * w + n * .1 + UP * .25, S_(19.3, .5, .24), ST_, 11, skip="d")
+        else: [box(o + u * k + n * .1 + UP * .25, S_(7.6, .5, .24), ST_, 11, skip="d") for k in (3.65, 15.35)]
+        if s != 3: box(o + u * w + n * .1 + UP * 4.95, S_(19.2, .16, .26), SIVA, 10)
+        for k, (yy, d, hh) in enumerate(((h - .25, .26, .2), (h, .4, .22), (h + .22, .56, .24))): box(o + u * w + n * d / 2 + UP * yy, S_(19 + 2 * d, hh, d), SIVA, 10)
+        for i in range(38): box(o + u * (i * .5 + .25) + n * .16 + UP * (h - .48), S_(.22, .24, .3), SIVA, 10, skip="c")   # saçak altı dişler
+    flat(x - w, Z - w, x + w, Z + w, h + H + .3, SIVA, KUR); y = h + H + .3
+    prism((x, y, Z), [(9.6, 0), (9.6, .9), (9.8, .95), (9.8, 1.12)], ST_, tc, 8, math.pi / 8); prism((x, y + 1.12, Z), [(9.8, 0), (7.9, .55)], SIVA, KUR, 8, math.pi / 8); y += 1.5
+    smooth_ring((x, y, Z), [(7.7, 0), (7.7, 2.5)], ST_, tc, 48); smooth_ring((x, y + 2.5, Z), [(7.7, 0), (7.95, .08), (7.95, .22), (8.12, .3), (8.12, .44), (7.6, .5)], SIVA, 10, 48)
+    for i in range(24):
+        q = (i + .5) * math.tau / 24; d = V(math.cos(q), 0, math.sin(q)); u = V(d[2], 0, -d[0]); p = V(x, 0, Z) + d * 7.74 - u * .5; cami_pic(p, u, 1.0, y + .35, y + 2.3, 512, 1024, 0, 1024, "camicam")
+        q = i * math.tau / 24; box((x + math.cos(q) * 7.85, y + 1.2, Z + math.sin(q) * 7.85), (.62, 2.4, .5), ST_, tc, -q, skip="bd"); box((x + math.cos(q) * 7.9, y + 2.44, Z + math.sin(q) * 7.9), (.72, .1, .6), SIVA, KUR, -q, skip="bd")
+    lead((x, y + 2.95, Z), 7.75, 64, 12, 48); alem((x, y + 2.95 + 7.75 * .92 - .05, Z), 1.25)
+    for a, b in ((1, 1), (1, -1), (-1, 1), (-1, -1)):   # köşe kuleleri
+        m = (x + a * 7.9, h + H + .3, Z + b * 7.9); prism(m, [(1.45, 0), (1.45, 2.3), (1.6, 2.36), (1.6, 2.55), (1.4, 2.6)], ST_, tc, 8, math.pi / 8); lead((m[0], m[1] + 2.58, m[2]), 1.42, 24, 6, 16, 1.05); alem((m[0], m[1] + 4.05, m[2]), .5)
+        for i in range(8): q = i * math.tau / 8; d = V(math.cos(q), 0, math.sin(q)); u = V(d[2], 0, -d[0]); cami_pic(V(*m) + d * 1.35 - u * .3, u, .6, .55, 1.95, 512, 1024, 0, 1024, "camicam")
     for s in (-1, 1):   # minareler
-        m = (x + s * 11.2, H, Z + 9.2); post(m[0], m[2], 1.5); block.append([m[0] - 1, m[2] - 1, m[0] + 1, m[2] + 1, 0, 30])
-        smooth_ring(m, [(1.6, 0), (1.6, 6), (1.05, 7.4), (1.0, 20), (1.75, 21.2), (1.75, 22.3)], MERMER, 10, 14); smooth_ring(m, [(1.75, 22.3), (.95, 22.31), (.9, 28), (1.15, 28.3), (.05, 34.5)], SIVA, 9, 14)
-    for i in range(5): dome((x + (i - 2) * 3.9, 5.4, Z + w + 2.1), 1.95, SIVA, 9, 14, 4); 
-    box((x, 5.2, Z + w + 2.1), (19.8, .5, 4.3), MERMER, 10)
-    for i in range(6): tube((x + (i - 2.5) * 3.9, H, Z + w + 4), (x + (i - 2.5) * 3.9, 5, Z + w + 4), .24, MERMER, 0, 10); post(x + (i - 2.5) * 3.9, Z + w + 4, .3)
-    q = V(x, H, Z + 16.5); smooth_ring(tuple(q), [(1.6, 0), (1.6, 1.2)], MERMER, 0, 12); dome((q[0], 3.3, q[2]), 2.3, SIVA, 9, 12, 4); post(q[0], q[2], 1.8)
-    for i in range(8): e = i * math.tau / 8; tube(q + V(math.cos(e) * 2, 0, math.sin(e) * 2), q + V(math.cos(e) * 2, 3.2, math.sin(e) * 2), .1, MERMER, 0, 6)
+        m = (x + s * 11.2, H, Z + 9.2); post(m[0], m[2], 1.7); block.append([m[0] - 1, m[2] - 1, m[0] + 1, m[2] + 1, 0, 30])
+        prism(m, [(1.75, 0), (1.75, .5), (1.62, .56), (1.62, 6.6), (1.74, 6.66), (1.74, 6.9), (1.62, 6.95)], ST_, tc, 8, math.pi / 8); prism((m[0], m[1] + 6.95, m[2]), [(1.62, 0), (1.12, 2.0)], ST_, tc, 16, math.pi / 16)
+        smooth_ring((m[0], m[1] + 8.95, m[2]), [(1.12, 0), (1.22, .08), (1.22, .24), (1.05, .32)], SIVA, 10, 24)
+        for i in range(16):   # yivli gövde
+            q = i * math.tau / 16; d = V(math.cos(q), 0, math.sin(q)); u = V(-d[2], 0, d[0]); e = V(math.cos(q + math.pi / 16), 0, math.sin(q + math.pi / 16)); f0 = V(math.cos(q - math.pi / 16), 0, math.sin(q - math.pi / 16)); b0 = V(*m) + UP * 9.27; b1 = V(*m) + UP * 20.6
+            for a_, b_, k in ((e, d, 0), (d, f0, 1)): r0, r1 = (.94, 1.05) if k == 0 else (1.05, .94); B("yuzey").q(b0 + a_ * r0, b0 + b_ * r1, b1 + b_ * r1 * .95, b1 + a_ * r0 * .95, [(i * .11 + .05 * (1 - k), 0), (i * .11 + .05 * (2 - k), 0), (i * .11 + .05 * (2 - k), -6.3), (i * .11 + .05 * (1 - k), -6.3)], ST_, tc)
+        yy = 20.6
+        for j in range(4):   # şerefe altı mukarnas
+            r0 = 1.02 + j * .2; nn_ = 16
+            for i in range(nn_): q = (i + (j % 2) * .5) * math.tau / nn_; box((m[0] + math.cos(q) * (r0 + .06), m[1] + yy + .12 + j * .25, m[2] + math.sin(q) * (r0 + .06)), (.3, .25, r0 * .3), SIVA, 10, -q, skip="b")
+            smooth_ring((m[0], m[1] + yy + j * .25, m[2]), [(r0 - .04, 0), (r0 + .1, .25)], SIVA, 10, 24)
+        yy = 21.6; smooth_ring((m[0], m[1] + yy, m[2]), [(1.7, 0), (1.9, .05), (1.9, .2), (1.0, .2)], SIVA, 10, 32)
+        for i in range(16): q = (i + .5) * math.tau / 16; box((m[0] + math.cos(q) * 1.8, m[1] + yy + .68, m[2] + math.sin(q) * 1.8), (.08, .82, .6), SIVA, 22, -q); q = i * math.tau / 16; box((m[0] + math.cos(q) * 1.83, m[1] + yy + .7, m[2] + math.sin(q) * 1.83), (.14, 1.02, .14), SIVA, 10, -q)
+        smooth_ring((m[0], m[1] + yy + 1.1, m[2]), [(1.72, 0), (1.72, .1), (1.92, .1), (1.92, 0)][::-1], SIVA, 10, 32); smooth_ring((m[0], m[1] + yy + .02, m[2]), [(1.93, 0), (1.93, .07)], SIVA, 22, 32, "isik")
+        q = math.pi / 2; box((m[0], m[1] + yy + 1.1, m[2] + .86), (.62, 1.8, .16), SIVA, 23); smooth_ring((m[0], m[1] + yy, m[2]), [(.92, .2), (.86, 5.4), (1.05, 5.55), (1.05, 5.75), (1.2, 5.85), (1.2, 6.0)], ST_, tc, 24)
+        smooth_ring((m[0], m[1] + yy + 6.0, m[2]), [(1.2, 0), (1.12, .3), (.62, 3.2), (.06, 6.4)], SIVA, KUR, 24); alem((m[0], m[1] + yy + 12.35, m[2]), .75)
+    # Son cemaat yeri: altı mermer sütun, beş kemer, beş kubbe
+    zc = Z + w + 4; cx = [x + (i - 2.5) * 3.9 for i in range(6)]; D3 = V(0, 0, 1); D1 = V(1, 0, 0)
+    for i, a in enumerate(cx): column(a, zc, 3.25, .23); post(a, zc, .34); arch(V(a, 0, Z + w), V(a, 0, zc), D1, 3.25, 4.5, 4.95, .36, SIVA, 10, 10)
+    for a, b in zip(cx[:-1], cx[1:]): arch(V(a, 0, zc), V(b, 0, zc), D3, 3.25, 4.62, 4.95, .4, SIVA, 10, 14); lead(((a + b) / 2, 5.62, Z + w + 2.05), 1.78, 32, 7, 20, .8); prism(((a + b) / 2, 5.32, Z + w + 2.05), [(1.9, 0), (1.9, .3), (1.7, .34)], SIVA, 10, 16); alem(((a + b) / 2, 7.0, Z + w + 2.05), .36)
+    box((x, 5.14, Z + w + 2.1), (20.1, .38, 4.6), SIVA, 10, skip="c"); box((x, 5.24, zc + .34), (20.5, .14, .5), SIVA, 10); box((x, 4.86, zc + .24), (20.1, .1, .1), SIVA, 10); flat(x - 10.05, Z + w, x + 10.05, zc + .25, 5.33, SIVA, KUR)
+    for i in range(5): a = V((cx[i] + cx[i + 1]) / 2, 0, Z + w + 2.05); tube(a + UP * 4.2, a + UP * 4.95, .012, SIVA, 17, 4); smooth_ring((a[0], 3.86, a[2]), [(.05, 0), (.17, .08), (.2, .2), (.13, .34)], SIVA, 22, 12, "isik")
+    # Taç kapı
+    f = Z + w; pz = f + .5; o = V(x - 2.05, H, pz)
+    for s in (-1, 1): box((x + s * 1.62, H + 2.4, f + .25), (.86, 4.8, .5), SIVA, 22); smooth_ring((x + s * 1.12, H, pz - .02), [(.1, 0), (.1, .16), (.07, .22), (.065, 2.5), (.11, 2.72), (.11, 2.8)], SIVA, 10, 12); cami_pic(V(x + s * 1.62 - .28, H, pz + .012), D1, .56, 1.2, 1.76, 1536, 2048, 384, 896); cami_pic(V(x + s * 1.62 - .28, H, pz + .012), D1, .56, 2.9, 3.46, 1536, 2048, 384, 896); box((x + s * 1.62, H + .3, pz + .03), (.92, .6, .1), SIVA, 10)
+    box((x, H + 4.42, f + .25), (2.5, .76, .5), SIVA, 22); box((x, H + 4.8, f + .3), (4.3, .14, .7), SIVA, 10)
+    cami_pic(V(x - .95, H, f + .03), D1, .95, 0, 2.62, 1024, 1536, 0, 1024); cami_pic(V(x, H, f + .03), D1, .95, 0, 2.62, 1024, 1536, 0, 1024)
+    for s in (-1, 1): box((x + s * 1.02, H + 1.32, f + .08), (.16, 2.64, .16), SIVA, 10); box((x + s * .06, H + 1.25, f + .07), (.03, .34, .05), SIVA, 21)
+    box((x, H + 2.72, f + .08), (2.2, .18, .16), SIVA, 10); cami_pic(V(x - .76, H, f + .05), D1, 1.52, 2.82, 3.2, 1536, 2048, 256, 384)
+    for t_ in range(4):   # mukarnas
+        for i in range(8 - t_ % 2): a = x + (i - (7 - t_ % 2) / 2) * .29; prism((a, H + 3.37 + t_ * .165, f + .06 + t_ * .11), [(.015, -.16), (.09, 0), (.155, .1), (.155, .18)], SIVA, 10 if t_ % 2 else 22, 8, math.pi / 8)
+        box((x, H + 3.36 + t_ * .18, f + .02 + t_ * .055), (2.4, .18, .06 + t_ * .11), SIVA, 10, skip="c")
+    cami_pic(V(x - .72, H, pz + .012), D1, 1.44, 4.06, 4.78, 1536, 2048, 0, 256)
+    # Şadırvan
+    q = V(x, H, Z + 16.5); prism(tuple(q), [(1.86, 0), (1.86, .12), (1.73, .16), (1.73, 1.02), (1.84, 1.06), (1.84, 1.2), (1.5, 1.2)], SIVA, 22); prism((q[0], q[1] + 1.2, q[2]), [(1.42, 0), (.9, .5), (.1, .72)], MERMER, 10); post(q[0], q[2], 1.8)
+    for i in range(8):
+        e = (i + .5) * math.tau / 8; d = V(math.cos(e), 0, math.sin(e)); u = V(d[2], 0, -d[0]); cami_pic(q + d * 1.605 - u * .56, u, 1.12, .3, .9, 1536, 2048, 384, 658)
+        e0, e1 = i * math.tau / 8, (i + 1) * math.tau / 8; a, b = [V(q[0] + math.cos(k) * 2.05, 0, q[2] + math.sin(k) * 2.05) for k in (e0, e1)]; column(a[0], a[2], 2.55, .095); arch(a, b, d, 2.55, 3.1, 3.3, .2, SIVA, 10, 10)
+    prism((q[0], 3.28, q[2]), [(1.7, .02), (3.05, -.06), (3.05, .04), (2.2, .38), (2.2, .55), (2.0, .6)], SIVA, KUR); smooth_ring((q[0], 3.24, q[2]), [(.05, .02), (3.0, 0)], SIVA, 13, 8); lead((q[0], 3.86, q[2]), 2.05, 40, 8, 24, .8); alem((q[0], 5.45, q[2]), .55)
     for a, b in ((-16, -14), (16, -14), (-17, 0), (17, 0), (-16, 14), (16, 14), (-9, 17.5), (9, 17.5)): put(R.choice(["selvi", "agac"]), x + a, H, z + b, R.uniform(0, 6), R.uniform(.9, 1.25)); post(x + a, z + b, .28)
     for s in (-1, 1): put("bank", x + s * 7, H, z + 16.5, math.pi / 2 * s); post(x + s * 7, z + 16.5, .6)
 

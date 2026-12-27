@@ -102,8 +102,9 @@ func begin(car_: Dictionary, buyer: Dictionary) -> void:
 		# Arabayı gördü, doğrudan yanına gelir.
 		todo = []
 		man.position = at + (away - at) * 0.6
-	m.play("adim")
+	man.foot = func(_i): m.steps.hit(m.world.surface(man.position), man.speed, maxf(0.0, man.position.distance_to(me) - 1.0))
 	m.go("visit", c)
+	Konus.say(line, look_of(b.name), "visit")
 	m.tip("visit", "Necati Usta", "Alıcı geldi! Arabanın etrafını dolaşıp bakacak, gördüğü kusuru yüzüne söyleyecek.\n\nSonra pazarlık başlar. Her lafına cevap verebilirsin; itibarın yüksekse sana inanır, teklifini artırır.")
 
 ## Yürüyerek geleceği yer: kaldırımda, arabaya düz yolu açık bir nokta.
@@ -157,8 +158,9 @@ func _plan() -> void:
 			todo[k][2] += rest
 			break
 
-func speak(s: String, secs := 2.0) -> void:
+func speak(s: String) -> float:
 	line = s
+	var secs := Konus.say(s, look_of(b.name), "visit")
 	var h := man
 	var tw := create_tween()
 	tw.tween_property(h, "talking", 1.0, 0.2)
@@ -166,6 +168,7 @@ func speak(s: String, secs := 2.0) -> void:
 	tw.tween_property(h, "talking", 0.0, 0.3)
 	if m.screen in ["visit", "deal"]:
 		m.draw_screen()
+	return secs
 
 func skip() -> void:
 	if phase == "take":
@@ -287,8 +290,7 @@ func _look(dt: float) -> void:
 		t -= dt
 		_face(at, dt)
 		if t <= 0 and not says.is_empty():
-			t = 2.7
-			speak(SAY[says.pop_front()])
+			t = maxf(2.2, speak(SAY[says.pop_front()]) + 0.3)
 		elif t <= 0:
 			man.pose = ""
 			for p in ["hood", "doorl"]:
@@ -311,14 +313,13 @@ func _look(dt: float) -> void:
 			car.open_part(p, true)
 			m.play("door_open")
 		if says.is_empty() and (todo.size() + q[1]) % 2 == 0:
-			t = 2.4
-			speak(FINE[q[1]], 1.4)
+			t = maxf(2.0, speak(FINE[q[1]]) + 0.4)
 		return
 	if _go(_ring(_nearest_to_me()), dt):
 		man.pose = ""
 		phase = "talk"
 		b["came"] = true
-		speak("%s Son ne olur? Ben %s veririm." % ["Dürüst yazmışsın, sağ ol." if c.disclosed and not b.seen.is_empty() else b.line, Data.money(b.offer)], 3)
+		speak("%s Son ne olur? Ben %s veririm." % ["Dürüst yazmışsın, sağ ol." if c.disclosed and not b.seen.is_empty() else b.line, Data.money(b.offer)])
 		m.offer_val = 0
 		Game.commit()
 		m.go("deal", c)
@@ -415,9 +416,11 @@ func ask_for(price: int) -> void:
 			m.play("bad")
 			man.gesture("hayir")
 			phase = "leave"
-			t = 2.0
 			m.screen = "visit"
-			speak(bye_of(b.name), 1.2)
+			speak(bye_of(b.name))
+			# Sen beklemezsin: sahne kapanır, vedası arkadan duyulur.
+			Konus.place = ""
+			t = 2.0
 		"counter":
 			man.gesture("omuz")
 			speak("%s olsun, daha çıkmam." % Data.money(b.offer))
@@ -426,7 +429,6 @@ func ask_for(price: int) -> void:
 func sold() -> void:
 	m.play("cash")
 	phase = "take"
-	t = 1.8
 	gone_m = 0
 	v = 0
 	man.gesture("evet")
@@ -436,7 +438,7 @@ func sold() -> void:
 	m.world.city.add_child(car)
 	car.global_transform = tf
 	m.screen = "visit"
-	speak("Anlaştık, hayırlı olsun!", 1.4)
+	t = maxf(1.8, speak("Anlaştık, hayırlı olsun!"))
 	todo = [_ring(6)]
 	set_meta("ask", false)
 

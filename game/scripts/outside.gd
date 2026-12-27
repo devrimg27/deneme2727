@@ -190,15 +190,13 @@ func step(dt: float) -> void:
 				pos += q
 		if not m.world.inside(pos):
 			pos -= go
-		step_t += walk_v * dt
-		if step_t > 0.85:
-			step_t = 0
-			m.play("adim")
 	pos.y = lerpf(pos.y, m.world.ground(pos), minf(1, dt * 15))
 	me.position = pos
 	me.rotation.y = face
 	me.speed = walk_v
 	me.phone = m.screen in ["market", "ad", "chat", "vin"]
+	if not me.foot.is_valid():
+		me.foot = func(_i): m.steps.hit(m.world.surface(me.global_position) if m.world_kind == "town" else "ic", me.speed)
 	me.step(dt)
 	m.social.follow(dt, pos)
 	city().hazards = [pos]
@@ -414,12 +412,14 @@ func start_talk(q: Dictionary) -> void:
 	var d: Vector3 = pos - q.man.position
 	q.man.rotation.y = atan2(d.x, d.z)
 	line = Data.SELLERS[q.c.seller].line if q.c.argued.is_empty() and q.c.counter == 0 else "Hee, ne diyorsun?"
-	_speak(2.5)
+	_speak()
 	m.go("haggle")
 
-func _speak(secs := 2.0) -> void:
+## Satıcı son sözünü sesli söyler; ağzı söz bitene kadar oynar.
+func _speak() -> void:
 	if talk.is_empty() or talk.man == null:
 		return
+	var secs := Konus.say(line, City.LOOKS[int(talk.c.seller) % City.LOOKS.size()], "haggle")
 	var tw := create_tween()
 	tw.tween_property(talk.man, "talking", 1.0, 0.25)
 	tw.tween_interval(secs)

@@ -30,9 +30,17 @@ func clerk(look: String, at: Vector3, turn: float) -> void:
 	folk.position = at
 	folk.rotation.y = turn
 
+## Esnaf sesli konuşur; ağzı söz bitene kadar oynar.
+var chat_t := 0.0
+func tell(s: String, who: String) -> void:
+	chat_t = Konus.say(s, who, m.screen)
+	folk.talking = 1.0
+
 func step(dt: float) -> void:
+	chat_t -= dt
 	if is_instance_valid(folk):
-		folk.talking = maxf(0, folk.talking - dt * 0.4)
+		if chat_t <= 0:
+			folk.talking = maxf(0, folk.talking - dt * 3)
 		folk.step(dt)
 	var cam: Camera3D = m.cam
 	var to: Vector3 = Vector3(0, 1.65, 2.9)
@@ -67,7 +75,7 @@ func parts() -> void:
 			items[id] = n
 			i += 1
 		clerk("bekir", Vector3(1.12, 0, -2.3), -0.25)
-		folk.talking = 1.0
+		tell("Hoş geldin usta! Ne lazımsa rafta var.", "bekir")
 	m.pin_clear()
 	for id in items:
 		var q: Dictionary = Data.ITEMS[id]
@@ -144,7 +152,7 @@ func bank() -> void:
 		m.show_car({})
 		m.set_world("bank")
 		clerk("y3", Vector3(0, 0, -2.35), 0)
-		folk.talking = 1.0
+		tell("Hoş geldiniz, buyurun. Size nasıl yardımcı olabilirim?", "y3")
 		amount = 0
 	head("Mahalle Bankası", Data.money(Game.s.cash))
 	var l: Dictionary = Game.s.loan
@@ -201,7 +209,7 @@ func bank() -> void:
 		m.foot.add_child(m.button("Krediyi çek", func():
 			if Game.take_loan(amount, days):
 				m.play("cash")
-				folk.talking = 1.0
+				tell("Krediniz hesabınızda. Taksitleri unutmayın lütfen.", "y3")
 				m.toast("%s hesabında. Taksidi unutma!" % Data.money(amount), 3)
 				m.draw_screen(), m.GREEN))
 	m.foot.add_child(m.button("Çık", leave, m.PETROL))

@@ -20,7 +20,7 @@ vec3 lamps(vec3 p) {
 vec3 baked(vec3 c) {
 	// Gölge gök mavisine çalar, simsiyah kalmaz.
 	vec3 day = (c * c / 0.72 + vec3(0.15, 0.165, 0.19)) * amb;
-	return night < 0.01 ? day : mix(day, day * vec3(0.17, 0.205, 0.31) + lamps(wp), night);
+	return night < 0.01 ? day : mix(day, day * vec3(0.25, 0.29, 0.41) + lamps(wp), night);
 }
 
 vec3 mirror(vec3 eye, vec3 n, float lod) {

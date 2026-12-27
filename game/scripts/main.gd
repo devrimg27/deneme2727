@@ -52,6 +52,8 @@ var cabin_b: Button
 var dials: Dials
 var ctl: Cabin
 var skid: Skid
+var steps: Adim
+var ezan: Ezan
 var puff: CPUParticles3D
 var gyro_b: Button
 var trip := "free"
@@ -122,7 +124,7 @@ func _ready() -> void:
 		get(k).m = self
 		add_child(get(k))
 	_layout()
-	for n in ["click", "good", "bad", "cash", "scrub", "engine", "door_open", "door_close", "ratchet", "clunk", "adim", "carpma", "korna", "tumsek", "mesaj", "hava"]:
+	for n in ["click", "good", "bad", "cash", "scrub", "engine", "door_open", "door_close", "ratchet", "clunk", "carpma", "korna", "tumsek", "mesaj", "hava"]:
 		var p := AudioStreamPlayer.new()
 		p.stream = load("res://audio/%s.wav" % n)
 		add_child(p)
@@ -135,6 +137,11 @@ func _ready() -> void:
 	add_child(work)
 	voice = Voice.new()
 	add_child(voice)
+	steps = Adim.new()
+	add_child(steps)
+	ezan = Ezan.new()
+	ezan.m = self
+	add_child(ezan)
 	squeal = _loop("fren")
 	screech = _loop("lastik")
 	Game.changed.connect(_hud)
@@ -227,22 +234,46 @@ func _adapt(dt: float) -> void:
 	var fps := slow_n / slow_t
 	slow_t = 0
 	slow_n = 0
-	var mode: String = Game.s.get("gfx", "oto")
-	if mode != "oto":
+	if Game.s.get("gfx", "oto") != "oto":
 		return
-	if fps < 48 and level < LEVELS.size() - 1:
+	# Ekran yeni açıldıysa takılma yüklemedendir, ölçülmez.
+	if screen != adapt_at:
+		adapt_at = screen
+		low = 0
+		return
+	# Kademe düşürmek işe yaramadıysa sorun görüntüde değildir: güzel hâline geri döner.
+	if was_fps > 0:
+		var gain := fps / was_fps
+		was_fps = 0.0
+		if gain < 1.07 and level > 0:
+			stuck_low += 1
+			quality(level - 1)
+			return
+	if fps < (48 if level < 2 else 30) and level < LEVELS.size() - 1 and stuck_low < 2:
 		calm = 0
-		quality(level + 1)
+		low += 1
+		if low >= 3:
+			low = 0
+			was_fps = fps
+			quality(level + 1)
 	elif fps > 57:
+		low = 0
 		# Uzun süre rahatsa bir kademe geri çıkar; yeniden düşerse artık denemez.
 		calm += 1
-		if calm > 20 and level > 0 and not has_meta("tried%d" % level):
+		if calm > 12 and level > 0 and not has_meta("tried%d" % level):
 			set_meta("tried%d" % level, true)
 			calm = 0
 			quality(level - 1)
+	else:
+		low = 0
+
+var adapt_at := ""
+var low := 0
+var was_fps := 0.0
+var stuck_low := 0
 
 ## Kademe: [en çok kaç piksel genişlik, kenar yumuşatma, gölge uzaklığı]
-const LEVELS := [[1080, Viewport.MSAA_2X, 1.0], [864, Viewport.MSAA_2X, 0.75], [720, Viewport.MSAA_2X, 0.5], [600, Viewport.MSAA_DISABLED, 0.35], [500, Viewport.MSAA_DISABLED, 0.0]]
+const LEVELS := [[1080, Viewport.MSAA_4X, 1.0], [900, Viewport.MSAA_2X, 0.75], [800, Viewport.MSAA_2X, 0.5], [700, Viewport.MSAA_2X, 0.35], [620, Viewport.MSAA_2X, 0.0]]
 var shade := 1.0
 
 func quality(n: int) -> void:
@@ -304,6 +335,12 @@ func play(n: String) -> void:
 	if Game.s.sound:
 		sounds[n].play()
 
+## Kendi kornan: trafiğin kısık ve değişik korna ayarını geri alır.
+func horn() -> void:
+	sounds.korna.pitch_scale = 1.0
+	sounds.korna.volume_db = 0.0
+	play("korna")
+
 # --- 3D sahne ---
 func _scene() -> void:
 	env = Environment.new()
@@ -364,6 +401,12 @@ func set_world(kind: String) -> void:
 			town = World.new()
 			add_child(town)
 			town.town()
+			town.city.honked.connect(func(at: Vector3):
+				var d := at.distance_to(cam.global_position)
+				if d < 45 and screen in ["drive", "walk"]:
+					sounds.korna.pitch_scale = randf_range(0.82, 1.2)
+					sounds.korna.volume_db = -7.0 - d * 0.4
+					play("korna"))
 			town.city.banged.connect(func(at: Vector3):
 				var d := cam.global_position.distance_to(at)
 				if d < 90 and where == "out":
@@ -385,9 +428,10 @@ func set_world(kind: String) -> void:
 	if kind == "town":
 		night_at = Game.night()
 		World.daylight(env, sun, night_at)
+		Cami.glow(get_tree(), night_at)
 		env.sky.sky_material = town_sky
 		return
-	RenderingServer.global_shader_parameter_set("night", 0.0)
+	RenderingServer.global_shader_parameter_set("night", Game.night() if kind == "cami" else 0.0)
 	sun.light_color = Color("fff0d8")
 	if kind == "strip":
 		World.daylight(env, sun, 1.0)
@@ -463,6 +507,8 @@ func _process(dt: float) -> void:
 		_adapt(dt)
 	_clock(dt)
 	_pack_ads(dt)
+	if Konus.place != "" and not hears(Konus.place):
+		Konus.hush()
 	guide.step(dt)
 	if screen == "tanit":
 		guide.step_film(dt)
@@ -947,7 +993,7 @@ func _layout() -> void:
 	pad.add_child(cabin_b)
 	out_b = button("Arabadan in", func(): outside.get_out(), YELLOW)
 	pad.add_child(out_b)
-	horn_b = button("Korna", func(): play("korna"), PETROL)
+	horn_b = button("Korna", horn, PETROL)
 	pad.add_child(horn_b)
 	air_b = button("Havayı indir", func(): _air(cur, posmod(cur.get("air", 1) - 1, 3)), PETROL)
 	pad.add_child(air_b)
@@ -1029,13 +1075,15 @@ func _clock(dt: float) -> void:
 		note_b.visible = false
 	if modal.visible or veil or screen in ["race", "job", "bank", "parts", "cami", "abdest", "kafe", "kuafor", "bulusma", "tanit"] or not ride.is_empty():
 		return
-	Game.tick(dt * SPEED)
+	ezan.step(dt)
+	Game.tick(dt * SPEED * ezan.pace())
 	if int(Game.s.time) != minute:
 		minute = int(Game.s.time)
 		_hud()
 	if world_kind == "town" and absf(Game.night() - night_at) > 0.012:
 		night_at = Game.night()
 		World.daylight(env, sun, night_at)
+		Cami.glow(get_tree(), night_at)
 	if screen in CALM and Game.level() > Game.s.level_seen:
 		_level_up()
 	elif screen in CALM and Story.due() >= 0:
@@ -1127,6 +1175,12 @@ func toast(t: String, secs := 2.2) -> void:
 		get_meta("tw").kill()
 	set_meta("tw", tw)
 
+## Konuşulan yerden ayrılınca söz yarıda kesilir.
+func hears(place: String) -> bool:
+	if place == "usta":
+		return modal.visible
+	return screen == place or (place == "visit" and screen == "deal")
+
 func ask(title: String, text: String, buttons: Array) -> void:
 	for c in modal.get_children():
 		c.queue_free()
@@ -1191,6 +1245,8 @@ func tip(id: String, title: String, text: String) -> void:
 	Game.s.tips.append(id)
 	Game.commit()
 	ask(title, text, [["Tamam usta", Callable()]])
+	if title == "Necati Usta":
+		Konus.say(text, "necati", "usta")
 
 # --- Ekranlar ---
 func go(name: String, c := {}) -> void:
@@ -2490,7 +2546,7 @@ func _drive_step(dt: float) -> void:
 			sounds.tumsek.volume_db = lerpf(-12, 0, clampf(v / 50, 0, 1))
 			play("tumsek")
 			drive.vx *= 0.97
-	town.city.hazards = [car_node.position]
+	town.city.hazards = City.body_of(car_node.position, drive.angle)
 	town.city.hazard_car = true
 	town.city.step(dt, car_node.position)
 	outside.draw_map(car_node.position, drive.angle + PI / 2, dt)
@@ -2506,6 +2562,12 @@ func _drive_step(dt: float) -> void:
 	car_node.lights(brake > 0.1 and drive.gear >= 0, drive.gear < 0)
 	car_node.smoke.emitting = ctl.on and Game.sick(c, "oil") and gas > 0.3
 	voice.update(drive.rpm, gas if drive.gear >= 0 else brake, ctl.on, cabin, dt)
+	# Hava kararınca farlar kendiliğinden yanar; elle söndürürsen o yolculukta karışmaz.
+	if night_at > 0.3 and not ctl.beam and not ctl.dusk:
+		ctl.beam = true
+		ctl._apply()
+	if night_at > 0.3:
+		ctl.dusk = true
 	car_node.night_lights(ctl.beam and night_at > 0.35)
 	if ctl.beam and night_at <= 0.35 and not car_node.get_meta("beam", false):
 		car_node.headlights(true)
@@ -2622,7 +2684,7 @@ func _collide(old: Vector2, turn: float) -> void:
 
 func _crash(q: Vector2, into: float, what: Dictionary) -> void:
 	if what.get("man") != null and (what.get("car") == null or not City.in_box(car_node.position, what.pos, what.angle, 6, 6)):
-		play("korna")
+		horn()
 		toast("Dikkat et, adam var!")
 		return
 	if what.has("stop"):
@@ -2955,15 +3017,31 @@ func settings() -> void:
 		["Araba kataloğu", func(): go("catalog")],
 		["Kayıt ve gizlilik", save_menu],
 		["Emeği geçenler", func(): ask("Emeği geçenler", Data.CREDITS, [["Kapat", Callable()]])],
-		["Sesi kapat" if Game.s.sound else "Sesi aç", func():
-			Game.s.sound = not Game.s.sound
-			Game.commit()],
+		["Ses, konuşma ve ezan", sound_settings],
 		["Baştan başla", func(): ask("Emin misin?", "Paran, arabaların ve seviyen silinir. Geri alınamaz.", [
 			["Hayır, kalsın", Callable()],
 			["Evet, sil", func():
 				Game.new_game()
 				_restart()
 				guide.boot()]])]] + film)
+
+func sound_settings() -> void:
+	var flip := func(k: String, v) -> void:
+		Game.s[k] = v
+		Game.commit()
+		if not Konus.on():
+			Konus.hush()
+		sound_settings.call_deferred()
+	var talk: bool = Game.s.get("speech", true)
+	var e := Ezan.mode()
+	var text := "İnsanlar senin telefonunun Türkçe sesiyle konuşur. Vakit girince mahalleye ezan okunur; ezan okunurken oyunun saati yavaşlar."
+	if not Konus.ready():
+		text += "\n\nTelefonunda Türkçe konuşma sesi bulunamadı. Telefonun Ayarlar bölümünde \"Metin okuma\" yaz, Türkçe sesi indir."
+	ask("Ses, konuşma ve ezan", text, [["Tamam", Callable()],
+		["Bütün sesler: " + ("açık" if Game.s.sound else "kapalı"), flip.bind("sound", not Game.s.sound)],
+		["İnsanların konuşması: " + ("açık" if talk else "kapalı"), flip.bind("speech", not talk)],
+		["Ezan: " + {"kisa": "kısa", "tam": "tamamı", "kapali": "kapalı"}[e], flip.bind("ezan", {"kisa": "tam", "tam": "kapali", "kapali": "kisa"}[e])],
+		["Sesi dene", func(): Konus.say("Selam usta, hayırlı işler. Araba kaç para?", "kemal")]])
 
 func save_menu() -> void:
 	var list := [["Tamam", Callable()],

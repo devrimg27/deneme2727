@@ -148,6 +148,14 @@ func ground(p: Vector3) -> float:
 		h += LEVEL[_val(p + d)]
 	return h / 4
 
+## Ayağın altındaki zemin: asfalt, kaldırım ya da çim (ayak sesi için).
+func surface(p: Vector3) -> String:
+	if _val(p) == 0:
+		return "asfalt"
+	var c := int(floorf(p.x / T + ORIGIN.x + 0.5))
+	var r := int(floorf(p.z / T + ORIGIN.y + 0.5))
+	return "cim" if r >= 0 and r < ROWS and c >= 0 and c < COLS and TOWN[r][c] in "nhfsp" else "yol"
+
 var _near := {}
 
 ## Yakındaki direk ve ağaçlar: 6 metrelik karelere ayrılmış liste.
@@ -237,12 +245,12 @@ static func daylight(env: Environment, sun: DirectionalLight3D, night := 0.0) ->
 	RenderingServer.global_shader_parameter_set("night", night)
 	RenderingServer.global_shader_parameter_set("car_env_gain", lerpf(1.0, 0.3, night))
 	sun.basis = Basis.looking_at(Vector3(0.52, -0.72, -0.46))
-	sun.light_energy = lerpf(1.75, 0.3, night)
+	sun.light_energy = lerpf(1.75, 0.42, night)
 	# Akşamüstü güneş kızarır, gece ay ışığı mavidir.
 	sun.light_color = Color("ffe9c8").lerp(Color("ff9a55"), sin(night * PI)).lerp(Color("8fb0ff"), smoothstep(0.6, 1.0, night))
 	env.sky_rotation = Vector3(0, 2.894, 0)
-	env.background_energy_multiplier = lerpf(1.5, 0.11, sqrt(night))
-	env.ambient_light_energy = lerpf(0.95, 0.8, night)
+	env.background_energy_multiplier = lerpf(1.5, 0.17, sqrt(night))
+	env.ambient_light_energy = lerpf(0.95, 1.15, night)
 	# Canlı renk: sinema tonu, az doygunluk ve kontrast. Parlamayı main.quality() telefona göre açar.
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_exposure = lerpf(1.35, 2.9, sqrt(night))
@@ -289,7 +297,8 @@ func town() -> World:
 			_near.get_or_add(k, []).append(posts[-1])
 	var top := {"col": "yuzey.jpg", "nor": "yuzey_n.jpg", "glow": "isik.jpg", "shade": "golge.jpg"}
 	var skins := {"yuzey": _skin("sehir", top), "zemin": _skin("sehir", top), "pencere": _skin("resim", {"tex": "pencere.png", "home": 1.0}), "tabela": _skin("resim", {"tex": "tabela.jpg", "lit": 0.12, "lit_night": 0.75}), "levha": _skin("resim", {"tex": "levha.jpg", "lit": 0.1, "lit_night": 0.7}), "kule": _skin("kule"),
-		"raf": _skin("resim", {"tex": "raf.jpg", "dim": 0.42, "lit": 0.05, "lit_night": 0.6}), "vitrin": _skin("cam"), "demir": _skin("demir"), "boya": _skin("boya", top), "isik": Car.mat(Color("d8c49a"), 1.0)}
+		"raf": _skin("resim", {"tex": "raf.jpg", "dim": 0.42, "lit": 0.05, "lit_night": 0.6}), "vitrin": _skin("cam"), "demir": _skin("demir"), "boya": _skin("boya", top), "isik": Car.mat(Color("d8c49a"), 1.0),
+		"cami": _skin("resim", {"tex": "../cami/dis.jpg", "lit_night": 0.1}), "camicam": _skin("resim", {"tex": "../cami/dis.jpg", "lit": 0.05, "lit_night": 0.75})}
 	skins.zemin.set_shader_parameter("ground", true)
 	skins.isik.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var all: Node3D = load(SKIN + "mahalle.glb").instantiate()

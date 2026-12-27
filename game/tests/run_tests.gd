@@ -19,6 +19,7 @@ func _ready() -> void:
 		_simulate("dikkatsiz", false)
 	if part in ["", "para"]:
 		_old_saves()
+		_voices()
 		_guards()
 		_money()
 		_codes()
@@ -612,6 +613,36 @@ func _said(who: String) -> int:
 		if q.who == who:
 			return q.log.size()
 	return 0
+
+func _voices() -> void:
+	print("  -- Konuşma, niyet, ezan")
+	check(Konus.number(145000) == "yüz kırk beş bin" and Konus.number(1001) == "bin bir" and Konus.number(2300150) == "iki milyon üç yüz bin yüz elli" and Konus.number(0) == "sıfır", "sayılar okunur")
+	check(Konus.clean("“Son ne olur? Ben 145.000 TL veririm.”") == "Son ne olur? Ben yüz kırk beş bin lira veririm.", "para okunur")
+	check(Konus.clean("Elif: %20 indirim, saat 13:00'te gel.") == "yüzde yirmi indirim, saat on üç'te gel.", "ad, yüzde ve saat okunur")
+	var all := ["tr-tr-x-ama-local", "tr-tr-x-cfs-local", "tr-tr-x-efu-local", "tr-tr-x-tmc-local"]
+	var ok := true
+	for q in Data.BUYERS:
+		ok = ok and Konus.sex(Konus.voice_for(q.look, all)[0]) == int(q.look in Human.WOMEN) and Konus.TONE.has(q.look)
+	check(ok, "kadın kadın sesiyle, erkek erkek sesiyle konuşur")
+	check(Konus.voice_for("ece", ["tr-TR"])[1] > 1.3 and Konus.voice_for("riza", ["tr-TR"])[1] < 0.7, "tek ses varsa rengi değişir")
+	check(Konus.secs(Cami.niyet(0), "oyuncu") < Cami.PRAYER[0][2] and Konus.secs("Bismillah. Niyet ettim Allah rızası için abdest almaya.", "oyuncu") < Cami.WASH[0][2], "niyet hareketten önce biter")
+	check("nafile" in Cami.niyet(-1) and "ikindi namazının" in Cami.niyet(1) and not "imama" in Cami.niyet(-1), "niyet vakte göre")
+	for i in Cami.WORDS:
+		var room: float = Cami.PRAYER[i][1] + Cami.PRAYER[i][2]
+		if Konus.secs(Cami.WORDS[i], "imam") > room + 0.6:
+			check(false, "söz harekete sığmıyor: %s %.1f > %.1f" % [Cami.WORDS[i], Konus.secs(Cami.WORDS[i], "imam"), room])
+	check(Ezan.loud(20, false, false) > Ezan.loud(150, false, false) and Ezan.loud(150, false, false) > Ezan.loud(150, false, true), "ezan uzaklaştıkça kısılır")
+	var iz := Skid.new()
+	add_child(iz)
+	iz.set_process(false)
+	for i in 40:
+		iz.mark(0, Vector3(i * 0.3, 0, 0), 0.2, 1.0)
+	var drawn := iz.multimesh.visible_instance_count
+	iz._process(Skid.KEEP)
+	check(drawn > 20 and iz.multimesh.visible_instance_count == drawn, "lastik izi önce kalır")
+	iz._process(Skid.FADE + 0.5)
+	check(iz.multimesh.visible_instance_count == 0, "lastik izi sonra silinir")
+	iz.free()
 
 func _people() -> void:
 	print("  -- Selim'in maaşı, yorumlar, cami")

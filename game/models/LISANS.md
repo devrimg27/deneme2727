@@ -40,3 +40,7 @@ Reklam ve satın alma eklentileri: `addons/admob` (godot-admob-plugin 5.1.0, Poi
 `toros.glb`: "Renault 12 model" - malawicasa, CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/), https://sketchfab.com/3d-models/renault-12-model-2214c85933f3494eafbdebffc3a5ea4c. Değiştirildi: rozetler atıldı, farlar, içi, kapı araları ve modifiye parçaları yeniden çizildi (`tools/make_yerli.py`).
 
 `sahin.glb`, `serce.glb`, `yirtici.glb` ve bütün `kit_*.glb` parçaları bu proje için sıfırdan çizildi (`tools/make_yerli.py`, `tools/make_kits.py`); hazır model kullanılmadı, marka adı ve amblemi yoktur. `garaj/` içindeki eşyalar Poly Haven'dan (CC0, `tools/make_garage.py`).
+
+Cami (`cami/`, dışı `sehir/mahalle.glb` içinde): yapı, çini, halı, kubbe süslemesi, vitray ve ahşap desenleri bu proje için çizildi (`tools/make_mosque.py`, `tools/make_mosque_art.js`). Mermer ve yün dokusu Poly Haven marble_01 ve dirty_carpet (CC0). Yazılar Amiri yazı tipiyle dizildi (The Amiri Project Authors, SIL OFL 1.1); yazı tipi oyuna konmadı.
+
+Ezan (`../audio/ezan.ogg`): "mardin_ezan" - emrahddd, CC0, https://freesound.org/s/168652/. Ayak sesleri (`../audio/adim/`): kaldırım "Walking on pavement" - JohnsonBrandEditing (https://freesound.org/s/244310/), garaj ve asfalt "Footsteps in a Garage", "Footsteps on Asphalt" - tonu.muzic (https://freesound.org/s/877221/, https://freesound.org/s/877223/), çim Kenney Impact Sounds (https://kenney.nl). Hepsi CC0; adımlar tek tek kesildi.

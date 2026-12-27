@@ -114,10 +114,6 @@ func step(dt: float) -> void:
 		for q in [Vector3(go.x, 0, 0), Vector3(0, 0, go.z)]:
 			if (stuck and not m.world.hits(pos + q, 0.1)) or clear(pos + q):
 				pos += q
-		step_t += walk_v * dt
-		if step_t > 0.85:
-			step_t = 0
-			m.play("adim")
 	o.me.position = pos
 	o.me.rotation.y = face
 	o.me.speed = walk_v

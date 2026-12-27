@@ -16,6 +16,8 @@ var fail := false
 ## Testler ve hazır sahneler için: marşı beklemeden çalıştır.
 var auto := false
 var beam := false
+## Akşam farı bu yolculukta kendiliğinden yandı mı.
+var dusk := false
 var sig := 0
 var wipe := false
 var hand := false
@@ -158,6 +160,7 @@ func enter(n: Car, data: Dictionary) -> void:
 	hand = false
 	window = false
 	beam = false
+	dusk = false
 	spray = 0
 	arm_t = 0
 	heat = 0.2
@@ -296,7 +299,7 @@ func tap(k: String) -> void:
 		"dome":
 			dome = not dome
 		"horn":
-			m.play("korna")
+			m.horn()
 	clock = 0
 	_apply()
 
@@ -389,7 +392,7 @@ func step(dt: float, inside: bool) -> void:
 	var wind := clampf(p.kmh() / 90.0, 0, 1) * (1.0 if window else 0.22)
 	m._level(snd.loop_ruzgar, wind if wind > 0.05 else 0.0)
 	if radio > 0:
-		snd["radyo%d" % radio].volume_db = -9 if inside else -20
+		snd["radyo%d" % radio].volume_db = (-9 if inside else -20) - (22 if m.ezan.playing() else 0)
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if inside else SubViewport.UPDATE_DISABLED
 	if inside:
 		var d := gauge.d

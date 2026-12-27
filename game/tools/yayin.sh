@@ -12,6 +12,9 @@ printf '4.5.1.stable' > android/.build_version
 touch android/build/.gdignore
 # Play, Android 16'yı (36) hedeflemeyi şart koşuyor; Godot 4.5.1 kalıbı 35 ile geliyor.
 sed -i "s/compileSdk         : 35/compileSdk         : 36/; s/targetSdk          : 35/targetSdk          : 36/; s/androidGradlePlugin: '8.6.1'/androidGradlePlugin: '8.9.1'/; s/buildTools         : '35.0.0'/buildTools         : '36.0.0'/" android/build/config.gradle
+# İnsanların konuşması: oyun telefonun seslendirme hizmetini görebilsin.
+sed -i '0,/<application/s##<queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>\n\n    <application#' android/build/AndroidManifest.xml
+grep -q TTS_SERVICE android/build/AndroidManifest.xml
 if [ "$1" = test ]; then
 	cp export_presets.cfg /tmp/presets.$$
 	trap 'cp /tmp/presets.$$ export_presets.cfg; rm -f /tmp/presets.$$' EXIT
