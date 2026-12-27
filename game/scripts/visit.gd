@@ -339,7 +339,7 @@ func _camera(dt: float) -> void:
 		cam.v_offset = 0
 	else:
 		var mid: Vector3 = at if car == null or phase != "take" or gone_m == 0 else car.position
-		var focus: Vector3 = mid.lerp(man.position if man.visible else mid, 0.6) + Vector3(0, 0.8, 0)
+		var focus: Vector3 = mid + (((man.position - mid) * 0.6).limit_length(1.7) if man.visible else Vector3.ZERO) + Vector3(0, 0.8, 0)
 		# Çaprazdan, hafif yukarıdan; alıcı hangi uçtaysa kamera o yana süzülür.
 		var lx: float = (man.position - at).rotated(Vector3.UP, -ang).x if man.visible else 2.5
 		var from: Vector3 = at + Vector3(clampf(lx * 1.1, -4.0, 4.0), 2.6, 9.2 * side).rotated(Vector3.UP, ang)

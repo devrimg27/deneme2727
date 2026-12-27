@@ -65,7 +65,7 @@ func enter(at = null, yaw := 0.0) -> void:
 	elif pos == Vector3.ZERO:
 		door()
 	m.where = "out"
-	m.sun.directional_shadow_max_distance = 70
+	m._shadow(70)
 	if me == null:
 		me = Human.new().build("oyuncu")
 		m.add_child(me)

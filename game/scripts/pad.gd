@@ -6,6 +6,23 @@ var steer := 0.0
 var gas := 0.0
 var brake := 0.0
 var fingers := {}
+## Etrafa bakış: boş yere basıp kaydırınca -1..1.
+var look := Vector2.ZERO
+var gyro := false
+var flip := false
+var zero := 0.0
+var tilt := 0.0
+
+## Telefonun sağa sola yatıklığı (radyan). Direksiyon gibi çevirince de, masaya paralel tutup yatırınca da çalışır.
+static func lean() -> float:
+	var g := Input.get_gravity()
+	if g.length() < 1:
+		g = Input.get_accelerometer()
+	return asin(clampf(g.x / g.length(), -1, 1)) if g.length() >= 1 else 0.0
+
+func calibrate() -> void:
+	zero = clampf(lean(), -0.5, 0.5)
+	tilt = 0.0
 
 func track() -> Rect2:
 	return Rect2(40, size.y - 330, size.x * 0.5 - 40, 210)
@@ -31,12 +48,22 @@ func _process(dt: float) -> void:
 		steer = 0
 		gas = 0
 		brake = 0
+		look = Vector2.ZERO
 		return
 	var s := Input.get_axis("ui_left", "ui_right")
 	var g := float(Input.is_action_pressed("ui_up"))
 	var b := float(Input.is_action_pressed("ui_down"))
 	var t := track()
+	if gyro:
+		var v := (lean() - zero) * (-1.0 if flip else 1.0)
+		v = signf(v) * maxf(0.0, absf(v) - 0.025) / 0.55
+		tilt = lerpf(tilt, clampf(signf(v) * pow(absf(v), 1.2), -1, 1), minf(1, dt * 14))
+		if s == 0:
+			s = tilt
+	var see := Vector2.ZERO
 	for k in fingers.values():
+		if k.from.y < size.y - 670 and k.from.distance_to(k.at) > 26:
+			see = ((k.from - k.at) / size.x * 2.6).clamp(-Vector2.ONE, Vector2.ONE)
 		if t.grow(60).has_point(k.from):
 			var v := clampf((k.at.x - t.get_center().x) / (t.size.x * 0.42), -1, 1)
 			# Küçük ölü bölge, ortada daha hassas.
@@ -46,6 +73,7 @@ func _process(dt: float) -> void:
 		elif pedal(0).grow(20).has_point(k.at):
 			b = 1
 	steer = s
+	look = look.lerp(see, minf(1, dt * 9))
 	gas = move_toward(gas, g, dt * 5)
 	brake = move_toward(brake, b, dt * 7)
 	queue_redraw()
@@ -62,6 +90,8 @@ func _draw() -> void:
 	draw_circle(c, 56, Color("17262b"))
 	for a in [PI / 2, PI * 1.17, PI * 1.83]:
 		draw_line(c, c + Vector2.from_angle(a + steer * 1.4) * 64, Color("f5b81c"), 15)
+	if gyro:
+		draw_string(f, t.position + Vector2(0, t.size.y + 44), "Telefonu direksiyon gibi çevir", HORIZONTAL_ALIGNMENT_CENTER, t.size.x, 28, Color.WHITE)
 	for i in 2:
 		var r := pedal(i)
 		var on := brake if i == 0 else gas

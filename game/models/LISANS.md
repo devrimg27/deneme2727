@@ -12,6 +12,7 @@ parçalar birleştirildi, boya oyunun kendi malzemesiyle değiştirildi (`tools/
 | lodos | "Kiri '10" https://sketchfab.com/3d-models/kiri-10-low-poly-model-7fd6e15785fa4aa9bfd6e31eb7c97ba6 | Daniel Zhabotinsky |
 | kervan | "LCT 3000 '07" https://sketchfab.com/3d-models/lct-3000-07-low-poly-model-3be03b6a43aa41898c9ca806b8787052 | Daniel Zhabotinsky |
 | fistik, ruzgar, yayla, karayel, kafile, atmaca, bozkir, kasirga | "Generic passenger car pack" https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5 | Comrade1280 (https://sketchfab.com/comrade1280) |
+| simsek | "Car Concept" https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept (logolar çıkarıldı, `tools/car_concept.py`) | Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH |
 | garaj | "Garage" https://sketchfab.com/3d-models/garage-c7a6f6ac23ba4f90abf778ffeb44b7a9 | EugeneUA (https://sketchfab.com/EugeneUA) |
 
 `insan/`: Microsoft Rocketbox Avatar Library (https://github.com/microsoft/Microsoft-Rocketbox), MIT. Kumaş renkleri ve dokular değiştirildi, çokgenler azaltıldı (`tools/make_people.py`). Aynı yerden alınan hareketler de MIT.
@@ -27,3 +28,5 @@ parçalar birleştirildi, boya oyunun kendi malzemesiyle değiştirildi (`tools/
 CC0 (atıf gerekmez): `sehir/`, `doku/` ve `../env/` içindeki yüzey dokuları, sokak eşyaları, ağaç kabuğu ve gökyüzü Poly Haven'dan (https://polyhaven.com). Binalar, yollar ve tabelalar bu proje için üretildi (`tools/make_town.py`, `tools/make_town_art.py`, `tools/make_props.py`); tabelalardaki adlar hayalîdir.
 
 Sürüş modeli (`scripts/car_physics.gd`), Marco Monster'ın "Car Physics for Games" yazısını ve spacejack/carphysics2d (MIT) çalışmasını temel alır.
+
+Jantlar, lastikler, sürüş kumandası sesleri ve radyo ezgileri bu proje için üretildi (`tools/carlib.py`, `tools/make_sounds.py`).

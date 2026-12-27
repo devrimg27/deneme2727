@@ -16,7 +16,7 @@ const MODELS := {
 	"kafile": {"name": "Kafile 8+1", "base": 1350000, "level": 3, "years": [2005, 2016], "hp": 140, "kg": 1800, "drive": "F"},
 	"kervan": {"name": "Kervan Kasa", "base": 1900000, "level": 4, "years": [2004, 2014], "hp": 150, "kg": 3500, "drive": "R"},
 	"kasirga": {"name": "Kasırga X", "base": 4500000, "level": 5, "years": [1996, 2004], "hp": 480, "kg": 1250, "drive": "R"},
-	"simsek": {"name": "Şimşek Konsept", "base": 7800000, "level": 5, "years": [2018, 2024], "hp": 640, "kg": 1380, "drive": "R"},
+	"simsek": {"name": "Şimşek Konsept", "base": 7800000, "level": 5, "years": [2018, 2024], "hp": 510, "kg": 1380, "drive": "R"},
 }
 
 ## loss: temiz değere göre değer kaybı. fix: tamir bedeli oranı (-1: tamir edilemez).
@@ -96,7 +96,7 @@ const LOOT := [
 	["Halı ruloları", 8000], ["Eski televizyon", 900], ["Motor bloğu", 11000], ["Oyuncak araba koleksiyonu", 15000],
 ]
 
-const CREDITS := "Çekirge, Poyraz, Yörük, Lodos ve Kervan modelleri: Daniel Zhabotinsky (sketchfab.com/DanielZhabotinsky). Fıstık, Rüzgâr, Yayla, Karayel, Bozkır, Atmaca, Kafile, Kasırga: \"Generic passenger car pack\", Comrade1280. Fırtına GT: \"130\", mononofu (sketchfab.com/guest248). Garaj eşyaları: \"Garage\", EugeneUA. Hepsi CC BY 4.0, değiştirilerek kullanıldı.\n\nSokak dokuları, eşyaları ve gökyüzü: Poly Haven (CC0).\nİnsanlar ve hareketleri: Microsoft Rocketbox, Copyright (c) Microsoft Corporation, MIT lisansı.\nSürüş modeli: Marco Monster ve spacejack/carphysics2d çalışmaları temel alındı.\nYazı tipi: Baloo 2, SIL OFL.\nMotor: Godot."
+const CREDITS := "Çekirge, Poyraz, Yörük, Lodos ve Kervan modelleri: Daniel Zhabotinsky (sketchfab.com/DanielZhabotinsky). Fıstık, Rüzgâr, Yayla, Karayel, Bozkır, Atmaca, Kafile, Kasırga: \"Generic passenger car pack\", Comrade1280. Fırtına GT: \"130\", mononofu (sketchfab.com/guest248). Şimşek Konsept: \"Car Concept\", Eric Chadwick, (c) 2024 Darmstadt Graphics Group GmbH. Garaj eşyaları: \"Garage\", EugeneUA. Hepsi CC BY 4.0, değiştirilerek kullanıldı.\n\nSokak dokuları, eşyaları ve gökyüzü: Poly Haven (CC0).\nİnsanlar ve hareketleri: Microsoft Rocketbox, Copyright (c) Microsoft Corporation, MIT lisansı.\nSürüş modeli: Marco Monster ve spacejack/carphysics2d çalışmaları temel alındı.\nYazı tipi: Baloo 2, SIL OFL.\nMotor: Godot."
 
 const SPOTS := {
 	"engine": {"name": "Yağ çubuğu", "ok": "Yağ temiz, rengi yerinde.", "bad": "Yağ kapağında süt gibi köpük var!"},

@@ -22,4 +22,4 @@ static func list() -> Array:
 			out.append("res://models/insan/%s.glb" % k)
 	for i in 10:
 		out.append("res://models/insan/y%d.glb" % (i + 1))
-	return out
+	return out.filter(func(k): return ResourceLoader.exists(k))

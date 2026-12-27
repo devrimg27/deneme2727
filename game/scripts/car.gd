@@ -90,6 +90,7 @@ static func _glow(m: ShaderMaterial, c: Color, back := false) -> void:
 
 func build(c: Dictionary, simple := false) -> Car:
 	lite = simple
+	set_meta("model", c.model)
 	var d: Dictionary = CarMeta.M[c.model]
 	var n: Node3D = Kit.scene("res://models/%s%s.glb" % [c.model, "_s" if lite else ""]).instantiate()
 	chassis = Node3D.new()
@@ -428,7 +429,7 @@ func cabin_light(on: bool) -> void:
 ## Sürücünün göz noktası, arabanın kendi ekseninde.
 func eye() -> Vector3:
 	var s: Vector3 = parts.steer.get_meta("home")
-	return Vector3(s.x - 0.52, minf(s.y + 0.34, top - 0.17), s.z)
+	return Vector3(s.x - 0.52, minf(s.y + 0.34, top - 0.17) - DashMeta.M.get(get_meta("model", ""), {}).get("eye", 0.0), s.z)
 
 ## Sürücü içerideyken göstergeler çalışır.
 func cockpit(on: bool) -> void:
@@ -500,6 +501,11 @@ func dents(list: Array) -> void:
 			if not m.has_meta("orig"):
 				m.set_meta("orig", m.mesh)
 			m.mesh = _crumple(m.mesh, xf, mine)
+			# Kırılan plastik ve ızgara ayna gibi parlamasın.
+			if not m.material_override in paints.values() and m.material_override != glass and not m.has_meta("dull"):
+				m.set_meta("dull", true)
+				m.material_override = m.material_override.duplicate()
+				m.material_override.set_shader_parameter("shine", 0.25)
 
 func _crumple(src: ArrayMesh, xf: Transform3D, list: Array) -> ArrayMesh:
 	var out := ArrayMesh.new()
@@ -606,11 +612,45 @@ func _blob(side: float) -> void:
 	i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(i)
 
+## Hasta motorun dumanı kaputun kenarından tüter: conta yanıksa beyaz buhar, yağ yakıyorsa mavi-gri.
+func engine_smoke(c: Dictionary) -> CPUParticles3D:
+	var steam: bool = "gasket" in c.defects
+	if not steam and not "oil" in c.defects:
+		return null
+	var old := smoke
+	var at: Vector3 = spots.engine
+	at.z = 0
+	_smoke(at)
+	var p := smoke
+	smoke = old
+	p.reparent(chassis, false)
+	p.amount = 60 if steam else 46
+	p.lifetime = 2.3
+	p.direction = Vector3(-0.15, 1, 0)
+	p.spread = 24
+	p.gravity = Vector3(0, 0.7, 0)
+	p.initial_velocity_min = 0.35
+	p.initial_velocity_max = 0.9
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(0.12, 0.02, extent.z * 0.6)
+	p.scale_amount_min = 1.0
+	p.scale_amount_max = 2.8
+	p.color_ramp.set_color(0, Color(1, 1, 1, 0.95))
+	var mt: StandardMaterial3D = p.mesh.material
+	mt.albedo_color = Color(0.97, 0.98, 1.0) if steam else Color(0.52, 0.57, 0.68)
+	return p
+
 func _smoke(pos: Vector3) -> void:
-	smoke = CPUParticles3D.new()
+	smoke = puffs(Color(0.62, 0.68, 0.8), 26, 1.6)
 	smoke.position = pos
-	smoke.amount = 26
-	smoke.lifetime = 1.6
+	add_child(smoke)
+
+static func puffs(tone: Color, many: int, life: float) -> CPUParticles3D:
+	var smoke := CPUParticles3D.new()
+	smoke.amount = many
+	smoke.lifetime = life
+	smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	smoke.emission_box_extents = Vector3(0.02, 0.02, 0.02)
 	smoke.emitting = false
 	smoke.direction = Vector3(-1, 0.5, 0)
 	smoke.gravity = Vector3(0, 0.5, 0)
@@ -640,16 +680,20 @@ func _smoke(pos: Vector3) -> void:
 	var sm := QuadMesh.new()
 	sm.size = Vector2(0.5, 0.5)
 	var smat := StandardMaterial3D.new()
-	smat.albedo_color = Color(0.62, 0.68, 0.8)
+	smat.albedo_color = tone
 	smat.albedo_texture = g
 	smat.vertex_color_use_as_albedo = true
 	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	smat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	smat.billboard_keep_scale = true
+	# Kameraya yaklaşan duman ekranı kapatmasın.
+	smat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	smat.distance_fade_min_distance = 1.2
+	smat.distance_fade_max_distance = 7.0
 	sm.material = smat
 	smoke.mesh = sm
-	add_child(smoke)
+	return smoke
 
 func _plate(parent: Node3D, pos: Vector3, side: int, text: String) -> void:
 	box(parent, Vector3(0.02, 0.11, 0.46), pos, mat(Color("f2f2ee")))

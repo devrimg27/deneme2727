@@ -118,6 +118,7 @@ func _ready() -> void:
 		return
 	m = load("res://main.tscn").instantiate()
 	add_child(m)
+	m.ctl.auto = true
 	m.auto_turn = false
 	# PART=1, 2 ya da 3: parçalar birbirinden bağımsızdır, aynı anda çalıştırılabilir. Boşsa hepsi.
 	var part := OS.get_environment("PART")
@@ -226,6 +227,25 @@ func _part_buy_drive() -> void:
 	m.cabin = false
 	await frames(20)
 	await snap("21_surus")
+	m.ctl.tap("motor")
+	m.pad.set_process(false)
+	m.pad.gas = 1.0
+	await frames(40)
+	expect(not m.ctl.on and m.drive.kmh() < 1 and m.ctl.start_b.visible, "motor kapalıyken gaz işlemez")
+	await press("MOTORU ÇALIŞTIR")
+	await frames(120)
+	expect(m.ctl.on or m.ctl.fail, "düğmeyle motor çalışır")
+	close()
+	m.ctl.on = true
+	m.pad.gas = 0.0
+	for k in ["beam", "left", "wipe", "hand", "window", "radio", "dome", "washer", "horn", "hazard"]:
+		m.ctl.tap(k)
+		await frames(8)
+		expect(k == "horn" or m.ctl.lit(k) or m.ctl.sig == -1 or not m.ctl.dome, "kumanda çalışır: " + k)
+	for k in ["beam", "hazard", "wipe", "hand", "window", "radio", "radio", "radio", "dome"]:
+		m.ctl.tap(k)
+	m.pad.set_process(true)
+	m.drive.set_velocity(Vector2.ZERO)
 	m.cabin = true
 	await snap("32_iceriden")
 	m.cabin = false
@@ -246,7 +266,7 @@ func _part_buy_drive() -> void:
 	e2.index = 0; e2.pressed = true; e2.position = xf * m.pad.track().get_center()
 	Input.parse_input_event(e2)
 	await frames(150)
-	expect(m.drive.kmh() > 15 and m.drive.pos.distance_to(p0) > 8, "gaz parmağıyla araba gider")
+	expect(m.drive.kmh() > 15 and m.drive.pos.distance_to(p0) > 8, "gaz parmağıyla araba gider (%.0f km/s, %.1f m, gaz %.1f, motor %s, el freni %s)" % [m.drive.kmh(), m.drive.pos.distance_to(p0), m.pad.gas, m.ctl.on, m.ctl.hand])
 	var d2 := InputEventScreenDrag.new()
 	d2.index = 0; d2.position = xf * (m.pad.track().get_center() + Vector2(200, 0))
 	Input.parse_input_event(d2)
@@ -404,12 +424,32 @@ func _part_garage() -> void:
 		close()
 		await frames(200)
 		await snap("64_sokakta_%d" % i)
+		expect(m.cam.is_position_in_frustum(m.visit.car.global_position + Vector3(0, 0.7, 0)) and m.visit.car.is_visible_in_tree(), "satılan araba ekranda: %s araba %s kamera %s" % [m.visit.at, m.visit.car.global_position, m.cam.global_position])
 		await press("Beklemeden")
 		await frames(90)
 		expect(m.screen == "deal", "sokaktaki arabada pazarlık: " + q.name)
 		await press("Vazgeç")
 		await frames(5)
 		expect(m.screen == "walk" and d in Game.s.garage and d.has("out"), "vazgeçince araba yerinde kalır")
+		if i == 8:
+			# Alıcı kızıp giderse sahne en çok iki saniyede kapanır.
+			var e: Dictionary = d.buyers[0].duplicate(true)
+			m.go("buyers", d)
+			await press("Tekrar konuş")
+			for k in 900:
+				if m.screen == "deal":
+					break
+				await frames(1)
+			d.buyers[0].mood = 1
+			m.offer_val = 200000
+			await press("Bunu iste")
+			expect(m.visit.phase == "leave", "sabrı bitince gider")
+			var n := 0
+			while m.visit.busy() and n < 900:
+				n += 1
+				await frames(1)
+			expect(n < 130, "anlaşma olmayınca beklemeden dönülür (%.1f sn)" % (n / 60.0))
+			d.buyers = [e]
 		m.go("buyers", d)
 		await press("Tekrar konuş")
 		for k in 900:

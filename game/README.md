@@ -7,6 +7,10 @@ Telefon için ikinci el araba alıp satma oyunu (Godot 4.5.1). İsimler ve metin
 - `scripts/main.gd`: ekranlar ve dokunma
 - `scripts/car.gd`, `scripts/car_meta.gd`: arabaların kurulması (modeller `tools/convert_cars.py` ile hazırlanır)
 - `scripts/car_physics.gd`, `scripts/pad.gd`: sürüş fiziği ve dokunmatik direksiyon
+- `scripts/cabin.gd`, `scripts/gauge.gd`, `scripts/dash_meta.gd`: kontak, sinyal, silecek, radyo... ve çalışan gösterge paneli (yerini `tools/fit_dash.tscn` hesaplar)
+- `scripts/skid.gd`: teker izleri
+- `scripts/kit.gd`: model deposu ve açılışta ön yükleme
+- `scripts/araba.gdshaderinc`, `paint/metal/camlar.gdshader`: araba boyası, metal ve cam (yansımalar `tools/bake_env.gd` + `tools/make_env.py`)
 - `scripts/work.gd`: elle yapılan işler (köpük, su, boya tabancası, far cilası, somun sökme, parça takma)
 - `scripts/dials.gd`, `scripts/foam.gd`: göstergeler ve tabanca görüntüsü
 - `scripts/world.gd`: garaj, mahalle (zemin yüksekliği, duvarlar, yol tarifi), mezat deposu
@@ -23,6 +27,10 @@ Telefon için ikinci el araba alıp satma oyunu (Godot 4.5.1). İsimler ve metin
     SHOTS=/klasor sh game/tests/shots.sh        # PART=1..6 ile parçalar aynı anda koşabilir
 
     godot --headless --path game res://tests/traffic.tscn  # 10 dakikalık trafik: üst üste binme, yoldan çıkma, tıkanma
+
+    godot --headless --path game res://tests/hiz.tscn      # kurma süreleri ve kare başına işlem
+    godot --headless --path game res://tests/fren.tscn     # fren, viraj ve teker izi ölçümü
+    godot --headless --path game res://tests/ayak.tscn     # ayaklar yere basıyor mu
 
 ## Android
     godot --headless --path game --export-release Android build/al-sat-usta.apk
