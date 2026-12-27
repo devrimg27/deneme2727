@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cmj5q2tue1fng"
-path="res://.godot/imported/isik.jpg-181e0c1b8eea9ecc1f07363f808618ea.ctex"
+path.s3tc="res://.godot/imported/isik.jpg-181e0c1b8eea9ecc1f07363f808618ea.s3tc.ctex"
+path.etc2="res://.godot/imported/isik.jpg-181e0c1b8eea9ecc1f07363f808618ea.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://models/sehir/isik.jpg"
-dest_files=["res://.godot/imported/isik.jpg-181e0c1b8eea9ecc1f07363f808618ea.ctex"]
+dest_files=["res://.godot/imported/isik.jpg-181e0c1b8eea9ecc1f07363f808618ea.s3tc.ctex", "res://.godot/imported/isik.jpg-181e0c1b8eea9ecc1f07363f808618ea.etc2.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.93
 compress/uastc_level=0

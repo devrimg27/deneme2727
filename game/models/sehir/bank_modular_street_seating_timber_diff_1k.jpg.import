@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b1nwa7k0ymup0"
-path="res://.godot/imported/bank_modular_street_seating_timber_diff_1k.jpg-6de9020d567390a0bd747e64086913ab.ctex"
+path.s3tc="res://.godot/imported/bank_modular_street_seating_timber_diff_1k.jpg-6de9020d567390a0bd747e64086913ab.s3tc.ctex"
+path.etc2="res://.godot/imported/bank_modular_street_seating_timber_diff_1k.jpg-6de9020d567390a0bd747e64086913ab.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "80a18dcd679d260be2ed13be6c436279"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/sehir/bank_modular_street_seating_timber_diff_1k.jpg"
-dest_files=["res://.godot/imported/bank_modular_street_seating_timber_diff_1k.jpg-6de9020d567390a0bd747e64086913ab.ctex"]
+dest_files=["res://.godot/imported/bank_modular_street_seating_timber_diff_1k.jpg-6de9020d567390a0bd747e64086913ab.s3tc.ctex", "res://.godot/imported/bank_modular_street_seating_timber_diff_1k.jpg-6de9020d567390a0bd747e64086913ab.etc2.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://btene4wy77fdi"
-path="res://.godot/imported/y1_y1_opacity.png-ed69114b7cc2813b8a25bbfd29424775.ctex"
+path.s3tc="res://.godot/imported/y1_y1_opacity.png-ed69114b7cc2813b8a25bbfd29424775.s3tc.ctex"
+path.etc2="res://.godot/imported/y1_y1_opacity.png-ed69114b7cc2813b8a25bbfd29424775.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "fec902b86491b47b6dc3c1e66a93399c"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/insan/y1_y1_opacity.png"
-dest_files=["res://.godot/imported/y1_y1_opacity.png-ed69114b7cc2813b8a25bbfd29424775.ctex"]
+dest_files=["res://.godot/imported/y1_y1_opacity.png-ed69114b7cc2813b8a25bbfd29424775.s3tc.ctex", "res://.godot/imported/y1_y1_opacity.png-ed69114b7cc2813b8a25bbfd29424775.etc2.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://h1bkcabxxlt6"
-path="res://.godot/imported/oyuncu_oyuncu_body.jpg-6d51e7df14914e09289f9a6a174b84e3.ctex"
+path.s3tc="res://.godot/imported/oyuncu_oyuncu_body.jpg-6d51e7df14914e09289f9a6a174b84e3.s3tc.ctex"
+path.etc2="res://.godot/imported/oyuncu_oyuncu_body.jpg-6d51e7df14914e09289f9a6a174b84e3.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6487922816cd640814acfbfa2beaea0b"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/insan/oyuncu_oyuncu_body.jpg"
-dest_files=["res://.godot/imported/oyuncu_oyuncu_body.jpg-6d51e7df14914e09289f9a6a174b84e3.ctex"]
+dest_files=["res://.godot/imported/oyuncu_oyuncu_body.jpg-6d51e7df14914e09289f9a6a174b84e3.s3tc.ctex", "res://.godot/imported/oyuncu_oyuncu_body.jpg-6d51e7df14914e09289f9a6a174b84e3.etc2.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

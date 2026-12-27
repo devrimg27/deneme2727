@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://pylyxquqm51y"
-path="res://.godot/imported/tolga_tolga_body_n.jpg-434ea7bf345b45a8a4aecf49946b447f.ctex"
+path.s3tc="res://.godot/imported/tolga_tolga_body_n.jpg-434ea7bf345b45a8a4aecf49946b447f.s3tc.ctex"
+path.etc2="res://.godot/imported/tolga_tolga_body_n.jpg-434ea7bf345b45a8a4aecf49946b447f.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d4694defce7cec1351cc580835695f66"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/insan/tolga_tolga_body_n.jpg"
-dest_files=["res://.godot/imported/tolga_tolga_body_n.jpg-434ea7bf345b45a8a4aecf49946b447f.ctex"]
+dest_files=["res://.godot/imported/tolga_tolga_body_n.jpg-434ea7bf345b45a8a4aecf49946b447f.s3tc.ctex", "res://.godot/imported/tolga_tolga_body_n.jpg-434ea7bf345b45a8a4aecf49946b447f.etc2.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

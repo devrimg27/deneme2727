@@ -160,7 +160,11 @@ def moves(sex):
                 if pb is None:
                     continue
                 r = rest[bn]
-                pb.rotation_quaternion = r.to_quaternion().inverted() @ q
+                v = r.to_quaternion().inverted() @ q
+                # q ile -q aynı dönüştür; işaret değişirse ara kareler saçmalar (bacak havaya fırlar).
+                if i and v.dot(pb.rotation_quaternion) < 0:
+                    v.negate()
+                pb.rotation_quaternion = v
                 if not pb.parent:
                     v = p[i] - Vector((c.x, c.y, 0))
                     pb.location = r.to_quaternion().inverted() @ (v - r.to_translation())

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://7ennms7fa5wd"
-path="res://.godot/imported/mert_mert_head_n.jpg-f83d3842cc81aedfb9e88d4624fe38fd.ctex"
+path.s3tc="res://.godot/imported/mert_mert_head_n.jpg-f83d3842cc81aedfb9e88d4624fe38fd.s3tc.ctex"
+path.etc2="res://.godot/imported/mert_mert_head_n.jpg-f83d3842cc81aedfb9e88d4624fe38fd.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e5334234ef3f59b8a174628768d1c698"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/insan/mert_mert_head_n.jpg"
-dest_files=["res://.godot/imported/mert_mert_head_n.jpg-f83d3842cc81aedfb9e88d4624fe38fd.ctex"]
+dest_files=["res://.godot/imported/mert_mert_head_n.jpg-f83d3842cc81aedfb9e88d4624fe38fd.s3tc.ctex", "res://.godot/imported/mert_mert_head_n.jpg-f83d3842cc81aedfb9e88d4624fe38fd.etc2.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

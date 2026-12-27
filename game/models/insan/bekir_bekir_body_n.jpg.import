@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://i8rslxs0ldm2"
-path="res://.godot/imported/bekir_bekir_body_n.jpg-7a339aa4c57aab72228b8e6ea83c19e1.ctex"
+path.s3tc="res://.godot/imported/bekir_bekir_body_n.jpg-7a339aa4c57aab72228b8e6ea83c19e1.s3tc.ctex"
+path.etc2="res://.godot/imported/bekir_bekir_body_n.jpg-7a339aa4c57aab72228b8e6ea83c19e1.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "bdf8dbabd1c77bd9aa770830afdb285a"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/insan/bekir_bekir_body_n.jpg"
-dest_files=["res://.godot/imported/bekir_bekir_body_n.jpg-7a339aa4c57aab72228b8e6ea83c19e1.ctex"]
+dest_files=["res://.godot/imported/bekir_bekir_body_n.jpg-7a339aa4c57aab72228b8e6ea83c19e1.s3tc.ctex", "res://.godot/imported/bekir_bekir_body_n.jpg-7a339aa4c57aab72228b8e6ea83c19e1.etc2.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://2yqimt4hgl3b"
-path="res://.godot/imported/yikamaci_yikamaci_body.jpg-a7dd15abf89fa3158d9e6d46ab15e105.ctex"
+path.s3tc="res://.godot/imported/yikamaci_yikamaci_body.jpg-a7dd15abf89fa3158d9e6d46ab15e105.s3tc.ctex"
+path.etc2="res://.godot/imported/yikamaci_yikamaci_body.jpg-a7dd15abf89fa3158d9e6d46ab15e105.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2a2c7d9a418a770ffffa7eff13763f19"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/insan/yikamaci_yikamaci_body.jpg"
-dest_files=["res://.godot/imported/yikamaci_yikamaci_body.jpg-a7dd15abf89fa3158d9e6d46ab15e105.ctex"]
+dest_files=["res://.godot/imported/yikamaci_yikamaci_body.jpg-a7dd15abf89fa3158d9e6d46ab15e105.s3tc.ctex", "res://.godot/imported/yikamaci_yikamaci_body.jpg-a7dd15abf89fa3158d9e6d46ab15e105.etc2.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

@@ -482,8 +482,6 @@ func _ride_step(dt: float) -> void:
 	else:
 		cam.global_transform = (g * door).interpolate_with(g * seat, smoothstep(0.9, 1.7, ride.t))
 		cam.fov = lerpf(cam.fov, 70, minf(1, dt * 4))
-		if car_node.glass:
-			car_node.glass.albedo_color.a = 0.12
 		car_node.cockpit(true)
 		car_node.cabin_light(true)
 	if ride.t > 1.6 and not ride.shut:
@@ -1380,8 +1378,6 @@ func _drive_step(dt: float) -> void:
 		var s := car_node.eye()
 		cam.fov = 72
 		cam.global_transform = car_node.chassis.global_transform * Transform3D(Basis.IDENTITY, s).looking_at(s + Vector3(1, -0.14, drive.steer * 0.35))
-		if car_node.glass:
-			car_node.glass.albedo_color.a = 0.1
 	car_node.cabin_light(cabin)
 	cam.near = 0.12 if cabin else 0.05
 	cabin_b.text = "Dışarıdan bak" if cabin else "İçeriden bak"

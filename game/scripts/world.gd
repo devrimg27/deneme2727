@@ -112,6 +112,12 @@ func ground(p: Vector3) -> float:
 		h += mini(_val(p + d), 1)
 	return h * KERB / 4
 
+var _near := {}
+
+## Yakındaki direk ve ağaçlar: 6 metrelik karelere ayrılmış liste.
+func posts_at(p: Vector3) -> Array:
+	return _near.get(Vector2i(floori(p.x / 6), floori(p.z / 6)), [])
+
 func blocked(p: Vector3, r := 0.0) -> bool:
 	if _val(p) == 2:
 		return true
@@ -119,7 +125,7 @@ func blocked(p: Vector3, r := 0.0) -> bool:
 		for d in [Vector3(r, 0, 0), Vector3(-r, 0, 0), Vector3(0, 0, r), Vector3(0, 0, -r)]:
 			if _val(p + d) == 2:
 				return true
-	for l in posts:
+	for l: Vector3 in posts_at(p):
 		var dx := l.x - p.x
 		var dz := l.y - p.z
 		if dx * dx + dz * dz < (l.z + r) * (l.z + r):
@@ -193,6 +199,12 @@ func town() -> World:
 	_grid = img.get_data()
 	for p in TownData.POSTS:
 		posts.append(Vector3(p[0], p[1], p[2]))
+		var seen := {}
+		for dx: float in [-1.5, 0.0, 1.5]:
+			for dz: float in [-1.5, 0.0, 1.5]:
+				seen[Vector2i(floori((p[0] + dx * (1 + p[2])) / 6), floori((p[1] + dz * (1 + p[2])) / 6))] = true
+		for k in seen:
+			_near.get_or_add(k, []).append(posts[-1])
 	var top := {"col": "yuzey.jpg", "nor": "yuzey_n.jpg", "glow": "isik.jpg", "shade": "golge.jpg"}
 	var skins := {"yuzey": _skin("sehir", top), "zemin": _skin("sehir", top), "pencere": _skin("resim", {"tex": "pencere.png"}), "tabela": _skin("resim", {"tex": "tabela.jpg", "lit": 0.12}),
 		"raf": _skin("resim", {"tex": "raf.jpg", "lit": 0.22}), "vitrin": _skin("cam"), "demir": _skin("demir"), "boya": _skin("boya", top), "isik": Car.mat(Color("fff6e4"), 1.0)}

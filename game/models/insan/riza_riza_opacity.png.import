@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cqcnsqj7b47b7"
-path="res://.godot/imported/riza_riza_opacity.png-4d3cfc2a86eb908ac915d4e0a8052879.ctex"
+path.s3tc="res://.godot/imported/riza_riza_opacity.png-4d3cfc2a86eb908ac915d4e0a8052879.s3tc.ctex"
+path.etc2="res://.godot/imported/riza_riza_opacity.png-4d3cfc2a86eb908ac915d4e0a8052879.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "781c5be988562d9b776be7042f1fa32e"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/insan/riza_riza_opacity.png"
-dest_files=["res://.godot/imported/riza_riza_opacity.png-4d3cfc2a86eb908ac915d4e0a8052879.ctex"]
+dest_files=["res://.godot/imported/riza_riza_opacity.png-4d3cfc2a86eb908ac915d4e0a8052879.s3tc.ctex", "res://.godot/imported/riza_riza_opacity.png-4d3cfc2a86eb908ac915d4e0a8052879.etc2.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

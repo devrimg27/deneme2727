@@ -116,9 +116,8 @@ func unbolt(job: String, car: Dictionary, which := "") -> void:
 			var s := signf(node.position.z)
 			out = Vector3(0, 0, s)
 			var b: AABB = node.mesh.get_aabb()
-			var w: float = (b.end.z if s > 0 else -b.position.z) * node.scale.x
 			for i in 5:
-				spots.append(Vector3(cos(TAU * i / 5 + 0.3) * b.size.y * 0.15 * node.scale.x, sin(TAU * i / 5 + 0.3) * b.size.y * 0.15 * node.scale.x, s * w))
+				spots.append(Vector3(cos(TAU * i / 5 + 0.3) * b.size.y * 0.055 * node.scale.x, sin(TAU * i / 5 + 0.3) * b.size.y * 0.055 * node.scale.x, s * 0.34 * node.scale.z))
 			turn = s * PI / 2 - 0.25
 			m.pitch = 0.12
 			_lift(n)

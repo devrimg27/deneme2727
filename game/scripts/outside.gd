@@ -69,6 +69,7 @@ func enter(at = null, yaw := 0.0) -> void:
 	if me == null:
 		me = Human.new().build("oyuncu")
 		m.add_child(me)
+		me.floor_at = m.world.ground
 	m.show_car({})
 	city().skip = -1
 	city().sync()

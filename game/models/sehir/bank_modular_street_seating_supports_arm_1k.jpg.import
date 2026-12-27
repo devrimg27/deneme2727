@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cf246ao3k1dee"
-path="res://.godot/imported/bank_modular_street_seating_supports_arm_1k.jpg-aaed3004ce6351f69165fcd30b257d48.ctex"
+path.s3tc="res://.godot/imported/bank_modular_street_seating_supports_arm_1k.jpg-aaed3004ce6351f69165fcd30b257d48.s3tc.ctex"
+path.etc2="res://.godot/imported/bank_modular_street_seating_supports_arm_1k.jpg-aaed3004ce6351f69165fcd30b257d48.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "97fb22de6dc680f81409c79be9f4f010"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/sehir/bank_modular_street_seating_supports_arm_1k.jpg"
-dest_files=["res://.godot/imported/bank_modular_street_seating_supports_arm_1k.jpg-aaed3004ce6351f69165fcd30b257d48.ctex"]
+dest_files=["res://.godot/imported/bank_modular_street_seating_supports_arm_1k.jpg-aaed3004ce6351f69165fcd30b257d48.s3tc.ctex", "res://.godot/imported/bank_modular_street_seating_supports_arm_1k.jpg-aaed3004ce6351f69165fcd30b257d48.etc2.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

@@ -37,7 +37,16 @@ func busy() -> bool:
 	return phase != ""
 
 static func look_of(who: String) -> String:
-	return who.get_slice(" ", who.get_slice_count(" ") - 1).to_lower()
+	for q in Data.BUYERS:
+		if q.name == who:
+			return q.look
+	return "y4"
+
+static func bye_of(who: String) -> String:
+	for q in Data.BUYERS:
+		if q.name == who:
+			return q.bye
+	return "Anlaşamadık, kolay gelsin."
 
 func _dir(a: float) -> Vector3:
 	return Vector3(cos(a), 0, -sin(a))
@@ -82,6 +91,7 @@ func begin(car_: Dictionary, buyer: Dictionary) -> void:
 	away = _far_spot()
 	man = Human.new().build(look_of(b.name))
 	m.world.add_child(man)
+	man.floor_at = m.world.ground
 	man.position = away
 	_plan()
 	phase = "look"
@@ -158,6 +168,8 @@ func speak(s: String, secs := 2.0) -> void:
 		m.draw_screen()
 
 func skip() -> void:
+	if phase == "take":
+		_sold_box()
 	if phase == "look":
 		for q in todo:
 			says = []
@@ -257,7 +269,10 @@ func step(dt: float) -> void:
 			man.look_at_me = h
 		"leave":
 			t -= dt
-			if t < 0 and _go(away, dt) or t < -5:
+			# Uğurlamayı izletmeden garaja dönülür; alıcı arkasını dönüp giderken sahne kapanır.
+			if t < 1.0:
+				_go(away, dt)
+			if t < 0:
 				end()
 				return
 		"take":
@@ -341,6 +356,10 @@ func draw_visit() -> void:
 	m.body.add_child(m.card([m.label("“%s”" % line, 34)], Color.WHITE))
 	if phase == "look":
 		m.foot.add_child(m.button("Beklemeden konuş", skip, m.PETROL))
+	elif phase == "leave":
+		m.foot.add_child(m.button("Garaja dön" if home else "Tamam", end, m.PETROL))
+	elif phase == "take" and not get_meta("ask"):
+		m.foot.add_child(m.button("Geç", skip, m.PETROL))
 
 func draw_deal() -> void:
 	var mood: String = ["", "Gitmek üzere", "Biraz düşünceli", "Keyfi yerinde"][clampi(b.mood + 1, 0, 3)]
@@ -396,9 +415,9 @@ func ask_for(price: int) -> void:
 			m.play("bad")
 			man.gesture("hayir")
 			phase = "leave"
-			t = 2.2
+			t = 2.0
 			m.screen = "visit"
-			speak("Yok abi, anlaşamayız. Kolay gelsin.", 1.6)
+			speak(bye_of(b.name), 1.2)
 		"counter":
 			man.gesture("omuz")
 			speak("%s olsun, daha çıkmam." % Data.money(b.offer))
@@ -457,13 +476,16 @@ func _take(dt: float) -> void:
 	car.position.z = p.z
 	if d.length() > 0.002:
 		m.world.city.settle(car, atan2(-d.z, d.x), dt)
-	m.world.city._spin(car, v * dt)
-	if gone_m > 9 and not get_meta("ask"):
-		set_meta("ask", true)
-		var k := Game.profit_at(c, b.offer)
-		m.ask("Satıldı!", "%s, %s karşılığında %s aldı.\n\n%s" % [m.model_name(c), Data.money(b.offer), b.name, ("Kârın: " if k >= 0 else "Zararın: ") + Data.money(absi(k))], [["Bereket versin", end]])
+	car.roll(v * dt)
+	if gone_m > 5 and not get_meta("ask"):
+		_sold_box()
 	if gone_m > 45:
 		car.visible = false
+
+func _sold_box() -> void:
+	set_meta("ask", true)
+	var k := Game.profit_at(c, b.offer)
+	m.ask("Satıldı!", "%s, %s karşılığında %s aldı.\n\n%s" % [m.model_name(c), Data.money(b.offer), b.name, ("Kârın: " if k >= 0 else "Zararın: ") + Data.money(absi(k))], [["Bereket versin", end]])
 
 ## Sahneyi toplar; satılmadıysa araba dükkâna geri girer.
 func end() -> void:

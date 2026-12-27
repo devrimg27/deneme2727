@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dpe74bqqj42ou"
-path="res://.godot/imported/cop_metal_trash_can_nor_gl_1k.jpg-1b8248c62ad2aa46a5013ee3702aba70.ctex"
+path.s3tc="res://.godot/imported/cop_metal_trash_can_nor_gl_1k.jpg-1b8248c62ad2aa46a5013ee3702aba70.s3tc.ctex"
+path.etc2="res://.godot/imported/cop_metal_trash_can_nor_gl_1k.jpg-1b8248c62ad2aa46a5013ee3702aba70.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7f4be80be329be92ac353d2993c09b2f"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/sehir/cop_metal_trash_can_nor_gl_1k.jpg"
-dest_files=["res://.godot/imported/cop_metal_trash_can_nor_gl_1k.jpg-1b8248c62ad2aa46a5013ee3702aba70.ctex"]
+dest_files=["res://.godot/imported/cop_metal_trash_can_nor_gl_1k.jpg-1b8248c62ad2aa46a5013ee3702aba70.s3tc.ctex", "res://.godot/imported/cop_metal_trash_can_nor_gl_1k.jpg-1b8248c62ad2aa46a5013ee3702aba70.etc2.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

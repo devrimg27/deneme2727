@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://p636cd2tfh02"
-path="res://.godot/imported/lamba_street_lamp_01_arm_1k.jpg-8b48f73c7a1afb812d08c115ad68ce45.ctex"
+path.s3tc="res://.godot/imported/lamba_street_lamp_01_arm_1k.jpg-8b48f73c7a1afb812d08c115ad68ce45.s3tc.ctex"
+path.etc2="res://.godot/imported/lamba_street_lamp_01_arm_1k.jpg-8b48f73c7a1afb812d08c115ad68ce45.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5a726e040f9761d42798ac9d6dc968be"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/sehir/lamba_street_lamp_01_arm_1k.jpg"
-dest_files=["res://.godot/imported/lamba_street_lamp_01_arm_1k.jpg-8b48f73c7a1afb812d08c115ad68ce45.ctex"]
+dest_files=["res://.godot/imported/lamba_street_lamp_01_arm_1k.jpg-8b48f73c7a1afb812d08c115ad68ce45.s3tc.ctex", "res://.godot/imported/lamba_street_lamp_01_arm_1k.jpg-8b48f73c7a1afb812d08c115ad68ce45.etc2.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

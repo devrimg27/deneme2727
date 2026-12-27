@@ -12,7 +12,6 @@ var lamps := {}
 var extent := Vector3(2.45, 1.4, 0.8)
 var mask: Image
 var mask_tex: ImageTexture
-var stock_rims := []
 var steer_axis := Vector3.RIGHT
 var half := 2.45
 var top := 1.4
@@ -20,7 +19,9 @@ var smoke: CPUParticles3D
 var spots := {}
 var chassis: Node3D
 var wheels := []
-var glass: StandardMaterial3D
+var glass: ShaderMaterial
+## Trafik ve park için sade model: oynayan parçası yok.
+var lite := false
 var base := 2.5
 var tail := Vector3.ZERO
 var tips := []
@@ -62,11 +63,35 @@ func paint(id: String) -> ShaderMaterial:
 	paints[id] = m
 	return m
 
-func build(c: Dictionary) -> Car:
-	if c.model == "firtina":
-		return _firtina(c)
+static var _skins := {}
+
+## Döşeme, krom, lamba... malzemesi. own: ışığı değişecekse arabaya özel kopya.
+static func skin(src: BaseMaterial3D, kind: String, own := false) -> ShaderMaterial:
+	var id: Array = [kind, src.albedo_texture, src.albedo_color, src.roughness, src.metallic]
+	var m: ShaderMaterial = _skins.get(id)
+	if m == null:
+		m = ShaderMaterial.new()
+		m.shader = preload("res://scripts/metal.gdshader")
+		m.set_shader_parameter("col", src.albedo_texture)
+		if src.roughness_texture:
+			m.set_shader_parameter("mr", src.roughness_texture)
+		m.set_shader_parameter("tint", src.albedo_color)
+		m.set_shader_parameter("rough", src.roughness)
+		m.set_shader_parameter("metal", src.metallic)
+		if kind == "interior":
+			m.set_shader_parameter("lift", 2.4 if src.albedo_texture else 0.8)
+			m.set_shader_parameter("fill", 0.35 if src.albedo_texture else 0.1)
+			m.set_shader_parameter("shine", 0.35)
+		_skins[id] = m
+	return m.duplicate() if own else m
+
+static func _glow(m: ShaderMaterial, c: Color, back := false) -> void:
+	m.set_shader_parameter("glow_back" if back else "glow", Vector3(c.r, c.g, c.b))
+
+func build(c: Dictionary, simple := false) -> Car:
+	lite = simple
 	var d: Dictionary = CarMeta.M[c.model]
-	var n: Node3D = load("res://models/%s.glb" % c.model).instantiate()
+	var n: Node3D = Kit.scene("res://models/%s%s.glb" % [c.model, "_s" if lite else ""]).instantiate()
 	chassis = Node3D.new()
 	add_child(chassis)
 	chassis.add_child(n)
@@ -77,9 +102,10 @@ func build(c: Dictionary) -> Car:
 	var by := {}
 	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 		var src: StandardMaterial3D = m.mesh.surface_get_material(0)
+		m.owner = null
 		var id := String(m.name)
 		var kind := id.get_slice("_", id.get_slice_count("_") - 1)
-		var part := id.get_slice("_", 0) if "_" in id else ""
+		var part := id.get_slice("_", 0) if "_" in id and id.find("_") > 1 else ""
 		if part != "":
 			by.get_or_add(part, []).append(m)
 		if kind == "paint":
@@ -88,31 +114,29 @@ func build(c: Dictionary) -> Car:
 			m.material_override = pm
 		elif kind == "glass":
 			if glass == null:
-				glass = src.duplicate()
+				glass = ShaderMaterial.new()
+				glass.shader = preload("res://scripts/camlar.gdshader")
 			m.material_override = glass
-		elif kind.begins_with("wheel"):
-			m.reparent(self, false)
-			wheels.append(m)
-			stock_rims.append(m.mesh)
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif kind == "lamp":
-			var lm: StandardMaterial3D = src.duplicate()
-			lm.emission_enabled = true
-			lm.emission = Color.BLACK
+			var lm := skin(src, "lamp", true)
 			m.material_override = lm
 			lamps[part] = lm
 		elif part in ["brake", "reverse"]:
-			var bm: StandardMaterial3D = src.duplicate()
-			bm.emission_enabled = true
-			bm.emission = Color.BLACK
-			bm.emission_texture = src.albedo_texture
-			bm.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+			var bm := skin(src, part, true)
 			m.material_override = bm
 			(brake_mats if part == "brake" else reverse_mats).append(bm)
+		else:
+			m.material_override = skin(src, kind)
+			if kind == "interior":
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if lite:
+					m.visibility_range_end = 16
+	_wheels(d)
 	for part in by:
-		if not part in ["brake", "reverse"]:
+		if not lite and not part in ["brake", "reverse"]:
 			_pivot(part, by[part], d)
-	if d.has("steer"):
-		steer_axis = Vector3(d.steer[3], d.steer[4], d.steer[5]).normalized()
+	steer_axis = Vector3(d.steer[3], d.steer[4], d.steer[5]).normalized()
 	for p in d.plates:
 		var on: Node3D = parts.get("bumperf") if int(p[2]) > 0 else null
 		_plate(on if on else chassis, Vector3(p[0], p[1], 0) - (on.position if on else Vector3.ZERO), int(p[2]), String(c.plate))
@@ -121,6 +145,10 @@ func build(c: Dictionary) -> Car:
 	tail = Vector3(d.back + 0.03, 0.25, d.side * 0.45)
 	_blob(d.side)
 	_smoke(Vector3(d.back - 0.05, 0.28, d.side * 0.45))
+	if lite:
+		_masks()
+		refresh(c)
+		return self
 	var a: float = d.hood[0] if d.has("hood") else d.front - 0.75
 	var y: float = d.hood[1] if d.has("hood") else 0.92
 	var mid: float = (d.axle_f + d.axle_r) / 2
@@ -140,11 +168,33 @@ func build(c: Dictionary) -> Car:
 		spots.seat = Vector3(2.1, 1.7, w)
 		spots.engine = Vector3(2.9, 0.95, 0.5)
 		spots.hood = Vector3(2.85, 1.2, -0.5)
-	if not d.has("steer"):
-		_shield()
 	_masks()
 	refresh(c)
 	return self
+
+var wheel_r := 0.3
+static var _rim_glb := {}
+
+func _wheels(d: Dictionary) -> void:
+	wheel_r = d.tyre[0]
+	set_meta("stock", d.rim)
+	set_meta("wide", d.tyre[1])
+	for p in d.wheels:
+		var w := MeshInstance3D.new()
+		w.position = Vector3(p[0], p[1], p[2])
+		add_child(w)
+		wheels.append(w)
+	_rims("stok")
+
+static func _turn(w: MeshInstance3D, spin: float, steer := 0.0) -> void:
+	w.basis = Basis(Vector3.UP, steer) * Basis(Vector3.BACK, spin) * Basis.from_scale(w.get_meta("sz"))
+
+## Tekerlekleri m metre yol kadar döndürür.
+func roll(m: float, steer := 0.0) -> void:
+	for w: MeshInstance3D in wheels:
+		var s: float = wrapf(w.get_meta("spin", 0.0) - m / wheel_r, -PI, PI)
+		w.set_meta("spin", s)
+		_turn(w, s, -steer if w.position.x > 0 else 0.0)
 
 ## Parçayı kendi menteşesine bağlar.
 func _pivot(part: String, ms: Array, d: Dictionary) -> void:
@@ -222,7 +272,7 @@ func solid() -> void:
 				xf = q.transform * xf
 				q = q.get_parent()
 			if mine and not m.mesh is BoxMesh:
-				faces.append_array(xf * m.mesh.get_faces())
+				faces.append_array((xf if not root in wheels else Transform3D(Basis.from_scale(root.get_meta("sz")))) * m.mesh.get_faces())
 		if faces.is_empty():
 			continue
 		var sh := ConcavePolygonShape3D.new()
@@ -233,6 +283,8 @@ func solid() -> void:
 		var b := StaticBody3D.new()
 		b.set_meta("part", g)
 		b.add_child(cs)
+		if root in wheels:
+			b.scale = Vector3.ONE / root.get_meta("sz")
 		root.add_child(b)
 
 # --- Yüzey maskesi: köpük, su ve boya tabancasının değdiği yerler ---
@@ -336,15 +388,19 @@ func covered(ch: int) -> float:
 # --- Işıklar, direksiyon ---
 func lights(brake: bool, reverse: bool) -> void:
 	for m in brake_mats:
-		m.emission = Color(3.2, 0.5, 0.4) if brake else Color.BLACK
+		_glow(m, Color(5.0, 0.7, 0.5) if brake else (Color(1.1, 0.15, 0.1) if get_meta("beam", false) else Color.BLACK))
 	for m in reverse_mats:
-		m.emission = Color(2.2, 2.2, 2.0) if reverse else Color.BLACK
+		_glow(m, Color(2.6, 2.6, 2.4) if reverse else Color.BLACK)
+	if brake_mats.is_empty():
+		for m in lamps.values():
+			_glow(m, Color(4.0, 0.9, 0.8) if brake else (Color(1.0, 0.5, 0.5) if get_meta("beam", false) else Color.BLACK), true)
 
 func headlights(on: bool) -> void:
 	set_meta("beam", on)
 	for id in lamps:
 		if not (id == broken and id != ""):
-			lamps[id].emission = Color(0.9, 0.85, 0.7) if on else Color.BLACK
+			_glow(lamps[id], Color(3.4, 3.2, 2.8) if on else Color.BLACK)
+	lights(false, false)
 
 var broken := ""
 ## Motorun altında durduğu kapak.
@@ -371,84 +427,16 @@ func cabin_light(on: bool) -> void:
 
 ## Sürücünün göz noktası, arabanın kendi ekseninde.
 func eye() -> Vector3:
-	if parts.has("steer"):
-		var s: Vector3 = parts.steer.get_meta("home")
-		return Vector3(s.x - 0.5, minf(s.y + 0.33, top - 0.2), s.z)
-	return seat_at
+	var s: Vector3 = parts.steer.get_meta("home")
+	return Vector3(s.x - 0.52, minf(s.y + 0.34, top - 0.17), s.z)
 
-var seat_at := Vector3(-0.35, 1.08, -0.36)
-## Ön camın kapladığı kutu.
-var shield := AABB(Vector3(0.1, 0.86, -0.6), Vector3(0.55, 0.42, 1.2))
-
-func _shield() -> void:
-	var b = null
-	for m: MeshInstance3D in chassis.find_children("*", "MeshInstance3D", true, false):
-		if m.material_override != glass:
-			continue
-		var fs := m.mesh.get_faces()
-		for i in range(0, fs.size(), 3):
-			var n := (fs[i + 1] - fs[i]).cross(fs[i + 2] - fs[i])
-			if minf(fs[i].y, minf(fs[i + 1].y, fs[i + 2].y)) > top * 0.57 and fs[i].x > 0 and absf(n.normalized().x) > 0.12 and absf(n.normalized().z) < 0.7 and signf(n.x) == signf(n.y):
-				for k in 3:
-					b = AABB(fs[i + k], Vector3.ZERO) if b == null else b.expand(fs[i + k])
-	if b != null:
-		shield = b
-	seat_at = Vector3(shield.position.x - 0.2, shield.end.y - 0.13, -extent.z * 0.45)
-var cock: Node3D
-var inner: Node3D
-var cock_wheel: Node3D
-
-## İçi modellenmemiş arabalar için göğüs, direksiyon, saatler ve ayna.
+## Sürücü içerideyken göstergeler çalışır.
 func cockpit(on: bool) -> void:
-	if parts.has("steer"):
+	if get_meta("inside", false) == on:
 		return
-	if cock == null:
-		if not on:
-			return
-		cock = Node3D.new()
-		chassis.add_child(cock)
-		var e := eye()
-		var w := extent.z * 1.66
-		var dark := mat(Color("26282b"), 0.85)
-		var soft := mat(Color("3d3f43"), 0.9)
-		# Göğüs ön camın dibinden başlar, sürücüye kadar gelir.
-		var h := shield.position.y - 0.03
-		var x0 := shield.end.x + 0.03
-		var x1 := e.x + 0.62
-		box(cock, Vector3(x0 - x1, 0.12, w), Vector3((x0 + x1) / 2, h - 0.06, 0), soft)
-		box(cock, Vector3(0.3, 0.5, w), Vector3(x1 + 0.19, h - 0.36, 0), dark)
-		box(cock, Vector3(0.2, 0.09, 0.4), Vector3(x1 + 0.14, h + 0.02, e.z), dark)
-		box(cock, Vector3(0.02, 0.15, 0.24), Vector3(x1 + 0.03, h - 0.22, 0.02), mat(Color("14181b"), 0.2, 0.2))
-		for z in [-1, 1]:
-			box(cock, Vector3(0.02, 0.07, 0.17), Vector3(x1 - 0.004, h - 0.07, z * w * 0.4), dark)
-		for k in 2:
-			var g := mat(Color("4b4b45"), 0.6)
-			box(cock, Vector3(0.004, 0.035, 0.006), Vector3(x1 + 0.028, h + 0.012, e.z - 0.07 + k * 0.14), mat(Color("ff8a2a"), 0.5)).rotation.x = 0.7 - k * 0.5
-			cyl(cock, 0.05, 0.01, Vector3(x1 + 0.035, h - 0.0, e.z - 0.07 + k * 0.14), g).rotation.z = PI / 2
-		cock_wheel = Node3D.new()
-		cock_wheel.position = Vector3(e.x + 0.45, minf(h - 0.06, e.y - 0.3), e.z)
-		cock_wheel.rotation.z = 1.1
-		cock.add_child(cock_wheel)
-		var rim := MeshInstance3D.new()
-		var tm := TorusMesh.new()
-		tm.inner_radius = 0.158
-		tm.outer_radius = 0.186
-		rim.mesh = tm
-		var black := mat(Color("17181a"), 0.6)
-		rim.material_override = black
-		cock_wheel.add_child(rim)
-		cyl(cock_wheel, 0.05, 0.03, Vector3.ZERO, dark)
-		for a in [0.0, PI / 2, PI]:
-			box(cock_wheel, Vector3(0.03, 0.018, 0.13), Vector3(-sin(a) * 0.1, 0, cos(a) * 0.1), black).rotation.y = -a
-		cyl(cock, 0.025, 0.4, cock_wheel.position + Vector3(0.18, -0.09, 0), dark).rotation.z = 1.1
-		box(cock, Vector3(0.03, 0.07, 0.24), Vector3(shield.position.x + 0.1, shield.end.y - 0.08, 0.02), dark).rotation.y = 0.25
-		box(cock, Vector3(0.01, 0.055, 0.22), Vector3(shield.position.x + 0.08, shield.end.y - 0.08, 0.02), mat(Color("9db0bb"), 0.05, 0.9)).rotation.y = 0.25
-	cock.visible = on
-	if inner:
-		inner.visible = not on
-	# Modelin kaba göğsü ve direksiyonu, içerideyken görünmesin.
+	set_meta("inside", on)
 	for id in paints:
-		paints[id].set_shader_parameter("cut", Vector4(eye().x - 1.6, shield.end.x - 0.1, eye().y - 0.02, extent.z * 0.72) if on else Vector4.ZERO)
+		paints[id].set_shader_parameter("inside", float(on))
 
 ## Farların yeri: önce sol, sonra sağ.
 func lamp_spots() -> Array:
@@ -498,7 +486,7 @@ func dents(list: Array) -> void:
 	for m: MeshInstance3D in chassis.find_children("*", "MeshInstance3D", true, false):
 		if m.has_meta("orig"):
 			m.mesh = m.get_meta("orig")
-		if not m.mesh is ArrayMesh or (cock and cock.is_ancestor_of(m)):
+		if not m.mesh is ArrayMesh or m.material_override == null:
 			continue
 		var xf := Transform3D.IDENTITY
 		var q: Node = m
@@ -604,51 +592,6 @@ func _crumple(src: ArrayMesh, xf: Transform3D, list: Array) -> ArrayMesh:
 		out.surface_set_material(s, src.surface_get_material(s))
 	return out
 
-## Bu modelin parça adları farklı olduğu için ayrı kurulur.
-func _firtina(c: Dictionary) -> Car:
-	half = 2.13
-	chassis = Node3D.new()
-	add_child(chassis)
-	tail = Vector3(-2.12, 0.25, 0.4)
-	var n: Node3D = load("res://models/firtina.glb").instantiate()
-	n.scale = Vector3.ONE * 1.48
-	n.rotation.y = PI / 2
-	n.position.y = 0.387
-	chassis.add_child(n)
-	extent = Vector3(2.13, 1.32, 0.86)
-	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
-		var id := String(m.name)
-		if id.begins_with("body_body"):
-			var pm := paint("hood" if id.begins_with("body_body2") else "main")
-			var xf := Transform3D.IDENTITY
-			var q: Node = m
-			while q != self:
-				xf = q.transform * xf
-				q = q.get_parent()
-			pm.set_shader_parameter("to_car", Projection(xf))
-			m.material_override = pm
-		elif id.begins_with("body_window"):
-			glass = m.mesh.surface_get_material(0).duplicate()
-			m.material_override = glass
-		elif id.begins_with("body_interior"):
-			inner = m
-		elif id.begins_with("body_lens"):
-			lamps["lamp"] = m.mesh.surface_get_material(0).duplicate()
-			m.material_override = lamps["lamp"]
-	shield = AABB(Vector3(0.1, 0.87, -0.6), Vector3(0.5, 0.32, 1.2))
-	seat_at = Vector3(-0.12, 1.07, -0.36)
-	_plate(chassis, Vector3(2.02, 0.56, 0), 1, String(c.plate))
-	_plate(chassis, Vector3(-2.1, 0.66, 0), -1, String(c.plate))
-	_blob(0.85)
-	_smoke(Vector3(-2.15, 0.25, 0.4))
-	spots = {
-		"engine": Vector3(1.6, 0.95, 0.35), "hood": Vector3(1.2, 1.0, -0.4), "door": Vector3(-0.1, 0.65, 0.88),
-		"wheels": Vector3(-1.25, 0.33, 0.9), "under": Vector3(0.2, 0.2, 0.85), "exhaust": Vector3(-2.1, 0.28, 0.4),
-		"obd": Vector3(0.2, 1.35, -0.3), "seat": Vector3(-0.4, 1.1, 0.7), "vin": Vector3(0.75, 0.98, -0.1)}
-	_masks()
-	refresh(c)
-	return self
-
 ## Temas gölgesi: arabayı zemine oturtur.
 func _blob(side: float) -> void:
 	var q := PlaneMesh.new()
@@ -738,8 +681,8 @@ func refresh(c: Dictionary, dirt := -1.0, fog := -1.0, fogs := []) -> void:
 	for id in lamps:
 		# Cila sırasında her far ayrı açılır.
 		var k: float = fg if fogs.is_empty() else (fogs[int(id == "lampr")] if id in ["lampl", "lampr"] else (fogs[0] + fogs[1]) / 2)
-		lamps[id].albedo_color = Color("17181a") if id == broken and broken != "" else Color.WHITE.lerp(Color("a08a4c"), k)
-		lamps[id].roughness = lerpf(0.1, 0.9, k)
+		lamps[id].set_shader_parameter("tint", Color("17181a") if id == broken and broken != "" else Color.WHITE.lerp(Color("a08a4c"), k))
+		lamps[id].set_shader_parameter("rough", lerpf(0.1, 0.9, k))
 	# Sökük tampon bir köşesinden sarkar.
 	if parts.has("bumperf") and not has_meta("busy"):
 		var low: bool = "bumper" in c.defects
@@ -754,26 +697,22 @@ static func lamp_side(c: Dictionary) -> String:
 
 ## Jant takımı: başka modellerin tekerleği bu arabanın çapına ölçeklenir.
 func _rims(id: String) -> void:
-	if wheels.is_empty() or get_meta("rim", "stok") == id:
+	if get_meta("rim", "") == id:
 		return
 	set_meta("rim", id)
-	var from: String = Data.RIMS[id].from
-	if from == "":
-		for i in wheels.size():
-			wheels[i].mesh = stock_rims[i]
-			wheels[i].scale = Vector3.ONE
-		return
-	var n: Node3D = load("res://models/%s.glb" % from).instantiate()
-	var src := n.find_children("wheel*", "MeshInstance3D", true, false)
+	var style: String = Data.RIMS[id].from if id != "stok" else get_meta("stock")
+	if not _rim_glb.has(style):
+		var n: Node3D = Kit.scene("res://models/jant_%s.glb" % style).instantiate()
+		_rim_glb[style] = [n.get_node("l").mesh, n.get_node("r").mesh]
+		var m: ShaderMaterial = skin(n.get_node("r").mesh.surface_get_material(0), "wheel")
+		m.set_shader_parameter("vcol", true)
+		_rim_glb[style].append(m)
+		n.free()
 	for w: MeshInstance3D in wheels:
-		for q: MeshInstance3D in src:
-			if signf(q.position.z) == signf(w.position.z):
-				var k: float = stock_rims[0].get_aabb().size.y / q.mesh.get_aabb().size.y
-				w.mesh = q.mesh
-				w.scale = Vector3.ONE * k
-				w.set_meta("k", k)
-				break
-	n.free()
+		w.mesh = _rim_glb[style][int(w.position.z > 0)]
+		w.material_override = _rim_glb[style][2]
+		w.set_meta("sz", Vector3(wheel_r, wheel_r, get_meta("wide")))
+		_turn(w, w.get_meta("spin", 0.0))
 
 ## Takılan parçaların görünen hâli: basık duruş, egzoz ucu, cam filmi, mat boya.
 func _mods(c: Dictionary) -> void:
@@ -787,7 +726,7 @@ func _mods(c: Dictionary) -> void:
 		p.rotation.z = PI / 2
 		tips.append(p)
 	if glass:
-		glass.albedo_color.a = 0.985 if Game.mod(c, "film") > 0 else 0.8
+		glass.set_shader_parameter("tint", Color(0.02, 0.025, 0.03, 0.9) if Game.mod(c, "film") > 0 else Color(0.03, 0.045, 0.05, 0.4))
 	for id in paints:
 		paints[id].set_shader_parameter("matte", float(c.get("matte", false)))
 
@@ -796,14 +735,8 @@ func pose(p: CarPhysics, dt: float) -> void:
 	var soft := 1.0 / p.stiff
 	var want := Vector3(clampf(p.ay * 0.0075, -0.08, 0.08) * -soft, 0, clampf(p.ax * 0.0065, -0.055, 0.04) * soft)
 	chassis.rotation = chassis.rotation.lerp(want, minf(1.0, dt * 6.0))
-	for w: Node3D in wheels:
-		var spin: float = w.get_meta("spin", 0.0) - p.vx * dt / 0.3
-		w.set_meta("spin", wrapf(spin, -PI, PI))
-		w.basis = Basis(Vector3.UP, -p.steer if w.position.x > 0 else 0.0) * Basis(Vector3(0, 0, 1), spin) * Basis.from_scale(Vector3.ONE * w.scale.x)
-	if parts.has("steer"):
-		parts.steer.basis = Basis(steer_axis, p.steer * 5.0)
-	elif cock:
-		cock_wheel.basis = Basis(Vector3.BACK, 1.1) * Basis(Vector3.UP, -p.steer * 5.0)
+	roll(p.vx * dt, p.steer)
+	parts.steer.basis = Basis(steer_axis, p.steer * 5.0)
 
 func open_hood(open: bool) -> void:
 	open_part(bay, open)

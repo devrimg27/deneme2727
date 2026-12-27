@@ -1,36 +1,61 @@
 extends Node3D
-## Her modelin önden ve arkadan resmini çeker: SHOTS=klasör
+## Her modeli mahallenin ışığında yakından çeker: SHOTS=klasör ONLY=ad,ad VIEW=on,arka,yakin,teker,ic
+const VIEWS := {"on": [Vector3(4.3, 1.5, 3.2), Vector3(0.3, 0.55, 0)], "arka": [Vector3(-4.6, 1.6, 3.0), Vector3(-0.3, 0.6, 0)],
+	"yakin": [Vector3(3.1, 0.95, 1.5), Vector3(1.4, 0.6, 0.3)], "teker": [Vector3(1.9, 0.6, 2.4), Vector3(1.0, 0.45, 0.8)]}
 func _ready() -> void:
+	Game.autosave = false
+	Game.new_game()
+	var w := World.new()
+	add_child(w)
+	w.town()
 	var e := WorldEnvironment.new()
 	e.environment = Environment.new()
-	e.environment.background_mode = Environment.BG_COLOR
-	e.environment.background_color = Color("bcd0cd")
-	e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.environment.ambient_light_color = Color.WHITE
-	e.environment.ambient_light_energy = 0.55
+	e.environment.background_mode = Environment.BG_SKY
+	e.environment.sky = Sky.new()
+	e.environment.sky.sky_material = PanoramaSkyMaterial.new()
+	e.environment.sky.sky_material.panorama = load("res://env/gok.hdr")
+	e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	e.environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	add_child(e)
 	var l := DirectionalLight3D.new()
-	l.rotation = Vector3(-0.9, 0.6, 0)
 	add_child(l)
+	World.daylight(e.environment, l)
+	l.shadow_enabled = true
+	l.directional_shadow_max_distance = 30
 	var cam := Camera3D.new()
-	cam.fov = 26
+	cam.fov = 42
 	add_child(cam)
-	var i := 0
+	cam.make_current()
 	var only := OS.get_environment("ONLY").split(",", false)
+	var views := OS.get_environment("VIEW").split(",", false)
+	var defects := OS.get_environment("KUSUR").split(",", false)
+	var at := w.town_pos(6, 13) + Vector3(5, 0, 0)
+	var i := 0
 	for k in Data.MODELS:
+		i += 1
 		if not only.is_empty() and not k in only:
 			continue
-		var c := {"model": k, "color": Data.COLORS.keys()[i % 8], "defects": [], "plate": "34 KM %d" % (100 + i)}
-		var n := Car.new().build(c)
+		var c := {"id": 1, "model": k, "color": ["Kiremit", "Beyaz", "Gece mavisi", "Hardal", "Turkuaz"][i % 5] if not OS.has_environment("RENK") else OS.get_environment("RENK"), "defects": Array(defects), "plate": "34 KM %d" % (100 + i)}
+		var n := Car.new().build(c, OS.has_environment("SADE"))
+		n.position = at
+		n.rotation.y = 0.35
 		add_child(n)
-		for v in 2:
-			cam.look_at_from_position(Vector3(8, 4, 9) if v == 0 else Vector3(-9, 4, -8), Vector3(0, 0.8 if n.top < 2 else 1.3, 0))
-			for q in Car.SWING:
-				n.open_part(q, v == 0, 0.01)
-			for w in 3: await get_tree().process_frame
-			await get_tree().process_frame
-			await RenderingServer.frame_post_draw
-			get_viewport().get_texture().get_image().save_png("%s/car_%02d.png" % [OS.get_environment("SHOTS"), i * 2 + v])
+		for v in views:
+			var q: Array = VIEWS.get(v, VIEWS.on)
+			if v == "ust":
+				q = [Vector3(-0.2, 3.2, 0.9), Vector3(0.1, 0.7, 0)]
+			elif v == "ic":
+				q = [n.eye(), n.eye() + Vector3(1, -0.32, 0.14)]
+			elif v == "arkaic":
+				q = [n.eye() + Vector3(0.45, 0.02, 0.3), n.eye() + Vector3(-1, -0.5, 0.4)]
+			cam.fov = 42 if v in VIEWS else 78
+			cam.near = 0.05
+			n.cockpit(v == "ic")
+			var s := maxf(1.0, n.half / 2.2)
+			cam.look_at_from_position(n.to_global(q[0] * (s if v in ["on", "arka"] else 1.0)), n.to_global(q[1]))
+			w.cull(cam.position)
+			for f in 5:
+				await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/%s_%s.png" % [OS.get_environment("SHOTS"), k, v])
 		n.free()
-		i += 1
 	get_tree().quit()

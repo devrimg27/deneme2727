@@ -1,10 +1,12 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "araba.gdshaderinc"
 // Araba boyası: kir, çürük ve parlaklık tek yerde.
 uniform vec3 base : source_color = vec3(0.7, 0.2, 0.15);
 uniform float dirt : hint_range(0, 1) = 0.0;
 uniform float rust : hint_range(0, 1) = 0.0;
 uniform float matte = 0.0;
+uniform float inside = 0.0;
 // Elle yıkama ve boyama: r temizlenen, g köpüklü, b yeni boya atılan yer.
 uniform sampler2D mask : filter_linear, repeat_disable, hint_default_black;
 uniform vec3 extent = vec3(2.45, 1.4, 0.8);
@@ -15,8 +17,6 @@ uniform sampler2D tex : hint_default_white, repeat_enable, filter_linear_mipmap;
 // Ezikler: xyz yer, w yarıçap. Boyası çizilir, altından sac görünür.
 uniform vec4 dents[8];
 uniform int dent_n = 0;
-// Kabin görüntüsünde gizlenen iç hacim: x alt, x üst, y üst, z yarı.
-uniform vec4 cut = vec4(0.0);
 varying vec3 p;
 varying vec3 pn;
 
@@ -36,9 +36,14 @@ float noise(vec3 x) {
 	return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
 		mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
-void vertex() { p = (to_car * vec4(VERTEX, 1.0)).xyz; pn = mat3(to_car) * NORMAL; }
+varying float gloss;
+varying float flake;
+void vertex() {
+	p = (to_car * vec4(VERTEX, 1.0)).xyz;
+	pn = mat3(to_car) * NORMAL;
+	WORLD_VARYINGS
+}
 void fragment() {
-	if (p.x > cut.x && p.x < cut.y && p.y < cut.z && p.y > 0.25 && abs(p.z) < cut.w) discard;
 	float n = noise(p * 4.0) * 0.6 + noise(p * 13.0) * 0.4;
 	vec3 mk = texture(mask, cell(p, pn)).rgb;
 	float d = dirt * smoothstep(0.25, 0.75, n + 0.45 - p.y * 0.35) * (1.0 - smoothstep(0.25, 0.6, mk.r + n * 0.1));
@@ -56,15 +61,38 @@ void fragment() {
 	ALBEDO = mix(ALBEDO, mix(vec3(0.5), vec3(0.16, 0.15, 0.15), smoothstep(0.5, 0.62, sc)), worn * 0.9);
 	r = max(r, worn * 0.8);
 	float clean = (1.0 - d) * (1.0 - r) * t.g;
-	METALLIC = 0.35 * clean;
-	ROUGHNESS = mix(0.65, mix(0.3, 0.55, matte), clean);
-	SPECULAR = 0.5;
-	CLEARCOAT = clean * (1.0 - matte);
-	CLEARCOAT_ROUGHNESS = 0.04;
 	float fm = smoothstep(0.3, 0.7, mk.g + (noise(p * 9.0) - 0.5) * 0.5);
 	ALBEDO = mix(ALBEDO, vec3(0.86, 0.9, 0.93) * (0.8 + 0.2 * noise(p * 60.0)), fm * 0.94);
-	METALLIC *= 1.0 - fm;
-	CLEARCOAT *= 1.0 - fm;
-	ROUGHNESS = mix(ROUGHNESS, 0.7, fm);
-	if (!FRONT_FACING) { ALBEDO *= 0.25; METALLIC = 0.0; ROUGHNESS = 0.9; }
+	clean *= 1.0 - fm;
+	// Boyasız siyah plastik de hafif parlar.
+	gloss = max(clean, 0.25 * (1.0 - t.g) * (1.0 - d) * (1.0 - fm));
+	METALLIC = 0.0;
+	ROUGHNESS = 0.8;
+	SPECULAR = 0.0;
+	if (inside > 0.5 && t.g < 0.5) {
+		ALBEDO = vec3(0.16);
+		EMISSION = vec3(0.09);
+		gloss = 0.0;
+	} else if (!FRONT_FACING) {
+		ALBEDO = mix(vec3(0.02), vec3(0.2, 0.19, 0.18), inside);
+		EMISSION = vec3(0.10, 0.098, 0.092) * inside;
+		gloss = 0.0;
+	} else {
+		vec3 nn = normalize(wn);
+		float nv = dot(nn, normalize(CAMERA_POSITION_WORLD - wp));
+		// Alttaki metalik kat rengi taşır, üstteki vernik çevreyi ayna gibi gösterir.
+		vec3 deep = env_ref(CAMERA_POSITION_WORLD, nn, 0.55) * ALBEDO * 0.75;
+		vec3 coat_ = env_ref(CAMERA_POSITION_WORLD, nn, mix(0.0, 0.5, matte)) * schlick(nv, 0.05) * mix(1.0, 0.45, matte);
+		float ao = clamp(t.r * 1.15, 0.0, 1.0);
+		EMISSION = (deep * clean + coat_ * gloss) * ao * smoothstep(-0.35, 0.25, nn.y + 0.35);
+		ALBEDO *= mix(1.0, 0.72, clean);
+	}
+	flake = clean * (1.0 - matte);
+}
+
+void light() {
+	float nl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	float nh = clamp(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0, 1.0);
+	DIFFUSE_LIGHT += nl * ATTENUATION * LIGHT_COLOR / PI;
+	SPECULAR_LIGHT += (min(ggx(nh, mix(0.035, 0.3, matte)), 60.0) * 0.045 * gloss + ggx(nh, 0.42) * 0.16 * flake * ALBEDO) * nl * ATTENUATION * LIGHT_COLOR;
 }

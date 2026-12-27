@@ -648,7 +648,7 @@ func _visit(c: Dictionary, tries := 0) -> void:
 		worth += mods_cost(c) * (b.tune - 0.75)
 		var first := minf(c.listed, worth * rng.randf_range(0.86, 0.95))
 		c.buyers.append({"name": b.name, "line": b.line, "max": worth, "seen": seen,
-			"offer": int(round(first / 1000.0) * 1000), "mood": 2})
+			"offer": int(round(first / 1000.0) * 1000), "mood": b.mood})
 
 func counter_buyer(c: Dictionary, b: Dictionary, price: int) -> String:
 	if price <= b.max:

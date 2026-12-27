@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cjuj14w22we60"
-path="res://.godot/imported/kutu_utility_box_02_diff_1k.jpg-1a524d05cfcc15d4fee801fb0c06916b.ctex"
+path.s3tc="res://.godot/imported/kutu_utility_box_02_diff_1k.jpg-1a524d05cfcc15d4fee801fb0c06916b.s3tc.ctex"
+path.etc2="res://.godot/imported/kutu_utility_box_02_diff_1k.jpg-1a524d05cfcc15d4fee801fb0c06916b.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b749ea0ac2c78baebb4b3feaadb1270f"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/sehir/kutu_utility_box_02_diff_1k.jpg"
-dest_files=["res://.godot/imported/kutu_utility_box_02_diff_1k.jpg-1a524d05cfcc15d4fee801fb0c06916b.ctex"]
+dest_files=["res://.godot/imported/kutu_utility_box_02_diff_1k.jpg-1a524d05cfcc15d4fee801fb0c06916b.s3tc.ctex", "res://.godot/imported/kutu_utility_box_02_diff_1k.jpg-1a524d05cfcc15d4fee801fb0c06916b.etc2.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

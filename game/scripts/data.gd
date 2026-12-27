@@ -16,6 +16,7 @@ const MODELS := {
 	"kafile": {"name": "Kafile 8+1", "base": 1350000, "level": 3, "years": [2005, 2016], "hp": 140, "kg": 1800, "drive": "F"},
 	"kervan": {"name": "Kervan Kasa", "base": 1900000, "level": 4, "years": [2004, 2014], "hp": 150, "kg": 3500, "drive": "R"},
 	"kasirga": {"name": "Kasırga X", "base": 4500000, "level": 5, "years": [1996, 2004], "hp": 480, "kg": 1250, "drive": "R"},
+	"simsek": {"name": "Şimşek Konsept", "base": 7800000, "level": 5, "years": [2018, 2024], "hp": 640, "kg": 1380, "drive": "R"},
 }
 
 ## loss: temiz değere göre değer kaybı. fix: tamir bedeli oranı (-1: tamir edilemez).
@@ -74,10 +75,10 @@ const TUNES := {
 ## Jant takımları. from: tekerleği alınan model.
 const RIMS := {
 	"stok": {"name": "Orijinal", "from": "", "cost": 0.0},
-	"yildiz": {"name": "Yıldız", "from": "poyraz", "cost": 0.025},
-	"klasik": {"name": "Klasik tel", "from": "yoruk", "cost": 0.03},
-	"turbin": {"name": "Türbin", "from": "lodos", "cost": 0.045},
-	"pist": {"name": "Pist", "from": "kasirga", "cost": 0.07},
+	"yildiz": {"name": "Yıldız", "from": "yildiz", "cost": 0.025},
+	"klasik": {"name": "Klasik tel", "from": "klasik", "cost": 0.03},
+	"turbin": {"name": "Türbin", "from": "turbin", "cost": 0.045},
+	"pist": {"name": "Pist", "from": "pist", "cost": 0.07},
 }
 
 ## Mezat rakipleri. nerve: bütçesinin ne kadarını zorlar, jump: büyük artırma huyu, late: son anda girer.
@@ -123,12 +124,28 @@ const SELLERS := [
 	{"name": "Çiftçi Bekir", "honest": 0.7, "line": "Tarlaya da gitti düğüne de. Hiç yolda koymadı."},
 ]
 
+## look: insan modeli, tune: modifiyeye verdiği değer, mul: ödeme gücü, eye: gizli kusuru görme, mood: sabrı, bye: giderken dediği.
 const BUYERS := [
-	{"name": "Yeni ehliyetli Ece", "tune": 0.6, "mul": 1.03, "eye": 0.2, "line": "İlk arabam olacak, çok heyecanlıyım!"},
-	{"name": "Baba Kemal", "tune": 0.45, "mul": 1.0, "eye": 0.45, "line": "Aile için bakıyoruz, sağlam olsun yeter."},
-	{"name": "Pazarcı Sultan", "tune": 0.5, "mul": 0.97, "eye": 0.5, "line": "Son ne olur? Nakit elimde."},
-	{"name": "Galerici Cengiz", "tune": 0.7, "mul": 0.86, "eye": 0.9, "line": "Hemen alırım ama esnaf fiyatına."},
-	{"name": "Meraklı Tolga", "tune": 1.35, "mul": 1.1, "eye": 0.75, "line": "Bunun temizini arıyordum, bir bakayım."},
+	{"name": "Yeni ehliyetli Ece", "look": "ece", "tune": 0.6, "mul": 1.03, "eye": 0.2, "mood": 2, "line": "İlk arabam olacak, çok heyecanlıyım!", "bye": "Babama bir sorayım, sonra ararım."},
+	{"name": "Baba Kemal", "look": "kemal", "tune": 0.45, "mul": 1.0, "eye": 0.45, "mood": 3, "line": "Aile için bakıyoruz, sağlam olsun yeter.", "bye": "Hanım bu fiyata kızar. Hayırlı işler."},
+	{"name": "Pazarcı Sultan", "look": "sultan", "tune": 0.5, "mul": 0.97, "eye": 0.5, "mood": 3, "line": "Son ne olur? Nakit elimde.", "bye": "Pazarda domatesi bile böyle satmazlar!"},
+	{"name": "Galerici Cengiz", "look": "cengiz", "tune": 0.7, "mul": 0.86, "eye": 0.9, "mood": 2, "line": "Hemen alırım ama esnaf fiyatına.", "bye": "Esnaf esnafa böyle yapmaz."},
+	{"name": "Meraklı Tolga", "look": "tolga", "tune": 1.35, "mul": 1.1, "eye": 0.75, "mood": 2, "line": "Bunun temizini arıyordum, bir bakayım.", "bye": "Başka ilan var, ona bakacağım."},
+	{"name": "Emekli Rıza", "look": "riza", "tune": 0.35, "mul": 0.98, "eye": 0.7, "mood": 3, "line": "Ben bu arabaları gençliğimden bilirim evlat.", "bye": "Emekli maaşı buna yetmez evlat."},
+	{"name": "Doktor Nurten", "look": "nurten", "tune": 0.6, "mul": 1.08, "eye": 0.25, "mood": 2, "line": "Nöbete yetişeceğim, hızlıca bakalım.", "bye": "Vaktim yok, kusura bakmayın."},
+	{"name": "Taksici Haydar", "look": "haydar", "tune": 0.4, "mul": 0.93, "eye": 0.85, "mood": 2, "line": "Direksiyonda otuz yılım geçti, beni kandıramazsın.", "bye": "Bu paraya plakasını bile almam."},
+	{"name": "Usta Bekir", "look": "bekir", "tune": 0.75, "mul": 0.9, "eye": 0.95, "mood": 3, "line": "Kaputu bir aç, sesini dinleyeyim.", "bye": "Masrafını ben bilirim, olmaz."},
+	{"name": "Üniversiteli Mert", "look": "mert", "tune": 1.15, "mul": 0.94, "eye": 0.3, "mood": 2, "line": "Bütçem kısıtlı ama arabaya bayıldım.", "bye": "Harçlık bu kadar abi, kaldı."},
+	{"name": "Öğretmen Zeynep", "look": "y1", "tune": 0.45, "mul": 1.0, "eye": 0.4, "mood": 3, "line": "Okula gidip geleceğim, yormasın yeter.", "bye": "Biraz daha düşüneyim, teşekkürler."},
+	{"name": "Gelin arabası arayan Elif", "look": "y2", "tune": 0.8, "mul": 1.07, "eye": 0.25, "mood": 2, "line": "Düğüne yetişsin istiyoruz, parlasın!", "bye": "Nişanlım istemez, hoşça kalın."},
+	{"name": "Avukat Selin", "look": "y3", "tune": 0.6, "mul": 1.04, "eye": 0.65, "mood": 1, "line": "Ekspertizi ve ruhsatı görelim, net konuşalım.", "bye": "Anlaşma sağlanamadı. İyi günler."},
+	{"name": "Kurye Emre", "look": "y4", "tune": 0.7, "mul": 0.95, "eye": 0.5, "mood": 2, "line": "İşe lazım, bugün almam gerek.", "bye": "Yok abi, motorla devam."},
+	{"name": "Futbolcu Kaan", "look": "y5", "tune": 1.4, "mul": 1.12, "eye": 0.15, "mood": 1, "line": "Havalı olsun, gerisi önemli değil!", "bye": "Menajerim olmaz dedi."},
+	{"name": "Çiftçi Osman", "look": "y6", "tune": 0.35, "mul": 0.96, "eye": 0.55, "mood": 3, "line": "Köy yolunda gider mi bu?", "bye": "Hasattan sonra bakarız."},
+	{"name": "Müteahhit Selim", "look": "y7", "tune": 0.9, "mul": 1.1, "eye": 0.35, "mood": 1, "line": "Para sorun değil, zaman sorun.", "bye": "Uğraşamam bununla."},
+	{"name": "Gurbetçi Yusuf", "look": "y8", "tune": 0.75, "mul": 1.06, "eye": 0.45, "mood": 2, "line": "Almanya'dan geldim, izinde kullanacağım.", "bye": "Bizim orada daha ucuz vallahi."},
+	{"name": "Hemşire Derya", "look": "y9", "tune": 0.5, "mul": 0.99, "eye": 0.35, "mood": 3, "line": "Az yaksın, yolda bırakmasın.", "bye": "Bütçemi aşıyor, sağ olun."},
+	{"name": "Hurdacı Şeref", "look": "y10", "tune": 0.3, "mul": 0.8, "eye": 0.95, "mood": 3, "line": "Kilosuna bakarım ben!", "bye": "O zaman hurdaya çıkınca ara beni."},
 ]
 
 static func money(v: float) -> String:

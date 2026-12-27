@@ -35,7 +35,18 @@ lights_and_shadows/directional_shadow/size=2048
 [importer_defaults]
 
 texture={
-"compress/mode": 1,
+"compress/mode": 2,
 "compress/lossy_quality": 0.85,
 "mipmaps/generate": true
+}
+
+[shader_globals]
+
+car_env={
+"type": "sampler2D",
+"value": "res://env/yansima_sokak.jpg"
+}
+car_env_gain={
+"type": "float",
+"value": 1.0
 }

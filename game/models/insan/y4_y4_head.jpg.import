@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://babqac5dusx3s"
-path="res://.godot/imported/y4_y4_head.jpg-27b047fc3e73e02448fbb6dabfb5bc46.ctex"
+path.s3tc="res://.godot/imported/y4_y4_head.jpg-27b047fc3e73e02448fbb6dabfb5bc46.s3tc.ctex"
+path.etc2="res://.godot/imported/y4_y4_head.jpg-27b047fc3e73e02448fbb6dabfb5bc46.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f99204f81fb3d59c1539283229df6eab"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/insan/y4_y4_head.jpg"
-dest_files=["res://.godot/imported/y4_y4_head.jpg-27b047fc3e73e02448fbb6dabfb5bc46.ctex"]
+dest_files=["res://.godot/imported/y4_y4_head.jpg-27b047fc3e73e02448fbb6dabfb5bc46.s3tc.ctex", "res://.godot/imported/y4_y4_head.jpg-27b047fc3e73e02448fbb6dabfb5bc46.etc2.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

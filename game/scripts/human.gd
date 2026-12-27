@@ -28,7 +28,7 @@ var talk_as := "konus"
 
 static func _lib(sex: String) -> AnimationLibrary:
 	if not libs.has(sex):
-		var n: Node = load("res://models/insan/hareket_%s.glb" % sex).instantiate()
+		var n: Node = Kit.scene("res://models/insan/hareket_%s.glb" % sex).instantiate()
 		var a: AnimationPlayer = n.find_children("*", "AnimationPlayer", true, false)[0]
 		var l := AnimationLibrary.new()
 		for k in a.get_animation_list():
@@ -41,8 +41,14 @@ static func _lib(sex: String) -> AnimationLibrary:
 		libs[sex] = l
 	return libs[sex]
 
+## Ayağın basacağı yükseklik: World.ground gibi bir işlev. Boşsa düz zemin.
+var floor_at := Callable()
+var legs := []
+var feet := [0.0, 0.0]
+var debt := 0.0
+
 func build(who: String) -> Human:
-	var n: Node3D = load("res://models/insan/%s.glb" % who).instantiate()
+	var n: Node3D = Kit.scene("res://models/insan/%s.glb" % who).instantiate()
 	add_child(n)
 	girl = who in WOMEN
 	sk = n.find_children("*", "Skeleton3D", true, false)[0]
@@ -50,6 +56,8 @@ func build(who: String) -> Human:
 	jaw = sk.find_bone("Bip01 MJaw")
 	for b in ["Bip01 REyeBlinkTop", "Bip01 LEyeBlinkTop"]:
 		lids.append(sk.find_bone(b))
+	for s in ["L", "R"]:
+		legs.append(["Thigh", "Calf", "Foot"].map(func(b): return sk.find_bone("Bip01 %s %s" % [s, b])))
 	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 		m.custom_aabb = AABB(Vector3(-0.9, -0.2, -0.9), Vector3(1.8, 2.3, 1.8))
 		for s in m.mesh.get_surface_count():
@@ -124,9 +132,61 @@ func step(dt: float) -> void:
 		var g := sk.get_bone_global_pose(head)
 		var up := g.basis.inverse() * Vector3.UP
 		sk.set_bone_pose_rotation(head, sk.get_bone_pose_rotation(head) * Quaternion(up.normalized(), yaw * 0.8))
+	if floor_at.is_valid():
+		_ground(dt)
 	if jaw >= 0:
 		var o := talking * (0.035 + 0.04 * sin(t * 13) + 0.03 * sin(t * 7.3))
 		sk.set_bone_pose_rotation(jaw, sk.get_bone_rest(jaw).basis.get_rotation_quaternion() * Quaternion(AX, maxf(0, o)))
+
+## Uzaktakiler daha seyrek oynatılır; arada geçen süre birikir. Kameranın arkasındakiler hiç oynatılmaz.
+func tick(dt: float, far: float, seen := true) -> void:
+	debt += dt
+	if debt >= (0.0 if far < 11 else (0.034 if far < 20 else (0.067 if far < 32 else 0.12))) and (seen or debt > 1.0):
+		step(minf(debt, 0.25))
+		debt = 0.0
+
+## Her ayak kendi altındaki zemine basar: bordürde bir ayak yukarıda, öbürü aşağıda durur.
+func _ground(dt: float) -> void:
+	var base := global_position.y
+	var want := [0.0, 0.0]
+	for i in 2:
+		var p := global_transform * (sk.transform * sk.get_bone_global_pose(legs[i][2]).origin)
+		want[i] = clampf(floor_at.call(p) - base, -0.22, 0.22)
+	var k := minf(1, dt * 14)
+	for i in 2:
+		feet[i] = lerpf(feet[i], want[i], k)
+	var low: float = minf(feet[0], feet[1])
+	if absf(low) < 0.004 and absf(feet[0] - feet[1]) < 0.008:
+		sk.position.y = 0
+		return
+	sk.position.y = low
+	for i in 2:
+		if feet[i] - low > 0.008:
+			_leg(legs[i], feet[i] - low)
+
+## İki kemikli bacak: bileği up kadar kaldırır, dizi büker.
+func _leg(l: Array, up: float) -> void:
+	var t0 := sk.get_bone_global_pose(l[0])
+	var t1 := sk.get_bone_global_pose(l[1])
+	var t2 := sk.get_bone_global_pose(l[2])
+	var h := t0.origin
+	var a := h.distance_to(t1.origin)
+	var b := t1.origin.distance_to(t2.origin)
+	var to := t2.origin + Vector3(0, up, 0)
+	var d := clampf(h.distance_to(to), 0.05, (a + b) * 0.999)
+	var dir := (to - h).normalized()
+	var knee := t1.origin - h
+	var side := knee - dir * knee.dot(dir)
+	if side.length() < 0.01:
+		side = Vector3(0, 0, 1)
+	var c := clampf((a * a + d * d - b * b) / (2 * a * d), -1, 1)
+	var k := h + dir * a * c + side.normalized() * a * sqrt(1 - c * c)
+	var b0 := Basis(Quaternion(knee.normalized(), (k - h).normalized())) * t0.basis
+	var b1 := Basis(Quaternion((t2.origin - t1.origin).normalized(), (to - k).normalized())) * t1.basis
+	var pel := sk.get_bone_global_pose(sk.get_bone_parent(l[0])).basis
+	sk.set_bone_pose_rotation(l[0], (pel.inverse() * b0).get_rotation_quaternion())
+	sk.set_bone_pose_rotation(l[1], (b0.inverse() * b1).get_rotation_quaternion())
+	sk.set_bone_pose_rotation(l[2], (b1.inverse() * t2.basis).get_rotation_quaternion())
 
 var handset: Node3D
 

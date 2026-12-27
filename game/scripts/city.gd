@@ -163,6 +163,7 @@ func _build(q: Dictionary) -> void:
 func _man(q: Dictionary) -> void:
 	q.man = Human.new().build(LOOKS[int(q.c.seller) % LOOKS.size()])
 	add_child(q.man)
+	q.man.floor_at = world.ground
 	q.man.position = man_spot(q)
 	q.man.position.y = world.ground(q.man.position)
 	q.man.rotation.y = q.angle
@@ -185,37 +186,47 @@ func settle(car: Car, angle: float, dt := 0.0) -> Vector2:
 	car.basis = Basis(Vector3.UP, angle) * Basis(Vector3.BACK, now.y) * Basis(Vector3.RIGHT, now.z)
 	return Vector2((h[0] + h[1]) / 2, (h[2] + h[3]) / 2)
 
+## Kamera bu insanı görüyor mu?
+func _seen(h: Human) -> bool:
+	return eye == null or not eye.is_position_behind(h.position + eye.global_basis.z * -2.0)
+
+var eye: Camera3D
+## Karede en çok bir araba ya da insan kurulur; takılma olmasın.
+var busy := false
+
 func step(dt: float, me: Vector3, cars_only := false) -> void:
+	busy = false
+	eye = get_viewport().get_camera_3d() if is_inside_tree() else null
 	for q in stands.values():
 		var d: float = q.pos.distance_to(me)
-		if d < NEAR and q.car == null:
+		if d < NEAR and q.car == null and not busy:
+			busy = true
 			_build(q)
-			break # karede en çok bir araba kurulur, takılma olmasın
 		elif d > NEAR + 15 and q.car != null:
 			_drop(q)
-		if q.man and d < 35:
-			q.man.step(dt)
-	var made := false
+		if q.man:
+			q.man.tick(dt, d, _seen(q.man))
 	for q in parked:
 		var d: float = q.pos.distance_to(me)
 		if d > NEAR + 10 and q.car:
 			_drop(q)
-		elif d < NEAR and q.car == null and not made:
-			made = true
-			q.car = Car.new().build(q.c)
+		elif d < NEAR and q.car == null and not busy:
+			busy = true
+			q.car = Car.new().build(q.c, true)
 			q.car.refresh(q.c)
 			add_child(q.car)
 			q.car.position = q.pos
 			settle(q.car, q.angle)
-	made = false
 	for q in folk:
 		var d: float = q.pos.distance_to(me)
 		if d > 45 and q.man:
 			_drop(q)
-		elif d < 38 and q.man == null and not made:
-			made = true
+		elif d < 38 and q.man == null and not busy:
+			busy = true
 			q.man = Human.new().build(q.look)
 			add_child(q.man)
+			if q.pose != "otur":
+				q.man.floor_at = world.ground
 			q.man.position = q.pos
 			q.man.position.y = world.ground(q.pos)
 			q.man.rotation.y = q.turn
@@ -225,8 +236,7 @@ func step(dt: float, me: Vector3, cars_only := false) -> void:
 				q.man.talking = 1.0 if int(clock / 3.7) % 2 == q.chat % 2 else 0.0
 				if q.man.talking == 0:
 					q.man.pose = "dinle"
-			if d < 26 or Engine.get_process_frames() % 2 == 0:
-				q.man.step(dt if d < 26 else dt * 2)
+			q.man.tick(dt, d, _seen(q.man))
 	clock += dt
 	_lamps()
 	for i in traffic.size():
@@ -467,7 +477,10 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 			a.c.erase("dents")
 		return
 	if a.car == null:
-		a.car = Car.new().build(a.c)
+		if busy:
+			return
+		busy = true
+		a.car = Car.new().build(a.c, true)
 		a.car.refresh(a.c)
 		add_child(a.car)
 		a["slow"] = false
@@ -479,13 +492,7 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 	if slow != a.get("slow", false):
 		a["slow"] = slow
 		a.car.lights(slow, false)
-	_spin(a.car, a.v * dt)
-
-func _spin(car: Car, m: float) -> void:
-	for w in car.wheels:
-		var s: float = wrapf(w.get_meta("spin", 0.0) - m / 0.3, -PI, PI)
-		w.set_meta("spin", s)
-		w.basis = Basis(Vector3.BACK, s) * Basis.from_scale(Vector3.ONE * w.scale.x)
+	a.car.roll(a.v * dt)
 
 ## Karşı şerit boş mu?
 func _clear_side(a: Dictionary, i: int, f: Vector3) -> bool:
@@ -678,8 +685,12 @@ func _walk(a: Dictionary, dt: float, me: Vector3) -> void:
 			_drop(a)
 		return
 	if a.man == null:
+		if busy:
+			return
+		busy = true
 		a.man = Human.new().build(a.look)
 		add_child(a.man)
+		a.man.floor_at = world.ground
 		a.man.rotation.y = atan2(mv.x, mv.z)
 	# Direk, ağaç, insan ve üstüne gelen arabadan kenara kaçar.
 	var side: Vector3 = a.get("shift", Vector3.ZERO)
@@ -690,7 +701,7 @@ func _walk(a: Dictionary, dt: float, me: Vector3) -> void:
 		var r: float = 2.6 if hazard_car else 0.9
 		if d.length() < r:
 			push += d.normalized() * (r - d.length())
-	for l in world.posts:
+	for l: Vector3 in world.posts_at(a.pos):
 		var d := Vector3(a.pos.x - l.x, 0, a.pos.z - l.y)
 		if d.length() < l.z + 0.55:
 			push += (d.normalized() if d.length() > 0.05 else Vector3.RIGHT) * (l.z + 0.55 - d.length())
@@ -701,8 +712,7 @@ func _walk(a: Dictionary, dt: float, me: Vector3) -> void:
 	if mv.length() > 0.001:
 		a.man.rotation.y = lerp_angle(a.man.rotation.y, atan2(mv.x, mv.z), minf(1, dt * 6))
 	a.man.speed = a.v
-	if far < 26 or Engine.get_process_frames() % 2 == 0:
-		a.man.step(dt if far < 26 else dt * 2)
+	a.man.tick(dt, far, _seen(a.man))
 
 var hazard_car := false
 

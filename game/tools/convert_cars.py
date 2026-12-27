@@ -5,6 +5,8 @@ Parça adları: paint, hood, glass, lamp, trim, interior, wheel."""
 import json,struct,sys,os,io,hashlib
 import numpy as np
 from PIL import Image
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import carlib
+from carlib import smooth,pieces,pick,refit,norm
 SRC,OUT=sys.argv[1:3]; os.makedirs(OUT,exist_ok=True); META={}
 CT={5121:np.uint8,5123:np.uint16,5125:np.uint32,5126:np.float32}; NC={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4}
 
@@ -48,7 +50,7 @@ def save(im,size,kind):
     if not os.path.exists(f'{OUT}/{f}'): im.save(f'{OUT}/{f}',quality=90,subsampling=0 if kind=='body' else 2)
     return f
 
-def write(name,parts):
+def write(name,parts,colors=False):
     """parts: ad -> (öğeler, doku, malzeme)"""
     g=dict(asset=dict(version='2.0'),scene=0,scenes=[dict(nodes=[])],nodes=[],meshes=[],materials=[],accessors=[],bufferViews=[],textures=[],images=[]); B=b''
     def add(a,t,ty,mm=False):
@@ -67,8 +69,12 @@ def write(name,parts):
         if tex:
             if tex not in [i['uri'] for i in g['images']]: g['images'].append(dict(uri=tex)); g['textures'].append(dict(source=len(g['images'])-1))
             m['pbrMetallicRoughness']['baseColorTexture']=dict(index=[i['uri'] for i in g['images']].index(tex))
+        mr=m.pop('mr',None)
+        if mr:
+            if mr not in [i['uri'] for i in g['images']]: g['images'].append(dict(uri=mr)); g['textures'].append(dict(source=len(g['images'])-1))
+            m['pbrMetallicRoughness']['metallicRoughnessTexture']=dict(index=[i['uri'] for i in g['images']].index(mr))
         g['materials'].append(m); k=len(g['meshes'])
-        g['meshes'].append(dict(name=pn,primitives=[dict(material=k,indices=add(np.concatenate(I).astype(np.uint32),5125,'SCALAR'),attributes=dict(POSITION=add(V('v'),5126,'VEC3',True),NORMAL=add(V('n'),5126,'VEC3'),TEXCOORD_0=add(V('uv'),5126,'VEC2')))]))
+        g['meshes'].append(dict(name=pn,primitives=[dict(material=k,indices=add(np.concatenate(I).astype(np.uint32),5125,'SCALAR'),attributes=dict(POSITION=add(V('v'),5126,'VEC3',True),NORMAL=add(V('n'),5126,'VEC3'),TEXCOORD_0=add(V('uv'),5126,'VEC2'),**(dict(COLOR_0=add(np.concatenate([x['c'] for x in it]).astype(np.float32),5126,'VEC4')) if colors else {})))]))
         g['nodes'].append(dict(name=pn,mesh=k,translation=c.tolist())); g['scenes'][0]['nodes'].append(k)
     B+=b'\0'*(-len(B)%4); g['buffers']=[dict(byteLength=len(B))]
     for k in('textures','images'):
@@ -76,18 +82,25 @@ def write(name,parts):
     j=json.dumps(g).encode(); j+=b' '*(-len(j)%4)
     open(f'{OUT}/{name}.glb','wb').write(b'glTF'+struct.pack('<II',2,28+len(j)+len(B))+struct.pack('<I',len(j))+b'JSON'+j+struct.pack('<I',len(B))+b'BIN\0'+B)
 
-def wheels(parts):
-    it,tx,m=parts.pop('wheel')
-    for i,x in enumerate(it): parts['wheel%d'%i]=([x],tx,m,1)
-    return parts
-
 def pbr(r,m=0,c=(1,1,1,1)): return dict(pbrMetallicRoughness=dict(baseColorFactor=list(c),roughnessFactor=r,metallicFactor=m))
 def glassy(a): return dict(alphaMode='BLEND',**pbr(.06,.2,(1,1,1,a)))
 box=lambda it:(np.min([x['v'].min(0) for x in it],0),np.max([x['v'].max(0) for x in it],0))
+# Her arabanın kendi jantı
+RIM=dict(cekirge='celik',fistik='kapak',poyraz='beskol',yoruk='klasik',ruzgar='cift',yayla='beskol',karayel='cift',bozkir='is',firtina='altin',atmaca='yildiz',lodos='turbin',kafile='kapak',kervan='is',kasirga='pist',simsek='kanat')
+def both(name,parts):
+    """Yakın model (oynayan parçalar ayrı) ve trafik için birleşik sade model."""
+    write(name,{k:v for k,v in parts.items() if k!='wheel'}); L={}
+    for k,v in parts.items():
+        q=k.split('_')
+        if k=='wheel': continue
+        L.setdefault(k if q[0] in('brake','reverse') else q[-1],[[],*v[1:]])[0].extend(v[0])
+    write(name+'_s',{k:tuple(v) for k,v in L.items()})
+
 def meta(name,parts):
     allv=[x for p in parts.values() for x in p[0]]; lo,hi=box(allv); wh=parts['wheel'][0]; w=np.concatenate([x['v'] for x in wh])
     fr=w[w[:,0]>w[:,0].mean()]; rr=w[w[:,0]<=w[:,0].mean()]; r=lambda x:round(float(x),3)
     d=dict(front=r(hi[0]),back=r(lo[0]),top=r(hi[1]),side=r(w[:,2].max()),axle_f=r((fr[:,0].min()+fr[:,0].max())/2),axle_r=r((rr[:,0].min()+rr[:,0].max())/2),wheel=r(fr[:,1].max()/2))
+    d['wheels']=[[r(q) for q in (sum(box([x]))/2)] for x in wh]; a,b=box([max(wh,key=lambda x:box([x])[1][1]-box([x])[0][1])]); d['tyre']=[r((b[1]-a[1])/2),r(b[2]-a[2])]; d['rim']=RIM[name]
     gl=box(parts['glass'][0]); d['cabin_f']=r(gl[1][0]); d['cabin_r']=r(gl[0][0])
     if parts['hood'][0]: a,b=box(parts['hood'][0]); d['hood']=[r(a[0]),r(b[1])]
     META[name]=d; return d
@@ -161,7 +174,7 @@ def groups(parts,name):
     return out
 
 def zhabotinsky(src,name):
-    s=Src(src); P={k:[] for k in('paint','hood','glass','lamp','trim','interior','wheel')}; T={}; plates=[]
+    s=Src(src); P={k:[] for k in('paint','hood','glass','lamp','trim','interior','wheel')}; T={}; R={}; plates=[]
     for x in s.items:
         m=x['mat']['name']; n=x['name'].split('|')[0]; pb=x['mat'].get('pbrMetallicRoughness',{})
         if 'Numberplate' in m: plates.append(x); continue
@@ -175,14 +188,17 @@ def zhabotinsky(src,name):
         elif 'Tire' in m: k='wheel'
         else: raise SystemExit('bilinmeyen '+m)
         P.setdefault(k,[]).append(x)
-        if k not in('paint','hood') and 'baseColorTexture' in pb: T[k]=('c',pb['baseColorTexture'])
+        if k not in('paint','hood') and 'baseColorTexture' in pb: T[k]=('c',pb['baseColorTexture']); R[k]=pb.get('metallicRoughnessTexture')
     ao=np.asarray(s.img(T['paint'][1]).resize((1024,1024)))[:,:,0]; one=np.full_like(ao,255)
     body=save(Image.fromarray(np.dstack([ao,one,0*ao])),1024,'body')
-    sz=dict(glass=1024,lamp=1024,trim2=1024,trim=1024,interior=512,wheel=512); tx={k:save(s.img(v[1]),sz[k],'tex') for k,v in T.items() if k in sz}
-    parts=dict(paint=(P['paint'],body,pbr(.3)),hood=(P['hood'],body,pbr(.3)),glass=(P['glass'],tx.get('glass'),glassy(.8)),lamp=(P['lamp'],tx.get('lamp'),pbr(.1)),
-        trim2=(P.get('trim2',[]),tx.get('trim2'),pbr(.2)),trim=(P['trim'],tx.get('trim'),pbr(.55,.1)),interior=(P['interior'],tx.get('interior'),pbr(.9)),wheel=(P['wheel'],tx.get('wheel'),pbr(.6,.1)))
+    for k in P:
+        if k!='wheel': P[k]=[smooth(x,2 if k in('paint','hood') else 1,feat=k in('paint','hood','glass','interior')) for x in P[k]]
+    sz=dict(lamp=1024,trim2=1024,trim=2048,interior=1024); tx={k:save(s.img(v[1]),sz[k],'tex') for k,v in T.items() if k in sz}
+    mr=lambda k,z=512: dict(mr=save(s.img(R[k]),z,'mr')) if R.get(k) else {}
+    parts=dict(paint=(P['paint'],body,pbr(.3)),hood=(P['hood'],body,pbr(.3)),glass=(P['glass'],None,glassy(.4)),lamp=(P['lamp'],tx.get('lamp'),pbr(.1)),
+        trim2=(P.get('trim2',[]),tx.get('trim2'),pbr(.2)),trim=(P['trim'],tx.get('trim'),dict(pbr(1,1),**mr('trim',1024))),interior=(P['interior'],tx.get('interior'),dict(pbr(1,1),**mr('interior'))),wheel=(P['wheel'],None,pbr(.6,.1)))
     d=meta(name,parts); st=[x for x in P['interior'] if 'Steer' in x['name'].split('|')[0]][0]['v']; c=(st.min(0)+st.max(0))/2; ax=np.linalg.svd(st-st.mean(0),full_matrices=False)[2][2]; ax=ax*np.sign(ax[0])
-    d['steer']=[round(float(q),3) for q in (*c,*ax)]; G=groups(parts,name); write(name,wheels(G)); print(sorted(G)); pl=[]
+    d['steer']=[round(float(q),3) for q in (*c,*ax)]; G=groups(parts,name); both(name,G); print(sorted(G)); pl=[]
     for x in plates:
         a,b=box([x]); c=(a+b)/2; f=c[0]>0; pl.append([round(float(b[0]+.012 if f else a[0]-.012),3),round(float(c[1]),3),1 if f else -1])
     d['plates']=pl; print(name,d)
@@ -211,13 +227,158 @@ def pack(key,name):
     im=save(Image.fromarray(np.dstack([np.clip(prj/ld,0,1.0)*255,mask*255,a.mean(2)]).astype(np.uint8)),1024,'body')
     tex=lambda k,z:save(s.img(k[0]['mat']['pbrMetallicRoughness']['baseColorTexture']),z,'tex')
     gl=[x for x in mine if 'Glass' in x['mat']['name']]; op=[x for x in mine if 'Optics' in x['mat']['name']]
-    parts=dict(paint=([b],im,pbr(.3)),hood=([],None,{}),glass=(gl,None,dict(alphaMode='BLEND',**pbr(.06,.2,(.05,.07,.08,.93)))),lamp=(op,tex(op,512),pbr(.1)),wheel=(wh,tex(wh,512),pbr(.5,.1)))
-    d=meta(name,parts); write(name,wheels(parts)); d['plates']=[[d['front']+.005,.42,1],[d['back']-.005,.6,-1]]; print(name,'boya',dom.astype(int),'maske %.2f'%mask[uv[:,1],uv[:,0]].mean(),d)
+    b2,seat=cabin(name,b,gl); b2=smooth(b2,2); gl=[smooth(x,1) for x in gl]; op=[smooth(x,1) for x in op]
+    parts=dict(paint=([b2],im,pbr(.3)),hood=([],None,{}),glass=(gl,None,glassy(.4)),lamp=(op,tex(op,512),pbr(.1)),wheel=(wh,None,pbr(.5,.1)),**seat[0])
+    d=meta(name,parts); d['steer']=seat[1]; both(name,parts); d['plates']=[[d['front']+.005,.42,1],[d['back']-.005,.6,-1]]; print(name,'boya',dom.astype(int),'maske %.2f'%mask[uv[:,1],uv[:,0]].mean(),d)
 
-for a in(('ukr','cekirge'),('milano','poyraz'),('fair','yoruk'),('kiri','lodos'),('lct','kervan')): zhabotinsky(*a)
-for a in(('Compact','fistik'),('Hatchback','ruzgar'),('Wagon','yayla'),('Sedan','karayel'),('minivan','kafile'),('Coupe','atmaca'),('Pickup','bozkir'),('Sport','kasirga')):
-    PACK=Src('pack'); pack(*a)
-open(f'{OUT}/../scripts/car_meta.gd','w').write('class_name CarMeta\n## tools/convert_cars.py üretir, elle değiştirme.\nconst M := '+json.dumps(META,indent=1)+'\n')
+def see(E,C,tri):
+    """E noktasından C noktalarına giden ışın engelsiz mi."""
+    ok=np.ones(len(C),bool); a=tri[:,0]; e1=tri[:,1]-a; e2=tri[:,2]-a; tv=E-a; q=np.cross(tv,e1); tt=(e2*q).sum(1)
+    for k,c in enumerate(C):
+        d=c-E; h=np.cross(d,e2); det=(e1*h).sum(1); det=np.where(abs(det)<1e-12,1e-12,det); u=(tv*h).sum(1)/det; v=(q@d)/det; w=tt/det
+        ok[k]=not ((u>-1e-4)&(v>-1e-4)&(u+v<1.0001)&(w>1e-3)&(w<.985)).any()
+    return ok
+
+DONOR=None
+def donor():
+    """Poyraz'ın iç mekânı: kendi içi modellenmemiş arabalara ölçüsüne göre oturtulur."""
+    global DONOR
+    if DONOR: return DONOR
+    s=Src('milano'); it=[x for x in s.items if 'Interior' in x['mat']['name'] and 'Rollcage' not in x['name']]; pb=it[0]['mat']['pbrMetallicRoughness']
+    body=next(x for x in it if 'nterior_UCB' in x['name'].split('|')[0]); st=next(x for x in it if 'Steer' in x['name'].split('|')[0]); p=pieces(body); I=body['i'].reshape(-1,3).astype(int); P=[]
+    for k in range(p.max()+1):
+        v=body['v'][I[p==k].ravel()]; lo,hi=v.min(0),v.max(0); kind='shell' if (p==k).sum()>1000 else('drop' if lo[1]>1.2 or hi[0]<-1.17 else('rear' if hi[0]<-.45 else 'front')); P.append((kind,pick(body,p==k)))
+    DONOR=(P,st,save(s.img(pb['baseColorTexture']),1024,'tex'),save(s.img(pb['metallicRoughnessTexture']),512,'mr')); return DONOR
+
+def fit(st,front,rear,roof,wide,base,floor=.24):
+    """st: direksiyon merkezi, front: ön koltuk sırtının (arka x, üst y), rear: arka koltuk ya da arka duvar x, base: ön cam dibi x."""
+    P,sw,tx,mr=donor(); two=rear is None; xs=([-1.15,-.41,.247,.91],[rear if not two else front[0]-.55,front[0],st[0],base-.02])
+    ys=([.25,.832,1.05,1.39],[floor,st[1],max(front[1],st[1]+.1),roof-.03]); zs=([-.73,-.325,0,.325,.73],[-wide,st[2],0,-st[2],wide]); out=[]
+    for kind,x in P:
+        if kind=='drop' or two and kind=='rear': continue
+        if kind=='shell':
+            x=cut(x,np.array([0,-1.,0]),-.875)[0]
+            if two:
+                x=cut(x,np.array([1.,0,0]),-.62)[0]
+        out.append(x)
+    if two: # tek sıra koltuk: arkasına düz duvar
+        a,b_=.25,.9; z=.7; out.append(dict(out[0],v=np.array([[-.6,a,-z],[-.6,a,z],[-.6,b_,z],[-.6,b_,-z]]),n=np.array([[1.,0,0]]*4),uv=np.array([[.06,.9]]*4),i=np.array([0,1,2,0,2,3],np.uint32)))
+    seat=refit(out,xs,ys,zs); r=[x for x in seat]; w=refit([sw],xs,ys,zs)
+    # Direksiyon yuvarlak kalsın: yerinde eşit ölçekle konur.
+    c0=(sw['v'].min(0)+sw['v'].max(0))/2; w=[dict(sw,v=(sw['v']-c0)+st)]; ax=np.linalg.svd(sw['v']-sw['v'].mean(0),full_matrices=False)[2][2]; ax=ax*np.sign(ax[0])
+    m=dict(pbr(1,1),mr=mr); return dict(interior=([smooth(x,1) for x in r],tx,m),steer_interior=([smooth(x,1) for x in w],tx,m)),[round(float(q),3) for q in (*st,*ax)]
+
+def cabin(name,b,gl):
+    """Gövdeyle bir modellenmiş kaba iç mekânı söker, yerine gerçek iç mekân koyar."""
+    I=b['i'].reshape(-1,3).astype(int); p=pieces(b); cnt=np.bincount(p); info=[]
+    for k in range(len(cnt)): v=b['v'][I[p==k].ravel()]; info.append((cnt[k],v.min(0),v.max(0)))
+    wk=next(k for k,(c,lo,hi) in enumerate(info) if c==60 and hi[2]<0); lo,hi=info[wk][1:]; st=(lo+hi)/2; top=b['v'][:,1].max()
+    kill={wk}; seats=[]
+    for k,(c,lo,hi) in enumerate(info):
+        if c in(18,20,14,16,22,24,30) and lo[0]>-1.7 and hi[0]<st[0]+.4 and lo[1]>st[1]-.3 and hi[1]<top-.04 and np.abs([lo[2],hi[2]]).max()<abs(b['v'][:,2]).max()*.9 and hi[1]-lo[1]>.12:
+            kill.add(k)
+            if hi[0]<st[0]-.2: seats.append((lo,hi))
+    fr=max(seats,key=lambda q:q[0][0]); rr=min(seats,key=lambda q:q[0][0]); rear=rr[0][0] if fr[0][0]-rr[0][0]>.4 else None
+    GT=np.concatenate([x['v'][x['i'].reshape(-1,3).astype(int)] for x in gl]); f=GT.reshape(-1,3); gp=[(lambda q:[z['v'][z['i'].reshape(-1,3).astype(int)[q==k].ravel()] for k in range(q.max()+1)])(pieces(z)) for z in gl]; f=np.concatenate([v for l in gp for v in l if v[:,1].max()>top-.3]); front=f[(np.abs(f[:,2])<.45)&(f[:,0]>st[0]-.2)]; base=front[front[:,1].argmin()][0]
+    T=b['v'][I]; C=T.mean(1); N=np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0]); body=~np.isin(p,list(kill)); occ=np.concatenate([T[body],GT]); vis=np.zeros(len(I),bool)
+    side=np.abs(b['v'][:,2]).max()
+    for E in([st[0]-.45,st[1]+.24,st[2]],[st[0]-.45,st[1]+.24,-st[2]],[fr[0][0]+.05,top-.1,0],[(rr[0][0]+fr[0][0])/2,top-.12,0],[st[0]+.05,st[1]+.2,0]):
+        E=np.array(E,float); c=np.flatnonzero(body&~vis&(C[:,1]<st[1]+.13)&((E-C)*N).sum(1).__gt__(0)&(C[:,0]<base+.05)&(np.abs(C[:,2])<side*.93)); vis[c[see(E,C[c],occ)]]=True
+    V=np.concatenate([T[body&~vis].reshape(-1,3),C[body&~vis]]); wide=9
+    for a in np.arange(rr[0][0],base-.1,.15):
+        for y in np.arange(.4,st[1],.12):
+            q=V[(abs(V[:,0]-a)<.3)&(abs(V[:,1]-y)<.12)]
+            if len(q)>3: wide=min(wide,np.abs(q[:,2]).max())
+    wide-=.055
+    x=pick(b,body&~vis); print('en',wide.round(2),side.round(2)); deck=C[vis&(norm(N)[:,1]>.7)][:,1]; print(name,'söküldü',vis.sum(),'direksiyon',st.round(2),'ön koltuk',fr[0][0].round(2),'arka',rear,'cam dibi',base.round(2),'tabla',np.median(deck).round(2) if len(deck) else None)
+    return x,fit(st,(fr[0][0],fr[1][1]),rear,top,wide,base,.24 if name!='bozkir' else .42)
+
+def firtina():
+    """130: parça adları farklı. Tekerlekler modele gömülü, onların yerine kendi jantımız gelir."""
+    s=Src('130'); R=np.array([[0,0,1.],[0,1,0],[-1,0,0]]); K={}
+    for x in s.items:
+        n=x['name'].split('|')[0]
+        if not n.startswith('body_'): continue
+        x['v']=x['v']@R.T; x['n']=norm(x['n']@R.T); K[x['mat']['name']]=x
+    a=np.concatenate([x['v'] for x in K.values()]); k=1.48; 
+    if np.ptp(a[:,0])>50: k=1.48/100
+    for x in K.values(): x['v']=x['v']*k+[0,.387,0]
+    wh=[]; q=K['tire']; I=q['i'].reshape(-1,3).astype(int); c=q['v'][I].mean(1)
+    for sx in(1,-1):
+        for sz in(1,-1): wh.append(pick(q,(np.sign(c[:,0])==sx)&(np.sign(c[:,2])==sz)))
+    for w in wh: i=w['i'].astype(int); w['v'],w['n'],w['uv'],w['i']=w['v'][i],w['n'][i],w['uv'][i],np.arange(len(i),dtype=np.uint32)
+    print('firtina',{n:(len(x['i'])//3,x['v'].min(0).round(2).tolist(),x['v'].max(0).round(2).tolist()) for n,x in K.items()})
+    def t(n,z,m,**kw): im=s.img(K[n]['mat']['pbrMetallicRoughness']['baseColorTexture']); return ([smooth(K[n],1)],save(im,z,'tex'),pbr(*m))
+    f=lambda n,m,c: ([smooth(K[n],1)],None,pbr(m[0],m[1] if len(m)>1 else 0,(*c,1)))
+    white=save(Image.fromarray(np.dstack([np.full((8,8),255,np.uint8)]*2+[np.zeros((8,8),np.uint8)])),8,'body')
+    K['glass']['v']=K['glass']['v']+K['glass']['n']*.002
+    st=np.array([.40,.83,-.35]); seat=fit(st,(-.38,1.02),None,1.30,.72,.68,.22)
+    # Göğsün önü: motor bölmesi içeriden görünmesin.
+    q=np.array([[.70,.2,-.74],[.70,.2,.74],[.70,.93,.74],[.70,.93,-.74]]); K['material_4']=dict(K['material_4']); m4=K['material_4']; o=len(m4['v'])
+    m4['v']=np.r_[m4['v'],q]; m4['n']=np.r_[m4['n'],np.array([[-1.,0,0]]*4)]; m4['uv']=np.r_[m4['uv'],np.zeros((4,2))]; m4['i']=np.r_[m4['i'],np.array([0,1,2,0,2,3],np.uint32)+o].astype(np.uint32)
+    P=dict(paint=([smooth(K['body'],2)],white,pbr(.3)),hood=([smooth(K['body2'],2)],white,pbr(.3)),glass=([smooth(K['window'],1)],None,glassy(.4)),lamp=t('lens',512,(.1,)),
+        a_trim=f('material',(.5,),(.02,.02,.022)),b_trim=f('material_4',(.9,),(.008,.008,.008)),c_trim=f('chrome',(.1,1),(.75,.75,.77)),d_trim=f('line',(.8,),(.01,.01,.01)),e_trim=t('duct',256,(.4,)),f_trim=t('doorknob',256,(.2,.6)),wheel=(wh,None,pbr(.5)),**seat[0])
+    d=meta('firtina',P); d['steer']=seat[1]; d['plates']=[[2.02,.56,1],[-2.1,.66,-1]]; print(d); W=P.pop('wheel'); h=P.pop('hood'); P['hood_paint']=h; both('firtina',P)
+
+def concept():
+    """Şimşek: tools/car_concept.py çıktısından."""
+    Z=np.load(f'{SRC}/simsek.npz'); P={}; wh=[]
+    COL={'Paint 2':('trim',.15,(.012,.012,.014)),'Mechanical':('b_trim',.5,(.05,.05,.052)),'Hardware':('c_trim',.3,(.45,.45,.46),1),'Mirror':('d_trim',.05,(.8,.8,.82),1),'Interior 1':('interior',.6,(.012,.012,.013)),
+        'Interior 2':('interior',.6,(.012,.012,.013)),'Panel':('interior',.6,(.012,.012,.013)),'Floormat':('interior',.6,(.012,.012,.013)),'Interior 3':('r_interior',.5,(.16,.006,.004)),'Dashboard':('interior',.6,(.012,.012,.013)),
+        'Signallight':('trim2',.2,(.55,.16,.01)),'Brakelight':('brake_trim2',.2,(.5,.01,.008)),'Headlight':('lamp',.1,(.7,.7,.72)),'':('e_trim',.6,(.015,.015,.016))}
+    for k in Z.files:
+        n,m=k.split('|'); q=Z[k]; u,ii=np.unique(q.round(5),axis=0,return_inverse=True); x=dict(name=n,v=u[:,:3],n=norm(u[:,3:]),uv=np.zeros((len(u),2)),i=ii.ravel().astype(np.uint32))
+        if 'Tire' in m: wh.append(x); continue
+        if n.startswith('Wheel'): continue
+        g='doorl_' if 'DoorL' in n else 'doorr_' if 'DoorR' in n else 'hood_' if n.startswith('BodyHood') and 'Under' not in n else 'steer_' if 'SteeringWheel' in n or 'SteeringHandle' in n else ''
+        if m.startswith('Paint 1'): kind,mt='paint',pbr(.3)
+        elif m=='Glass': kind,mt='glass',glassy(.4)
+        else: c=next(v for p,v in COL.items() if p and m.startswith(p)) if any(p and m.startswith(p) for p in COL) else COL['']; kind=c[0]; mt=pbr(c[1],c[3] if len(c)>3 else 0,(*c[2],1))
+        if n.startswith('Interior') and kind=='e_trim': kind='e_interior'; mt=pbr(.6,0,(.02,.02,.022,1))
+        if kind=='lamp':
+            for h,sd in zip(cut(x,np.array([0,0,1.]),0),'rl'): P.setdefault('lamp%s_lamp'%sd,([],None,mt))[0].append(h)
+            continue
+        if g and '_' in kind and not kind.startswith('brake'): key=g+kind.replace('_','')[:1]+'_'+kind.split('_')[1]
+        else: key=g+kind
+        P.setdefault(key,([],None,mt))[0].append(x)
+    white=save(Image.fromarray(np.dstack([np.full((8,8),255,np.uint8)]*2+[np.zeros((8,8),np.uint8)])),8,'body')
+    for k in list(P):
+        if k.endswith('paint'): P[k]=(P[k][0],white,P[k][2])
+    r=[]
+    for sx in(1,-1):
+        for sz in(1,-1):
+            a=np.concatenate([x['v'] for x in wh if np.sign(x['v'][:,0].mean())==sx and np.sign(x['v'][:,2].mean())==sz]); r.append((sx,sz,(a.min(0)+a.max(0))/2,np.ptp(a[:,1])/2,np.ptp(a[:,2])))
+    R_=min(q[3] for q in r); W=min(q[4] for q in r); low=min(q[2][1]-q[3] for q in r); print('şimşek teker',R_,W,low); W=.27
+    for v in P.values():
+        for x in v[0]: x['v']=x['v']-[0,low,0]
+    W4=[]
+    for sx in(1,-1):
+        c=np.mean([np.abs(q[2]) for q in r if q[0]==sx],0)
+        for sz in(1,-1): m=np.array([sx*c[0],R_,sz*c[2]]); W4.append(dict(v=np.array([m-[R_,R_,W/2],m+[R_,R_,W/2]])))
+    d=meta('simsek',dict(paint=P['paint'],glass=P['glass'],hood=P['hood_paint'],wheel=(W4,))); st=np.concatenate([x['v'] for x in P['steer_interior'][0]]); ax=np.array([.93,-.36,0]); c=(st.min(0)+st.max(0))/2
+    d['steer']=[round(float(q),3) for q in(*c,*ax)]; d['plates']=[[d['front']+.01,.30,1],[d['back']-.01,.62,-1]]; print(d,{k:sum(len(x['i'])//3 for x in v[0]) for k,v in P.items()}); both('simsek',P)
+
+def rims():
+    """Ortak jantlar: r sağ, l sol taraf."""
+    carlib.tyre_tex(f'{OUT}/lastik.jpg'); m=dict(pbr(.85,.1))
+    S=dict(celik='celik',**{'is':'is'},kapak='kapak',beskol='beskol',cift='cift',turbin='turbin',klasik='klasik',pist='pist',yildiz='beskol',altin='klasik',kanat='turbin')
+    for n,st in S.items():
+        M=carlib.rim(st); q={}
+        for sd in'rl':
+            x=M.done(sd=='l'); c=x['c']
+            if n=='altin': g=(c[:,3]>.7)&(np.hypot(x['v'][:,0],x['v'][:,1])<.56); c[g,:3]*=[.86,.62,.22]
+            if n=='yildiz': c[c[:,3]>.6,:3]*=[.32,.33,.35]
+            if n=='kanat': c[(c[:,3]>.7),:3]*=[.25,.26,.28]
+            q[sd]=([x],'lastik.jpg',m)
+        write('jant_'+n,q,True)
+    x=carlib.caliper().done(); write('kaliper',dict(k=([x],None,m)),True)
+
+if __name__=='__main__' and len(sys.argv)<4 or 'araba' in sys.argv[3:]:
+    for a in(('ukr','cekirge'),('milano','poyraz'),('fair','yoruk'),('kiri','lodos'),('lct','kervan')): zhabotinsky(*a)
+    for a in(('Compact','fistik'),('Hatchback','ruzgar'),('Wagon','yayla'),('Sedan','karayel'),('minivan','kafile'),('Coupe','atmaca'),('Pickup','bozkir'),('Sport','kasirga')):
+        PACK=Src('pack'); pack(*a)
+    firtina(); concept(); rims()
+    open(f'{OUT}/../scripts/car_meta.gd','w').write('class_name CarMeta\n## tools/convert_cars.py üretir, elle değiştirme.\nconst M := '+json.dumps(META,indent=1)+'\n')
 
 def garage(src):
     """EugeneUA garajı: eşyalar 11x11 m odaya dağıtılır, duvara göre adlandırılır (kamera arkada kalan duvarı gizler)."""
@@ -250,4 +411,4 @@ def garage(src):
         parts['%s_%d'%(w,len(parts))]=(it,tx,mt)
     write('garaj',parts)
     print('garaj',sum(len(x['i'])//3 for p in parts.values() for x in p[0]),'üçgen',len(parts),'parça')
-garage('garA')
+if 'garaj' in sys.argv[3:]: garage('garA')

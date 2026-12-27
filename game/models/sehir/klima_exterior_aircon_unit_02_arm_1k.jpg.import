@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bngrig5borbpx"
-path="res://.godot/imported/klima_exterior_aircon_unit_02_arm_1k.jpg-6100a4afc4ee794be72f19f99ffa92e3.ctex"
+path.s3tc="res://.godot/imported/klima_exterior_aircon_unit_02_arm_1k.jpg-6100a4afc4ee794be72f19f99ffa92e3.s3tc.ctex"
+path.etc2="res://.godot/imported/klima_exterior_aircon_unit_02_arm_1k.jpg-6100a4afc4ee794be72f19f99ffa92e3.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "bb9deabd6e265db309e5bfd475be2141"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/sehir/klima_exterior_aircon_unit_02_arm_1k.jpg"
-dest_files=["res://.godot/imported/klima_exterior_aircon_unit_02_arm_1k.jpg-6100a4afc4ee794be72f19f99ffa92e3.ctex"]
+dest_files=["res://.godot/imported/klima_exterior_aircon_unit_02_arm_1k.jpg-6100a4afc4ee794be72f19f99ffa92e3.s3tc.ctex", "res://.godot/imported/klima_exterior_aircon_unit_02_arm_1k.jpg-6100a4afc4ee794be72f19f99ffa92e3.etc2.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b6d21aqk31fju"
-path="res://.godot/imported/masa_outdoor_table_chair_set_01_table_arm_1k.jpg-3da418d3e027f11e5d7cba48c4718894.ctex"
+path.s3tc="res://.godot/imported/masa_outdoor_table_chair_set_01_table_arm_1k.jpg-3da418d3e027f11e5d7cba48c4718894.s3tc.ctex"
+path.etc2="res://.godot/imported/masa_outdoor_table_chair_set_01_table_arm_1k.jpg-3da418d3e027f11e5d7cba48c4718894.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "644feeb7db367127904d7f952dda5ac8"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/sehir/masa_outdoor_table_chair_set_01_table_arm_1k.jpg"
-dest_files=["res://.godot/imported/masa_outdoor_table_chair_set_01_table_arm_1k.jpg-3da418d3e027f11e5d7cba48c4718894.ctex"]
+dest_files=["res://.godot/imported/masa_outdoor_table_chair_set_01_table_arm_1k.jpg-3da418d3e027f11e5d7cba48c4718894.s3tc.ctex", "res://.godot/imported/masa_outdoor_table_chair_set_01_table_arm_1k.jpg-3da418d3e027f11e5d7cba48c4718894.etc2.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

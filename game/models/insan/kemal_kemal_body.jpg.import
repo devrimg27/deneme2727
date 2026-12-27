@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b85q6702odsal"
-path="res://.godot/imported/kemal_kemal_body.jpg-62d659bab91d2b64f47a06dba7843c80.ctex"
+path.s3tc="res://.godot/imported/kemal_kemal_body.jpg-62d659bab91d2b64f47a06dba7843c80.s3tc.ctex"
+path.etc2="res://.godot/imported/kemal_kemal_body.jpg-62d659bab91d2b64f47a06dba7843c80.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f3531897943bf000b4b6eb1b266675ed"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/insan/kemal_kemal_body.jpg"
-dest_files=["res://.godot/imported/kemal_kemal_body.jpg-62d659bab91d2b64f47a06dba7843c80.ctex"]
+dest_files=["res://.godot/imported/kemal_kemal_body.jpg-62d659bab91d2b64f47a06dba7843c80.s3tc.ctex", "res://.godot/imported/kemal_kemal_body.jpg-62d659bab91d2b64f47a06dba7843c80.etc2.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

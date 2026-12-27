@@ -2,20 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bywwmngsuvkao"
-path="res://.godot/imported/body_2f101183.jpg-eb26c1acc84279c6273cf8f8714d4edf.ctex"
+uid="uid://c7jt2foup0sb3"
+path.s3tc="res://.godot/imported/body_2f101183.jpg-eb26c1acc84279c6273cf8f8714d4edf.s3tc.ctex"
+path.etc2="res://.godot/imported/body_2f101183.jpg-eb26c1acc84279c6273cf8f8714d4edf.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://models/body_2f101183.jpg"
-dest_files=["res://.godot/imported/body_2f101183.jpg-eb26c1acc84279c6273cf8f8714d4edf.ctex"]
+dest_files=["res://.godot/imported/body_2f101183.jpg-eb26c1acc84279c6273cf8f8714d4edf.s3tc.ctex", "res://.godot/imported/body_2f101183.jpg-eb26c1acc84279c6273cf8f8714d4edf.etc2.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

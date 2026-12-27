@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c6xtyppeuypor"
-path="res://.godot/imported/masa_outdoor_table_chair_set_01_table_diff_1k.jpg-9f4da7696942fed4fd0c3f75017a86a0.ctex"
+path.s3tc="res://.godot/imported/masa_outdoor_table_chair_set_01_table_diff_1k.jpg-9f4da7696942fed4fd0c3f75017a86a0.s3tc.ctex"
+path.etc2="res://.godot/imported/masa_outdoor_table_chair_set_01_table_diff_1k.jpg-9f4da7696942fed4fd0c3f75017a86a0.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7ee6d8c39e2d5b3093036dc1346c7bc9"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/sehir/masa_outdoor_table_chair_set_01_table_diff_1k.jpg"
-dest_files=["res://.godot/imported/masa_outdoor_table_chair_set_01_table_diff_1k.jpg-9f4da7696942fed4fd0c3f75017a86a0.ctex"]
+dest_files=["res://.godot/imported/masa_outdoor_table_chair_set_01_table_diff_1k.jpg-9f4da7696942fed4fd0c3f75017a86a0.s3tc.ctex", "res://.godot/imported/masa_outdoor_table_chair_set_01_table_diff_1k.jpg-9f4da7696942fed4fd0c3f75017a86a0.etc2.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

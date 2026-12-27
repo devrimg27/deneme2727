@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dflpxgf0lv2xt"
-path="res://.godot/imported/sultan_sultan_body.jpg-c80d839a641db3f95d397ee468cbba24.ctex"
+path.s3tc="res://.godot/imported/sultan_sultan_body.jpg-c80d839a641db3f95d397ee468cbba24.s3tc.ctex"
+path.etc2="res://.godot/imported/sultan_sultan_body.jpg-c80d839a641db3f95d397ee468cbba24.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "18c301d0ad12115897fcaf357f59f115"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/insan/sultan_sultan_body.jpg"
-dest_files=["res://.godot/imported/sultan_sultan_body.jpg-c80d839a641db3f95d397ee468cbba24.ctex"]
+dest_files=["res://.godot/imported/sultan_sultan_body.jpg-c80d839a641db3f95d397ee468cbba24.s3tc.ctex", "res://.godot/imported/sultan_sultan_body.jpg-c80d839a641db3f95d397ee468cbba24.etc2.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0
