@@ -339,7 +339,7 @@ func scrap() -> void:
 	if not home.is_empty():
 		note("Araba hurdaya ver", m.INK, 36)
 	for c in home:
-		_row(Data.MODELS[c.model].name, "Hurda fiyatı, değerinin yarısı", m.button(Data.money(Game.scrap_price(c)), func():
+		_row(Data.MODELS[c.model].name, "Hurda fiyatı", m.button(Data.money(Game.scrap_price(c)), func():
 			m.ask("Emin misin?", "%s hurdaya gidecek, bir daha geri gelmez." % m.model_name(c), [["Kalsın", Callable()], ["Hurdaya ver: " + Data.money(Game.scrap_price(c)), func():
 				Game.scrap(c)
 				if m.cur == c:

@@ -5,6 +5,10 @@ extends Node3D
 
 const NEAR := 54.0
 const LOOP := 28.0 # trafik lambasının bir turu (sn)
+## Sokaktaki insanlar: y2, y3 ve y9 hikâyedeki kişilerdir (Züleyha Sare, Elif, Nazar), kalabalıkta görünmez.
+static func extra(n: int) -> String:
+	return "y%d" % [1, 4, 5, 6, 7, 8, 10][n % 7]
+
 const LOOKS := ["riza", "cengiz", "mert", "nurten", "haydar", "bekir"]
 var world: World
 var stands := {} # araba no -> {c, pos, angle, mine, car, man}
@@ -24,7 +28,7 @@ func setup(w: World) -> City:
 		traffic.append(a)
 	for i in 14:
 		var a := _agent([[19, 19], [21, 19], [16, 16], [21, 22], [23, 23], [17, 25], [20, 20], [18, 16], [24, 20], [19, 22], [22, 25], [16, 20], [20, 27], [20, 23]][i], 6.6)
-		a["look"] = "y%d" % (i % 10 + 1)
+		a["look"] = extra(i)
 		a["pace"] = rng.randf_range(1.05, 1.45)
 		walkers.append(a)
 	_parked(ms)
@@ -90,7 +94,7 @@ func _people() -> void:
 		var pair: bool = n % 3 != 0
 		for k in (2 if pair else 1):
 			var p := o + Vector3(sin(a), 0, cos(a)) * (0.5 if k else -0.5)
-			folk.append({"pos": p, "turn": a + (PI if k else 0.0), "look": "y%d" % ((n * 3 + k * 4) % 10 + 1), "pose": "" if pair else ["mesaj", "ara", "bekle"][n % 3], "chat": n + k if pair else -1, "car": null, "man": null})
+			folk.append({"pos": p, "turn": a + (PI if k else 0.0), "look": extra(n * 3 + k * 4), "pose": "" if pair else ["mesaj", "ara", "bekle"][n % 3], "chat": n + k if pair else -1, "car": null, "man": null})
 		n += 1
 
 	var y := world.town_pos(World.WASH.x, World.WASH.y)
@@ -116,10 +120,10 @@ func _meet() -> void:
 		c.merge({"skin": ["alev", "simsek", "dovme", "kaplan"][i], "color": ["Siyah", "Beyaz", "Mor", "Turuncu"][i], "skin1": ["Turuncu", "Elektrik mavisi", "Fuşya", "Siyah"][i], "skin2": ["Limon", "Siyah", "Beyaz", "Limon"][i], "num": 11 + i * 16, "rim": "turbin", "exhaust": "titan", "plate_style": ["siyah", "mor", "pembe", "sari"][i], "defects": []}, true)
 		parked.append({"c": c, "pos": o + Vector3(-7.5 + i * 5.2, 0, -4.4 if i % 2 else 4.4), "angle": 0.0 if i % 2 else PI, "car": null, "man": null, "racer": true})
 	for i in 7:
-		folk.append({"pos": o + Vector3(-7.0 + i * 2.4, 0, -6.3 if i % 2 else 6.3), "turn": (0.0 if i % 2 else PI) + (i % 3 - 1) * 0.5, "look": "y%d" % (i + 1), "pose": ["bekle", "", "mesaj"][i % 3], "chat": -1, "car": null, "man": null, "racer": true})
+		folk.append({"pos": o + Vector3(-7.0 + i * 2.4, 0, -6.3 if i % 2 else 6.3), "turn": (0.0 if i % 2 else PI) + (i % 3 - 1) * 0.5, "look": extra(i), "pose": ["bekle", "", "mesaj"][i % 3], "chat": -1, "car": null, "man": null, "racer": true})
 
 func _sit(p: Vector3, turn: float, n: int) -> void:
-	folk.append({"pos": p, "turn": turn, "look": "y%d" % (n * 7 % 10 + 1), "pose": "otur", "chat": -1, "car": null, "man": null})
+	folk.append({"pos": p, "turn": turn, "look": extra(n * 5), "pose": "otur", "chat": -1, "car": null, "man": null})
 
 ## İlanın yeri: sütun, satır, yön ve yolun hangi tarafı.
 static func spot(i: int) -> Dictionary:
@@ -137,6 +141,10 @@ func sync() -> void:
 	for c in Game.s.garage:
 		if c.has("out") and int(c.id) != skip:
 			want[int(c.id)] = {"c": c, "pos": Vector3(c.out[0], 0, c.out[1]), "angle": float(c.out[2]), "mine": true}
+	var deal: Dictionary = Game.s.get("cafe", {}).get("deal", {})
+	if not deal.is_empty():
+		var at := Venue.car_spot()
+		want[int(deal.c.id)] = {"c": deal.c, "pos": Vector3(at[0], 0, at[1]), "angle": at[2], "mine": false, "alone": true}
 	for id in stands.keys():
 		if want.has(id) and want[id].mine and not stands[id].mine:
 			# Yeni aldığın araba yerinde kalır, eski sahibi gider.
@@ -180,7 +188,7 @@ func _build(q: Dictionary) -> void:
 	q.car.position = q.pos
 	q.car.rotation.y = q.angle
 	settle(q.car, q.angle)
-	if not q.mine and Game.awake_ok():
+	if not q.mine and not q.has("alone") and Game.awake_ok():
 		_man(q)
 
 func _man(q: Dictionary) -> void:
@@ -231,7 +239,7 @@ func step(dt: float, me: Vector3, cars_only := false) -> void:
 		if q.man and not Game.awake_ok():
 			q.man.queue_free()
 			q.man = null
-		elif q.man == null and q.car and not q.mine and not busy and Game.awake_ok():
+		elif q.man == null and q.car and not q.mine and not q.has("alone") and not busy and Game.awake_ok():
 			busy = true
 			_man(q)
 		if q.man:

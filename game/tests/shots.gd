@@ -172,8 +172,170 @@ func _ready() -> void:
 		await _part_cabins(["keci", "doruk", "minibus", "akbaba", "makam"])
 	if part in ["", "14"]:
 		await _part_life()
+	if part in ["", "15"]:
+		await _part_bonds()
 	print("ARAYÜZ TURU TAMAM ", part)
 	get_tree().quit(0)
+
+func _wait(cond: Callable, most := 400) -> void:
+	var n := 0
+	while not cond.call() and n < most:
+		n += 1
+		await frames(1)
+
+## Nazar Bayan Kuaförü, sevgiliyle gezme, Züleyha Sare Kafe.
+func _part_bonds() -> void:
+	close()
+	lv(9)
+	Game.s.cash = 3000000
+	Game.s.time = 700.0
+	Game.s.garage = []
+	var c := Game.make_car()
+	c.merge({"model": "poyraz", "defects": [], "known": [], "fuel": 40}, true)
+	Game.s.garage = [c]
+	m.go("map")
+	close()
+	await frames(4)
+	expect(find_button(m.ui, "NAZAR BAYAN KUAFÖRÜ") != null and find_button(m.ui, "ZÜLEYHA SARE KAFE") != null, "ikisi de haritada")
+	for id in ["kuafor", "kafe"]:
+		expect(m.town.route(m.outside.at_garage(), Venue.door(id)).size() > 1, "yol gösterilir: " + id)
+	m.outside.enter(Venue.door("kuafor"), 0.0)
+	close()
+	await frames(20)
+	for q in [Venue.door("kuafor"), Venue.door("kafe"), Social.spot_at("sahil"), Social.spot_at("park")]:
+		expect(not m.world.blocked(q, 0.4), "yer boş")
+	expect(m.world.blocked(Venue.cafe_mid() + Vector3(1, 0, -2), 0.3) and m.world.blocked(Venue.salon_mid() + Vector3(0, 0, 2), 0.3), "duvardan geçilmez")
+	await press("Nazar Bayan Kuaförü")
+	await frames(6)
+	await snap("70_kuafor")
+	await press("Tanış")
+	expect(Game.s.love.met, "tanışılır")
+	await press("13:00")
+	await _wait(func(): return Game.s.time >= Bonds.READY and not m.veil)
+	await press("Kuaförü sen öde")
+	await frames(4)
+	await snap("70_kuafor_odendi")
+	await press("Hadi gezelim")
+	await frames(6)
+	expect(m.screen == "walk" and Bonds.with_me() and is_instance_valid(m.social.gf), "birlikte çıkılır")
+	await press("Gidelim: Sahil")
+	expect(m.outside.goal != null, "sahil işaretlenir")
+	# Yürürken yanında gelir.
+	m.outside.cyaw = PI
+	var from: Vector3 = m.outside.pos
+	await hold(m.outside.stick.center(), m.outside.stick.center() + Vector2(0, -130), 90)
+	expect(m.outside.pos.distance_to(from) > 3, "yürünür")
+	var far := 0.0
+	for i in 60:
+		await frames(1)
+		far = m.social.gf.position.distance_to(m.outside.pos)
+	expect(far < 2.6 and far > 0.4 and not m.world.blocked(m.social.gf.position, 0.1), "yanında yürür: %.1f m" % far)
+	await snap("71_yuru")
+	# Arabada yan koltukta oturur.
+	m.start_drive(c)
+	close()
+	await frames(10)
+	expect(m.social.gf.get_parent() == m.car_node.chassis and m.social.gf.position.z * m.car_node.eye().z < 0, "yan koltukta oturur")
+	m.outside.get_out()
+	close()
+	await frames(20)
+	expect(m.social.gf.visible and m.social.gf.global_position.distance_to(m.outside.pos) < 3, "arabadan birlikte inilir")
+	# Sahilde sohbet.
+	m.outside.pos = Social.spot_at("sahil") + Vector3(1, 0, -2)
+	await frames(20)
+	var pts: int = Game.s.love.pts
+	await press("Elif'le sohbet et")
+	await frames(20)
+	await snap("72_sahil")
+	for i in 2:
+		await press(Bonds.TALKS[m.social.pick][1][0][0])
+		await press("Devam et")
+	expect(Game.s.love.pts > pts and find_button(m.ui, "Çiçek ver") != null, "yakınlık artar")
+	await press("Çiçek ver")
+	Game.s.love.pts = 80
+	Game.s.love.ring = true
+	m.draw_screen()
+	await frames(3)
+	await snap("73_teklif")
+	await press("Benimle evlenir")
+	expect(Game.s.love.engaged, "nişanlanılır")
+	await press("El ele yürü")
+	await frames(10)
+	expect(m.screen == "walk" and "sahil" in Game.s.love.done and m.outside.act.text.begins_with("Elif"), "gezme sürer")
+	# Kafe: masada buluşma, ikram, sohbet, fırsat arabası.
+	Bonds.cafe().pts = 40
+	Bonds.make_deal()
+	m.outside.enter(Venue.door("kafe"), PI)
+	close()
+	await frames(30)
+	var deal: Dictionary = Game.s.cafe.deal.c
+	var st: Dictionary = m.town.city.stands[int(deal.id)]
+	expect(st.car != null and st.man == null, "satılık araba kapının önünde")
+	expect(not m.town.city.stands.values().any(func(q): return q != st and q.pos.distance_to(st.pos) < 4.6), "park yeri çakışmaz")
+	await press("Züleyha Sare Kafe")
+	await frames(10)
+	await snap("74_kafe")
+	await press("Elif'le masaya otur")
+	await frames(10)
+	await press("2 Çay")
+	await frames(10)
+	await snap("75_masa")
+	for i in 2:
+		await press(Bonds.TALKS[m.social.pick][1][0][0])
+		await press("Devam et")
+	await press("Kalkalım")
+	await frames(10)
+	await press("Züleyha Sare Kafe")
+	await frames(4)
+	await press("Züleyha Sare'yle sohbet et")
+	await press(Bonds.CHATS[m.social.cafe_ask][1][0][0])
+	expect(not Bonds.can_chat(), "sohbet edilir")
+	Game.s.cash = 9000000
+	await press("Satın al")
+	expect(deal in Game.s.garage and Game.s.cafe.deal.is_empty(), "araba alınır")
+	await press("Çık")
+	await frames(20)
+	expect(m.town.city.stands[int(deal.id)].mine, "araba kapıda bekler")
+	m.outside.pos = Vector3(deal.out[0] + 1.7, 0, deal.out[1])
+	await frames(10)
+	expect(m.outside.act.text == "Arabaya bin", "binilir: " + m.outside.act.text)
+	# Kaç Eder? uygulaması
+	Game.s.fiyat = {"until": 0, "renew": false}
+	m.go("apps")
+	await frames(3)
+	close()
+	m.phone.open_price()
+	await frames(3)
+	expect(not find_label("Tahmini fiyat"), "üye olmadan fiyat görünmez")
+	await snap("77_fiyat_uyelik")
+	await press("Üye ol")
+	await frames(3)
+	expect(find_label("Tahmini fiyat"), "üye olunca görünür")
+	var model: String = m.phone.query.model
+	await press("Sonraki")
+	expect(m.phone.query.model != model, "model değişir")
+	var before: Array = Game.estimate(m.phone.query.model, m.phone.query.year, m.phone.query.km)
+	(m.body.find_child("km", true, false) as HSlider).value = 300000
+	expect(m.phone.query.km == 300000 and find_label(Data.money(Game.estimate(m.phone.query.model, m.phone.query.year, 300000)[1])) and before[1] > Game.estimate(m.phone.query.model, m.phone.query.year, 300000)[1], "kilometreye göre değişir")
+	await snap("77_fiyat")
+	await press("Geri")
+	expect(m.screen == "apps", "telefona dönülür")
+	await snap("77_telefon")
+	m.go("sell", c)
+	await frames(3)
+	await snap("77_satis")
+	await press("Kaç eder?")
+	expect(m.screen == "fiyat" and m.phone.query.model == c.model and m.phone.query.km == int(c.km), "arabanın bilgisi dolu gelir")
+	await press("Geri")
+	expect(m.screen == "sell" and m.cur == c, "satışa dönülür")
+	m.go("apps")
+	await frames(3)
+	m.go("sevgili")
+	await frames(3)
+	await snap("76_telefon")
+	await press("Evine bırak")
+	await frames(10)
+	expect(not Bonds.with_me() and m.screen == "walk", "evine bırakılır")
 
 ## Garajın basamakları, yorumlar, Selim'in maaşı ve cami.
 func _part_life() -> void:

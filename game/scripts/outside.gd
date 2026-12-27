@@ -84,6 +84,8 @@ func door() -> void:
 
 ## İşyerlerinin kapı önü.
 func place_at(id: String) -> Vector3:
+	if id in ["kafe", "kuafor"]:
+		return Venue.door(id)
 	var q: Array = {"parts": [World.PARTS, 5.7], "bank": [World.BANK, 5.7], "mechanic": [World.MECHANIC, 4.6], "expert": [World.EXPERT, 4.6], "scrap": [World.SCRAP, 5.2], "depot": [World.DEPOT + Vector2(-0.5, 0), 0.0], "race": [World.RACE, 0.0], "gallery": [World.GALLERY + Vector2(1, 0), -7.6], "cami": [Vector2(28, 14), 8.0]}[id]
 	return World.new_pos(q[0].x, q[0].y) + Vector3(0, 0, q[1])
 
@@ -133,6 +135,8 @@ func hide() -> void:
 	sig = ""
 	if me:
 		me.visible = false
+	if m.social:
+		m.social.hide()
 
 ## Alınan araba olduğu yerde kalır, sahibi gider.
 func bought(c: Dictionary) -> void:
@@ -196,6 +200,7 @@ func step(dt: float) -> void:
 	me.speed = walk_v
 	me.phone = m.screen in ["market", "ad", "chat", "vin"]
 	me.step(dt)
+	m.social.follow(dt, pos)
 	city().hazards = [pos]
 	city().hazard_car = false
 	for q in city().stands.values():
@@ -276,11 +281,17 @@ func _context() -> void:
 	elif Cami.tap_near(pos):
 		t = "Abdestin var" if Game.washed() else "Abdest al"
 		act_do = Callable(m, "toast").bind("Abdestin var, cami kapısı karşıda.") if Game.washed() else m.cami.wash
+	elif m.social.near(pos) != "":
+		t = "%s'le sohbet et" % Social.title()
+		act_do = m.social.date.bind(m.social.near(pos))
 	elif not Game.s.lots.is_empty() and Game.open("depot") and pos.distance_to(m.world.town_pos(World.DEPOT.x, World.DEPOT.y)) < 15:
 		t = "Mezata gir"
 		act_do = func():
 			m.lot_i = 0
 			m.go("depot")
+	elif Bonds.with_me():
+		t = "%s'le konuş" % Social.title()
+		act_do = m.social.menu
 	for q in city().stands.values():
 		if q.man:
 			q.man.look_at_me = me if q.pos.distance_to(pos) < 9 else null
@@ -288,7 +299,7 @@ func _context() -> void:
 	act.visible = t != ""
 
 func _place_near() -> String:
-	for id in ["parts", "bank", "mechanic", "expert", "scrap", "race", "gallery", "cami"]:
+	for id in ["parts", "bank", "mechanic", "expert", "scrap", "race", "gallery", "cami", "kafe", "kuafor"]:
 		if pos.distance_to(place_at(id)) < {"race": 6.0, "gallery": 5.0}.get(id, 3.4):
 			return id
 	return ""
@@ -325,7 +336,7 @@ func draw_map(at: Vector3, f: float, dt: float) -> void:
 	map.me = at
 	map.face = f
 	map.marks = [[at_garage(), Color("e8694f")]]
-	for id in ["parts", "bank", "mechanic", "expert", "scrap", "gallery", "cami"]:
+	for id in ["parts", "bank", "mechanic", "expert", "scrap", "gallery", "cami", "kafe", "kuafor"]:
 		if Game.unlocked(id):
 			map.marks.append([place_at(id), Color("5fa9dc") if Game.open(id) else Color("8b8f8c")])
 	for q in city().stands.values():
@@ -357,7 +368,9 @@ func draw_panel() -> void:
 		list.remove_child(n)
 		n.queue_free()
 	list.add_child(m.label("BULGULAR", 34, m.YELLOW, true))
-	if m.screen == "walk":
+	if q.has("alone"):
+		list.add_child(m.label("Züleyha Sare'nin müşterisinin arabası. Fiyatı kafede konuşulur.", 26, Color("c9d2d0")))
+	elif m.screen == "walk":
 		list.add_child(m.label("Satıcının sabrı: %d" % c.patience if c.patience > 0 else "Satıcı sıkıldı, baktırmıyor", 26, Color("c9d2d0")))
 	else:
 		list.add_child(m.label("Dokun, yüzüne söyle", 26, Color("c9d2d0")))
@@ -430,10 +443,6 @@ func leave_talk() -> void:
 	talk = {}
 	enter()
 
-func _guess(c: Dictionary) -> String:
-	var g := Game.guess(c)
-	return "Değeri: %s" % Data.money(g[0]) if g[0] == g[1] else "Tahminin: %s ile %s arası" % [Data.money(g[0]).trim_suffix(" TL"), Data.money(g[1])]
-
 func draw_talk() -> void:
 	var c: Dictionary = m.cur
 	var target: int = c.counter if c.counter > 0 else c.ask
@@ -457,7 +466,7 @@ func draw_talk() -> void:
 		v.text = Data.money(x))
 	m.body.add_child(v)
 	m.body.add_child(m.row([m._small("-5.000", func(): sl.value -= 5000), sl, m._small("+5.000", func(): sl.value += 5000)]))
-	m.body.add_child(m.label(_guess(c), 32, m.GREEN, true))
+	m.body.add_child(m.phone.ask_price(c))
 	var more := []
 	if Game.can_test(c):
 		more.append(m.button("Test sürüşü", func():

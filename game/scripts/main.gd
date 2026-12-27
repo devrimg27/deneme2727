@@ -81,6 +81,7 @@ var room: Room
 var places: Places
 var race: Race
 var cami: Cami
+var social: Social
 var note_b: Button
 var note_t := 0.0
 var prev := ""
@@ -90,7 +91,7 @@ var phone: Phone
 var outside: Outside
 ## "in": garajda, "out": sokakta.
 var where := "in"
-const OUT := ["walk", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "scrap", "deals", "estate", "gallery", "reviews"]
+const OUT := ["walk", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "scrap", "deals", "estate", "gallery", "reviews", "sevgili", "fiyat"]
 ## Bu ekranlarda seviye atlama ve kapı haberleri araya girebilir.
 const CALM := ["room", "garage", "walk", "apps", "market", "buyers", "msgs", "mechanic"]
 var town: World
@@ -114,8 +115,8 @@ func _ready() -> void:
 	outside = Outside.new()
 	outside.m = self
 	add_child(outside)
-	for k in ["room", "places", "race", "cami"]:
-		set(k, {"room": Room, "places": Places, "race": Race, "cami": Cami}[k].new())
+	for k in ["room", "places", "race", "cami", "social"]:
+		set(k, {"room": Room, "places": Places, "race": Race, "cami": Cami, "social": Social}[k].new())
 		get(k).m = self
 		add_child(get(k))
 	_layout()
@@ -498,6 +499,10 @@ func _process(dt: float) -> void:
 		cami.step(dt)
 		_place(ui.size)
 		return
+	if screen in ["kafe", "kuafor", "bulusma"]:
+		social.step(dt)
+		_place(ui.size)
+		return
 	if screen in ["parts", "bank"]:
 		places.step(dt)
 		_place(ui.size)
@@ -613,7 +618,7 @@ func _input(e: InputEvent) -> void:
 		touches[e.index] = e.position
 
 func _unhandled_input(e: InputEvent) -> void:
-	if modal.visible or not ride.is_empty() or (where == "out" and screen in OUT) or touches.size() > 1 or screen in ["room", "race", "parts", "bank", "cami", "abdest"]:
+	if modal.visible or not ride.is_empty() or (where == "out" and screen in OUT) or touches.size() > 1 or screen in ["room", "race", "parts", "bank", "cami", "abdest", "kafe", "kuafor", "bulusma"]:
 		return
 	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		pinch = clampf(pinch * (0.93 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.07), 0.42, 1.25)
@@ -754,8 +759,10 @@ func back() -> void:
 		go("work")
 	elif screen in ["apps", "tools"]:
 		home()
-	elif screen in ["msgs", "bankapp", "road", "raceapp", "deals", "estate", "reviews"] or screen == "gallery" and get_meta("gal_from", "") == "apps":
+	elif screen in ["msgs", "bankapp", "road", "raceapp", "deals", "estate", "reviews", "sevgili"] or screen == "gallery" and get_meta("gal_from", "") == "apps":
 		go("apps")
+	elif screen == "fiyat":
+		phone.leave_price()
 	elif screen == "store":
 		go(get_meta("store_from", "apps"))
 	elif screen == "pack":
@@ -772,6 +779,11 @@ func back() -> void:
 		go("room")
 	elif screen in ["cami", "abdest"]:
 		cami.leave()
+	elif screen in ["kafe", "kuafor"]:
+		social.leave()
+	elif screen == "bulusma":
+		if social.stage in ["siparis", "son", "evet"]:
+			social._stop()
 	elif screen == "race":
 		race.quit()
 	elif screen == "haggle":
@@ -1012,7 +1024,7 @@ func _clock(dt: float) -> void:
 	note_t -= dt
 	if note_b.visible and (note_t <= 0 or not screen in CALM + ["drive"]):
 		note_b.visible = false
-	if modal.visible or veil or screen in ["race", "job", "bank", "parts", "cami", "abdest"] or not ride.is_empty():
+	if modal.visible or veil or screen in ["race", "job", "bank", "parts", "cami", "abdest", "kafe", "kuafor", "bulusma"] or not ride.is_empty():
 		return
 	Game.tick(dt * SPEED)
 	if int(Game.s.time) != minute:
@@ -1235,6 +1247,21 @@ func _s_cami() -> void:
 func _s_abdest() -> void:
 	cami.draw_wash()
 
+func _s_kafe() -> void:
+	social.draw_cafe()
+
+func _s_kuafor() -> void:
+	social.draw_salon()
+
+func _s_bulusma() -> void:
+	social.draw_date()
+
+func _s_fiyat() -> void:
+	phone.price_app()
+
+func _s_sevgili() -> void:
+	social.draw_love()
+
 func _s_race() -> void:
 	race.draw()
 
@@ -1331,10 +1358,10 @@ func _s_map() -> void:
 	if where == "out":
 		_pin("SEN", outside.pos + Vector3(0, 4, 0), CREAM, Callable())
 	var at := [[Game.caps(Game.place_name()), outside.at_garage(), Color("e8694f")], ["BENZİNLİK", world.town_pos(World.STATION.x, World.STATION.y - 0.5), Color("e6d9b8")]]
-	for id in ["parts", "mechanic", "bank", "expert", "scrap", "gallery", "race", "depot", "cami"]:
+	for id in ["parts", "mechanic", "bank", "expert", "scrap", "gallery", "race", "depot", "cami", "kafe", "kuafor"]:
 		if not Game.unlocked(id) or id == "race" and not Game.weekday() in Data.RACE_DAYS or id == "depot" and Game.s.lots.is_empty():
 			continue
-		at.append([{"parts": "YEDEK PARÇA", "mechanic": "TAMİRCİ", "bank": "BANKA", "expert": "EKSPERTİZ", "scrap": "HURDACI", "gallery": "GALERİ", "race": "YARIŞ, AKŞAM", "depot": "MEZAT BUGÜN", "cami": "CAMİ"}[id], outside.place_at(id), Color("8fc4e8") if Game.open(id) else Color("c9c6bb")])
+		at.append([{"parts": "YEDEK PARÇA", "mechanic": "TAMİRCİ", "bank": "BANKA", "expert": "EKSPERTİZ", "scrap": "HURDACI", "gallery": "GALERİ", "race": "YARIŞ, AKŞAM", "depot": "MEZAT BUGÜN", "cami": "CAMİ", "kafe": "ZÜLEYHA SARE KAFE", "kuafor": "NAZAR BAYAN KUAFÖRÜ"}[id], outside.place_at(id), Color("8fc4e8") if Game.open(id) else Color("c9c6bb")])
 	for c in Game.s.market:
 		if c.loc and not c.gone:
 			at.append(["%s\n%s" % [Data.MODELS[c.model].name, Data.money(c.ask)], City.spot(c.spot).pos, YELLOW])
@@ -1570,7 +1597,7 @@ func _s_garage() -> void:
 		return
 	show_car(c)
 	_tabs(g, c)
-	body.add_child(row([label(model_name(c), 44, INK, true), _right(label(Data.money(roundf(Game.known_value(c) / 1000) * 1000), 42, GREEN, true))]))
+	body.add_child(row([label(model_name(c), 44, INK, true), _fit(phone.ask_price(c))]))
 	body.add_child(label("%s   %d beygir   Benzin %%%d   Maliyetin: %s" % [km(c), roundi(Game.power(c)), roundi(c.fuel), Data.money(c.paid + c.spent)], 31, MUTED))
 	body.add_child(row([button("Arabaya bin", func(): enter_car(func(): start_drive(c)), PETROL), button("Özelleştir", func(): go("work"), PETROL)]))
 	if c.listed > 0:
@@ -2310,6 +2337,7 @@ func _drive_near() -> String:
 func _drive_step(dt: float) -> void:
 	var c := cur
 	dt = minf(dt, 0.05)
+	social.ride(dt)
 	drive_acc += dt
 	var gas := 0.0 if modal.visible or float(c.fuel) <= 0 else pad.gas
 	var brake := 0.0 if modal.visible else pad.brake
@@ -2699,9 +2727,13 @@ func _s_sell() -> void:
 	var c := cur
 	if where == "in":
 		show_car(c)
-	var worth: float = roundf(Game.known_value(c) / 1000) * 1000
+	# Değer söylenmez: başlangıç fiyatı maliyetten, sınırlar modelin sınıfından gelir.
+	var base: float = Data.MODELS[c.model].base
+	var cost: float = c.paid + c.spent
+	var least := roundf(minf(base * 0.2, cost * 0.7) / 1000) * 1000 if cost > 0 else roundf(base * 0.2 / 1000) * 1000
+	var most := roundf(maxf(base * 1.6, cost * 1.8) / 1000) * 1000
 	if offer_val == 0:
-		offer_val = int(roundf(worth * 1.05 / 1000) * 1000)
+		offer_val = int(clampf(roundf((cost if cost > 0 else base * 0.5) * 1.15 / 1000) * 1000, least, most))
 	body.add_child(label("İlan fiyatı", 44, INK, true))
 	var v := label("", 68, INK, true)
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2714,8 +2746,8 @@ func _s_sell() -> void:
 		p.text = ("Bu fiyata kâr: " if k >= 0 else "Bu fiyata zarar: ") + Data.money(absi(k))
 		p.add_theme_color_override("font_color", GREEN if k >= 0 else RED)
 	var sl := HSlider.new()
-	sl.min_value = roundf(worth * 0.7 / 1000) * 1000
-	sl.max_value = roundf(worth * 1.5 / 1000) * 1000
+	sl.min_value = maxf(least, 1000)
+	sl.max_value = most
 	sl.step = 1000
 	_slider(sl)
 	sl.value = offer_val
@@ -2724,7 +2756,7 @@ func _s_sell() -> void:
 	body.add_child(v)
 	body.add_child(p)
 	body.add_child(row([_small("-5.000", func(): sl.value -= 5000), sl, _small("+5.000", func(): sl.value += 5000)]))
-	body.add_child(label("Tahmini değeri: " + Data.money(worth), 34, MUTED))
+	body.add_child(phone.ask_price(c))
 	var hidden: Array = c.defects.filter(func(d): return Data.DEFECTS[d].spot != "")
 	if hidden.is_empty():
 		foot.add_child(button("Geri", back, PETROL))

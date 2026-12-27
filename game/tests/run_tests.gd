@@ -75,7 +75,7 @@ func _ready() -> void:
 	Game.tick(1500)
 	Game.next_day()
 	Game.tick(59)
-	check(Game.unread() == 0 or Game.s.chats.all(func(q): return q.t < Game.now() - 59), "sabah dokuzdan önce mesaj gelmez")
+	check(Game.unread() == 0 or Game.s.chats.all(func(q): return q.car == -1 or q.t < Game.now() - 59), "sabah dokuzdan önce mesaj gelmez")
 	Game.tick(120)
 	check(Game.s.chats.any(func(q): return q.wait), "gündüz alıcı mesaj atar")
 	var b := _talk(c)
@@ -584,10 +584,11 @@ func _manage() -> void:
 	Game.set_shut(false)
 	Game.s.time = 560.0
 	for i in 40:
-		if Game.s.chats.is_empty():
+		if Game.s.chats.all(func(x): return x.car == -1):
 			Game.tick(10)
-	check(not Game.s.chats.is_empty(), "açılınca alıcı yazar")
-	var q: Dictionary = Game.s.chats[0]
+	var from_buyers: Array = Game.s.chats.filter(func(x): return x.car != -1)
+	check(not from_buyers.is_empty(), "açılınca alıcı yazar")
+	var q: Dictionary = from_buyers[0]
 	Game._on_way(q, Game.now() + 30)
 	check(Game.shut_block() != "" and not Game.set_shut(true), "alıcı yoldayken kapanmaz")
 	Game.s.place.shut = true
@@ -626,8 +627,162 @@ func _manage() -> void:
 	Game.commit()
 	check(Game.place_name() == "Usta Garaj" and not Game.shut() and Game.book_sum(30).is_empty(), "eski kayıt açık garajla başlar")
 
+func _member() -> void:
+	print("  -- Kaç Eder? üyeliği")
+	Game.rng.seed = 5
+	Game.new_game()
+	check(not Game.member(), "üyelik başta yok")
+	Game.s.cash = Game.MEMBER_FEE - 1
+	check(not Game.join(), "para yetmezse olmaz")
+	Game.s.cash = 3000000
+	Game.commit()
+	check(Game.join() and Game.join() and Game.s.cash == 3000000 - Game.MEMBER_FEE, "bir kere ödenir")
+	check(Game.book_sum(1).uyelik == [0, Game.MEMBER_FEE], "deftere yazılır")
+	var d0: int = Game.s.day
+	while Game.s.day < d0 + 29:
+		Game.next_day()
+	check(Game.member() and Game.s.fiyat.until == d0 + 29, "30 gün sürer")
+	Game.next_day()
+	check(Game.member() and Game.s.fiyat.until == d0 + 59, "kendisi yenilenir")
+	Game.quit_member()
+	while Game.s.day < d0 + 60:
+		check(Game.member(), "iptal edince kalan gün kullanılır") if Game.s.day == d0 + 59 else null
+		Game.next_day()
+	check(not Game.member(), "iptalden sonra yenilenmez")
+	Game.join()
+	Game.s.fiyat.until = Game.s.day
+	Game.s.cash = 0
+	Game._member_day([])
+	Game.s.day += 1
+	Game._member_day([])
+	check(not Game.member() and Game.s.cash == 0, "para yoksa borç yazmaz, biter")
+	var a := Game.estimate("poyraz", 2000, 50000)
+	var b := Game.estimate("poyraz", 2000, 250000)
+	check(a[0] > b[1] and a[0] < a[1], "çok kilometre ucuz eder: %d, %d" % [a[0], b[0]])
+	var c := Game.make_car()
+	c.defects = []
+	c.mods = {}
+	var e := Game.estimate(c.model, c.year, c.km)
+	check(Game.stock_value(c) >= e[0] - 1000 and Game.stock_value(c) <= e[1] + 1000, "tahmin gerçek değeri kapsar")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(Game.s))
+	d.erase("fiyat")
+	Game._open(d)
+	check(not Game.member(), "eski kayıt açılır")
+
+func _bonds() -> void:
+	print("  -- kuaför, sevgili, Züleyha Sare")
+	Game.rng.seed = 14
+	Game.new_game()
+	Game.s.cash = 500000
+	var l: Dictionary = Game.s.love
+	for i in 4:
+		Game.next_day()
+	check(not l.met and l.state == "" and not Bonds.at_salon(), "tanışmadan mesaj gelmez")
+	Game.s.time = 800.0
+	Bonds.meet()
+	check(Bonds.at_salon() and l.pts == 0, "tanışınca kuaförde bekler")
+	Game.s.time = 1210.0
+	check(not Bonds.at_salon(), "kuaför akşam kapanır")
+	Game.s.time = 800.0
+	var cash: int = Game.s.cash
+	check(Bonds.pay_hair() and not Bonds.pay_hair() and Game.s.cash == cash - Bonds.HAIR, "kuaför bir kere ödenir")
+	Bonds.pick_up()
+	check(Bonds.with_me() and not Bonds.glowing(), "yanında")
+	Bonds.answer(5)
+	Bonds.date_done("sahil")
+	var p: int = l.pts
+	Bonds.date_done("sahil")
+	check(l.pts == p and Bonds.glowing(), "aynı yer iki kere saymaz, keyif gelir")
+	check(Bonds.flower() and not Bonds.flower(), "günde bir çiçek")
+	Game.next_day()
+	check(not Bonds.with_me(), "gece evine döner")
+	var n := 0
+	while l.state != "kuafor" and n < 6:
+		Game.next_day()
+		n += 1
+	check(l.state == "kuafor" and Game.s.chats.any(func(q): return q.who == l.name and q.car == -1), "birkaç günde bir mesaj atar")
+	p = l.pts
+	Game.next_day()
+	check(l.pts == p - 1 and l.state != "kuafor", "almazsan az kırılır")
+	check(not Bonds.buy_ring() and not Bonds.propose(), "yüzük için erken")
+	l.pts = 72
+	check(Bonds.love_step() == 3 and Bonds.buy_ring() and Bonds.propose() and Bonds.love_title() == "Nişanlısınız", "yüzük ve nişan")
+	check(Bonds.rename("  Ayşe\nNur  ") and l.name == "Ayşe Nur" and not Bonds.rename("  "), "adı değişir")
+	# Her soru sorulur, her cevabın karşılığı vardır.
+	for list in [Bonds.TALKS, Bonds.CHATS]:
+		var q := {"asked": []}
+		var seen := {}
+		for i in list.size():
+			seen[Bonds.ask(q, list)] = true
+		check(seen.size() == list.size() and list.all(func(x): return x[1].size() == 3 and x[1].all(func(a): return a.size() == 3)), "%d konuşma tekrarsız" % list.size())
+	# Buluşmaya hep gidince kaç günde ciddileşir?
+	Game.new_game()
+	Game.s.cash = 900000
+	l = Game.s.love
+	Bonds.meet()
+	var d0: int = Game.s.day
+	while Bonds.love_step() < 3 and Game.s.day < d0 + 90:
+		Game.s.time = 800.0
+		if Bonds.at_salon():
+			Bonds.pick_up()
+			for at in Bonds.SPOTS:
+				for i in 2:
+					Bonds.answer(3)
+				Bonds.date_done(at)
+			Bonds.flower()
+		Game.next_day()
+	check(Game.s.day - d0 >= 10 and Game.s.day - d0 <= 30, "ciddi ilişki %d günde" % (Game.s.day - d0))
+	# Züleyha Sare
+	var k: Dictionary = Game.s.cafe
+	check(k.deal.is_empty() and Bonds.cafe_step() == 0, "müşteriye araba söylenmez")
+	cash = Game.s.cash
+	check(Bonds.order(0) and Bonds.order(1) and k.pts == 1 and Game.s.cash == cash - 160, "günde bir ikram sayılır")
+	check(Bonds.can_chat(), "sohbet")
+	Bonds.chatted(5)
+	check(not Bonds.can_chat() and k.pts == 4, "günde bir sohbet")
+	k.pts = 12
+	n = 0
+	while k.deal.is_empty() and n < 9:
+		Game.next_day()
+		n += 1
+	check(not k.deal.is_empty() and Game.s.chats.any(func(q): return q.who == "Züleyha Sare"), "tanıdığa %d günde araba haberi" % n)
+	var worth := []
+	for step in [12, 35, 70]:
+		k.pts = step
+		var sum := 0.0
+		for i in 60:
+			Game.s.cash = 200000 + i * 90000
+			Bonds.make_deal()
+			var c: Dictionary = k.deal.c
+			sum += c.ask / Game.real_value(c)
+			if c.ask >= Game.real_value(c) * 0.93 or not c.model in Bonds.LUX or i > 5 and c.ask > Game.s.cash * 1.3 or step >= 35 and c.known.size() != c.defects.size():
+				check(false, "fırsat bozuk: %s %d" % [c.model, c.ask])
+		worth.append(sum / 60)
+	check(worth[0] > worth[1] and worth[1] > worth[2] and worth[2] > 0.75, "dostluk ucuzlatır: %.2f %.2f %.2f" % worth)
+	Game.s.garage = []
+	Game.s.cash = k.deal.c.ask - 1
+	check(Bonds.deal_buy() == "cash" and not k.deal.is_empty(), "para yetmezse durur")
+	Game.s.cash = k.deal.c.ask + 5
+	var deal_c: Dictionary = k.deal.c
+	check(Bonds.deal_buy() == "ok" and Game.s.cash == 5 and Game.s.garage == [deal_c] and k.deal.is_empty() and Bonds.deal_buy() == "yok", "araba alınır")
+	Bonds.make_deal()
+	k.deal.until = Game.s.day
+	Game.next_day()
+	check(k.deal.is_empty(), "beklemeyen fırsat gider")
+	Bonds.make_deal()
+	var d: Dictionary = JSON.parse_string(JSON.stringify(Game.s))
+	Game._open(d.duplicate(true))
+	check(Game.s.cafe.deal.c.id is int and Game.s.love.met, "kayıttan döner")
+	d.erase("love")
+	d.erase("cafe")
+	Game._open(d)
+	Game.commit()
+	check(not Game.s.love.met and Game.s.cafe.deal.is_empty(), "eski kayıtta tanışma baştan")
+
 func _rules() -> void:
 	_worth()
+	_member()
+	_bonds()
 	_manage()
 	_people()
 	print("  -- 0.8 kuralları")

@@ -21,7 +21,7 @@ func _ready() -> void:
 		new_game()
 
 ## Sonradan eklenen alanlar: eski kayıtlara da aynen eklenir.
-const FRESH := {"time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "level_seen": 1, "bank_bad": 0, "gifts": {}, "friends": [], "deals": [], "park": -1, "gal": 0, "trend": {}, "gal_day": 0, "staff": {}, "reviews": [], "soon": [], "votes": 0, "faith": {"day": 0, "done": [], "wudu": 0, "respect": 0, "streak": 0, "last": 0, "seen": 0}, "place": {"name": "Usta Garaj", "shut": false}, "book": {"last": null, "days": []}}
+const FRESH := {"time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "level_seen": 1, "bank_bad": 0, "gifts": {}, "friends": [], "deals": [], "park": -1, "gal": 0, "trend": {}, "gal_day": 0, "staff": {}, "reviews": [], "soon": [], "votes": 0, "faith": {"day": 0, "done": [], "wudu": 0, "respect": 0, "streak": 0, "last": 0, "seen": 0}, "place": {"name": "Usta Garaj", "shut": false}, "book": {"last": null, "days": []}, "fiyat": {"until": 0, "renew": false}, "love": Bonds.LOVE, "cafe": Bonds.CAFE}
 
 func new_game() -> void:
 	s = {"cash": START_CASH, "day": 1, "xp": 0, "rep": 50, "next_id": 1, "debt": 0, "sold": 0,
@@ -693,13 +693,43 @@ func fix_rate(c: Dictionary, d: String) -> float:
 func scarred(c: Dictionary) -> bool:
 	return loss(c, "dent") > 0.13 and "dent" in c.defects
 
-## Sokakta gözle verilen fiyat: ekspertiz görmeden aralık geniştir. [en az, en çok]
-func guess(c: Dictionary) -> Array:
-	var v := known_value(c)
-	if c.get("expert", false) or c in s.garage:
-		return [_round(v, 1000), _round(v, 1000)]
-	var off := (float(hash([int(c.id), c.vin]) % 1000) / 1000.0 - 0.5) * 0.09
-	return [_round(v * (0.93 + off), 1000), _round(v * (1.07 + off), 1000)]
+## Kaç Eder? uygulaması: aylık üyelikle modelin, yılın ve kilometrenin fiyatını söyler.
+const MEMBER_FEE := 4900
+const MEMBER_DAYS := 30
+
+func member() -> bool:
+	return s.fiyat.until >= s.day
+
+func join() -> bool:
+	if member():
+		s.fiyat.renew = true
+		commit()
+		return true
+	if not pay(MEMBER_FEE, "uyelik"):
+		return false
+	s.fiyat = {"until": s.day + MEMBER_DAYS - 1, "renew": true}
+	commit()
+	return true
+
+## Kalan günler kullanılır, sonra yenilenmez.
+func quit_member() -> void:
+	s.fiyat.renew = false
+	commit()
+
+func _member_day(news: Array) -> void:
+	if s.fiyat.until == 0 or member():
+		return
+	if s.fiyat.renew and pay(MEMBER_FEE, "uyelik"):
+		s.fiyat.until = s.day + MEMBER_DAYS - 1
+		news.append("Kaç Eder? üyeliğin yenilendi: %s." % Data.money(MEMBER_FEE))
+	else:
+		news.append("Kaç Eder? üyeliğin bitti." if not s.fiyat.renew else "Kaç Eder? üyeliğin bitti, yenilemeye paran yetmedi.")
+		s.fiyat = {"until": 0, "renew": false}
+
+## Kusursuz arabanın bugünkü tahmini fiyatı: [en az, en çok]. Kusurları uygulama bilmez.
+func estimate(model: String, year: int, km: int) -> Array:
+	var v := stock_value({"model": model, "year": year, "km": km})
+	return [_round(v * 0.95, 1000), _round(v * 1.05, 1000)]
 
 func loss_of(c: Dictionary, only: Array) -> float:
 	var t := 0.0
@@ -1553,7 +1583,7 @@ func _visit(c: Dictionary, tries := 1) -> Dictionary:
 		for d in c.defects:
 			if c.disclosed and d in c.known or Data.DEFECTS[d].spot == "" or rng.randf() < b.eye:
 				seen.append(d)
-		var worth: float = clean_value(c) * maxf(0.3, 1.0 - loss_of(c, seen)) * b.mul * rng.randf_range(0.88, 1.01) * (1.0 + trust() * 0.025)
+		var worth: float = clean_value(c) * maxf(0.3, 1.0 - loss_of(c, seen)) * b.mul * rng.randf_range(0.88, 1.01) * (1.0 + trust() * 0.025) * (1.01 if Bonds.glowing() else 1.0)
 		# Modifiyeyi herkes aynı görmez: meraklısı fazlasını verir, aile arabası arayan umursamaz.
 		worth += (mods_cost(c) + special_worth(c)) * (b.tune - 0.75)
 		if c.listed > worth * 1.3 or c.buyers.any(func(x): return x.name == b.name) or s.chats.any(func(x): return x.who == b.name and not x.done):
@@ -1853,6 +1883,8 @@ func next_day() -> Array:
 			s.soon.erase(q)
 			_review(q.who, q.car, q.stars)
 	_noticed()
+	_member_day(news)
+	Bonds.morning(news)
 	_fill_market()
 	_make_lots()
 	_make_wrecks()

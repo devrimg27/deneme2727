@@ -278,6 +278,8 @@ func town() -> World:
 	img.convert(Image.FORMAT_L8)
 	_grid = img.get_data()
 	for p in TownData.POSTS:
+		if Venue.clears(p[0], p[1]):
+			continue
 		posts.append(Vector3(p[0], p[1], p[2]))
 		var seen := {}
 		for dx: float in [-1.5, 0.0, 1.5]:
@@ -329,6 +331,7 @@ func town() -> World:
 	add_child(city)
 	front()
 	Cami.street(self)
+	Venue.street(self)
 	return self
 
 ## Garajın dış yüzü: tabela ve cephe büyütme basamağına göre değişir.
@@ -360,6 +363,8 @@ func _props() -> void:
 		var i := 0
 		for p in TownData.PLACES[kind]:
 			i += 1
+			if Venue.clears(p[0], p[2]):
+				continue
 			groups.get_or_add([kind + ("2" if kind == "agac" and i % 3 == 0 else ""), floori(p[0] / 56), floori(p[2] / 56)], []).append(Transform3D(Basis(Vector3.UP, p[3]).scaled(Vector3.ONE * p[4]), Vector3(p[0], p[1], p[2])))
 	var meshes := {}
 	var far := {}
@@ -533,6 +538,14 @@ var lo := Vector3.ZERO
 var hi := Vector3.ZERO
 func room() -> World:
 	Decor.room(self, Game.stage())
+	return self
+
+func kafe() -> World:
+	Venue.cafe(self)
+	return self
+
+func kuafor() -> World:
+	Venue.salon(self)
 	return self
 
 ## Mahalle camiinin içi.
