@@ -131,6 +131,7 @@ func _ready() -> void:
 	check(Game.load_game() and Game.s.market.all(func(x): return x.vin.length() == 17) and Game.s.market[1].spot != Game.s.market[2].spot, "eski kayıt yeni sürümde açılır")
 	_rules()
 	_physics()
+	_sounds()
 	_town()
 	_end()
 
@@ -1285,6 +1286,18 @@ func _run(c: Dictionary, secs: float, gas: float, brake: float, wheel: float, p:
 	for i in int(secs * 120):
 		p.step(1.0 / 120, gas, brake, wheel)
 	return p
+
+## Her arabanın motoru ve kornası kendine ait bir kayıttır.
+func _sounds() -> void:
+	var seen := {}
+	for k in Data.MODELS:
+		for f in ["motor/m_%s_0" % k, "motor/m_%s_1" % k, "motor/m_%s_2" % k, "korna/%s" % k]:
+			var w: AudioStreamWAV = load("res://audio/%s.wav" % f)
+			check(w != null and not seen.has(hash(w.data)), "kendi sesi: " + f)
+			if w:
+				seen[hash(w.data)] = true
+	var start := Data.MODELS.keys().map(func(k): return snappedf(Voice.trait_of(k).start, 0.001))
+	check(start.max() - start.min() > 0.25, "marş sesleri farklı")
 
 func _physics() -> void:
 	for k in Data.MODELS:

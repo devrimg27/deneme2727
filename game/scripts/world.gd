@@ -306,10 +306,14 @@ const DETAIL := 135.0
 
 ## Zayıf telefonda ayrıntı daha yakında biter.
 var blocks_far := []
+## Birleşik kaba binalar, en uçtaki ayrıntılı bina kaybolmadan önce görünür: arada boşluk kalmaz.
+func _far_from(m: Node, k: float) -> float:
+	return maxf(0.0, DETAIL * k - m.get_meta("slack", 0.0) - 4.0)
+
 func detail(k: float) -> void:
 	for q in blocks_far:
 		if q[1]:
-			q[0].visibility_range_begin = DETAIL * k
+			q[0].visibility_range_begin = _far_from(q[0], k)
 		else:
 			q[0].visibility_range_end = DETAIL * k
 	for t in trees_far:
@@ -349,7 +353,6 @@ func town() -> World:
 	skins.isik.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var all: Node3D = load(SKIN + "mahalle.glb").instantiate()
 	add_child(all)
-	_join(all)
 	for m: MeshInstance3D in all.find_children("*", "MeshInstance3D", true, false):
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# p_3_2: ayrıntılı parça, p_L3_2: uzaktan görünen sade hâli, p_z3_2: zemin (hep çizilir).
@@ -358,7 +361,7 @@ func town() -> World:
 			m.visibility_range_end = DETAIL
 			blocks_far.append([m, false])
 		elif part.begins_with("L"):
-			m.visibility_range_begin = DETAIL
+			m.visibility_range_begin = _far_from(m, 1.0)
 			m.visibility_range_end = 560.0 # daha uzağı ufuk çizgisinde seçilmez
 			blocks_far.append([m, true])
 		elif part.begins_with("z"):
@@ -454,27 +457,6 @@ func front() -> void:
 	Decor.front(self, face, Game.stage())
 	Venue._pack(face)
 
-## Zemin yüzlerce küçük parçadır; komşular birleşince çizim sayısı onda bire iner.
-func _join(all: Node3D) -> void:
-	var sets := {}
-	for m: MeshInstance3D in all.find_children("*_z*", "MeshInstance3D", true, false):
-		var o := m.get_aabb().get_center() + m.position
-		for i in m.mesh.get_surface_count():
-			var mt := m.mesh.surface_get_material(i)
-			var q: Array = sets.get_or_add([floori(o.x / 240), floori(o.z / 240)], {}).get_or_add(mt.resource_name, [SurfaceTool.new(), mt])
-			q[0].append_from(m.mesh, i, m.transform)
-		m.get_parent().remove_child(m)
-		m.free()
-	for k in sets:
-		var me := ArrayMesh.new()
-		for id in sets[k]:
-			sets[k][id][0].set_material(sets[k][id][1])
-			sets[k][id][0].commit(me)
-		var n := MeshInstance3D.new()
-		n.name = "p_z%d_%d" % [k[0] + 9, k[1] + 9]
-		n.mesh = me
-		all.add_child(n)
-
 ## Ağaçlar ve sokak eşyaları: 56 metrelik bölgelere ayrılır, uzaktaki küçükler çizilmez.
 func _props() -> void:
 	var leaf := _skin("yaprak", {"tex": "yaprak.png"})
@@ -484,7 +466,9 @@ func _props() -> void:
 	bark.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
 	bark.distance_fade_min_distance = 2.4
 	bark.distance_fade_max_distance = 4.2
+	# Direk, çöp kutusu gibi ufaklar ve ağaç gölgeleri daha geniş bölgelerde: az üçgen, az çizim.
 	var groups := {}
+	var shades := {}
 	for kind in TownData.PLACES:
 		if kind == "fiskiye":
 			var f: Array = TownData.PLACES[kind][0]
@@ -495,16 +479,24 @@ func _props() -> void:
 			i += 1
 			if Venue.clears(p[0], p[2]):
 				continue
-			groups.get_or_add([kind + ("2" if kind == "agac" and i % 3 == 0 else ""), floori(p[0] / 56), floori(p[2] / 56)], []).append(Transform3D(Basis(Vector3.UP, p[3]).scaled(Vector3.ONE * p[4]), Vector3(p[0], p[1], p[2])))
+			var id: String = kind + ("2" if kind == "agac" and i % 3 == 0 else "")
+			var size := 56.0 if id in TREES else _tile(id)
+			var at := Transform3D(Basis(Vector3.UP, p[3]).scaled(Vector3.ONE * p[4]), Vector3(p[0], p[1], p[2]))
+			groups.get_or_add([id, floori(p[0] / size), floori(p[2] / size)], []).append(at)
+			if id in TREES:
+				# Ağacın gölgesini hafif hâli düşürür: yerde fark edilmez, yükü beşte bire iner.
+				shades.get_or_add([TREES[id][0], floori(p[0] / 112), floori(p[2] / 112)], []).append(at)
 	var meshes := {}
 	var far := {}
 	for k in groups:
 		var tree: bool = k[0] in TREES
-		_crowd(_model(k[0], meshes, leaf, bark), groups[k], 0, TREES[k[0]][1] if tree else {"lamba": 110, "cali": 80, "klima": 60}.get(k[0], 70), not tree and not k[0] in ["klima", "cali"], _cell(k[1], k[2], 56))
 		if tree:
-			# Gölgeyi hafif hâli düşürür: yerde fark edilmez, yükü beşte bire iner.
-			_crowd(_model(TREES[k[0]][0], meshes, leaf, bark), groups[k], 0, TREES[k[0]][1], true, _cell(k[1], k[2], 56), true)
+			_crowd(_model(k[0], meshes, leaf, bark), groups[k], 0, TREES[k[0]][1], false, _cell(k[1], k[2], 56))
 			far.get_or_add([TREES[k[0]][0], k[1], k[2], TREES[k[0]][1]], []).append_array(groups[k])
+		else:
+			_crowd(_model(k[0], meshes, leaf, bark), groups[k], 0, {"lamba": 125, "cali": 90, "klima": 70}.get(k[0], 78), not k[0] in ["klima", "cali"], _cell(k[1], k[2], _tile(k[0])))
+	for k in shades:
+		_crowd(_model(k[0], meshes, leaf, bark), shades[k], 0, 90, true, _cell(k[1], k[2], 112), true)
 	# Uzak ağaçlar: 200 metreye kadar bölge bölge, sonrası dokuz bölgelik kümeler hâlinde çizilir.
 	# Küme 200 - 79 metrede başlar (bölge ile küme ortasının en çok farkı): arada boşluk kalmaz, üst üste binen yer aynı görünür.
 	var wide := {}
@@ -531,6 +523,9 @@ func _model(id: String, meshes: Dictionary, leaf: Material, bark: Material) -> M
 				me.surface_set_material(s, bark)
 		meshes[id] = me
 	return meshes[id]
+
+static func _tile(id: String) -> float:
+	return 112.0 if id == "lamba" else 80.0
 
 static func _cell(x: int, z: int, size: float) -> Vector3:
 	return Vector3((x + 0.5) * size, 0, (z + 0.5) * size)

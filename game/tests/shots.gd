@@ -183,6 +183,8 @@ func _ready() -> void:
 		await _part_style()
 	if part in ["", "19"]:
 		await _part_story()
+	if part in ["", "21"]:
+		await _part_reel()
 	if part in ["", "20"]:
 		await _part_faults()
 	print("ARAYÜZ TURU TAMAM ", part)
@@ -199,11 +201,36 @@ func _step(id: String) -> void:
 	var now: String = Guide.STEPS[Game.s.guide][0] if m.guide.active() else "bitti"
 	expect(now == id, "sıradaki görev %s: %s" % [id, now])
 
+## Fragman baştan sona: her sahnenin ortasından bir resim.
+func _part_reel() -> void:
+	m.guide.trailer(true)
+	var r: Fragman = m.guide.reel
+	await frames(2)
+	var only := OS.get_environment("SAHNE").split(",", false)
+	for i in Fragman.SHOTS.size():
+		await _wait(func(): return r.at == i and r.jobs.is_empty(), 1200)
+		expect(r.at == i, "sahne %s" % Fragman.SHOTS[i].what)
+		var q: float = Fragman.SHOTS[i].t
+		if not only.is_empty() and not Fragman.SHOTS[i].what in only:
+			r.t = q
+			continue
+		for k in ([0.25, 0.8] if q > 4 and q < 10 else [0.5]):
+			r.t = maxf(r.t, minf(q * k, 4.0 if q > 10 else 99.0) - 0.5)
+			await _wait(func(): return r.t >= minf(q * k, 4.0 if q > 10 else 99.0), 200)
+			await snap("21%02d_%s_%d" % [i, Fragman.SHOTS[i].what, int(k * 100)])
+		if i < Fragman.SHOTS.size() - 1:
+			r.t = maxf(r.t, q - 0.1)
+	await press("Hikâyen başlasın")
+	expect(m.screen == "room" and m.guide.reel == null and m.town.city.visible, "fragman biter, oyuna dönülür")
+
 ## Tanıtım filmi ve ilk araba görevleri, baştan sona.
 func _part_guide() -> void:
 	var g: Guide = m.guide
 	g.boot()
-	expect(m.screen == "tanit" and not m.hud.visible, "yeni oyuncuya film açılır")
+	expect(m.screen == "tanit" and g.reel != null, "yeni oyuncuya fragman açılır")
+	await frames(20)
+	await press("Geç")
+	expect(m.screen == "tanit" and g.reel == null and not m.hud.visible, "fragmandan sonra tanıtım gelir")
 	for i in Guide.FILM.size():
 		await frames(50)
 		await snap("90_film%d" % i)

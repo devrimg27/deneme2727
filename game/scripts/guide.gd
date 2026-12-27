@@ -67,9 +67,26 @@ func active() -> bool:
 func boot() -> void:
 	if Game.s.guide == -1:
 		if Game.s.day == 1 and Game.s.garage.is_empty() and Game.s.sold == 0:
-			film()
+			trailer()
 		else:
 			Game.s.guide = STEPS.size()
+
+# --- Fragman ---
+var reel: Fragman
+## Önce hikâyenin fragmanı oynar; yeni oyuncuda ardından mahalle tanıtımı gelir.
+func trailer(replay := false) -> void:
+	again = replay
+	reel = Fragman.new().setup(m, _reel_over)
+	add_child(reel)
+	m.go("tanit")
+
+func _reel_over() -> void:
+	reel.queue_free()
+	reel = null
+	if again:
+		m.go("room")
+	else:
+		film()
 
 # --- Film ---
 func film(replay := false) -> void:
@@ -84,7 +101,8 @@ func draw_film() -> void:
 	m.show_car({})
 	m.town.city.skip = -1
 	m.town.city.sync()
-	_shot()
+	if reel == null:
+		_shot()
 
 func _shot() -> void:
 	film_t = 0.0
@@ -123,6 +141,9 @@ func next() -> void:
 		done()
 
 func done() -> void:
+	if reel:
+		reel.finish()
+		return
 	if scene:
 		scene.queue_free()
 		scene = null
@@ -134,6 +155,9 @@ func done() -> void:
 	m.go("room")
 
 func step_film(dt: float) -> void:
+	if reel:
+		reel.step(dt)
+		return
 	film_t += dt
 	var far: float = {"seller": 5.0, "kafe": 6.5}.get(FILM[page][0], 11.0)
 	var side := front.cross(Vector3.UP) * (3.0 - minf(film_t, 14.0) * 0.45)

@@ -8,7 +8,7 @@ func _ready() -> void:
 	var bad := 0
 	var passed := 0
 	var honks := [0]
-	c.honked.connect(func(_p): honks[0] += 1)
+	c.honked.connect(func(_p, _m): honks[0] += 1)
 	for n in 10:
 		seed(n)
 		c.rng.seed = n

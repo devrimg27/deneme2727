@@ -33,7 +33,9 @@ Telefon için ikinci el araba alıp satma oyunu (Godot 4.5.1). İsimler ve metin
 - `scripts/race.gd`: gece yarışı (402 metre, elle vites)
 - `scripts/konus.gd`: insanların sesi (telefonun Türkçe seslendirmesi), `scripts/ezan.gd`: ezan, `scripts/adim.gd`: ayak sesleri
 - `models/cami/`: caminin içi (`tools/make_mosque_art.js`, sonra `tools/make_mosque.py`). Mağazasız APK için şablona seslendirme izni: `tools/konusma_izni.py`
-- `scripts/voice.gd`: motor ve egzoz sesi (`audio/motor/`, `tools/make_engines.py`)
+- `scripts/voice.gd`: motor ve egzoz sesi; her modelin kendi kaydı `audio/motor/m_<ad>_*.wav` (`tools/make_engines.py audio/motor m_`), kornası `audio/korna/<ad>.wav` (`tools/make_kornalar.py`)
+- `scripts/fragman.gd`: oyunun başındaki hikâye fragmanı, müziği `audio/fragman.ogg` (`tools/make_fragman_ses.py`)
+- `models/uzak.glb`: 34 metreden uzaktaki arabaların tek parça hâli (`tools/make_uzak.py`), `tools/mahalle_import.gd`: şehri içeri alırken parçaları birleştirir ve böler
 - `models/sticker/`: sticker desenleri (`tools/make_stickers.py`), `models/sehir/lamba.png`: gece ışıkları (`tools/make_lamps.py`)
 - `scripts/kilit.gd`: kayıt dosyalarının kilidi (şifre ve imza)
 - `scripts/store.gd`: gerçek para (satın alınan haklar, reklam sıklığı, ödüllü reklam), `scripts/ads.gd`: AdMob, `scripts/billing.gd`: Google Play ve App Store

@@ -336,13 +336,6 @@ func draw_map(at: Vector3, f: float, dt: float) -> void:
 	map.position = Vector2(m.ui.size.x - m.edge - 240, 18)
 	map.me = at
 	map.face = f
-	map.marks = [[at_garage(), Color("e8694f")]]
-	for id in ["parts", "bank", "mechanic", "expert", "scrap", "gallery", "cami", "kafe", "kuafor"]:
-		if Game.unlocked(id):
-			map.marks.append([place_at(id), Color("5fa9dc") if Game.open(id) else Color("8b8f8c")])
-	for q in city().stands.values():
-		if q.mine or q.c.get("loc", false):
-			map.marks.append([q.pos, Color("3f8f5c") if q.mine else Color("f5b81c")])
 	route_t -= dt
 	if goal != null and route_t <= 0:
 		route_t = 1.0
@@ -352,6 +345,13 @@ func draw_map(at: Vector3, f: float, dt: float) -> void:
 	map_t -= dt
 	if map_t <= 0:
 		map_t = 0.05
+		map.marks = [[at_garage(), Color("e8694f")]]
+		for id in ["parts", "bank", "mechanic", "expert", "scrap", "gallery", "cami", "kafe", "kuafor"]:
+			if Game.unlocked(id):
+				map.marks.append([place_at(id), Color("5fa9dc") if Game.open(id) else Color("8b8f8c")])
+		for q in city().stands.values():
+			if q.mine or q.c.get("loc", false):
+				map.marks.append([q.pos, Color("3f8f5c") if q.mine else Color("f5b81c")])
 		map.queue_redraw()
 
 var map_t := 0.0

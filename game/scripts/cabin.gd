@@ -40,6 +40,8 @@ var flash := {}
 var fume: CPUParticles3D
 var snd := {}
 var turned := 0.0
+## Bu arabanın marş, sinyal ve düğme sesleri (Voice.trait_of).
+var feel := {}
 ## Orta düğmelerin merkezi.
 var mid := 960.0
 
@@ -84,6 +86,10 @@ func say(n: String, db := 0.0) -> void:
 ## Sürüşe başlarken: motor kapalı, kabin bu arabaya göre döşenir.
 func enter(n: Car, data: Dictionary) -> void:
 	c = data
+	feel = Voice.trait_of(c.model)
+	var by := {"mars": "start", "mars_uzun": "start", "mars_yok": "start", "tik": "tick", "tak": "tick", "dugme": "tool", "elfren": "tool", "silecek": "tool", "cam": "tool"}
+	for k in by:
+		snd[k].pitch_scale = feel[by[k]]
 	on = false
 	crank = 0
 	sig = 0
@@ -245,7 +251,7 @@ func _crank() -> void:
 	for d in ["oil", "gasket", "electric"]:
 		sick = sick or (d in c.defects if d == "electric" else Game.sick(c, d))
 	var n := "mars_yok" if fail else ("mars_uzun" if sick else "mars")
-	crank = {"mars": 0.75, "mars_uzun": 1.7, "mars_yok": 1.3}[n]
+	crank = {"mars": 0.75, "mars_uzun": 1.7, "mars_yok": 1.3}[n] / feel.start
 	say(n)
 
 func _apply() -> void:

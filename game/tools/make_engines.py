@@ -26,9 +26,25 @@ E = {
  "dizel": (even(4), [(0, 105, 1)], 1.0, .35, {"knock": 1.1, "turbo": .10}),
 }
 RPM = {"dizel": (850, 2000, 3800)}
+# Her arabanın kendi motoru: [tip, egzoz tınısı (Hz), patlama sertliği, mekanik gürültü, kollar arası gecikme farkı (ms), ekler]
+CARS = {
+ "cekirge": ["hava", 176, 1.45, .62, .9, {"tap": 1.1, "fan": .34}], "fistik": ["i3", 172, .9, .16, 0, {"hum": .32}], "poyraz": ["i4", 205, 1.05, .24, 0, {"tap": .18}],
+ "yoruk": ["i4eski", 96, 1.25, .50, .7, {"tap": .42, "hum": .18}], "ruzgar": ["i4", 178, .8, .11, 0, {}], "yayla": ["i4", 142, .85, .15, 0, {"hum": .14}],
+ "karayel": ["i5", 158, .95, .13, 0, {"hum": .08}], "keci": ["i4", 118, 1.25, .34, 0, {"tap": .3, "fan": .16}], "bozkir": ["v8", 88, 1.35, .16, .5, {"fan": .14}],
+ "firtina": ["i4eski", 168, 1.35, .30, -.6, {"tap": .3}], "atmaca": ["i4t", 150, 1.0, .17, 0, {"turbo": .55}], "lodos": ["i4t", 198, 1.05, .12, 0, {"turbo": .36, "hum": .1}],
+ "kafile": ["dizel", 122, .9, .28, 0, {"knock": .75, "turbo": .22}], "minibus": ["dizel", 98, 1.05, .40, 0, {"knock": 1.3, "turbo": .14}], "doruk": ["v8", 104, 1.05, .09, -.7, {"hum": .16}],
+ "kervan": ["dizel", 78, 1.2, .48, 0, {"knock": 1.6, "turbo": .30, "fan": .2}], "akbaba": ["i6", 250, .95, .12, 0, {"turbo": .30}], "makam": ["v6", 138, .6, .07, .2, {"hum": .1}],
+ "kasirga": ["v10", 325, 1.05, .12, .3, {"hum": .1}], "serce": ["i4eski", 152, 1.0, .44, .4, {"tap": .72, "fan": .1}], "toros": ["i4eski", 122, .9, .46, -.4, {"tap": .95}],
+ "sahin": ["i4eski", 138, 1.3, .36, 1.0, {"tap": .5}], "yirtici": ["dizel", 112, 1.25, .30, 0, {"knock": .9, "turbo": .48}], "simsek": ["v8", 176, .95, .10, -1.3, {"hum": .22, "turbo": .08}]}
+KIND = {}
+for k, (v, hz, hard, mech, lag, ex) in CARS.items():
+    fire, pipes, *_ = E[v]; r = hz / pipes[0][1]; KIND["m_" + k] = v
+    E["m_" + k] = (fire, [(d + (lag if i else 0), t * r, g) for i, (d, t, g) in enumerate(pipes)], hard, mech, ex)
+only = sys.argv[2:]
 for name, (fire, pipes, hard, mech, ex) in E.items():
+    if only and not name.startswith(tuple(only)): continue
     rng = np.random.default_rng(abs(hash(name)) % 1 + sum(map(ord, name))); cyl = rng.uniform(.86, 1.12, len(fire))
-    for li, rpm in enumerate(RPM.get(name, (950, 2800, 5600))):
+    for li, rpm in enumerate(RPM.get(KIND.get(name, name), (950, 2800, 5600))):
         cyc = 120 / rpm; n = max(8, round(1.1 / cyc)); N = int(round(n * cyc * R)); T = N / n    # n tam çevrim
         t = np.arange(N) / R; f = np.fft.rfftfreq(N, 1 / R); out = np.zeros(len(f), complex)
         jit = .10 if li == 0 else .04

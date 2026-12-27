@@ -377,11 +377,14 @@ func _font(w: int) -> FontVariation:
 	return f
 
 func play(n: String) -> void:
+	if n in ["door_open", "door_close"] and cur.has("model"):
+		sounds[n].pitch_scale = Voice.trait_of(cur.model).door
 	if Game.s.sound:
 		sounds[n].play()
 
 ## Kendi kornan: trafiğin kısık ve değişik korna ayarını geri alır.
 func horn() -> void:
+	sounds.korna.stream = Voice.horn_of(cur.get("model", ""))
 	sounds.korna.pitch_scale = 1.0
 	sounds.korna.volume_db = 0.0
 	play("korna")
@@ -447,10 +450,11 @@ func set_world(kind: String) -> void:
 			add_child(town)
 			town.town()
 			town.detail(DETAIL[level])
-			town.city.honked.connect(func(at: Vector3):
+			town.city.honked.connect(func(at: Vector3, model: String):
 				var d := at.distance_to(cam.global_position)
 				if d < 45 and screen in ["drive", "walk"]:
-					sounds.korna.pitch_scale = randf_range(0.82, 1.2)
+					sounds.korna.stream = Voice.horn_of(model)
+					sounds.korna.pitch_scale = randf_range(0.96, 1.04)
 					sounds.korna.volume_db = -7.0 - d * 0.4
 					play("korna"))
 			town.rules.flashed.connect(_radar_flash)
@@ -2662,8 +2666,10 @@ func _drive_step(dt: float) -> void:
 	_stick(dt, c)
 	drive.on = ctl.on
 	drive.hand = ctl.hand or pad.sel == "P"
-	if drive_acc > 1.0 / 120:
-		bumps = town.city.around(Vector3(drive.pos.x, 0, drive.pos.y), 13.0)
+	bumps_in -= 1
+	if drive_acc > 1.0 / 120 and (bumps_in <= 0 or dt > 0.03):
+		bumps_in = 5
+		bumps = town.city.around(Vector3(drive.pos.x, 0, drive.pos.y), 17.0)
 	while drive_acc > 1.0 / 120:
 		drive_acc -= 1.0 / 120
 		var old := drive.pos
@@ -2878,6 +2884,7 @@ func _marks(v: float) -> void:
 	puff.rotation = car_node.rotation
 	puff.emission_box_extents = Vector3(0.1, 0.02, car_node.extent.z * 0.8)
 
+var bumps_in := 0 # çevredekiler beş karede bir yeniden toplanır
 var bumps := []
 func _hit(p: Vector2) -> bool:
 	var q := Vector3(p.x, 0, p.y)
@@ -3241,7 +3248,7 @@ func drive_settings() -> void:
 func settings() -> void:
 	if modal.visible or screen in ["job", "race", "tanit"]:
 		return
-	var film := [["Tanıtımı izle", guide.film.bind(true)]] if screen in ["room", "garage"] else []
+	var film := [["Hikâyenin fragmanı", guide.trailer.bind(true)], ["Tanıtımı izle", guide.film.bind(true)]] if screen in ["room", "garage"] else []
 	ask("Ayarlar", "Hurdadan Zirveye, sürüm " + str(ProjectSettings.get_setting("application/config/version")), [
 		["Kapat", Callable()],
 		["Sürüş ve jiroskop", drive_settings],

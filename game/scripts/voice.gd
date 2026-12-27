@@ -42,6 +42,18 @@ func _init(name_ := "Motor") -> void:
 	dist = AudioServer.get_bus_effect(i, 1)
 	low = AudioServer.get_bus_effect(i, 2)
 
+## Arabanın öbür sesleri de kendine göredir: ağır arabanın kapısı tok kapanır, büyük motorun marşı kalın basar.
+static func trait_of(model: String) -> Dictionary:
+	var q: Dictionary = Data.MODELS.get(model, Data.MODELS.ruzgar)
+	var own := float(absi(hash(model)) % 100) / 100.0 - 0.5
+	var heavy := clampf((float(q.kg) - 750.0) / 1800.0, 0, 1)
+	var big: float = {"hava": 1.14, "i3": 1.16, "i4": 1.05, "i4eski": 0.98, "i4t": 1.04, "i5": 1.0, "v6": 0.95, "i6": 0.97, "v8": 0.86, "v10": 0.92, "dizel": 0.8}.get(q.voice, 1.0)
+	return {"start": big + own * 0.07, "door": 1.22 - heavy * 0.46 + own * 0.08, "tick": 1.0 + own * 0.5, "tool": 1.0 + own * 0.3}
+
+static func horn_of(model: String) -> AudioStream:
+	var p := "res://audio/korna/%s.wav" % model
+	return load(p if ResourceLoader.exists(p) else "res://audio/korna.wav")
+
 static func voice_of(c: Dictionary) -> String:
 	var e := Game.engine(c)
 	return Data.ENGINES[e].voice if Data.ENGINES.has(e) else Data.MODELS[c.model].voice
@@ -58,13 +70,15 @@ func setup(c: Dictionary, exhaust := "") -> void:
 	clear = 5200.0 if top else (2600.0 if own else 0.0)
 	lift = 4.0 if top else (2.0 if own else 0.0)
 	var v := voice_of(c)
+	# Orijinal motorda her arabanın kendi kaydı var; takılan motorda o motorun sesi.
+	var file: String = v if own else "m_" + String(c.model)
 	base = RPMS.get(v, [950.0, 2800.0, 5600.0])
 	# Aynı motor her arabada biraz başka duyulur.
-	tone = Data.MODELS[c.model].tone * (1.0 + (int(c.get("id", 0)) * 37 % 11 - 5) * 0.006)
+	tone = (Data.MODELS[c.model].tone if own else 1.0 + (Data.MODELS[c.model].tone - 1.0) * 0.5) * (1.0 + (int(c.get("id", 0)) * 37 % 11 - 5) * 0.006)
 	ex = Data.EXHAUSTS[exhaust if exhaust != "" else Game.exhaust(c)]
 	varex = ex == Data.EXHAUSTS.varex
 	for i in 3:
-		var w: AudioStreamWAV = load("res://audio/motor/%s_%d.wav" % [v, i])
+		var w: AudioStreamWAV = load("res://audio/motor/%s_%d.wav" % [file, i])
 		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		w.loop_begin = 0
 		w.loop_end = int(w.get_length() * w.mix_rate)

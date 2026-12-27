@@ -177,6 +177,7 @@ func build(c: Dictionary, simple := false) -> Car:
 				q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if q is Label3D or (q is MeshInstance3D and q.get_aabb().size.length() < 0.6):
 				q.visibility_range_end = 24
+		_far(c)
 		return self
 	var a: float = d.hood[0] if d.has("hood") else d.front - 0.75
 	var y: float = d.hood[1] if d.has("hood") else 0.92
@@ -200,6 +201,36 @@ func build(c: Dictionary, simple := false) -> Car:
 	_masks()
 	refresh(c)
 	return self
+
+## Bu uzaklıktan sonra cam, çıta ve tekerlekler tek hafif parça olarak çizilir (tools/make_uzak.py).
+const FAR := 34.0
+static var _far_mesh := {}
+static var _far_mat: ShaderMaterial
+
+func _far(c: Dictionary) -> void:
+	if _far_mat == null:
+		var n: Node = Kit.scene("res://models/uzak.glb").instantiate()
+		for q: MeshInstance3D in n.get_children():
+			_far_mesh[String(q.name)] = q.mesh
+		n.free()
+		_far_mat = ShaderMaterial.new()
+		_far_mat.shader = preload("res://scripts/metal.gdshader")
+		_far_mat.set_shader_parameter("vcol", true)
+	for q: MeshInstance3D in chassis.find_children("*", "MeshInstance3D", true, false):
+		var id := String(q.name)
+		if q.visibility_range_end == 0 and not id.begins_with("kit") and not id.begins_with("brake") and id.get_slice("_", id.get_slice_count("_") - 1) in ["glass", "lens", "trim", "trim2"]:
+			q.visibility_range_end = FAR
+	for w: MeshInstance3D in wheels:
+		w.visibility_range_end = FAR + 1.5
+		for l in w.get_children():
+			l.visibility_range_end = FAR
+	var one := MeshInstance3D.new()
+	one.name = "uzak"
+	one.mesh = _far_mesh[c.get("body", c.model)]
+	one.material_override = _far_mat
+	one.visibility_range_begin = FAR
+	one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chassis.add_child(one)
 
 var wheel_r := 0.3
 var kits := {} # modifiye parçaları: ad -> ağlar (Data.KITS)
