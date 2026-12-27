@@ -76,10 +76,10 @@ func build(m: Node, art: String, head := "", progress := false) -> Loading:
 		logo.texture = load("res://kapak/logo.png")
 		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		logo.anchor_left = 0.035
-		logo.anchor_top = 0.05
-		logo.anchor_right = 0.40
-		logo.anchor_bottom = 0.47
+		logo.anchor_left = 0.03
+		logo.anchor_top = 0.04
+		logo.anchor_right = 0.43
+		logo.anchor_bottom = 0.56
 		add_child(logo)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 16)
