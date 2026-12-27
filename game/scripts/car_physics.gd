@@ -35,6 +35,8 @@ var final := 4.0
 ## Motor çalışıyor mu, el freni çekili mi; brakes: balata bitikse tekerlek kilitlenebilir.
 var on := true
 var hand := false
+## Yarışta vitesi oyuncu atar.
+var manual := false
 var worn := false
 ## Lastiklerin zorlanması 0..1 (ön, arka): teker izi ve cıyaklama buna bakar.
 var scrub_f := 0.0
@@ -92,7 +94,7 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 	var pedal := (brake if back else gas) * float(on)
 	shift = maxf(0.0, shift - dt)
 	rpm = lerpf(rpm, 0.0 if not on else clampf(maxf(wheel_rpm, 900.0 + pedal * 1900.0 * float(gear <= 0)), 900.0, LIMIT + 200), minf(1.0, dt * 14.0))
-	if not back and shift <= 0.0:
+	if not back and shift <= 0.0 and not manual:
 		if gear < 4 and wheel_rpm > lerpf(2600.0, 5900.0, gas):
 			gear += 1
 			shift = 0.28

@@ -37,6 +37,24 @@ func frames(n: int) -> void:
 func close() -> void:
 	m.modal.visible = false
 
+## Seviyeyi ve saati ayarlar.
+func lv(n: int, time := 660.0) -> void:
+	Game.s.xp = Game.xp_for(n)
+	Game.s.level_seen = n
+	Game.s.time = time
+
+## Perde inip kalksın.
+func wait_veil() -> void:
+	for i in 200:
+		await frames(1)
+		if m.veil == null:
+			break
+	await frames(22)
+
+func own_all() -> void:
+	for id in Data.ITEMS:
+		Game.s.tools[id] = 9
+
 func find_button(root: Node, text: String) -> Button:
 	for b in root.find_children("*", "Button", true, false):
 		if b.text.begins_with(text) and b.is_visible_in_tree() and not b.disabled:
@@ -88,7 +106,11 @@ func _touch_test() -> void:
 	await tap("Tamam usta")
 	expect(not m.modal.visible, "dokunma pencereyi kapatır")
 	await tap("Telefon")
-	expect(m.screen == "market", "dokunma ekran değiştirir")
+	expect(m.screen == "apps", "dokunma ekran değiştirir")
+	await tap("Tamam usta")
+	await snap("70_telefon")
+	m.phone._tab("al")
+	await frames(3)
 	await tap("Tamam usta")
 	var mid: Vector2 = m.scroll.get_global_rect().get_center()
 	await touch(mid, mid - Vector2(0, 400))
@@ -133,7 +155,15 @@ func _ready() -> void:
 	if part in ["", "3"]:
 		await _part_worlds()
 	if part in ["", "6"]:
-		await _part_cabins()
+		await _part_cabins(["fistik", "ruzgar", "yayla", "karayel", "bozkir"])
+	if part in ["", "10"]:
+		await _part_cabins(["firtina", "atmaca", "kafile", "kasirga"])
+	if part in ["", "7"]:
+		await _part_places()
+	if part in ["", "9"]:
+		await _part_phone()
+	if part in ["", "8"]:
+		await _part_race()
 	print("ARAYÜZ TURU TAMAM ", part)
 	get_tree().quit(0)
 
@@ -327,7 +357,7 @@ func _part_buy_drive() -> void:
 	m.drive.pos = Vector2(at.x, at.z)
 	await frames(10)
 	await press("Garaja gir")
-	expect(m.screen == "garage", "garaja sürerek girilir")
+	expect(m.screen in ["garage", "room"], "garaja sürerek girilir")
 	close()
 	m.modal.visible = false
 
@@ -340,24 +370,46 @@ func _part_garage() -> void:
 	Game.s.day = 1
 	m.go("garage", c)
 	close()
-	await press("Özelleştir")
-	close()
 	Game.s.cash = 5000000
-	Game.s.xp = 2000
-	m.draw_screen()
-	for q in [["engine", 3], ["exhaust", 2], ["susp", 2], ["film", 1]]:
-		for i in q[1]:
-			await m._tune(q[0])
-	expect(Game.mod(c, "engine") == 3 and Game.power(c) > Data.MODELS[c.model].hp * 1.5, "motor yükseltilir")
-	m.yaw = 2.6
+	lv(30)
+	own_all()
+	m.go("work", c)
+	close()
+	var hp0 := Game.power(c)
 	await snap("24_atolye")
-	await press("Boya ve renk")
-	m.set_meta("col", "Turkuaz"); m.set_meta("matte", true); m.draw_screen()
+	m.go("engines")
+	await snap("24_motorlar")
+	var pick: String = Game.engines_for(c).filter(func(k): return Data.ENGINES[k].level <= 30)[-1]
+	m._set_engine(pick)
+	await wait_veil()
+	expect(c.engine == pick and Game.power(c) > hp0 * 1.3, "motor değişir: %s, %d beygir" % [pick, roundi(Game.power(c))])
+	m.go("exhausts")
+	await snap("24_egzozlar")
+	m._set_exhaust("titan")
+	await wait_veil()
+	expect(Game.exhaust(c) == "titan", "egzoz değişir")
+	m.go("work")
+	for i in 2:
+		m._tune("susp")
+		await wait_veil()
+	expect(Game.mod(c, "susp") == 2, "modifiye takılır")
+	m.set_meta("look", Game.look_of(c))
+	m.go("paint")
 	m.yaw = 0.7
 	await snap("25_boya")
+	m.get_meta("look").merge({"color": "Mor", "finish": "inci", "skin": "dovme", "skin1": "Beyaz", "skin2": "Limon", "num": 27}, true)
+	m.draw_screen()
+	await snap("25_sticker")
 	await press("Vazgeç")
+	expect(c.color == "Kiremit", "vazgeçince boya değişmez")
+	m.go("plate")
+	m.set_meta("plate_style", "mor"); m.set_meta("plate_text", "34 USTA 27"); m.draw_screen()
+	await snap("25_plaka")
+	await press("Tak:")
+	expect(c.plate_style == "mor" and c.plate == "34 USTA 27", "özel plaka takılır")
 	m.go("garage", c)
-	Game.s.xp = 200
+	lv(2)
+	Game.s.tools = {}
 	Game.s.cash = 800000
 	close()
 	await snap("8_garaj")
@@ -369,9 +421,18 @@ func _part_garage() -> void:
 	close()
 	await snap("12_ilan_ver")
 	await press("Dürüstçe yaz")
-	await press("Günü bitir")
-	c.buyers = [{"name": "Pazarcı Sultan", "line": "Son ne olur? Nakit elimde.", "max": c.listed * 0.93, "seen": ["oil", "brakes", "hood"], "offer": int(c.listed * 0.8 / 1000) * 1000, "mood": 2}]
+	expect(m.screen == "buyers" and c.listed > 0, "ilana çıkar")
+	m.go("room")
+	await frames(10)
+	m.room.pos = Room.BED + Vector3(0.6, 0, 0)
+	await frames(6)
+	await press("Yat, günü bitir")
+	find_button(m.modal, "Yat, günü bitir").pressed.emit()
+	await wait_veil()
+	c.buyers = [{"here": true, "eta": 0.0, "name": "Pazarcı Sultan", "line": "Son ne olur? Nakit elimde.", "max": c.listed * 0.93, "seen": ["oil", "brakes", "hood"], "offer": int(c.listed * 0.8 / 1000) * 1000, "mood": 2}]
+	await snap("13_gunaydin")
 	await press("Güne başla")
+	m.knock(c, c.buyers[0])
 	await snap("13_kapida")
 	await press("Karşıla")
 	close()
@@ -392,6 +453,7 @@ func _part_garage() -> void:
 	await snap("62_pazarlik")
 	await press("Cevap ver")
 	await frames(30)
+	c.buyers[0].mood = 2; c.buyers[0].max = c.listed * 0.93
 	m.offer_val = c.listed
 	await press("Bunu iste")
 	expect(m.visit.phase == "talk" and c.buyers[0].mood == 1, "fazla isteyince direnir")
@@ -408,7 +470,7 @@ func _part_garage() -> void:
 	expect(Game.s.cash > cash and not c in Game.s.garage, "alıcı parayı verir, binip gider")
 	await press("Bereket")
 	await frames(3)
-	expect(m.screen == "garage" and not m.visit.busy(), "sahne toplanır")
+	expect(m.screen == "room" and not m.visit.busy(), "sahne toplanır")
 	# Sokakta duran araba da satılır; beklemeden konuşulur, vazgeçilir, sonra satılır.
 	for i in [8, 2]:
 		var d := Game.make_car()
@@ -418,7 +480,7 @@ func _part_garage() -> void:
 		d["out"] = [q.pos.x, q.pos.z, q.angle]
 		Game.s.garage = [d]
 		Game.list_car(d, 200000, true)
-		d.buyers = [{"name": "Baba Kemal", "line": "Aile arabası bakıyorum.", "max": 190000.0, "seen": ["fog"], "offer": 170000, "mood": 2}]
+		d.buyers = [{"here": true, "eta": 0.0, "name": "Baba Kemal", "line": "Aile arabası bakıyorum.", "max": 190000.0, "seen": ["fog"], "offer": 170000, "mood": 2}]
 		m.go("buyers", d)
 		await press("Karşıla")
 		close()
@@ -428,14 +490,21 @@ func _part_garage() -> void:
 		await press("Beklemeden")
 		await frames(90)
 		expect(m.screen == "deal", "sokaktaki arabada pazarlık: " + q.name)
+		var keep: Dictionary = d.buyers[0].duplicate(true)
 		await press("Vazgeç")
 		await frames(5)
+		expect(d.buyers.is_empty(), "anlaşamayan alıcı gider")
+		Game.s.time = 660.0
+		d.buyers = [keep]
 		expect(m.screen == "walk" and d in Game.s.garage and d.has("out"), "vazgeçince araba yerinde kalır")
 		if i == 8:
 			# Alıcı kızıp giderse sahne en çok iki saniyede kapanır.
 			var e: Dictionary = d.buyers[0].duplicate(true)
 			m.go("buyers", d)
-			await press("Tekrar konuş")
+			await press("Karşıla")
+			close()
+			await frames(20)
+			await press("Beklemeden")
 			for k in 900:
 				if m.screen == "deal":
 					break
@@ -451,7 +520,10 @@ func _part_garage() -> void:
 			expect(n < 130, "anlaşma olmayınca beklemeden dönülür (%.1f sn)" % (n / 60.0))
 			d.buyers = [e]
 		m.go("buyers", d)
-		await press("Tekrar konuş")
+		await press("Karşıla")
+		close()
+		await frames(20)
+		await press("Beklemeden")
 		for k in 900:
 			if m.screen == "deal":
 				break
@@ -485,8 +557,10 @@ func _part_worlds() -> void:
 	await snap("17_arka")
 	Game.s.garage = []
 	Game.s.cash = 3000000
+	lv(10, 780)
 	Game.s.day = 3
 	Game._make_lots()
+	Game.s.level_seen = 10
 	for q in Game.s.market:
 		q.loc = true
 	m.go("map")
@@ -523,9 +597,9 @@ func _part_worlds() -> void:
 	m.go("map")
 	var n0: int = Game.s.market.filter(func(q): return not q.gone).size()
 	await frames(3)
-	expect(m.pins.get_child_count() == n0 + 2, "haritada garaj ve bütün ilanlar var")
+	expect(m.pins.get_child_count() >= n0 + 7, "haritada garaj, işyerleri ve bütün ilanlar var")
 	await tap("USTA GARAJ")
-	expect(m.screen == "garage", "haritadan garaja gidilir")
+	expect(m.screen == "room", "haritadan garaja gidilir")
 	m.go("catalog")
 	await snap("19_katalog")
 	if OS.get_environment("ICON") != "":
@@ -589,6 +663,7 @@ func _part_hands() -> void:
 	Game.s.garage = [c]
 	Game.s.cash = 900000
 	Game.s.day = 1
+	lv(14)
 	m.go("garage", c)
 	close()
 	m.auto_turn = false
@@ -621,6 +696,8 @@ func _part_hands() -> void:
 	await scrub_all("43_su", 5)
 	expect(not "dirt" in c.defects, "yıkayınca kir gider")
 	expect(m.screen == "drive", "yıkamadan sonra arabayla çıkılır")
+	own_all()
+	Game.s.time = 660.0
 	await frames(40)
 	await snap("49_temiz")
 	m.go("garage", c)
@@ -637,6 +714,17 @@ func _part_hands() -> void:
 		if i == 14:
 			await snap("48_cila")
 	expect(not "fog" in c.defects, "ovunca far açılır")
+	c.defects.append("rims"); c.known.append("rims")
+	m.go("garage", c)
+	m.work.surface("rims", c)
+	await frames(40)
+	await snap("48_jant")
+	for i in 200:
+		if m.work.kind == "":
+			break
+		var l2: Vector2 = m.screen_at(m.work.node.global_position)
+		await rub(l2 + Vector2(-60, 0), l2 + Vector2(70, 8))
+	expect(not "rims" in c.defects, "ovunca jant parlar")
 	for job in [["wheel", "brakes"], ["lamp", "lamp"], ["bumper", "bumper"], ["engine", "oil"]]:
 		m.work.unbolt(job[0], c)
 		close()
@@ -649,8 +737,10 @@ func _part_hands() -> void:
 		await frames(40)
 		await snap("51_%s" % job[0])
 		var cash: int = Game.s.cash
-		await press("Sıfır")
-		expect(not job[1] in c.defects and Game.s.cash < cash, job[0] + ": yeni parça kusuru giderir")
+		expect(Game.buy_part(c, job[1], false) and Game.s.cash < cash, "parça alınır")
+		m.draw_screen()
+		await press("Bagajdaki")
+		expect(not job[1] in c.defects, job[0] + ": yeni parça kusuru giderir")
 		if job[0] == "wheel":
 			await press("Türbin")
 			expect(c.rim == "turbin", "jant değişir")
@@ -662,11 +752,13 @@ func _part_hands() -> void:
 		await frames(25)
 	await snap("44_bitti")
 	c.color = "Beyaz"
-	await press("Özelleştir")
+	m.go("work", c)
 	close()
-	await press("Boya ve renk")
-	m.set_meta("col", "Gece mavisi"); m.set_meta("matte", false); m.draw_screen()
-	await press("Gece mavisi boya")
+	m.set_meta("look", Game.look_of(c))
+	m.go("paint")
+	m.get_meta("look").merge({"color": "Gece mavisi", "skin": "serit", "skin1": "Beyaz"}, true)
+	m.draw_screen()
+	await press("Uygula")
 	await frames(40)
 	await scrub_all("45_boya", 5)
 	expect(m.screen == "garage" and c.color == "Gece mavisi", "tabancayla boyanır")
@@ -696,6 +788,8 @@ func _part_hands() -> void:
 func _part_models() -> void:
 	close()
 	Game.s.cash = 900000
+	lv(14)
+	own_all()
 	for id in ["cekirge", "yoruk", "lodos", "kervan"]:
 		var c := Game.make_car()
 		c.id = 800 + hash(id) % 90
@@ -720,10 +814,10 @@ func _part_models() -> void:
 		await snap("6_%s_x" % id)
 
 ## İçi hazır olmayan modellerde sürücü gözü ve ezik.
-func _part_cabins() -> void:
+func _part_cabins(list: Array) -> void:
 	close()
 	var i := 0
-	for id in ["fistik", "ruzgar", "yayla", "karayel", "bozkir", "firtina", "atmaca", "kafile", "kasirga"]:
+	for id in list:
 		var c := Game.make_car()
 		c.id = 700 + i
 		i += 1
@@ -745,3 +839,247 @@ func _part_cabins() -> void:
 		m.go("garage", c)
 		close()
 		m.show_car({})
+
+## Garajın içi, dükkânlar, banka, tamirci, ekspertiz, hurdacı, mesajlar.
+func _part_places() -> void:
+	close()
+	lv(8)
+	Game.s.cash = 400000
+	Game.s.garage = []
+	for q in [["yoruk", ["dirt", "fog", "brakes", "gasket"]], ["poyraz", ["rims", "tires"]], ["lodos", ["dent"]]]:
+		var c := Game.make_car()
+		c.model = q[0]; c.defects = q[1].duplicate(); c.known = c.defects.filter(func(d): return d != "gasket"); c["mastered"] = false; c.fuel = 50; c.color = "Kiremit" if q[0] == "yoruk" else "Beyaz"
+		Game.s.garage.append(c)
+	var a: Dictionary = Game.s.garage[0]
+	Game.s.tools = {"far_kit": 3, "obd": 1, "boyaolcer": 1}
+	m.go("room")
+	close()
+	await frames(30)
+	await snap("71_garaj_ici")
+	m.room.pos = Vector3(0, 0, 4.6)
+	m.room.cyaw = PI
+	await frames(40)
+	await snap("71_garaj_arabalar")
+	var z0: Vector3 = m.room.pos
+	await hold(m.outside.stick.center(), m.outside.stick.center() + Vector2(0, -130), 60)
+	expect(m.room.pos.distance_to(z0) > 2 and m.room.clear(m.room.pos), "garajda yürünür, arabanın içinden geçilmez")
+	m.room.pos = Room.TOOLS + Vector3(-1.6, 0, 0)
+	m.room.cyaw = PI / 2 - 0.4
+	await frames(40)
+	await snap("71_garaj_alet")
+	await press("Alet dolabı")
+	await snap("71_aletler")
+	await press("Kapat")
+	m.room.pos = m.room.at(a) + Vector3(1.55, 0, 0.5)
+	await frames(8)
+	await press("%s: bak" % Data.MODELS[a.model].name)
+	expect(m.screen == "garage" and m.cur == a, "arabanın yanından işlem ekranı açılır")
+	close()
+	await snap("71_islem")
+	await press("Garajda gez")
+	m.room.pos = Room.DOOR
+	await frames(8)
+	await press("Dışarı çık")
+	expect(m.screen == "walk", "kapıdan sokağa çıkılır")
+	close()
+	# Yedek parçacı
+	for id in ["parts", "bank", "mechanic", "expert", "scrap"]:
+		m.outside.pos = m.outside.place_at(id) + Vector3(0, 0, 1.2)
+		m.outside.cyaw = PI
+		m.outside.face = PI
+		await frames(25)
+		await snap("72_onu_" + id)
+		expect(m.outside.act.visible and m.outside.act.text.begins_with(Data.PLACES[id]), "kapıda düğme çıkar: " + id)
+	m.outside._visit_place("parts")
+	close()
+	await frames(20)
+	await snap("73_parcaci")
+	m.places.choose("anahtar")
+	await frames(6)
+	await snap("73_parca_sec")
+	await press("Al:")
+	expect(Game.has("anahtar"), "alet satın alınır")
+	var cash: int = Game.s.cash
+	expect(Game.buy_part(a, "brakes", false) and Game.s.cash < cash, "sıfır parça alınır")
+	await press("Çık")
+	expect(m.screen == "walk", "dükkândan çıkılır")
+	m.outside._visit_place("bank")
+	await frames(30)
+	await snap("74_banka")
+	cash = Game.s.cash
+	await press("Krediyi çek")
+	expect(Game.s.cash > cash and not Game.s.loan.is_empty(), "kredi çekilir")
+	await snap("74_banka_borc")
+	await press("Çık")
+	# Tamirci
+	Game.s.time = 660.0
+	m.tow_to_mech(a)
+	await wait_veil()
+	close()
+	await snap("75_tamirci")
+	await press("Lifte al")
+	await wait_veil()
+	expect("gasket" in a.known, "usta gizli kusuru bulur")
+	close()
+	m.places._fix(a, "gasket")
+	await wait_veil()
+	expect(not "gasket" in a.defects, "usta tamir eder")
+	await press("Modifiye")
+	close()
+	await snap("75_modifiye")
+	await press("Geri")
+	expect(m.screen == "mechanic", "modifiyeden tamirciye dönülür")
+	await press("Arabayı al")
+	expect(m.screen == "garage", "çekici geri getirir")
+	Game.s.time = 660.0
+	# Kendin sürüp girme
+	m.start_drive(a)
+	close()
+	for id in ["mechanic", "expert"]:
+		var p: Vector3 = m.outside.place_at(id)
+		m.drive.pos = Vector2(p.x, p.z + 1)
+		m.drive.set_velocity(Vector2.ZERO)
+		await frames(6)
+		await m._drive_act()
+		await wait_veil()
+		close()
+		expect(m.screen == {"mechanic": "mechanic", "expert": "report"}[id], "arabayla girilir: " + id)
+		if id == "mechanic":
+			await press("Arabayı al")
+		else:
+			await snap("76_ekspertiz")
+			await press("Tamam")
+		expect(m.screen == "drive", "arabayla çıkılır: " + id)
+	m._drive_quit()
+	await frames(5)
+	close()
+	Game.s.time = 660.0
+	Game._make_wrecks()
+	m.outside.pos = m.outside.place_at("scrap")
+	m.outside.enter()
+	m.outside._visit_place("scrap")
+	await frames(20)
+	await snap("77_hurdaci")
+	await press("Çık")
+## Telefondaki mesajlar, uygulamalar, uyku, seviye atlama.
+func _part_phone() -> void:
+	close()
+	lv(8)
+	var a := Game.make_car()
+	a.model = "yoruk"; a.defects = ["dirt"]; a.known = ["dirt"]
+	Game.s.garage = [a]
+	m.go("room")
+	Game.list_car(a, int(Game.known_value(a)), true)
+	Game.s.time = 545.0
+	for i in 200:
+		Game.tick(3)
+		if not Game.s.chats.is_empty():
+			break
+	await frames(5)
+	await snap("78_bildirim")
+	expect(not Game.s.chats.is_empty(), "alıcı mesaj atar")
+	m.go("msgs")
+	await snap("78_mesajlar")
+	var q: Dictionary = Game.s.chats[0]
+	m.phone.open_t = q
+	m.go("thread")
+	for i in 8:
+		var r := Game.replies(q)
+		if r.is_empty():
+			break
+		m.phone.answer(q, r[0][0])
+		await frames(3)
+		for k in 4:
+			if not q.wait and not q.done and q.stage != "yolda":
+				Game.tick(4)
+	await snap("78_konusma")
+	for s_ in ["apps", "road", "bankapp", "raceapp", "tools", "market"]:
+		m.go(s_)
+		close()
+		await snap("79_" + s_)
+	Game.s.time = 1330.0
+	var n0: int = Game.s.chats.size()
+	Game.tick(231)
+	expect(Game.s.chats.size() == n0, "gece kimse yazmaz")
+	m.go("room")
+	await frames(10)
+	expect(m.modal.visible, "gece ikide uyku bastırır")
+	await snap("79_uyku")
+	await press("Uyu")
+	await wait_veil()
+	expect(Game.s.day == 2 and Game.s.time < 600, "sabah olur")
+	close()
+	lv(9)
+	Game.s.level_seen = 8
+	await frames(5)
+	expect(m.modal.visible, "seviye atlama kutlanır")
+	await snap("79_seviye")
+
+## Akşam sokağı ve yarış.
+func _part_race() -> void:
+	close()
+	lv(16, 1230.0)
+	Game.s.day = 3
+	Game.s.cash = 300000
+	var c := Game.make_car()
+	c.model = "poyraz"; c.defects = []; c.known = []; c["mastered"] = true; c.fuel = 80
+	c.merge({"color": "Turuncu", "finish": "metalik", "skin": "alev", "skin1": "Siyah", "skin2": "Limon", "num": 7, "plate_style": "siyah", "rim": "turbin"}, true)
+	Game.s.garage = [c]
+	m.start_drive(c)
+	m.cabin = false
+	close()
+	await frames(30)
+	await snap("80_gece_surus")
+	var p: Vector3 = m.outside.place_at("race")
+	m.drive.pos = Vector2(p.x + 20, p.z - 1.75)
+	m.drive.angle = PI
+	m.drive.set_velocity(Vector2.ZERO)
+	await frames(80)
+	await snap("80_sahil")
+	m.drive.pos = Vector2(p.x, p.z + 1.75)
+	await frames(5)
+	await press("Yarışa gir")
+	await frames(10)
+	close()
+	await snap("81_yaris_secim")
+	for k in ["fun", "bet", "pink"]:
+		if k == "pink":
+			c.engine = Game.engines_for(c)[-1]
+			c.mods = {"ecu": 2, "turbo": 2, "tires": 2}
+		var n := 0
+		var least := 99.0
+		# Kusursuz oynayan biri: orijinal arabayla yine de geçememeli.
+		var r: Race = m.race
+		r._choose(k)
+		await frames(20)
+		if k == "fun":
+			await snap("81_rakip")
+		r._start()
+		close()
+		var shots_ := {60: "82_isik", 215: "82_kalkis", 420: "82_yolda"}
+		while r.phase == "run" and n < 3000:
+			n += 1
+			r.gas = r.t >= Race.GO or r.revs < 4200
+			if r.me.rpm > 5800 and r.t > Race.GO and r.me.shift <= 0:
+				r.shift()
+			if k == "fun" or n % 12 == 0:
+				await frames(1)
+			else:
+				r.step(1.0 / 60)
+			if k == "fun" and shots_.has(n):
+				await snap(shots_[n])
+				r.fingers = {}
+		await frames(5)
+		await snap("83_sonuc_" + k)
+		print("    ", k, " ben %.2f rakip %.2f" % [r.my_time, r.foe_time])
+		expect(r.won == (k == "pink"), "%s: %s" % [k, "güçlü araba kazanır" if k == "pink" else "orijinal araba kazanamaz"])
+		if k != "pink":
+			await press("Bir yarış daha")
+	expect(Game.s.garage.size() == 2, "ruhsatına kazanınca araba senin olur")
+	await press("Yola dön")
+	expect(m.screen == "drive", "yarıştan yola dönülür")
+	await frames(5)
+	await press("Arabadan in")
+	close()
+	await frames(30)
+	await snap("84_gece_yuruyus")

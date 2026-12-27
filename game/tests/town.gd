@@ -18,7 +18,7 @@ func _ready() -> void:
 	l.directional_shadow_max_distance = 70
 	l.shadow_enabled = true
 	add_child(l)
-	World.daylight(e, l)
+	World.daylight(e, l, float(OS.get_environment("GECE")))
 	var cam := Camera3D.new()
 	cam.fov = float(OS.get_environment("FOV")) if OS.has_environment("FOV") else 60.0
 	cam.far = 900

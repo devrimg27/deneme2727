@@ -1,0 +1,397 @@
+class_name Places
+extends Node
+## Mahalledeki işyerleri: yedek parçacı, banka, tamirci, ekspertiz, hurdacı; bir de alet dolabı ve seviye yolu.
+
+var m: Node
+var pick := ""
+var amount := 0
+var days := 14
+var report := {}
+var back_to := Callable()
+var folk: Human
+const BEIGE := Color("e6d9b8")
+
+func head(t: String, right := "", c := Color.TRANSPARENT) -> void:
+	var l: Label = m.label(t, 44, m.INK, true)
+	if right == "":
+		m.body.add_child(l)
+		return
+	m.body.add_child(m.row([l, m._right(m.label(right, 38, m.GREEN if c == Color.TRANSPARENT else c, true))]))
+
+func note(t: String, c = null, s := 32) -> void:
+	m.body.add_child(m.label(t, s, c if c != null else m.INK))
+
+## Dükkânda duran esnaf.
+func clerk(look: String, at: Vector3, turn: float) -> void:
+	if is_instance_valid(folk):
+		folk.queue_free()
+	folk = Human.new().build(look)
+	m.world.add_child(folk)
+	folk.position = at
+	folk.rotation.y = turn
+
+func step(dt: float) -> void:
+	if is_instance_valid(folk):
+		folk.talking = maxf(0, folk.talking - dt * 0.4)
+		folk.step(dt)
+	var cam: Camera3D = m.cam
+	var to: Vector3 = Vector3(0, 1.65, 2.9)
+	var at := Vector3(0, 1.25, -3)
+	if m.screen == "bank":
+		to = Vector3(0, 1.75, 1.7)
+		at = Vector3(0, 1.45, -2.5)
+	cam.fov = 58
+	var x := Transform3D(Basis.IDENTITY, to).looking_at(at)
+	cam.global_transform = cam.global_transform.interpolate_with(x, minf(1, dt * 5)) if cam.global_position.distance_to(to) < 6 else x
+	cam.v_offset = -tan(deg_to_rad(29)) * 5.0 * clampf(m.sheet.size.y / maxf(m.ui.size.y, 1), 0, 0.75) * 0.9
+	if m.screen == "parts" and items.has(pick):
+		for k in items:
+			items[k].rotation.y = lerp_angle(items[k].rotation.y, items[k].rotation.y + dt * 1.2 if k == pick else 0.0, 1.0 if k == pick else minf(1, dt * 5))
+
+# --- Oto yedek parça ---
+var items := {}
+
+func parts() -> void:
+	if m.world_kind != "shop":
+		m.show_car({})
+		m.set_world("shop")
+		items = {}
+		pick = ""
+		var i := 0
+		for id in Data.ITEMS:
+			var n := Node3D.new()
+			m.world.add_child(n)
+			Shop.item(n, id)
+			n.position = Vector3(-1.25 + (i % 3) * 0.76, 2.37 - (i / 3) * 0.78, -3.3)
+			n.scale = Vector3.ONE * (0.75 if id in ["vinc", "kriko", "anahtar", "tabanca"] else 1.1)
+			items[id] = n
+			i += 1
+		clerk("bekir", Vector3(1.12, 0, -2.3), -0.25)
+		folk.talking = 1.0
+	m.pin_clear()
+	for id in items:
+		var q: Dictionary = Data.ITEMS[id]
+		var own := Game.has(id) and not q.has("uses")
+		m._pin("Sende var" if own else ("Seviye %d" % q.level if Game.level() < q.level else Data.money(q.price)), items[id].position + Vector3(0, -0.09, 0.4), Color("9fd0ae") if own else (Color("c9c6bb") if Game.level() < q.level else m.YELLOW), choose.bind(id))
+	head("Oto Yedek Parça", Data.money(Game.s.cash))
+	if pick == "":
+		note("“Hoş geldin! Raftan ne lazımsa dokun, göstereyim.”")
+	else:
+		var q: Dictionary = Data.ITEMS[pick]
+		var left := "  (elinde %d kullanım var)" % Game.s.tools[pick] if q.has("uses") and Game.has(pick) else ""
+		var own := Game.has(pick) and not q.has("uses")
+		var b: Button = m.button("Sende var" if own else ("Seviye %d olunca" % q.level if Game.level() < q.level else "Al: " + Data.money(q.price)), buy, m.GREEN, not own and Game.level() >= q.level)
+		m.body.add_child(m.card([m.label(q.name + left, 38, m.INK, true), m.label(q.about, 32), b]))
+	_spares(false)
+	m.foot.add_child(m.button("Çık", leave, m.PETROL))
+	m.tip("parts", "Yedek Parçacı", "Boya ölçüm cihazı, arıza cihazı, far kiti, yıkama pompası... Hepsi burada. Aletin olursa işi kendi garajında yaparsın, para cebinde kalır.")
+
+func choose(id: String) -> void:
+	pick = id
+	m.play("click")
+	m.draw_screen()
+
+func buy() -> void:
+	match Game.buy_item(pick):
+		"ok":
+			m.play("cash")
+			m.toast(Data.ITEMS[pick].name + " senin oldu!")
+		"cash":
+			m.toast("Paran yetmiyor.")
+		"have":
+			m.toast("Bundan zaten var.")
+	m.draw_screen()
+
+## Arabalarına lazım olan parçalar: burada sıfır, hurdacıda çıkma.
+func _spares(used: bool) -> void:
+	var any := false
+	for c in Game.s.garage:
+		for d in c.known:
+			if not d in c.defects or not Data.DEFECTS[d].has("job") or c.get("parts", {}).has(d):
+				continue
+			if not any:
+				any = true
+				note("Arabalarına çıkma parça" if used else "Arabalarına sıfır parça", m.INK, 36)
+			var b: Button = m.button(Data.money(Game.part_cost(c, d, used)), func():
+				if Game.buy_part(c, d, used):
+					m.play("cash")
+					m.toast("Parça %s bagajına kondu. Garajda takarsın." % Data.MODELS[c.model].name)
+				else:
+					m.toast("Paran yetmiyor.")
+				m.draw_screen(), m.PETROL)
+			_row(Data.DEFECTS[d].name, Data.MODELS[c.model].name, b)
+	if any and used:
+		note("Çıkma parça ucuz ama dörtte bir bozuk çıkar.", m.MUTED, 28)
+	if any and Game.missing("lamp") != "":
+		note("Kendin takmak için anahtar takımı lazım (seviye 8). O zamana kadar tamirci halleder.", m.MUTED, 28)
+
+func _row(a: String, b: String, x: Button) -> void:
+	x.size_flags_horizontal = Control.SIZE_FILL
+	x.custom_minimum_size = Vector2(290, 88)
+	m.body.add_child(m.card([m.row([m.phone._lines([m.label(a, 35, m.INK, true), m.label(b, 28, m.MUTED)]), x])]))
+
+func leave() -> void:
+	if back_to.is_valid():
+		var cb := back_to
+		back_to = Callable()
+		cb.call()
+	else:
+		m.outside.enter()
+
+# --- Banka ---
+func bank() -> void:
+	if m.world_kind != "bank":
+		m.show_car({})
+		m.set_world("bank")
+		clerk("y3", Vector3(0, 0, -2.35), 0)
+		folk.talking = 1.0
+		amount = 0
+	head("Mahalle Bankası", Data.money(Game.s.cash))
+	var l: Dictionary = Game.s.loan
+	if not l.is_empty():
+		var total: int = l.daily * l.days
+		note("Kredin sürüyor. Her gece hesabından taksit çekilir.")
+		var bar: ProgressBar = m._bar(m.GREEN, 24)
+		bar.value = 1.0 - float(l.left) / maxf(total, 1)
+		m.body.add_child(bar)
+		_pair("Kalan borç", Data.money(l.left))
+		_pair("Günlük taksit", Data.money(l.daily))
+		if l.missed > 0:
+			note("Ödenmeyen taksit: %d. Üçüncüde banka arabana el koyar!" % l.missed, m.RED)
+		m.body.add_child(m.button("Hepsini bugün kapat: " + Data.money(Game.close_cost()), func():
+			if Game.close_loan():
+				m.play("cash")
+				m.toast("Kredi kapandı, itibarın arttı.")
+			else:
+				m.toast("Paran yetmiyor.")
+			m.draw_screen(), m.YELLOW))
+	else:
+		var top := Game.bank_limit()
+		if amount <= 0 or amount > top:
+			amount = Game._round(top * 0.6, 5000)
+		note("Sana verebileceğimiz en çok kredi: %s. Seviyen ve itibarın arttıkça büyür." % Data.money(top))
+		var big: Label = m.label("", 64, m.INK, true)
+		big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var cost: Label = m.label("", 32, m.MUTED)
+		cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var upd := func(x):
+			amount = int(x)
+			big.text = Data.money(x)
+			var daily := int(ceil(amount * (1 + Game.bank_rate(days)) / days))
+			cost.text = "Günde %s, toplam %s" % [Data.money(daily), Data.money(daily * days)]
+		var sl := HSlider.new()
+		sl.min_value = 5000
+		sl.max_value = maxi(10000, top)
+		sl.step = 5000
+		m._slider(sl)
+		sl.value = amount
+		sl.value_changed.connect(upd)
+		upd.call(sl.value)
+		m.body.add_child(big)
+		m.body.add_child(sl)
+		m.body.add_child(cost)
+		var ds := []
+		for d in [7, 14, 30]:
+			var b: Button = m.button("%d gün\nfaiz %%%d" % [d, roundi(Game.bank_rate(d) * 100)], func():
+				days = d
+				m.draw_screen(), m.YELLOW if d == days else BEIGE)
+			b.add_theme_font_size_override("font_size", 30)
+			ds.append(b)
+		m.body.add_child(m.row(ds, 10))
+		m.foot.add_child(m.button("Krediyi çek", func():
+			if Game.take_loan(amount, days):
+				m.play("cash")
+				folk.talking = 1.0
+				m.toast("%s hesabında. Taksidi unutma!" % Data.money(amount), 3)
+				m.draw_screen(), m.GREEN))
+	m.foot.add_child(m.button("Çık", leave, m.PETROL))
+
+func _pair(a: String, b: String, c = null) -> void:
+	m.body.add_child(m.row([m.label(a, 33, m.MUTED), m._right(m.label(b, 38, c if c != null else m.INK, true))]))
+
+# --- Tamirci ---
+## İş bitene kadar saat ilerler; perde iner kalkar.
+func work_time(mins: int, text: String, then: Callable) -> void:
+	Game.tick(mins)
+	m.curtain("%s\n%s" % [text, Game.clock(Game.s.time)], then)
+
+func mechanic() -> void:
+	var c: Dictionary = m.cur
+	m.in_bay(c)
+	head("Necati Usta", Data.money(Game.s.cash))
+	note("%s   %d beygir" % [m.model_name(c), roundi(Game.power(c))], m.MUTED, 30)
+	if not c.get("mastered", false):
+		m.body.add_child(m.button("Lifte al, her yerine bak: " + Data.money(Game.CHECKUP), func():
+			var got := Game.checkup(c)
+			if got == ["para"]:
+				m.toast("Paran yetmiyor.")
+				return
+			work_time(30, "Usta arabanın altına girdi", func():
+				m.draw_screen()
+				m.ask("Usta baktı", "Mekanikte gizli kusur yok, sağlam araba." if got.is_empty() else "Şunları buldum evlat: %s." % Game.names(got), [["Tamam", Callable()]])), m.YELLOW))
+	var any := false
+	for d in c.defects:
+		var q: Dictionary = Data.DEFECTS[d]
+		if not d in c.known or q.fix <= 0 or d == "lien":
+			continue
+		any = true
+		_row(q.name, "Değere etkisi: -%s   Süre: %s" % [Data.money(roundf(Game.clean_value(c) * q.loss / 1000) * 1000), _mins(Game.FIX_MINS.get(d, 60))], m.button(Data.money(Game.fix_cost(c, d)), func(): _fix(c, d), m.PETROL))
+	if not any:
+		note("Bilinen bir arıza yok." if c.get("mastered", false) else "Gözle görünen bir arıza yok. Emin olmak için lifte aldır.")
+	if Game.level() >= 6:
+		m.body.add_child(m.button("Modifiye: motor, egzoz, boya", func(): m.go("work"), m.GREEN))
+	else:
+		note("Modifiye işleri seviye 6'da açılır.", m.MUTED, 28)
+	m.foot.add_child(m.button("Arabayı al, çık", m.leave_bay, m.PETROL))
+	m.tip("mechanic", "Necati Usta", "Hoş geldin evlat! Arabayı lifte alıp mekaniğine bakarım, bozuğu tamir ederim. Her iş zaman alır, saate dikkat et.\n\nBoyayı ve elektroniği yandaki ekspertiz daha iyi görür.")
+
+func _mins(n: int) -> String:
+	return "%d dk" % n if n < 60 else ("%d saat" % (n / 60) if n % 60 == 0 else "%d,5 saat" % (n / 60))
+
+func _fix(c: Dictionary, d: String) -> void:
+	if not Game.repair(c, d):
+		m.toast("Paran yetmiyor.")
+		return
+	m.play("ratchet")
+	m.forget(c)
+	work_time(Game.FIX_MINS.get(d, 60), Data.DEFECTS[d].name + " hallediliyor", func():
+		m.play("good")
+		m.car_node.refresh(c)
+		m.draw_screen()
+		m.toast(Data.DEFECTS[d].name + ": halledildi."))
+
+# --- Ekspertiz ---
+## Rapor: üstten araba şeması, boyalı ve değişen yerler renkli.
+func show_report(c: Dictionary, then: Callable) -> void:
+	report = c
+	back_to = then
+	work_time(45, "Araba ekspertizde", func():
+		m.play("good")
+		m.go("report"))
+
+func draw_report() -> void:
+	var c := report
+	m.set_world("town")
+	head("Ekspertiz raporu", Game.clock(Game.s.time), m.MUTED)
+	note("%s   %s   Şasi: %s" % [m.model_name(c), m.km(c), c.vin], m.MUTED, 28)
+	var g := Scheme.new()
+	g.custom_minimum_size = Vector2(0, 430)
+	g.bad = c.defects.filter(func(d): return d in c.known)
+	g.font = m.bold
+	m.body.add_child(g)
+	var rows := []
+	for q in [["Kaporta ve boya", ["hood", "door", "dent", "rust", "bumper", "lamp"]], ["Motor", ["oil", "gasket"]], ["Vites ve yürüyen", ["gearbox", "brakes", "tires"]], ["Şase", ["chassis"]], ["Elektronik", ["electric", "km"]]]:
+		var bad: Array = q[1].filter(func(d): return d in g.bad)
+		rows.append(m.row([m.label(q[0], 32, m.INK, true), m._right(m.label("Sorunsuz" if bad.is_empty() else Game.names(bad), 30, m.GREEN if bad.is_empty() else m.RED, true))]))
+	m.body.add_child(m.card(rows))
+	note("Ağır hasar, haciz ve taksi kaydı burada çıkmaz; onlar için şasi sorgula.", m.MUTED, 28)
+	m.foot.add_child(m.button("Tamam", leave, m.GREEN))
+
+class Scheme extends Control:
+	var bad := []
+	var font: Font
+	func _draw() -> void:
+		var k := minf(size.x / 900.0, 1.0)
+		var o := Vector2(size.x / 2 - 380 * k, 215)
+		var ok := Color("cfe6d3")
+		var red := Color("e2553d")
+		var blue := Color("4f8fd8")
+		var part := func(r: Rect2, c: Color, t: String):
+			var b := StyleBoxFlat.new()
+			b.bg_color = c
+			b.set_corner_radius_all(18)
+			b.set_border_width_all(4)
+			b.border_color = Color("17262b")
+			var q := Rect2(o + r.position * k, r.size * k)
+			draw_style_box(b, q)
+			draw_string(font, q.position + Vector2(0, q.size.y / 2 + 9), t, HORIZONTAL_ALIGNMENT_CENTER, q.size.x, 24, Color("17262b"))
+		part.call(Rect2(0, -100, 60, 200), red if "bumper" in bad else ok, "")
+		part.call(Rect2(66, -100, 190, 200), blue if "hood" in bad else ok, "Boyalı" if "hood" in bad else "Kaput")
+		part.call(Rect2(262, -88, 90, 176), Color("b9c9d2"), "Cam")
+		part.call(Rect2(358, -80, 170, 160), ok, "Tavan")
+		part.call(Rect2(534, -88, 70, 176), Color("b9c9d2"), "")
+		part.call(Rect2(610, -100, 150, 200), ok, "Bagaj")
+		var worn: bool = "tires" in bad or "brakes" in bad
+		for s in [-1, 1]:
+			var y: float = -196 if s < 0 else 106
+			part.call(Rect2(66, y, 190, 90), red if "dent" in bad and s > 0 else ok, "Ezik" if "dent" in bad and s > 0 else "Çamurluk")
+			part.call(Rect2(262, y, 160, 90), red if "door" in bad and s > 0 else ok, "Değişen" if "door" in bad and s > 0 else "Kapı")
+			part.call(Rect2(428, y, 160, 90), ok, "Kapı")
+			part.call(Rect2(594, y, 166, 90), ok, "Çamurluk")
+			if "rust" in bad:
+				draw_rect(Rect2(o + Vector2(262, y + (-8 if s < 0 else 90)) * k, Vector2(326, 9) * k), Color("8a4a1c"))
+			for x in [160, 660]:
+				draw_circle(o + Vector2(x, y + (8 if s < 0 else 82)) * k, 21 * k, red if worn else Color("2c3336"))
+		if "chassis" in bad:
+			draw_line(o + Vector2(80, 0) * k, o + Vector2(740, 0) * k, red, 10)
+
+# --- Hurdacı ---
+func scrap() -> void:
+	m.set_world("town")
+	head("Hurdacı Şeref", Data.money(Game.s.cash))
+	note("“Kilosuna bakarım ben! Pert arabam da var, çıkma parçam da.”   %s" % Game.hours("scrap"), m.MUTED, 30)
+	if Game.s.wrecks.is_empty():
+		note("Bugünlük pert araba kalmadı.")
+	for c in Game.s.wrecks:
+		m.body.add_child(m.card([m.row([m.phone.photo(c, Vector2(300, 192)), m.phone._lines([m.label(m.model_name(c), 38, m.INK, true), m.label("Pert kayıtlı. " + Game.names(c.known.filter(func(d): return d != "heavy")), 27, m.RED), m.label(Data.money(c.ask), 42, m.INK, true)])], 22),
+			m.button("Al, çekici garaja götürsün", _wreck.bind(c), m.PETROL)]))
+	_spares(true)
+	var home: Array = Game.s.garage
+	if not home.is_empty():
+		note("Araba hurdaya ver", m.INK, 36)
+	for c in home:
+		_row(Data.MODELS[c.model].name, "Hurda fiyatı, değerinin yarısı", m.button(Data.money(Game.scrap_price(c)), func():
+			m.ask("Emin misin?", "%s hurdaya gidecek, bir daha geri gelmez." % m.model_name(c), [["Kalsın", Callable()], ["Hurdaya ver: " + Data.money(Game.scrap_price(c)), func():
+				Game.scrap(c)
+				if m.cur == c:
+					m.cur = {}
+				m.outside.city().sync()
+				m.play("cash")
+				m.draw_screen()]]), m.RED))
+	m.foot.add_child(m.button("Çık", leave, m.PETROL))
+
+func _wreck(c: Dictionary) -> void:
+	match Game.buy_wreck(c):
+		"ok":
+			m.play("cash")
+			m.toast("%s garajında. Epey işi var!" % m.model_name(c), 3)
+			m.draw_screen()
+		"full":
+			m.toast("Garaj dolu.")
+		"cash":
+			m.toast("Paran yetmiyor.")
+
+# --- Alet dolabı ---
+func tools() -> void:
+	head("Aletlerin", "%d/%d" % [Data.ITEMS.keys().filter(func(k): return Game.has(k)).size(), Data.ITEMS.size()])
+	for id in Data.ITEMS:
+		var q: Dictionary = Data.ITEMS[id]
+		var on := Game.has(id)
+		var t: String = ("Var" if not q.has("uses") else "%d kullanım" % Game.s.tools[id]) if on else ("Seviye %d" % q.level if Game.level() < q.level else Data.money(q.price))
+		m.body.add_child(m.card([m.row([m.phone._lines([m.label(q.name, 35, m.INK if on else m.MUTED, true), m.label(q.about, 28, m.MUTED)]), _tag(t, m.GREEN if on else m.MUTED)])], Color("fffdf7") if on else Color("efe6d2")))
+	note("Eksikleri oto yedek parçacıdan alırsın, garajın hemen yanında.", m.MUTED, 29)
+	m.foot.add_child(m.button("Kapat", func(): m.go("room"), m.PETROL))
+
+func _tag(t: String, c: Color) -> Label:
+	var l: Label = m._right(m.label(t, 30, c, true))
+	l.size_flags_stretch_ratio = 0.42
+	return l
+
+# --- Seviye yolu ---
+func road() -> void:
+	var lv := Game.level()
+	head("Seviye %d: %s" % [lv, Game.rank()], "İtibar %d" % Game.s.rep)
+	var bar: ProgressBar = m._bar(m.YELLOW, 24)
+	bar.value = Game.level_progress()
+	m.body.add_child(bar)
+	if lv < Data.MAX_LEVEL:
+		note("Sonraki seviyeye %d puan. Araba al, topla, sat, yarış kazan." % (Game.xp_for(lv + 1) - Game.s.xp), m.MUTED, 29)
+	for l in range(lv, Data.MAX_LEVEL + 1) + range(1, lv):
+		if l == 1 and lv > 1:
+			head("Geçtiğin seviyeler")
+		var open: bool = l <= lv
+		var rows := [m.label("Seviye %d" % l + ("   açık" if open else ""), 34, m.GREEN if open else (m.RED if l == lv + 1 else m.MUTED), true)]
+		for u in Game.unlocks(l):
+			rows.append(m.label("• " + u[1], 30, m.INK if l <= lv + 1 else m.MUTED))
+		m.body.add_child(m.card(rows, Color("e3f0de") if open else (Color("fff3cf") if l == lv + 1 else Color("efe6d2"))))
+	m.foot.add_child(m.button("Geri", func(): m.go("apps"), m.PETROL))

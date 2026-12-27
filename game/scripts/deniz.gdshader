@@ -16,5 +16,5 @@ void fragment() {
 	vec3 r = reflect(-v, n);
 	r.y = abs(r.y);
 	vec3 s = min(textureLod(sky, vec2((atan(r.x, -r.z) + sky_turn) / TAU + 0.5, acos(r.y) / PI), 1.0).rgb, vec3(4.0));
-	ALBEDO = mix(vec3(0.012, 0.075, 0.10), s, f);
+	ALBEDO = mix(vec3(0.012, 0.075, 0.10), s, f) * mix(vec3(1.0), vec3(0.03, 0.045, 0.09), night);
 }

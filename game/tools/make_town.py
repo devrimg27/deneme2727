@@ -94,10 +94,10 @@ def cell_wall(o, u, w, y0, y1, l, t, holes):
 
 SHELF = {0: 0, 1: 1, 2: 7, 3: 2, 4: 7, 5: 5, 6: 7, 7: 3, 8: 3, 9: 4, 10: 7, 11: 6, 12: 7, 13: 5, 14: 4, 15: 6, 16: 5, 17: 1, 18: 4, 19: 7, 20: 3, 21: 7, 22: 7, 23: 2, 28: 0}
 free_signs = []
-def shop(o, u, n, x, w, h):
+def shop(o, u, n, x, w, h, sign=None):
     global free_signs
-    if not free_signs: free_signs = list(range(24)); R.shuffle(free_signs)
-    s = free_signs.pop(); p = o + u * x; d = 1.7; g = 2.72; hz = abs(u[0]) > .5
+    if not free_signs: free_signs = [i for i in range(24) if i not in (8, 23)]; R.shuffle(free_signs)
+    s = free_signs.pop() if sign is None else sign; p = o + u * x; d = 1.7; g = 2.72; hz = abs(u[0]) > .5
     b = p - n * d
     picture("raf", b, u, w, 0.0, h - 0.25, SHELF.get(s, 0), 4, 2)
     def f(a, bb, c, dd, l, t): B("yuzey").q(a, bb, c, dd, [(0, 0), (w / 2, 0), (w / 2, d / 2), (0, d / 2)], l, t)
@@ -113,7 +113,7 @@ def shop(o, u, n, x, w, h):
     y = g + 0.1; sh = min(0.66, h - y - 0.05)
     box(p + u * w / 2 + n * .06 + UP * (y + sh / 2), (w if hz else .14, sh, .14 if hz else w), SIVA, 17)
     sw = min(w - 0.1, sh * 8); picture("tabela", p + u * (w - sw) / 2 + n * .137, u, sw, y + (sh - sw / 8) / 2, y + (sh + sw / 8) / 2, s, 2, 16)
-    if R.random() < 0.5:      # tente
+    if sign is None and R.random() < 0.5:      # tente
         t = R.choice([18, 19, 20, 21, 22]); a0 = p + UP * (y + 0.02) + n * .14; a1 = a0 + n * 1.25 - UP * 0.42
         for k in range(int(w / 0.5)):
             q0, q1 = u * k * .5, u * min(w, (k + 1) * .5); tt = t if k % 2 else 22
@@ -287,7 +287,7 @@ GR = 56; grid = np.ones((ROWS * GR, COLS * GR), "uint8")
 def gmark(x0, z0, x1, z1, v):
     f = lambda a, o: int(round((a / T + o) * GR))
     grid[max(0, f(z0, 7.5)):f(z1, 7.5), max(0, f(x0, 6.5)):f(x1, 6.5)] = v
-DRIVE = "GSWD"
+DRIVE = "GSWDMXH"
 def kerb(pts, y=H):
     """Bordür taşı: çizgi boyunca, solu kaldırım."""
     for a, b in zip(pts[:-1], pts[1:]):
@@ -496,6 +496,113 @@ def depot(x, z):
     flat(X0 - .3, Z0, X1, Z1, 4.4, CAKIL, 11); box((X0 - .1, 4.5, z), (.4, .35, 14), SIVA, 17)
     picture("tabela", V(X0 - .06, 0, z - 3.2), u, 6.4, 3.3, 4.1, 27, 2, 16)
 
+def slab(x, z, l, t):
+    poly([(x - 7, z - 7), (x + 7, z - 7), (x + 7, z + 7), (x - 7, z + 7)], .02, l, t); gmark(x - 7, z - 7, x + 7, z + 7, 0)
+
+def shell(x, z, X0, X1, Z0, Z1, h, l, t, holes, depth):
+    """Güneye bakan, önü açık dükkân: delikli ön duvar, içeride zemin, raflar ve lamba."""
+    u = V(1, 0, 0); o = V(X0, 0, Z1); e = 0; W = X1 - X0
+    solid.append([X0, Z0, X1, Z1]); block.append([X0, Z0, X1, Z1, 0, h])
+    for i, (a, w, hh) in enumerate(holes):
+        b = (a + w + holes[i + 1][0]) / 2 if i < len(holes) - 1 else W
+        cell_wall(o + u * e, u, b - e, 0, h, l, t, [(a - e, 0, w, hh)]); e = b
+        for s in (0, w): box(o + u * (a + s) + UP * hh / 2 + V(0, 0, -.12), (.16, hh, .3), SIVA, 17)
+        box(o + u * (a + w / 2) + UP * hh + V(0, 0, -.12), (w + .16, .2, .3), SIVA, 17)
+    for oo, uu, ww in ((V(X1, 0, Z1), V(0, 0, -1), Z1 - Z0), (V(X1, 0, Z0), V(-1, 0, 0), W), (V(X0, 0, Z0), V(0, 0, 1), Z1 - Z0)): wall(oo, uu, ww, 0, h, l, t)
+    roof(X0, X1, Z0, Z1, h, {"roof": "duz", "trim": 17, "t": 11})
+    zb = Z1 - depth; top = max(q[2] for q in holes) + .15
+    wall(V(X0 + .1, 0, zb), u, W - .2, 0, top, SIVA, 10); wall(V(X0 + .15, 0, Z1), V(0, 0, -1), depth, 0, top, SIVA, 10); wall(V(X1 - .15, 0, zb), V(0, 0, 1), depth, 0, top, SIVA, 10)
+    flat(X0, zb, X1, Z1 - .2, .035, BETON, 11); flat(X0, zb, X1, Z1 - .2, top, SIVA, 22, down=True)
+    return zb, top
+
+def lamp(x, z, y, w, d): B("isik").q(V(x - w, y, z - d), V(x + w, y, z - d), V(x + w, y, z + d), V(x - w, y, z + d), [(0, 0), (1, 0), (1, 1), (0, 1)])
+
+def lift(x, z):
+    for s in (-1, 1):
+        box((x + s * 1.45, 1.35, z), (.28, 2.7, .34), SIVA, 21); box((x + s * 1.45, .08, z), (.6, .1, .8), SIVA, 16)
+        for q in (-.7, .7): tube(V(x + s * 1.35, .22, z), V(x + s * .5, .22, z + q), .05, SIVA, 16, 5)
+    box((x, 2.72, z), (3.1, .12, .2), SIVA, 21)
+
+def mechanic(x, z):
+    slab(x, z, BETON, 11); X0, X1, Z0, Z1 = x - 6.9, x + 6.9, z - 6.9, z + .6; h = 5.2
+    zb, top = shell(x, z, X0, X1, Z0, Z1, h, ESKI, 7, [(.7, 5.8, 3.7), (7.3, 5.8, 3.7)], 6.2)
+    u = V(1, 0, 0)
+    for i in range(5): picture("raf", V(X0 + .5 + i * 2.58, 0, zb + .04), u, 2.5, .9, 2.9, 3, 4, 2)
+    box((x, .45, zb + .5), (12.4, .9, .8), SIVA, 16); box((x, .93, zb + .5), (12.5, .06, .86), SIVA, 13)
+    for s in (-1, 1): lamp(x + s * 3.3, z - 2.4, top - .02, .3, 1.8)
+    lift(x + 3.3, z - 2.6)
+    box((x, 4.55, Z1 + .1), (10.2, 1.15, .16), SIVA, 16); picture("tabela", V(x - 4.5, 0, Z1 + .19), u, 9.0, 4.0, 5.1, 29, 2, 16)
+    for a, b in ((-6.4, 1.3), (-5.7, 1.2), (6.3, 1.2)): put("lastik", x + a, .02, z + b, a)
+    post(x - 6.1, z + 1.2, .8); post(x + 6.3, z + 1.2, .5)
+    put("kutu", x, .02, Z1 + .55, 0); post(x, Z1 + .55, .5)
+
+def expert(x, z):
+    slab(x, z, BETON, 10); X0, X1, Z0, Z1 = x - 6.9, x + 6.9, z - 6.9, z + .6; h = 4.9
+    zb, top = shell(x, z, X0, X1, Z0, Z1, h, SIVA, 22, [(.7, 7.0, 3.5), (8.5, 4.6, 2.9)], 6.0); u = V(1, 0, 0)
+    wall(V(x + 1.1, 0, zb), V(0, 0, 1), 6.0, 0, top, SIVA, 22); wall(V(x + 1.3, 0, Z1), V(0, 0, -1), 6.0, 0, top, SIVA, 22)
+    for i in range(2): picture("raf", V(X0 + .5 + i * 3.3, 0, zb + .04), u, 3.2, .9, 2.7, 7, 4, 2)
+    box((x - 2.8, .02, z - 2.4), (3.4, .05, 5.0), SIVA, 16)
+    for s in (-.85, .85): box((x - 2.8 + s, .09, z - 2.4), (.5, .1, 4.6), SIVA, 21)   # fren test silindirleri
+    lamp(x - 2.8, z - 2.4, top - .02, .35, 2); lamp(x + 4, z - 2, top - .02, .6, .6)
+    f = V(X0 + 8.5, 0, Z1 - .08); B("vitrin").q(f, f + u * 4.6, f + u * 4.6 + UP * 2.9, f + UP * 2.9, [(0, 0), (4.6, 0), (4.6, 2.9), (0, 2.9)])
+    for i in range(4): box(f + u * i * 4.6 / 3 + UP * 1.45, (.07, 2.9, .07), SIVA, 17)
+    box((x + 4.2, .5, zb + 2.4), (2.4, 1.0, .7), SIVA, 8); picture("raf", V(x + 2.2, 0, zb + .05), u, 4.0, .6, 2.5, 4, 4, 2)
+    box((x, 4.25, Z1 + .1), (13.8, .95, .16), SIVA, 19); picture("tabela", V(x - 3.5, 0, Z1 + .19), u, 7.0, 3.82, 4.68, 30, 2, 16)
+    for s in (-3.2, 3.2): box((x + s, .026, z + 4.4), (.1, .012, 4.6), SIVA, 21)
+
+def scrap(x, z):
+    slab(x, z, CAKIL, 13); F = 2.5
+    def fence(x0, z0, x1, z1):
+        n = max(1, int(round((abs(x1 - x0) + abs(z1 - z0)) / 1.1)))
+        for i in range(n):
+            a, b = x0 + (x1 - x0) * (i + .5) / n, z0 + (z1 - z0) * (i + .5) / n; hh = F + R.uniform(-.15, .15)
+            box((a, hh / 2, b), (abs(x1 - x0) / n + .02 or .1, hh, .08) if x0 != x1 else (.08, hh, abs(z1 - z0) / n + .02), SIVA, R.choice([23, 18, 17, 11, 23, 9]), skip="d")
+        solid.append([min(x0, x1) - .1, min(z0, z1) - .1, max(x0, x1) + .1, max(z0, z1) + .1])
+    fence(x - 6.8, z - 6.8, x + 6.8, z - 6.8); fence(x - 6.8, z - 6.8, x - 6.8, z + 6.6); fence(x + 6.8, z - 6.8, x + 6.8, z + 6.6)
+    fence(x - 6.8, z + 6.6, x - 3.9, z + 6.6); fence(x + 3.9, z + 6.6, x + 6.8, z + 6.6)
+    for s in (-1, 1): box((x + s * 3.9, 2.2, z + 6.6), (.22, 4.4, .22), SIVA, 17)
+    box((x, 4.1, z + 6.6), (8.0, 1.0, .14), SIVA, 16); picture("tabela", V(x - 3.7, 0, z + 6.69), V(1, 0, 0), 7.4, 3.64, 4.56, 31, 2, 16)
+    # baraka
+    a, b = x - 4.6, z - 5.2; box((a, 1.25, b), (3.6, 2.5, 2.6), SIVA, 13, skip="d"); box((a, 2.56, b), (4.0, .1, 3.0), SIVA, 23); picture("pencere", V(a - 1.4, 0, b + 1.32), V(1, 0, 0), .9, 0, 2.1, 13, 8, 2); picture("pencere", V(a + .1, 0, b + 1.32), V(1, 0, 0), 1.2, .9, 2.0, 3, 8, 2)
+    solid.append([a - 1.8, b - 1.3, a + 1.8, b + 1.3]); block.append([a - 1.8, b - 1.3, a + 1.8, b + 1.3, 0, 2.6])
+    # preslenmiş araba balyaları
+    for i in range(4):
+        for k in range(3 if i < 3 else 2):
+            c = (x - .9 + i * 2.0 + R.uniform(-.1, .1), .42 + k * .8, z - 5.6 + R.uniform(-.12, .12)); t0 = R.choice([18, 19, 21, 23, 9, 20, 22, 16])
+            box(c, (1.75, .78, 1.35), ESKI, t0, R.uniform(-.09, .09))
+            for q in range(5): box((c[0] + R.uniform(-.7, .7), c[1] + R.uniform(-.3, .3), c[2] + .68), (R.uniform(.2, .7), R.uniform(.05, .18), .1), ESKI, R.choice([16, 17, 23, t0]), R.uniform(-.3, .3))
+    solid.append([x - 1.9, z - 6.5, x + 6.2, z - 4.8]); block.append([x - 1.9, z - 6.3, x + 6.0, z - 4.9, 0, 2.4])
+    for i in range(6): put("lastik", x - 6.0 + (i % 3) * .75, .02, z - 1.6 - (i // 3) * .8, i)
+    solid.append([x - 6.5, z - 2.9, x - 4.0, z - 1.1])
+    tube(V(x + 5.9, 0, z - 3.4), V(x + 5.9, 5.6, z - 3.4), .16, SIVA, 21, 8); tube(V(x + 5.9, 5.4, z - 3.4), V(x + 2.2, 4.9, z - 4.6), .1, SIVA, 21, 6); tube(V(x + 2.2, 4.9, z - 4.6), V(x + 2.2, 3.3, z - 4.6), .02, SIVA, 16, 4); post(x + 5.9, z - 3.4, .3)
+
+def parts_shop(x, z):
+    poly([(x - 7, z - 7), (x + 7, z - 7), (x + 7, z + 7), (x - 7, z + 7)], H - .002, PARKE)
+    X0, X1, Z0, Z1 = x - 6.6, x + 6.6, z - 6.0, z + 3.4; h = 4.7; u = V(1, 0, 0); n = V(0, 0, 1); o = V(X0, H, Z1)
+    solid.append([X0, Z0, X1, Z1]); block.append([X0, Z0, X1, Z1, 0, h + H])
+    wall(o, u, 1.1, 0, h, TUGLA, 0); wall(o + u * 12.1, u, 1.1, 0, h, TUGLA, 0); wall(o + u * 1.1, u, 11.0, 3.45, h, TUGLA, 0)
+    for i in range(2): shop(o, u, n, 1.1 + i * 5.5, 5.5, 3.45, 8)
+    for oo, uu, W in ((V(X1, H, Z1), V(0, 0, -1), Z1 - Z0), (V(X1, H, Z0), V(-1, 0, 0), 13.2), (V(X0, H, Z0), V(0, 0, 1), Z1 - Z0)): wall(oo, uu, W, 0, h, TUGLA, 0)
+    roof(X0, X1, Z0, Z1, h + H, {"roof": "duz", "trim": 17, "t": 11})
+    box((x, h + H + .55, Z1 - .2), (9.8, 1.25, .2), SIVA, 16); picture("tabela", V(x - 4.7, 0, Z1 - .09), u, 9.4, h + H - .02, h + H + 1.15, 8, 2, 16)
+    for a in (-5.9, -5.1, 5.6): put("lastik", x + a, H, Z1 + .8, a); post(x + a, Z1 + .8, .45)
+
+def bank(x, z):
+    poly([(x - 7, z - 7), (x + 7, z - 7), (x + 7, z + 7), (x - 7, z + 7)], H - .002, PLAKA, 0)
+    X0, X1, Z0, Z1 = x - 6.4, x + 6.4, z - 6.0, z + 2.4; h = 6.4; u = V(1, 0, 0); o = V(X0, H, Z1)
+    solid.append([X0, Z0, X1, Z1 + 1.5]); block.append([X0, Z0, X1, Z1 + 1.4, 0, h + H])
+    cell_wall(o, u, 4.4, 0, h, MERMER, 0, [(.7, .7, 3.0, 2.6)]); cell_wall(o + u * 4.4, u, 4.0, 0, h, MERMER, 0, [(.5, 0, 3.0, 3.3)]); cell_wall(o + u * 8.4, u, 4.4, 0, h, MERMER, 0, [(.7, .7, 3.0, 2.6)])
+    for a, y, c in ((.7, .7, 0), (9.1, .7, 5)): picture("pencere", o + u * a - V(0, 0, .2), u, 3.0, y, y + 2.6, c, 8, 2)
+    q = o + u * 4.9 - V(0, 0, 1.2); picture("raf", q, u, 3.0, 0, 3.3, 2, 4, 2); f = o + u * 4.9 - V(0, 0, .1); B("vitrin").q(f, f + u * 3, f + u * 3 + UP * 3.3, f + UP * 3.3, [(0, 0), (3, 0), (3, 3.3), (0, 3.3)])
+    for i in range(3): box(f + u * i * 1.5 + UP * 1.65, (.08, 3.3, .08), SIVA, 16)
+    lamp(x, Z1 - .7, H + 3.29, 1.4, .4)
+    for a in (-6.0, -2.3, 2.3, 6.0): tube(V(x + a, H, Z1 + 1.1), V(x + a, H + 4.4, Z1 + 1.1), .27, MERMER, 0, 12, .23); box((x + a, H + .1, Z1 + 1.1), (.75, .2, .75), MERMER, 10); box((x + a, H + 4.45, Z1 + 1.1), (.7, .16, .7), MERMER, 10)
+    box((x, H + 5.1, Z1 + .75), (13.2, 1.15, 1.5), MERMER, 10); picture("tabela", V(x - 4.2, 0, Z1 + 1.52), u, 8.4, H + 4.6, H + 5.62, 23, 2, 16)
+    for oo, uu, W in ((V(X1, H, Z1), V(0, 0, -1), Z1 - Z0), (V(X1, H, Z0), V(-1, 0, 0), 12.8), (V(X0, H, Z0), V(0, 0, 1), Z1 - Z0)): wall(oo, uu, W, 0, h, GRANIT, 0)
+    roof(X0, X1, Z0, Z1, h + H, {"roof": "duz", "trim": 10, "t": 10})
+    box((x + 4.6, H + .95, Z1 + .3), (.9, 1.9, .6), SIVA, 19); box((x + 4.6, H + 1.3, Z1 + .61), (.6, .45, .02), SIVA, 16)   # bankamatik
+    for a in (-5.2, 5.2): put("cali", x + a, H, z + 5.2, a, 1.0)
+
 def far_block(x, z, w, d, floors, look):
     fh = 2.95
     for o, u, n, W in ((V(x + w / 2, 0, z + d / 2), V(0, 0, -1), V(1, 0, 0), d), (V(x + w / 2, 0, z - d / 2), V(-1, 0, 0), V(0, 0, -1), w), (V(x - w / 2, 0, z - d / 2), V(0, 0, 1), V(-1, 0, 0), d), (V(x - w / 2, 0, z + d / 2), V(1, 0, 0), V(0, 0, 1), w)):
@@ -515,6 +622,7 @@ for r in range(ROWS):
         elif k == "S": station(x, z)
         elif k == "W": wash(x, z)
         elif k == "D": depot(x, z)
+        elif k in "MXHYB": {"M": mechanic, "X": expert, "H": scrap, "Y": parts_shop, "B": bank}[k](x, z)
         elif k in "abcd" or (ring and touch and (c * 7 + r * 3) % 5 != 0):
             poly([(x - 7, z - 7), (x + 7, z - 7), (x + 7, z + 7), (x - 7, z + 7)], H - .002, PARKE); lot(c, r)
         elif touch or r >= 12: park(c, r, k)

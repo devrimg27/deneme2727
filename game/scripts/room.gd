@@ -1,0 +1,183 @@
+class_name Room
+extends Node
+## Garajın içi: yürünür, arabaların yanına gidilir, yatakta gün biter.
+
+const BED := Vector3(-8.9, 0, 4.6)
+const DOOR := Vector3(6.4, 0, 6.3)
+const TOOLS := Vector3(10.8, 0, 2.6)
+
+var m: Node
+var pos := BED + Vector3(1.2, 0, -0.6)
+var face := 2.6
+var cyaw := 2.6
+var cpitch := 0.2
+var walk_v := 0.0
+var step_t := 0.0
+var cars := {}
+var sig := ""
+
+func at(c: Dictionary) -> Vector3:
+	return m.world.bays[int(c.bay)]
+
+## Her arabaya boş bir yer verilir, yeri değişmez.
+func _seat() -> void:
+	var used := {}
+	var list: Array = Game.s.garage.filter(func(c): return not c.has("out"))
+	for c in list:
+		var b: int = c.get("bay", -1)
+		if b < 0 or b >= 7 or used.has(b):
+			b = -1
+			for i in [3, 2, 4, 1, 5, 0, 6]:
+				# Ortadaki yerler önce dolar ama yalnız açık olanlar.
+				if i < maxi(Game.slots(), list.size()) and not used.has(i) and not list.any(func(x): return x != c and x.get("bay", -1) == i):
+					b = i
+					break
+			if b < 0:
+				for i in 7:
+					if not used.has(i):
+						b = i
+						break
+			c["bay"] = b
+		used[b] = true
+
+func enter(near := {}) -> void:
+	m.show_car({})
+	if m.world_kind != "room" or m.world.get_meta("slots", 0) != Game.slots() or m.world.get_meta("tools", 0) != Game.s.tools.size():
+		m.world_kind = ""
+		m.set_world("room")
+		m.world.set_meta("slots", Game.slots())
+		m.world.set_meta("tools", Game.s.tools.size())
+	cars = {}
+	_seat()
+	var o: Outside = m.outside
+	if o.me == null:
+		o.me = Human.new().build("oyuncu")
+		m.add_child(o.me)
+	o.me.floor_at = Callable()
+	if not near.is_empty() and near.has("bay"):
+		pos = at(near) + Vector3(0.4, 0, 4.6)
+		face = PI
+		cyaw = PI
+	sig = ""
+	m.world.board.text = "BUGÜN: %s\nYarış: %s\nMezat: %s\nKredi: %s\nKira: %s" % [Data.DAYS[Game.weekday()].to_upper(),
+		"bu akşam 20:00" if Game.weekday() in Data.RACE_DAYS and Game.unlocked("race") else ("yok" if Game.unlocked("race") else "seviye 6"),
+		("bugün" if Game.auction_in() == 0 else "%d gün sonra" % Game.auction_in()) if Game.unlocked("depot") else "seviye 10",
+		"yok" if Game.s.loan.is_empty() else "günde " + Data.money(Game.s.loan.daily), "günde " + Data.money(Game.rent())]
+
+func _box(c: Dictionary) -> Array:
+	var p := at(c)
+	var n: Car = cars[int(c.id)]
+	return [p.x - n.extent.z - 0.05, p.z - n.half - 0.05, p.x + n.extent.z + 0.05, p.z + n.half + 0.05]
+
+func clear(p: Vector3) -> bool:
+	if m.world.hits(p, 0.28):
+		return false
+	for c in Game.s.garage:
+		if cars.has(int(c.id)):
+			var b := _box(c)
+			if p.x > b[0] - 0.28 and p.x < b[2] + 0.28 and p.z > b[1] - 0.28 and p.z < b[3] + 0.28:
+				return false
+	return true
+
+func step(dt: float) -> void:
+	dt = minf(dt, 0.05)
+	var o: Outside = m.outside
+	# Karede bir araba kurulur, giriş takılmaz.
+	for c in Game.s.garage:
+		if not c.has("out") and not cars.has(int(c.id)):
+			var n := Car.new().build(c, Game.s.garage.size() > 3)
+			n.refresh(c)
+			m.world.add_child(n)
+			n.position = at(c)
+			n.rotation.y = -PI / 2
+			cars[int(c.id)] = n
+			break
+	o.me.visible = true
+	o.stick.visible = true
+	var on: bool = not m.modal.visible
+	var v: Vector2 = o.stick.vec if on else Vector2.ZERO
+	if on:
+		cyaw -= o.stick.look.x * 0.0055
+		cpitch = clampf(cpitch + o.stick.look.y * 0.004, -0.05, 0.7)
+	o.stick.look = Vector2.ZERO
+	walk_v = move_toward(walk_v, 0.0 if v == Vector2.ZERO else lerpf(1.2, 3.6, smoothstep(0.45, 1.0, v.length())), dt * 12)
+	if v != Vector2.ZERO:
+		var d := Vector3(v.x, 0, v.y).normalized().rotated(Vector3.UP, cyaw + PI)
+		face = lerp_angle(face, atan2(d.x, d.z), minf(1, dt * 10))
+		var go := d * walk_v * dt
+		var stuck := not clear(pos)
+		for q in [Vector3(go.x, 0, 0), Vector3(0, 0, go.z)]:
+			if (stuck and not m.world.hits(pos + q, 0.1)) or clear(pos + q):
+				pos += q
+		step_t += walk_v * dt
+		if step_t > 0.85:
+			step_t = 0
+			m.play("adim")
+	o.me.position = pos
+	o.me.rotation.y = face
+	o.me.speed = walk_v
+	o.me.phone = false
+	o.me.look_at_me = null
+	o.me.step(dt)
+	_near()
+	var h := pos + Vector3(0, 1.6, 0)
+	var back := Vector3(-sin(cyaw) * cos(cpitch), sin(cpitch), -cos(cyaw) * cos(cpitch))
+	var far := 4.2
+	var r: Vector3 = World.ROOM - Vector3(0.35, 0.5, 0.35)
+	while far > 0.8 and (absf(h.x + back.x * far) > r.x or absf(h.z + back.z * far) > r.z or h.y + back.y * far > r.y):
+		far -= 0.1
+	var to := Transform3D(Basis.IDENTITY, h + back * far + back.cross(Vector3.UP).normalized() * -0.5).looking_at(h + Vector3(0, 0.05, 0) - back * 2)
+	var cam: Camera3D = m.cam
+	cam.v_offset = 0
+	cam.near = 0.05
+	cam.fov = 64
+	cam.global_transform = cam.global_transform.interpolate_with(to, minf(1, dt * 14)) if cam.global_position.distance_to(to.origin) < 8 else to
+
+func nearest() -> Dictionary:
+	var best := {}
+	var bd := 1.7
+	for c in Game.s.garage:
+		if cars.has(int(c.id)):
+			var b := _box(c)
+			var d := Vector2(maxf(0, maxf(b[0] - pos.x, pos.x - b[2])), maxf(0, maxf(b[1] - pos.z, pos.z - b[3]))).length()
+			if d < bd:
+				bd = d
+				best = c
+	return best
+
+func _near() -> void:
+	var o: Outside = m.outside
+	var t := ""
+	var cb := Callable()
+	var c := nearest()
+	if pos.distance_to(BED) < 1.9:
+		t = "Yat, günü bitir"
+		cb = m.sleep
+	elif pos.distance_to(DOOR) < 1.8:
+		t = "Dışarı çık"
+		cb = o.at_door
+	elif pos.distance_to(TOOLS) < 2.2:
+		t = "Alet dolabı"
+		cb = func(): m.go("tools")
+	elif not c.is_empty():
+		t = "%s: bak, işlem yap" % Data.MODELS[c.model].name
+		cb = func(): m.go("garage", c)
+	o.act_do = cb
+	o.act.text = t
+	o.act.visible = t != ""
+	var vs: Vector2 = m.ui.size
+	o.act.size = Vector2(420, 110)
+	o.act.position = Vector2(vs.x - 450, vs.y - 330)
+	o.tel.size = Vector2(260, 110)
+	o.tel.position = Vector2(vs.x - 290, vs.y - 190)
+	if sig == "":
+		sig = "x"
+		m.pin_clear()
+		for q in [["Yatak", BED + Vector3(-1.2, 1.3, 0.6)], ["Aletler", TOOLS + Vector3(0.6, 2.0, 0)], ["Çıkış", DOOR + Vector3(0, 2.2, 0.5)]]:
+			m._pin(q[0], q[1], Color("e6d9b8"), Callable())
+		for x in Game.s.garage:
+			if not x.has("out"):
+				m._pin(Data.MODELS[x.model].name, at(x) + Vector3(0, 2.1, 1.0), m.YELLOW, func(): m.go("garage", x))
+		for b in m.pins.get_children():
+			if b.get_theme_stylebox("normal").bg_color != m.YELLOW:
+				b.mouse_filter = Control.MOUSE_FILTER_IGNORE

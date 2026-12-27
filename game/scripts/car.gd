@@ -140,7 +140,7 @@ func build(c: Dictionary, simple := false) -> Car:
 	steer_axis = Vector3(d.steer[3], d.steer[4], d.steer[5]).normalized()
 	for p in d.plates:
 		var on: Node3D = parts.get("bumperf") if int(p[2]) > 0 else null
-		_plate(on if on else chassis, Vector3(p[0], p[1], 0) - (on.position if on else Vector3.ZERO), int(p[2]), String(c.plate))
+		_plate(on if on else chassis, Vector3(p[0], p[1], 0) - (on.position if on else Vector3.ZERO), int(p[2]), c)
 	if parts.has("rearr"):
 		_cargo(d)
 	tail = Vector3(d.back + 0.03, 0.25, d.side * 0.45)
@@ -695,11 +695,13 @@ static func puffs(tone: Color, many: int, life: float) -> CPUParticles3D:
 	smoke.mesh = sm
 	return smoke
 
-func _plate(parent: Node3D, pos: Vector3, side: int, text: String) -> void:
-	box(parent, Vector3(0.02, 0.11, 0.46), pos, mat(Color("f2f2ee")))
+var plates := []
+
+func _plate(parent: Node3D, pos: Vector3, side: int, c: Dictionary) -> void:
+	var b := box(parent, Vector3(0.02, 0.11, 0.46), pos, mat(Color("f2f2ee")))
 	box(parent, Vector3(0.021, 0.11, 0.045), pos + Vector3(0, 0, 0.2075 * side), mat(Color("1b3f9c")))
 	var t := Label3D.new()
-	t.text = text
+	plates.append([b, t])
 	t.font_size = 48
 	t.outline_size = 0
 	t.modulate = Color("16181a")
@@ -707,10 +709,18 @@ func _plate(parent: Node3D, pos: Vector3, side: int, text: String) -> void:
 	t.position = pos + Vector3(0.013 * side, 0, 0)
 	t.rotation.y = PI / 2 * side
 	parent.add_child(t)
+	_plates(c)
+
+func _plates(c: Dictionary) -> void:
+	var q: Dictionary = Data.PLATES[c.get("plate_style", "stok")]
+	for p in plates:
+		p[0].material_override.albedo_color = Color(String(q.bg))
+		p[1].modulate = Color(String(q.fg))
+		p[1].text = String(c.get("plate", ""))
 
 ## Görünümü aracın kusurlarına göre günceller.
 func refresh(c: Dictionary, dirt := -1.0, fog := -1.0, fogs := []) -> void:
-	var col := Color(String(Data.COLORS[c.color]))
+	var col := Data.rgb(c.color)
 	for id in paints:
 		var k := col
 		# Boyalı parça hafif ton farkı verir: dikkatli göz için ipucu.
@@ -720,6 +730,8 @@ func refresh(c: Dictionary, dirt := -1.0, fog := -1.0, fogs := []) -> void:
 		paints[id].set_shader_parameter("dirt", dirt if dirt >= 0 else float("dirt" in c.defects))
 		paints[id].set_shader_parameter("rust", float("rust" in c.defects))
 	_mods(c)
+	_look(c)
+	_plates(c)
 	var fg := fog if fog >= 0 else float("fog" in c.defects)
 	broken = lamp_side(c) if "lamp" in c.defects else ""
 	for id in lamps:
@@ -733,6 +745,7 @@ func refresh(c: Dictionary, dirt := -1.0, fog := -1.0, fogs := []) -> void:
 		parts.bumperf.rotation.x = 0.13 if low else 0.0
 		parts.bumperf.position = parts.bumperf.get_meta("home") + (Vector3(0.05, -0.05, 0) if low else Vector3.ZERO)
 	_rims(String(c.get("rim", "stok")))
+	dull(float("rims" in c.defects))
 	var dl: Array = c.get("dents", [])
 	dents([[half, 0.55, extent.z * 0.55, 0.14]] if dl.is_empty() and "dent" in c.defects else dl)
 
@@ -744,6 +757,8 @@ func _rims(id: String) -> void:
 	if get_meta("rim", "") == id:
 		return
 	set_meta("rim", id)
+	set_meta("dull", 0.0)
+	remove_meta("dull_mat")
 	var style: String = Data.RIMS[id].from if id != "stok" else get_meta("stock")
 	if not _rim_glb.has(style):
 		var n: Node3D = Kit.scene("res://models/jant_%s.glb" % style).instantiate()
@@ -758,21 +773,92 @@ func _rims(id: String) -> void:
 		w.set_meta("sz", Vector3(wheel_r, wheel_r, get_meta("wide")))
 		_turn(w, w.get_meta("spin", 0.0))
 
+## Jantların matlığı 0..1. Mat arabanın jantı kendi malzemesini alır.
+func dull(v: float) -> void:
+	if v == get_meta("dull", 0.0):
+		return
+	set_meta("dull", v)
+	var m: ShaderMaterial = _rim_glb[Data.RIMS[get_meta("rim")].from if get_meta("rim") != "stok" else get_meta("stock")][2]
+	if v > 0:
+		if not has_meta("dull_mat"):
+			set_meta("dull_mat", m.duplicate())
+		m = get_meta("dull_mat")
+		m.set_shader_parameter("dull", v)
+	for w in wheels:
+		w.material_override = m
+
+## Renk cinsi, sticker ve kapı numarası.
+func _look(c: Dictionary) -> void:
+	var q := Game.look_of(c)
+	var key := str(q)
+	if get_meta("look", "") == key:
+		return
+	set_meta("look", key)
+	for id in paints:
+		var p: ShaderMaterial = paints[id]
+		p.set_shader_parameter("finish", Data.FINISHES[q.finish].kind)
+		p.set_shader_parameter("matte", float(q.finish == "mat"))
+		p.set_shader_parameter("skin_on", q.skin != "yok")
+		if q.skin != "yok":
+			p.set_shader_parameter("skin", load("res://models/sticker/%s.png" % q.skin))
+		p.set_shader_parameter("skin1", Data.rgb(q.skin1))
+		p.set_shader_parameter("skin2", Data.rgb(q.skin2))
+		p.set_shader_parameter("num", int(q.num))
+		if int(q.num) > 0:
+			p.set_shader_parameter("digits", load("res://models/sticker/sayi.png"))
+			p.set_shader_parameter("num_at", Vector3(-0.12, extent.y * 0.44, minf(0.3, extent.y * 0.2)))
+
+var beam: MeshInstance3D
+static var _beam_mat: StandardMaterial3D
+
+## Gece farları: lambalar yanar, önüne ışık düşer.
+func night_lights(on: bool) -> void:
+	if on == get_meta("glow", false):
+		return
+	set_meta("glow", on)
+	headlights(on)
+	if on and beam == null:
+		if _beam_mat == null:
+			var g := GradientTexture2D.new()
+			g.gradient = Gradient.new()
+			g.gradient.set_color(0, Color.WHITE)
+			g.gradient.set_color(1, Color.BLACK)
+			g.gradient.add_point(0.35, Color(0.4, 0.4, 0.4))
+			g.fill = GradientTexture2D.FILL_RADIAL
+			g.fill_from = Vector2(0.28, 0.5)
+			g.fill_to = Vector2(0.28, 1.0)
+			_beam_mat = StandardMaterial3D.new()
+			_beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			_beam_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			_beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			_beam_mat.albedo_color = Color(0.34, 0.31, 0.24)
+			_beam_mat.albedo_texture = g
+			_beam_mat.disable_fog = true
+		var q := PlaneMesh.new()
+		q.size = Vector2(11, 6.5)
+		q.subdivide_width = 1
+		beam = MeshInstance3D.new()
+		beam.mesh = q
+		beam.position = Vector3(half + 3.6, 0.05, 0)
+		beam.material_override = _beam_mat
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(beam)
+	if beam:
+		beam.visible = on
+
 ## Takılan parçaların görünen hâli: basık duruş, egzoz ucu, cam filmi, mat boya.
 func _mods(c: Dictionary) -> void:
 	chassis.position.y = -0.035 * Game.mod(c, "susp")
 	for t in tips:
 		t.queue_free()
 	tips.clear()
-	var ex := Game.mod(c, "exhaust")
-	for k in ([[1, 0.0]] if ex == 1 else ([[1, 0.0], [1, 0.11], [-1, 0.0], [-1, 0.11]] if ex == 2 else [])):
-		var p := cyl(chassis, 0.045, 0.22, Vector3(tail.x, tail.y, tail.z * k[0] - k[1] * k[0]), mat(Color("d5d8da"), 0.12, 1.0), -1, 16)
+	var ex := Game.exhaust(c)
+	for k in {"spor": [[1, 0.0]], "varex": [[1, 0.0], [1, 0.11]], "cift": [[1, 0.0], [1, 0.11], [-1, 0.0], [-1, 0.11]], "titan": [[1, 0.0], [-1, 0.0]], "duz": [[1, 0.0]]}.get(ex, []):
+		var p := cyl(chassis, 0.055 if ex in ["duz", "titan"] else 0.042, 0.2, Vector3(tail.x + 0.05, tail.y, tail.z * k[0] - k[1] * k[0]), mat(Color("8f86c9") if ex == "titan" else Color("d5d8da"), 0.25, 0.35), -1, 16)
 		p.rotation.z = PI / 2
 		tips.append(p)
 	if glass:
 		glass.set_shader_parameter("tint", Color(0.02, 0.025, 0.03, 0.9) if Game.mod(c, "film") > 0 else Color(0.03, 0.045, 0.05, 0.4))
-	for id in paints:
-		paints[id].set_shader_parameter("matte", float(c.get("matte", false)))
 
 ## Sürüşte ağırlık aktarımı ve tekerlek dönüşü. roll: yol, steer: ön teker açısı.
 func pose(p: CarPhysics, dt: float) -> void:

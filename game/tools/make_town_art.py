@@ -96,9 +96,9 @@ SIGNS = [("GÜNEŞ MARKET", "#c8102e", "white", "inter"), ("ÇARŞI FIRINI", "#7
     ("KARDEŞLER OTO YEDEK PARÇA", "#f5b81c", "#111111", "inter"), ("KIRTASİYE  DEFNE", "#0f766e", "white", "disp"), ("LÂLE KUAFÖR", "#be185d", "white", "serif"), ("TERZİ NİYAZİ", "#e9e2cf", "#3b2a1a", "serif"),
     ("YILDIZ TELEFON", "#0b1220", "#7dd3fc", "disp"), ("MANAV  BEREKET", "#166534", "#fde047", "baloo"), ("EMLAK  KÖŞE", "#1e3a8a", "#ffffff", "inter"), ("KURU TEMİZLEME", "#e0f2fe", "#075985", "disp"),
     ("SAHİL BALIK", "#0c4a6e", "white", "serif"), ("PASTANE  FISTIK", "#fdf2f8", "#9d174d", "baloo"), ("TÜTÜN GAZETE", "#292524", "#fafaf9", "car"), ("SPOR SALONU", "#111111", "#ef4444", "inter"),
-    ("LASTİK ROT BALANS", "#facc15", "#111111", "inter"), ("DÖNER SALONU", "#b91c1c", "#fef08a", "inter"), ("ÇAY BAHÇESİ", "#365314", "#fef9c3", "serif"), ("OPTİK GÖZDE", "#f8fafc", "#1e40af", "disp"),
+    ("LASTİK ROT BALANS", "#facc15", "#111111", "inter"), ("DÖNER SALONU", "#b91c1c", "#fef08a", "inter"), ("ÇAY BAHÇESİ", "#365314", "#fef9c3", "serif"), ("MAHALLE BANKASI", "#0b3b7a", "#ffffff", "disp"),
     ("USTA GARAJ", "#12343b", "#f5b81c", "inter"), ("PETROL 27", "#b8321f", "white", "inter"), ("OTO YIKAMA", "#0369a1", "white", "inter"), ("DEPO MEZADI", "#e8b41a", "#17262b", "inter"),
-    ("MARKET", "#ffffff", "#b8321f", "inter"), ("SATILIK DAİRE", "#facc15", "#b91c1c", "inter"), ("KİRALIK", "#ffffff", "#b91c1c", "inter"), ("GİRİŞ", "#0369a1", "white", "inter")]
+    ("MARKET", "#ffffff", "#b8321f", "inter"), ("NECATİ USTA  OTO TAMİR", "#1f2933", "#f5b81c", "inter"), ("OTO EKSPERTİZ", "#f8fafc", "#0f5fa8", "inter"), ("HURDACI ŞEREF", "#7a2e12", "#ffe9c4", "inter")]
 o = Image.new("RGB", (2048, 2048))
 for i, (t, bg, fg, f) in enumerate(SIGNS):
     im = Image.new("RGB", (1024, 128), bg); d = ImageDraw.Draw(im)

@@ -19,12 +19,18 @@ Telefon için ikinci el araba alıp satma oyunu (Godot 4.5.1). İsimler ve metin
 - `scripts/phone.gd`: ilan sitesi, mesajlaşma, şasi sorgu
 - `scripts/human.gd`: insanların yürüme ve konuşma hareketi (modeller `tools/make_people.py` ile üretilir)
 - `scripts/visit.gd`: alıcının gelip arabaya bakması, yüz yüze satış
+- `scripts/room.gd`: garajın içi (yatak, araba yerleri, alet dolabı)
+- `scripts/places.gd`, `scripts/shop.gd`: yedek parçacı, banka, tamirci, ekspertiz, hurdacı, seviye yolu ve aletlerin 3B hâli
+- `scripts/race.gd`: gece yarışı (402 metre, elle vites)
+- `scripts/voice.gd`: motor ve egzoz sesi (`audio/motor/`, `tools/make_engines.py`)
+- `models/sticker/`: sticker desenleri (`tools/make_stickers.py`), `models/sehir/lamba.png`: gece ışıkları (`tools/make_lamps.py`)
+- `PARA.md`: gelir planı
 - `scripts/town_data.gd`: çarpışma ızgarası ve eşya yerleri (`tools/make_town.py` şehirle birlikte üretir)
 - `scripts/*.gdshader`: yol, duvar, cam, yaprak, deniz görünümü
 
 ## Test
     godot --headless --path game res://tests/tests.tscn   # PART=kurallar, mezat, dikkatli, dikkatsiz
-    SHOTS=/klasor sh game/tests/shots.sh        # PART=1..6 ile parçalar aynı anda koşabilir
+    SHOTS=/klasor sh game/tests/shots.sh        # PART=1..10 ile parçalar aynı anda koşabilir
 
     godot --headless --path game res://tests/traffic.tscn  # 10 dakikalık trafik: üst üste binme, yoldan çıkma, tıkanma
 

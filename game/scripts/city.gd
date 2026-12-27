@@ -95,6 +95,28 @@ func _people() -> void:
 	var y := world.town_pos(World.WASH.x, World.WASH.y)
 	folk.append({"pos": y + Vector3(4.6, 0, -3.9), "turn": PI + 0.3, "look": "yikamaci", "pose": "bekle", "chat": -1, "car": null, "man": null})
 
+## Yarış akşamı sahil yolunda toplanan arabalar ve seyirciler.
+var meeting := false
+
+func _meet() -> void:
+	var on: bool = Game.unlocked("race") and Game.weekday() in Data.RACE_DAYS and Game.s.time > 1140
+	if on == meeting:
+		return
+	meeting = on
+	for list in [parked, folk]:
+		for q in list.filter(func(x): return x.get("racer", false)):
+			_drop(q)
+			list.erase(q)
+	if not on:
+		return
+	var o := world.town_pos(World.RACE.x, World.RACE.y)
+	for i in 4:
+		var c := _car(-900 - i, ["firtina", "lodos", "atmaca", "karayel"][i], i)
+		c.merge({"skin": ["alev", "simsek", "dovme", "kaplan"][i], "color": ["Siyah", "Beyaz", "Mor", "Turuncu"][i], "skin1": ["Turuncu", "Elektrik mavisi", "Fuşya", "Siyah"][i], "skin2": ["Limon", "Siyah", "Beyaz", "Limon"][i], "num": 11 + i * 16, "rim": "turbin", "exhaust": "titan", "plate_style": ["siyah", "mor", "pembe", "sari"][i], "defects": []}, true)
+		parked.append({"c": c, "pos": o + Vector3(-7.5 + i * 5.2, 0, -4.4 if i % 2 else 4.4), "angle": 0.0 if i % 2 else PI, "car": null, "man": null, "racer": true})
+	for i in 7:
+		folk.append({"pos": o + Vector3(-7.0 + i * 2.4, 0, -6.3 if i % 2 else 6.3), "turn": (0.0 if i % 2 else PI) + (i % 3 - 1) * 0.5, "look": "y%d" % (i + 1), "pose": ["bekle", "", "mesaj"][i % 3], "chat": -1, "car": null, "man": null, "racer": true})
+
 func _sit(p: Vector3, turn: float, n: int) -> void:
 	folk.append({"pos": p, "turn": turn, "look": "y%d" % (n * 7 % 10 + 1), "pose": "otur", "chat": -1, "car": null, "man": null})
 
@@ -157,7 +179,7 @@ func _build(q: Dictionary) -> void:
 	q.car.position = q.pos
 	q.car.rotation.y = q.angle
 	settle(q.car, q.angle)
-	if not q.mine:
+	if not q.mine and Game.awake_ok():
 		_man(q)
 
 func _man(q: Dictionary) -> void:
@@ -204,8 +226,21 @@ func step(dt: float, me: Vector3, cars_only := false) -> void:
 			_build(q)
 		elif d > NEAR + 15 and q.car != null:
 			_drop(q)
+		# Gece satıcı evine gider.
+		if q.man and not Game.awake_ok():
+			q.man.queue_free()
+			q.man = null
+		elif q.man == null and q.car and not q.mine and not busy and Game.awake_ok():
+			busy = true
+			_man(q)
 		if q.man:
 			q.man.tick(dt, d, _seen(q.man))
+	_meet()
+	var late := Game.night() > 0.5
+	for a in traffic:
+		if a.car and a.car.get_meta("far", false) != late:
+			a.car.set_meta("far", late)
+			a.car.night_lights(late)
 	for q in parked:
 		var d: float = q.pos.distance_to(me)
 		if d > NEAR + 10 and q.car:
@@ -219,9 +254,10 @@ func step(dt: float, me: Vector3, cars_only := false) -> void:
 			settle(q.car, q.angle)
 	for q in folk:
 		var d: float = q.pos.distance_to(me)
-		if d > 45 and q.man:
+		var gone: bool = late and not q.get("racer", false)
+		if (d > 45 or gone) and q.man:
 			_drop(q)
-		elif d < 38 and q.man == null and not busy:
+		elif d < 38 and not gone and q.man == null and not busy:
 			busy = true
 			q.man = Human.new().build(q.look)
 			add_child(q.man)
@@ -681,6 +717,10 @@ func _walk(a: Dictionary, dt: float, me: Vector3) -> void:
 	var mv: Vector3 = a.pos - old
 	var far := Vector2(a.pos.x - me.x, a.pos.z - me.z).length()
 	if far > 48:
+		if a.man:
+			_drop(a)
+		return
+	if Game.night() > 0.5 and int(a.look.trim_prefix("y")) % 3:
 		if a.man:
 			_drop(a)
 		return

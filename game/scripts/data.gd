@@ -2,28 +2,29 @@ class_name Data
 ## Oyunun sabit verileri. Bütün isimler kurgusaldır, gerçek marka kullanma.
 
 const MODELS := {
-	"cekirge": {"name": "Çekirge 1.2", "base": 190000, "level": 1, "years": [1974, 1988], "hp": 45, "kg": 760, "drive": "R"},
-	"fistik": {"name": "Fıstık 1.0", "base": 300000, "level": 1, "years": [2004, 2014], "hp": 65, "kg": 900, "drive": "F"},
-	"poyraz": {"name": "Poyraz 1.4", "base": 330000, "level": 1, "years": [1995, 2004], "hp": 75, "kg": 950, "drive": "F"},
-	"yoruk": {"name": "Yörük 2.5", "base": 420000, "level": 1, "years": [1978, 1988], "hp": 105, "kg": 1450, "drive": "R"},
-	"ruzgar": {"name": "Rüzgâr 1.6", "base": 480000, "level": 1, "years": [2006, 2016], "hp": 110, "kg": 1200, "drive": "F"},
-	"yayla": {"name": "Yayla SW", "base": 560000, "level": 2, "years": [2000, 2012], "hp": 125, "kg": 1450, "drive": "F"},
-	"karayel": {"name": "Karayel 1.8", "base": 620000, "level": 2, "years": [2000, 2012], "hp": 130, "kg": 1400, "drive": "F"},
-	"bozkir": {"name": "Bozkır Kamyonet", "base": 780000, "level": 2, "years": [2004, 2016], "hp": 240, "kg": 2100, "drive": "R"},
-	"firtina": {"name": "Fırtına GT", "base": 950000, "level": 2, "years": [1979, 1985], "hp": 145, "kg": 1250, "drive": "R"},
-	"atmaca": {"name": "Atmaca Turbo", "base": 1050000, "level": 3, "years": [1986, 1994], "hp": 205, "kg": 1350, "drive": "R"},
-	"lodos": {"name": "Lodos RS", "base": 1200000, "level": 3, "years": [2009, 2016], "hp": 200, "kg": 1300, "drive": "F"},
-	"kafile": {"name": "Kafile 8+1", "base": 1350000, "level": 3, "years": [2005, 2016], "hp": 140, "kg": 1800, "drive": "F"},
-	"kervan": {"name": "Kervan Kasa", "base": 1900000, "level": 4, "years": [2004, 2014], "hp": 150, "kg": 3500, "drive": "R"},
-	"kasirga": {"name": "Kasırga X", "base": 4500000, "level": 5, "years": [1996, 2004], "hp": 480, "kg": 1250, "drive": "R"},
-	"simsek": {"name": "Şimşek Konsept", "base": 7800000, "level": 5, "years": [2018, 2024], "hp": 510, "kg": 1380, "drive": "R"},
+	"cekirge": {"name": "Çekirge 1.2", "base": 190000, "level": 1, "years": [1974, 1988], "hp": 45, "kg": 760, "drive": "R", "voice": "hava", "tone": 0.94},
+	"fistik": {"name": "Fıstık 1.0", "base": 300000, "level": 2, "years": [2004, 2014], "hp": 65, "kg": 900, "drive": "F", "voice": "i3", "tone": 1.1},
+	"poyraz": {"name": "Poyraz 1.4", "base": 330000, "level": 3, "years": [1995, 2004], "hp": 75, "kg": 950, "drive": "F", "voice": "i4", "tone": 1.04},
+	"yoruk": {"name": "Yörük 2.5", "base": 420000, "level": 5, "years": [1978, 1988], "hp": 105, "kg": 1450, "drive": "R", "voice": "i4eski", "tone": 0.86},
+	"ruzgar": {"name": "Rüzgâr 1.6", "base": 480000, "level": 7, "years": [2006, 2016], "hp": 110, "kg": 1200, "drive": "F", "voice": "i4", "tone": 0.97},
+	"yayla": {"name": "Yayla SW", "base": 560000, "level": 9, "years": [2000, 2012], "hp": 125, "kg": 1450, "drive": "F", "voice": "i4", "tone": 0.91},
+	"karayel": {"name": "Karayel 1.8", "base": 620000, "level": 11, "years": [2000, 2012], "hp": 130, "kg": 1400, "drive": "F", "voice": "i4", "tone": 1.12},
+	"bozkir": {"name": "Bozkır Kamyonet", "base": 780000, "level": 14, "years": [2004, 2016], "hp": 240, "kg": 2100, "drive": "R", "voice": "v8", "tone": 0.9},
+	"firtina": {"name": "Fırtına GT", "base": 950000, "level": 16, "years": [1979, 1985], "hp": 145, "kg": 1250, "drive": "R", "voice": "i4eski", "tone": 1.12},
+	"atmaca": {"name": "Atmaca Turbo", "base": 1050000, "level": 19, "years": [1986, 1994], "hp": 205, "kg": 1350, "drive": "R", "voice": "i4t", "tone": 0.93},
+	"lodos": {"name": "Lodos RS", "base": 1200000, "level": 22, "years": [2009, 2016], "hp": 200, "kg": 1300, "drive": "F", "voice": "i4t", "tone": 1.07},
+	"kafile": {"name": "Kafile 8+1", "base": 1350000, "level": 24, "years": [2005, 2016], "hp": 140, "kg": 1800, "drive": "F", "voice": "dizel", "tone": 1.04},
+	"kervan": {"name": "Kervan Kasa", "base": 1900000, "level": 27, "years": [2004, 2014], "hp": 150, "kg": 3500, "drive": "R", "voice": "dizel", "tone": 0.84},
+	"kasirga": {"name": "Kasırga X", "base": 4500000, "level": 31, "years": [1996, 2004], "hp": 480, "kg": 1250, "drive": "R", "voice": "v10", "tone": 1.0},
+	"simsek": {"name": "Şimşek Konsept", "base": 7800000, "level": 35, "years": [2018, 2024], "hp": 510, "kg": 1380, "drive": "R", "voice": "v8", "tone": 1.16},
 }
 
 ## loss: temiz değere göre değer kaybı. fix: tamir bedeli oranı (-1: tamir edilemez).
 ## spot: hangi kontrolde çıkar ("" = gözle görülür). game: elle yapılan iş.
 const DEFECTS := {
 	"dirt": {"name": "Çok kirli", "loss": 0.05, "fix": 0.0, "spot": "", "p": 0.75, "game": "wash"},
-	"fog": {"name": "Farlar sararmış", "loss": 0.05, "fix": 0.0, "spot": "", "p": 0.55, "game": "polish"},
+	"fog": {"name": "Farlar sararmış", "loss": 0.05, "fix": 0.018, "spot": "", "p": 0.55, "game": "polish"},
+	"rims": {"name": "Jantlar mat", "loss": 0.04, "fix": 0.015, "spot": "", "p": 0.4, "game": "rims"},
 	"dent": {"name": "Kaporta ezik", "loss": 0.06, "fix": 0.03, "spot": "", "p": 0.0},
 	"lamp": {"name": "Far kırık", "loss": 0.05, "fix": 0.035, "spot": "", "p": 0.2, "job": "lamp"},
 	"bumper": {"name": "Tampon sökük", "loss": 0.06, "fix": 0.04, "spot": "", "p": 0.2, "job": "bumper"},
@@ -61,15 +62,121 @@ const ASKS := {
 	"konum": "Gelip bakayım, konum atar mısın?",
 }
 
-## Özelleştirme. cost: aracın temiz fiyatına oranla her kademe. power: toplam güç artışı.
+## Özelleştirme. cost: aracın temiz fiyatına oranla her kademe. power: toplam güç artışı. tool: garajda takmak için gereken.
 const TUNES := {
-	"engine": {"name": "Motor", "steps": ["Yazılım", "Kam mili ve piston", "Yarış motoru"], "cost": [0.05, 0.09, 0.15], "power": [0.12, 0.3, 0.55]},
-	"turbo": {"name": "Turbo", "steps": ["Küçük turbo", "Büyük turbo"], "cost": [0.08, 0.13], "power": [0.2, 0.4]},
-	"exhaust": {"name": "Egzoz", "steps": ["Spor egzoz", "Çift çıkış yarış egzozu"], "cost": [0.02, 0.035], "power": [0.04, 0.09]},
-	"susp": {"name": "Süspansiyon", "steps": ["Spor yay", "Basık coilover"], "cost": [0.02, 0.035]},
-	"tires": {"name": "Lastik", "steps": ["Spor lastik", "Yarış lastiği"], "cost": [0.02, 0.03]},
-	"brakes": {"name": "Fren", "steps": ["Delikli disk", "Dört piston kaliper"], "cost": [0.02, 0.03]},
-	"film": {"name": "Cam filmi", "steps": ["Koyu film"], "cost": [0.008]},
+	"ecu": {"name": "Motor beyni yazılımı", "steps": ["Sokak yazılımı", "Yarış yazılımı"], "cost": [0.03, 0.05], "power": [0.08, 0.16], "level": [6, 13], "tool": "obd"},
+	"turbo": {"name": "Turbo", "steps": ["T25 küçük turbo", "GT35 büyük turbo"], "cost": [0.08, 0.13], "power": [0.2, 0.4], "level": [9, 20], "tool": "vinc"},
+	"susp": {"name": "Süspansiyon", "steps": ["Spor yay", "Basık coilover"], "cost": [0.02, 0.035], "level": [6, 10], "tool": "kriko"},
+	"tires": {"name": "Lastik", "steps": ["Spor lastik", "Yarış lastiği"], "cost": [0.02, 0.03], "level": [6, 12], "tool": "kriko"},
+	"brakes": {"name": "Fren", "steps": ["Delikli disk", "Dört piston kaliper"], "cost": [0.02, 0.03], "level": [6, 12], "tool": "kriko"},
+	"film": {"name": "Cam filmi", "steps": ["Koyu film"], "cost": [0.008], "level": [6], "tool": ""},
+}
+
+## Takılabilen motorlar. size: motor bölmesi en az bu kadar geniş olmalı (bay()), voice: sesi.
+const ENGINES := {
+	"i3t": {"name": "1.0 Turbo", "about": "Üç silindir, hafif ve az yakar", "hp": 110, "price": 48000, "level": 6, "size": 1, "voice": "i3"},
+	"i4": {"name": "1.6 16V", "about": "Sıralı dört silindir, devir sever", "hp": 140, "price": 72000, "level": 7, "size": 1, "voice": "i4"},
+	"tdi": {"name": "2.0 Turbo Dizel", "about": "Dört silindir dizel, alttan çeker", "hp": 170, "price": 95000, "level": 10, "size": 2, "voice": "dizel"},
+	"i4t": {"name": "2.0 Turbo", "about": "Dört silindir, turbosu ıslık çalar", "hp": 230, "price": 150000, "level": 12, "size": 1, "voice": "i4t"},
+	"i5t": {"name": "2.5 Turbo beş silindir", "about": "Kendine has hırıltısı var", "hp": 300, "price": 240000, "level": 17, "size": 2, "voice": "i5"},
+	"v6": {"name": "3.5 V6", "about": "Altı silindir V, dengeli ve tok", "hp": 330, "price": 300000, "level": 18, "size": 2, "voice": "v6"},
+	"i6t": {"name": "3.0 Çift turbo sıralı altı", "about": "Pürüzsüz, üst devirde kaçar", "hp": 420, "price": 430000, "level": 21, "size": 3, "voice": "i6"},
+	"v8": {"name": "5.0 V8", "about": "Sekiz silindir V, gürül gürül", "hp": 480, "price": 560000, "level": 23, "size": 2, "voice": "v8"},
+	"v8k": {"name": "6.2 V8 Kompresör", "about": "Kompresörlü canavar", "hp": 660, "price": 890000, "level": 28, "size": 3, "voice": "v8"},
+	"v10": {"name": "5.2 V10", "about": "On silindir, yarış sesi", "hp": 620, "price": 980000, "level": 30, "size": 3, "voice": "v10"},
+	"v12": {"name": "6.5 V12", "about": "On iki silindir, en tepedeki", "hp": 780, "price": 1650000, "level": 33, "size": 3, "voice": "v12"},
+}
+
+## Egzozlar. loud: ses farkı dB, cut: boğukluk (Hz), drive: hırıltı, body: gövde tınısı (Hz), pop: gaz kesince patlama.
+const EXHAUSTS := {
+	"stok": {"name": "Orijinal", "about": "Sessiz, boğuk", "cost": 0.0, "power": 0.0, "level": 1, "loud": -5.0, "cut": 1100, "drive": 0.0, "body": 140, "pop": 0.0},
+	"spor": {"name": "Spor", "about": "Tok ve temiz", "cost": 0.02, "power": 0.04, "level": 6, "loud": -1.5, "cut": 2600, "drive": 0.08, "body": 170, "pop": 0.15},
+	"varex": {"name": "Varex kumandalı", "about": "Gaza basınca açılır, yavaşken susar", "cost": 0.035, "power": 0.05, "level": 10, "loud": -1.0, "cut": 3400, "drive": 0.12, "body": 200, "pop": 0.3},
+	"cift": {"name": "Paslanmaz çift çıkış", "about": "Kalın, davudi", "cost": 0.045, "power": 0.08, "level": 14, "loud": 0.5, "cut": 2100, "drive": 0.2, "body": 110, "pop": 0.35},
+	"titan": {"name": "Titanyum yarış", "about": "İnce, metalik çığlık", "cost": 0.08, "power": 0.12, "level": 20, "loud": 1.5, "cut": 7500, "drive": 0.16, "body": 420, "pop": 0.5},
+	"duz": {"name": "Düz boru", "about": "Komşular uyanır!", "cost": 0.015, "power": 0.1, "level": 12, "loud": 3.0, "cut": 5200, "drive": 0.42, "body": 240, "pop": 0.8},
+}
+
+## Oto yedek parçacıda satılan alet ve cihazlar. uses: kaç kere kullanılır (yoksa ömürlük).
+const ITEMS := {
+	"far_kit": {"name": "Far parlatma kiti", "about": "Sararmış farı garajda parlatırsın. 3 kullanımlık.", "price": 1800, "level": 2, "uses": 3},
+	"jant_kit": {"name": "Jant parlatma kiti", "about": "Mat jantları garajda parlatırsın. 3 kullanımlık.", "price": 1500, "level": 2, "uses": 3},
+	"boyaolcer": {"name": "Boya ölçüm cihazı", "about": "Kaput ve kapı boyalı mı, satıcının yanında ölçersin.", "price": 9500, "level": 4},
+	"pompa": {"name": "Yıkama pompası", "about": "Arabayı kendi garajında bedava yıkarsın.", "price": 16000, "level": 4},
+	"obd": {"name": "OBD arıza cihazı", "about": "Beyin arızasını ve düşürülmüş kilometreyi bulur. Yazılım da atar.", "price": 14000, "level": 7},
+	"anahtar": {"name": "Anahtar ve lokma takımı", "about": "Far, tampon ve ufak tefek işleri garajda kendin yaparsın.", "price": 24000, "level": 8},
+	"kriko": {"name": "Hidrolik kriko", "about": "Teker, balata, lastik, süspansiyon. Anahtar takımı da lazım.", "price": 15000, "level": 8},
+	"vinc": {"name": "Motor vinci", "about": "Motoru garajda söker takarsın. Anahtar takımı da lazım.", "price": 85000, "level": 12},
+	"tabanca": {"name": "Boya tabancası ve kompresör", "about": "Garajda boya ve sticker. İşçilik cebinde kalır.", "price": 48000, "level": 13},
+}
+## İş -> garajda gereken aletler.
+const TOOLS := {"wheel": ["anahtar", "kriko"], "lamp": ["anahtar"], "bumper": ["anahtar"], "engine": ["anahtar", "vinc"]}
+## Kontrol noktası -> gereken cihaz.
+const NEEDS := {"hood": "boyaolcer", "door": "boyaolcer", "obd": "obd"}
+
+## Açılış saatleri (dakika). Yazmayan yer hep açıktır.
+const HOURS := {"parts": [510, 1140], "bank": [540, 1020], "mechanic": [480, 1080], "expert": [540, 1080], "scrap": [600, 960], "depot": [720, 1080], "race": [1200, 1500], "seller": [480, 1320]}
+const PLACE_LEVEL := {"bank": 3, "expert": 5, "scrap": 6, "depot": 10, "race": 6}
+const PLACES := {"parts": "Oto Yedek Parça", "bank": "Banka", "mechanic": "Necati Usta Tamirhane", "expert": "Oto Ekspertiz", "scrap": "Hurdacı Şeref", "depot": "Depo Mezadı", "race": "Yarış"}
+const DAYS := ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
+const RACE_DAYS := [2, 4, 6]
+
+const MAX_LEVEL := 35
+## Seviye yolunda arabalar ve aletler dışında açılanlar (arabalar, motorlar, egzozlar kendi listelerinden eklenir).
+const UNLOCKS := {
+	3: ["Banka: kredi çekebilirsin"], 5: ["Oto ekspertiz", "Garajda 3. araba yeri"], 6: ["Hurdacı Şeref", "Modifiye atölyesi", "Gece yarışları: eğlencesine"],
+	7: ["Renkli plaka"], 8: ["Garajında tamir", "Sticker boyalar"], 9: ["Bahisli yarış"], 10: ["Amerikan depo mezadı"], 11: ["Garajda 4. araba yeri", "Yarış numarası"],
+	13: ["Kendi elinle boya", "İnci ve metalik boya"], 15: ["Ruhsatına yarış"], 17: ["Garajda 5. araba yeri"], 20: ["Krom boya"], 23: ["Garajda 6. araba yeri"], 25: ["Özel yazılı plaka"], 26: ["Ejder ve kaplan sticker'ı"],
+	29: ["Garajda 7. araba yeri"], 32: ["Galaksi boya"], 34: ["Altın krom boya"],
+}
+const RANKS := [[1, "Çırak"], [4, "Kalfa"], [8, "Usta"], [12, "Al satçı"], [16, "Galerici"], [21, "Büyük galerici"], [26, "Oto kralı"], [31, "Efsane"], [35, "Al Sat Ustası"]]
+
+## Sticker desenleri: models/sticker/<id>.png. İki renk boyar.
+const SKINS := {
+	"yok": {"name": "Düz renk", "cost": 0.0, "level": 1},
+	"ikiton": {"name": "Çift renk", "cost": 0.012, "level": 8},
+	"serit": {"name": "Yarış şeridi", "cost": 0.012, "level": 8},
+	"dama": {"name": "Damalı", "cost": 0.015, "level": 8},
+	"alev": {"name": "Alev", "cost": 0.02, "level": 9},
+	"dovme": {"name": "Dövme", "cost": 0.022, "level": 10},
+	"yaris": {"name": "Yarış takımı", "cost": 0.025, "level": 12},
+	"simsek": {"name": "Yıldırım", "cost": 0.022, "level": 14},
+	"kamuflaj": {"name": "Kamuflaj", "cost": 0.02, "level": 16},
+	"cini": {"name": "İznik çini", "cost": 0.03, "level": 18},
+	"neon": {"name": "Neon şehir", "cost": 0.03, "level": 21},
+	"kaplan": {"name": "Kaplan", "cost": 0.03, "level": 26},
+	"ejder": {"name": "Ejder pulu", "cost": 0.035, "level": 26},
+}
+## Boya cinsi. kind: paint.gdshader içindeki sıra.
+const FINISHES := {
+	"parlak": {"name": "Parlak", "cost": 0.0, "level": 1, "kind": 0},
+	"mat": {"name": "Mat", "cost": 0.004, "level": 6, "kind": 1},
+	"metalik": {"name": "Metalik", "cost": 0.006, "level": 13, "kind": 2},
+	"inci": {"name": "İnci", "cost": 0.012, "level": 13, "kind": 3},
+	"krom": {"name": "Krom", "cost": 0.025, "level": 20, "kind": 4},
+	"galaksi": {"name": "Galaksi", "cost": 0.03, "level": 32, "kind": 5},
+	"altin": {"name": "Altın krom", "cost": 0.04, "level": 34, "kind": 6},
+}
+## Plaka renkleri: [zemin, yazı]
+const PLATES := {
+	"stok": {"name": "Beyaz", "bg": "f2f2ee", "fg": "16181a"}, "siyah": {"name": "Siyah", "bg": "17181a", "fg": "f5f5f0"}, "sari": {"name": "Sarı", "bg": "f6c21c", "fg": "17181a"},
+	"mavi": {"name": "Mavi", "bg": "1f4fb8", "fg": "ffffff"}, "kirmizi": {"name": "Kırmızı", "bg": "c02a20", "fg": "ffffff"}, "yesil": {"name": "Yeşil", "bg": "1f7a45", "fg": "ffffff"},
+	"pembe": {"name": "Pembe", "bg": "ff6fb0", "fg": "3a0d24"}, "turkuaz": {"name": "Turkuaz", "bg": "17c3c9", "fg": "08282a"}, "mor": {"name": "Mor", "bg": "5b2a9c", "fg": "ffe14d"}, "altin": {"name": "Altın", "bg": "d6a431", "fg": "2a1c05"},
+}
+const PLATE_COST := 3500
+const PLATE_TEXT := 18000
+
+## Gece yarışçıları.
+const RACERS := [
+	{"name": "Gazcı Volkan", "look": "y5", "line": "O teneke mi beni geçecek?"}, {"name": "Turbo Selin", "look": "y3", "line": "Egzozumu yakından görürsün."},
+	{"name": "Nitro Kerem", "look": "y4", "line": "Işık yanınca sesimi duyarsın."}, {"name": "Drift Aslı", "look": "y2", "line": "Düz yolda da fena değilimdir."},
+	{"name": "Baba Yavuz", "look": "y7", "line": "Ben bu yolda doğdum evlat."}, {"name": "Kaptan Cem", "look": "y8", "line": "Dikiz aynasından el sallarım."},
+	{"name": "Roket Deniz", "look": "y9", "line": "Kaybedince ağlamak yok."}, {"name": "Usta Hakan", "look": "y10", "line": "Motoru ben topladım, konuşturayım."},
+]
+const RACES := {
+	"fun": {"name": "Eğlencesine", "about": "Kaybeden bir şey kaybetmez. Kazanana küçük harçlık.", "level": 6},
+	"bet": {"name": "Bahsine", "about": "İki taraf da ortaya aynı parayı koyar. Kazanan alır.", "level": 9},
+	"pink": {"name": "Ruhsatına", "about": "Kazanan iki arabanın da sahibi olur! Pert kayıtlı araba giremez.", "level": 15},
 }
 
 ## Jant takımları. from: tekerleği alınan model.
@@ -114,6 +221,11 @@ const COLORS := {
 	"Kiremit": "b5402e", "Beyaz": "e9e6dc", "Gece mavisi": "24476b", "Hardal": "d99a1e",
 	"Çam yeşili": "2f6650", "Gümüş": "9aa5a8", "Bordo": "6e2230", "Turkuaz": "2b8f95",
 }
+## Yalnızca boyatınca olan renkler.
+const PAINTS := {
+	"Siyah": "0d0e10", "Yarış kırmızısı": "d1121b", "Turuncu": "f26a0f", "Limon": "f2e20c", "Fıstık yeşili": "7ed321", "Zümrüt": "00875a", "Buz mavisi": "8fd3f4", "Elektrik mavisi": "0a5cff",
+	"Mor": "5e2ca5", "Fuşya": "e6007e", "Şeker pembe": "ff8fc0", "Nane": "8fe3c0", "Kum": "c9ab7c", "Kahve": "4a2c1a", "Füme": "3c4247", "Altın": "c9992e",
+}
 
 const SELLERS := [
 	{"name": "Emekli Rıza Bey", "honest": 0.95, "line": "Sadece camiye gidip geldim evladım, masrafı neyse söylerim."},
@@ -147,6 +259,9 @@ const BUYERS := [
 	{"name": "Hemşire Derya", "look": "y9", "tune": 0.5, "mul": 0.99, "eye": 0.35, "mood": 3, "line": "Az yaksın, yolda bırakmasın.", "bye": "Bütçemi aşıyor, sağ olun."},
 	{"name": "Hurdacı Şeref", "look": "y10", "tune": 0.3, "mul": 0.8, "eye": 0.95, "mood": 3, "line": "Kilosuna bakarım ben!", "bye": "O zaman hurdaya çıkınca ara beni."},
 ]
+
+static func rgb(id: String) -> Color:
+	return Color(String(COLORS.get(id, PAINTS.get(id, "888888"))))
 
 static func money(v: float) -> String:
 	var s := str(absi(roundi(v)))

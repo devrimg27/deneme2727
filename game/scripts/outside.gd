@@ -47,7 +47,7 @@ func build(ui: Control) -> void:
 	ui.add_child(panel)
 	act = m.button("", func(): act_do.call(), m.YELLOW)
 	stick.add_child(act)
-	tel = m.button("Telefon", func(): m.go("market"), m.PETROL)
+	tel = m.button("Telefon", func(): m.go("apps"), m.PETROL)
 	stick.add_child(tel)
 	stick.blockers = [act, tel, m.pins, m.hud, panel]
 	hide()
@@ -69,7 +69,7 @@ func enter(at = null, yaw := 0.0) -> void:
 	if me == null:
 		me = Human.new().build("oyuncu")
 		m.add_child(me)
-		me.floor_at = m.world.ground
+	me.floor_at = m.world.ground
 	m.show_car({})
 	city().skip = -1
 	city().sync()
@@ -80,6 +80,37 @@ func door() -> void:
 	pos = m.world.town_pos(World.GARAGE.x, World.GARAGE.y) + Vector3(0, 0, 7.3)
 	face = 0.0
 	cyaw = 0.0
+
+## İşyerlerinin kapı önü.
+func place_at(id: String) -> Vector3:
+	var q: Array = {"parts": [World.PARTS, 5.7], "bank": [World.BANK, 5.7], "mechanic": [World.MECHANIC, 4.6], "expert": [World.EXPERT, 4.6], "scrap": [World.SCRAP, 5.2], "depot": [World.DEPOT + Vector2(-0.5, 0), 0.0], "race": [World.RACE, 0.0]}[id]
+	return World.new_pos(q[0].x, q[0].y) + Vector3(0, 0, q[1])
+
+## Kapıdaki düğme: kapalıysa saatini, kilitliyse seviyesini söyler.
+func _visit_place(id: String) -> void:
+	if not Game.unlocked(id):
+		m.toast("%s sana seviye %d olunca kapısını açar." % [Data.PLACES[id], Data.PLACE_LEVEL[id]], 3)
+	elif id != "race" and not Game.open(id):
+		m.toast("Kapalı! %s." % Game.hours(id), 3)
+	else:
+		match id:
+			"mechanic":
+				var bs := []
+				for c in Game.s.garage:
+					if not c.has("out") and bs.size() < 4:
+						bs.append(["%s: çekici getirsin, %s" % [Data.MODELS[c.model].name, Data.money(Game.TOW)], func():
+							if Game.pay(Game.TOW):
+								m.tow_to_mech(c)
+							else:
+								m.toast("Paran yetmiyor.")])
+				m.ask("Necati Usta", "Hoş geldin evlat! Arabayı getir de bir bakalım." if not bs.is_empty() else "Hoş geldin evlat! Bir araba al, getir, elden geçirelim.", bs + [["Sonra gelirim", Callable()]])
+			"expert":
+				m.ask("Oto Ekspertiz", "Arabanı buraya sür, içeri sok: 2.500 TL'ye her şeyini söyleriz.\n\nBaşkasından alacaksan satıcıyla konuş, ekspertize birlikte gelin.", [["Anladım", Callable()]])
+			"race":
+				m.ask("Sahil yolu", "Burada Çarşamba, Cuma ve Pazar akşamı yarış olur, saat 20:00'den sonra. Arabanla gel!", [["Tamam", Callable()]])
+			_:
+				m.places.back_to = Callable()
+				m.go(id)
 
 func at_door() -> void:
 	m.set_world("town")
@@ -235,8 +266,12 @@ func _context() -> void:
 		act_do = func(): ride_from(c)
 	elif pos.distance_to(at_garage()) < 3.5:
 		t = "Garaja gir"
-		act_do = func(): m.go("garage")
-	elif not Game.s.lots.is_empty() and pos.distance_to(m.world.town_pos(World.DEPOT.x, World.DEPOT.y)) < 15:
+		act_do = func(): m.go("room")
+	elif _place_near() != "":
+		var id := _place_near()
+		t = Data.PLACES[id] + ("" if id == "race" or Game.open(id) and Game.unlocked(id) else ": kapalı")
+		act_do = _visit_place.bind(id)
+	elif not Game.s.lots.is_empty() and Game.open("depot") and pos.distance_to(m.world.town_pos(World.DEPOT.x, World.DEPOT.y)) < 15:
 		t = "Mezata gir"
 		act_do = func():
 			m.lot_i = 0
@@ -246,6 +281,12 @@ func _context() -> void:
 			q.man.look_at_me = me if q.pos.distance_to(pos) < 9 else null
 	act.text = t
 	act.visible = t != ""
+
+func _place_near() -> String:
+	for id in ["parts", "bank", "mechanic", "expert", "scrap", "race"]:
+		if pos.distance_to(place_at(id)) < (3.4 if id != "race" else 6.0):
+			return id
+	return ""
 
 func _hud(dt: float) -> void:
 	var vs: Vector2 = m.ui.size
@@ -278,6 +319,9 @@ func draw_map(at: Vector3, f: float, dt: float) -> void:
 	map.me = at
 	map.face = f
 	map.marks = [[at_garage(), Color("e8694f")]]
+	for id in ["parts", "bank", "mechanic", "expert", "scrap"]:
+		if Game.unlocked(id):
+			map.marks.append([place_at(id), Color("5fa9dc") if Game.open(id) else Color("8b8f8c")])
 	for q in city().stands.values():
 		if q.mine or q.c.get("loc", false):
 			map.marks.append([q.pos, Color("3f8f5c") if q.mine else Color("f5b81c")])
@@ -409,12 +453,12 @@ func draw_talk() -> void:
 		more.append(m.button("Test sürüşü", func():
 			if Game.start_test(c):
 				ride_from(c, "test"), m.PETROL))
-	if not c.get("expert", false):
-		more.append(m.button("Ekspertiz %s" % Data.money(Game.expert_cost(c)), func():
-			if Game.expertise(c):
-				m.play("good")
-				m.toast("Ekspertiz raporu geldi, bulgulara eklendi.")
-				m.draw_screen()
+	if not c.get("expert", false) and Game.unlocked("expert"):
+		more.append(m.button("Ekspertize götür: %s" % Data.money(Game.expert_cost(c)), func():
+			if not Game.open("expert"):
+				m.toast("Ekspertiz kapalı. %s." % Game.hours("expert"), 3)
+			elif Game.expertise(c):
+				m.places.show_report(c, func(): m.go("haggle"))
 			else:
 				m.toast("Paran yetmiyor."), Color("e6d9b8")))
 	if c.get("vin_known", false):
@@ -433,6 +477,7 @@ func ride_from(c: Dictionary, why := "free") -> void:
 	if why == "free" and float(c.fuel) <= 1:
 		m.ask("Depo boş", "Bu arabada benzin yok. Çekici garaja götürüp deposunu doldursun mu?", [["Olur: %s" % Data.money(Game.TOW), func():
 			Game.tow()
+			Game.tick(30)
 			Game.refuel(c)
 			c.erase("out")
 			m.go("garage", c)], ["Kalsın", Callable()]])
@@ -469,6 +514,7 @@ func taxi(p: Vector3, name_: String) -> void:
 	Game.s.cash -= Game.TAXI
 	Game.commit()
 	m.play("cash")
+	Game.tick(15)
 	set_goal(null)
 	m.set_world("town")
 	# Hedefin yanındaki ilk boş kaldırım.

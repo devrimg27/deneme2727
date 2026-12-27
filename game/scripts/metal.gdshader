@@ -15,6 +15,7 @@ uniform vec3 glow = vec3(0.0);
 uniform vec3 glow_back = vec3(0.0);
 varying float ox;
 uniform bool vcol = false;
+uniform float dull = 0.0;
 varying float ro;
 varying vec3 f0;
 
@@ -29,6 +30,13 @@ void fragment() {
 		c *= COLOR.rgb;
 		m = COLOR.a;
 		ro = mix(ro, 0.16, m);
+	}
+	// Bakımsız jant: fren tozu ve oksit.
+	if (dull > 0.0) {
+		float dirt = clamp(dull * (0.65 + 0.6 * fract(sin(dot(floor(UV * 90.0), vec2(12.9, 78.2))) * 437.5)) * m, 0.0, 1.0);
+		c = mix(c, vec3(0.21, 0.15, 0.1), dirt * 0.8);
+		m *= 1.0 - dirt * 0.9;
+		ro = mix(ro, 0.95, dirt);
 	}
 	f0 = mix(vec3(0.04), max(c, vec3(0.35)), m);
 	vec3 nn = normalize(wn);

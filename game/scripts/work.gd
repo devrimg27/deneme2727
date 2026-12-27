@@ -25,7 +25,8 @@ var loop: AudioStreamPlayer
 var hiss := 0.0
 
 const TITLES := {"foam": ["Köpükle", "Köpüğü bütün arabaya sık. Döndürüp her yanını kapla."], "water": ["Tazyikli su", "Şimdi suyu tut, köpükle birlikte kir de aksın."],
-	"spray": ["Boya tabancası", "Tabancayı gezdir, boş yer kalmasın."], "polish": ["Far cilası", "Parmağınla farın üstünü ov, sarılık gitsin."]}
+	"spray": ["Boya tabancası", "Tabancayı gezdir, boş yer kalmasın."], "polish": ["Far cilası", "Parmağınla farın üstünü ov, sarılık gitsin."],
+	"rims": ["Jant parlatma", "Parmağınla jantın üstünü ov, fren tozu çıksın."]}
 
 func _ready() -> void:
 	loop = AudioStreamPlayer.new()
@@ -58,7 +59,11 @@ func surface(k: String, car: Dictionary) -> void:
 	n.clear_mask()
 	m.auto_turn = false
 	turn = 0.12 if k == "polish" else 0.75
-	m.pitch = 0.12 if k == "polish" else 0.3
+	m.pitch = 0.12 if k in ["polish", "rims"] else 0.3
+	if k == "rims":
+		done = [0.0, 0.0]
+		lamp = 0
+		_look_rim()
 	if k == "polish":
 		done = [0.0, 0.0]
 		lamp = 0
@@ -80,10 +85,17 @@ func _look_lamp() -> void:
 	m.focus_dist = 1.35
 	turn = 0.3 if lamp == 1 else -0.3
 
+func _look_rim() -> void:
+	var n: Car = m.car_node
+	node = n.wheels.filter(func(w): return w.position.z > 0 and (w.position.x > 0) == (lamp == 0))[0]
+	m.focus = node.position
+	m.focus_dist = 1.7
+	turn = PI / 2 + (-0.2 if lamp == 0 else 0.2)
+
 func _tint() -> void:
-	m.foam.tint = {"foam": Color(1, 1, 1, 0.85), "water": Color(0.75, 0.88, 1.0, 0.6), "polish": Color(1.0, 0.93, 0.6, 0.6)}.get(kind, Color(1, 1, 1, 0.5))
+	m.foam.tint = {"foam": Color(1, 1, 1, 0.85), "water": Color(0.75, 0.88, 1.0, 0.6), "polish": Color(1.0, 0.93, 0.6, 0.6), "rims": Color(0.85, 0.9, 1.0, 0.6)}.get(kind, Color(1, 1, 1, 0.5))
 	if kind == "spray":
-		m.foam.tint = Color(Color(String(Data.COLORS[c.color])), 0.55)
+		m.foam.tint = Color(Data.rgb(c.color), 0.55)
 	var s := "loop_water" if kind in ["foam", "water"] else "loop_spray"
 	var w: AudioStreamWAV = load("res://audio/%s.wav" % s)
 	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -95,7 +107,7 @@ func spray(car: Dictionary, old: Dictionary) -> void:
 	m.car_node.refresh(old)
 	surface("spray", car)
 	for p in m.car_node.paints.values():
-		p.set_shader_parameter("coat", Color(String(Data.COLORS[car.color])))
+		p.set_shader_parameter("coat", Data.rgb(car.color))
 
 # --- Parça sökme ---
 func unbolt(job: String, car: Dictionary, which := "") -> void:
@@ -303,8 +315,25 @@ func drag(p: Vector2, rel: Vector2) -> void:
 	if kind == "bolt" or kind == "":
 		return
 	var hit: Dictionary = m.pick(p)
-	m.foam.jet = p if kind != "polish" else Vector2.INF
+	m.foam.jet = p if not kind in ["polish", "rims"] else Vector2.INF
 	hiss = 0.18
+	if kind == "rims":
+		var at: Vector2 = m.screen_at(node.global_position)
+		if p.distance_to(at) < 330:
+			m.foam.add(p)
+			done[lamp] = minf(1, done[lamp] + minf(rel.length(), 120) / 3600.0)
+			m.car_node.dull(1.0 - (done[0] + done[1]) / 2)
+			bar.value = done[lamp]
+			if done[lamp] >= 1:
+				if done[1 - lamp] >= 1:
+					_finish()
+				else:
+					m.play("good")
+					lamp = 1 - lamp
+					_look_rim()
+					m.toast("Ayna gibi! Şimdi öbür jant. Diğer yanı çırak hallediyor.")
+					bar.value = done[lamp]
+		return
 	if hit.is_empty():
 		return
 	m.foam.add(p)
@@ -376,16 +405,20 @@ func _finish() -> void:
 		return
 	var was := kind
 	if was == "water":
-		Game.repair(c, "dirt")
+		Game.clean(c, "dirt")
 	elif was == "polish":
-		Game.repair(c, "fog")
+		Game.use_kit("far_kit")
+		Game.clean(c, "fog")
+	elif was == "rims":
+		Game.use_kit("jant_kit")
+		Game.clean(c, "rims")
 	stop()
 	m.play("good")
 	if m.stage != Vector3.ZERO:
 		m.leave_wash()
 	else:
 		m.go("garage", c)
-	m.toast({"water": "Pırıl pırıl oldu!", "polish": "Farlar cam gibi!", "spray": "Tertemiz %s oldu!" % String(c.color).to_lower()}[was])
+	m.toast({"water": "Pırıl pırıl oldu!", "polish": "Farlar cam gibi!", "rims": "Jantlar ayna gibi!", "spray": "Tertemiz %s oldu!" % String(c.color).to_lower()}[was])
 
 # --- Alt panel ---
 var info: Label
@@ -412,9 +445,11 @@ func draw() -> void:
 	m.body.add_child(m.label(TITLES[kind][0], 44, m.INK, true))
 	m.body.add_child(m.label(TITLES[kind][1], 32))
 	bar = m._bar(m.GREEN, 26)
-	bar.value = done[lamp] if kind == "polish" else prog
+	bar.value = done[lamp] if kind in ["polish", "rims"] else prog
 	m.body.add_child(bar)
-	if kind == "polish":
+	if kind == "rims":
+		pass
+	elif kind == "polish":
 		m.foot.add_child(m.button("Öteki far", func():
 			lamp = 1 - lamp
 			_look_lamp()
@@ -429,11 +464,9 @@ func _shop(job: String) -> void:
 	for d in Data.DEFECTS:
 		if d in c.defects and Data.DEFECTS[d].get("job", "") == job:
 			any = true
-			m.body.add_child(m.card([m.label(Data.DEFECTS[d].name, 36, m.INK, true), m.row([
-				m.button("Sıfır: " + Data.money(Game.part_cost(c, d, false)), _buy.bind(d, false), m.GREEN),
-				m.button("Çıkma: " + Data.money(Game.part_cost(c, d, true)), _buy.bind(d, true), m.PETROL)])]))
-	if any:
-		m.body.add_child(m.label("Çıkma parça ucuz ama dörtte bir bozuk çıkar.", 29, m.MUTED))
+			var got: String = c.get("parts", {}).get(d, "")
+			m.body.add_child(m.card([m.label(Data.DEFECTS[d].name, 36, m.INK, true),
+				m.button("Bagajdaki %s parçayı kullan" % ("çıkma" if got == "used" else "sıfır"), _use.bind(d), m.GREEN) if got != "" else m.label("Parçası yok. Oto yedek parçacıdan ya da hurdacıdan al.", 30, m.RED)]))
 	if job == "wheel":
 		m.body.add_child(m.label("Jantlar", 36, m.INK, true))
 		for id in Data.RIMS:
@@ -447,15 +480,12 @@ func _shop(job: String) -> void:
 					m.toast("Paran yetmiyor."), Color("e6d9b8")))
 	m.foot.add_child(m.button("Parçayı yerine tak", _push, m.YELLOW))
 
-func _buy(d: String, used: bool) -> void:
-	match Game.hand_fix(c, d, used):
-		"cash":
-			m.toast("Paran yetmiyor.")
-			return
+func _use(d: String) -> void:
+	match Game.hand_fix(c, d):
 		"bad":
 			m.play("bad")
-			m.toast("Çıkma parça bozuk çıktı! Bir daha denemen lazım.", 3)
+			m.toast("Çıkma parça bozuk çıktı! Yenisini almak lazım.", 3)
 		"ok":
-			m.play("cash")
-			m.toast(Data.DEFECTS[d].name + ": yenisi hazır, şimdi tak.")
+			m.play("clunk")
+			m.toast(Data.DEFECTS[d].name + ": yeni parça hazır, şimdi yerine tak.")
 	m.draw_screen()

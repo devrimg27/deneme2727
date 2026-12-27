@@ -33,6 +33,187 @@ func _lines(items: Array) -> VBoxContainer:
 func street(c: Dictionary) -> String:
 	return World.PARK[c.spot][4]
 
+# --- Ana ekran ---
+func apps() -> void:
+	m.body.add_child(m.row([m.label(Game.clock(Game.s.time), 84, m.INK, true), m._right(m.label("%s\n%d. gün" % [Data.DAYS[Game.weekday()], Game.s.day], 34, m.MUTED))]))
+	var n := Game.unread()
+	var list := [["ilan", "İlanlar", Color("f5b81c"), func(): _tab("al")], ["satis", "Satışlarım", Color("2f7d4f"), func(): _tab("sat")], ["mesaj", "Mesajlar" + (" (%d)" % n if n > 0 else ""), Color("2f6fd0"), func(): m.go("msgs")],
+		["harita", "Harita", Color("1f8a8f"), func(): m.go("map")], ["banka", "Banka", Color("123a6b"), func(): m.go("bankapp")], ["yol", "Seviye yolu", Color("c4402c"), func(): m.go("road")],
+		["alet", "Aletlerim", Color("7a4d2a"), func(): m.go("tools")], ["bayrak", "Yarışlar", Color("5b2a9c"), func(): m.go("raceapp")], ["ayar", "Ayarlar", Color("5a6468"), m.settings]]
+	for i in range(0, list.size(), 3):
+		var r := []
+		for q in list.slice(i, i + 3):
+			var b: Button = m.button("", q[3], q[2])
+			b.custom_minimum_size = Vector2(0, 208)
+			var g := Glyph.new()
+			g.kind = q[0]
+			g.badge = n if q[0] == "mesaj" else 0
+			g.font = m.bold
+			g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			g.set_anchors_preset(Control.PRESET_FULL_RECT)
+			b.add_child(g)
+			var l: Label = m.label(q[1], 28, m.INK, true)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			var v := _lines([b, l])
+			v.add_theme_constant_override("separation", 2)
+			r.append(v)
+		m.body.add_child(m.row(r, 18))
+	m.foot.add_child(m.button("Telefonu kapat", m.home, m.PETROL))
+	m.tip("market", "Necati Usta", "Her şey telefonda! İlanlara bak, beğendiğin satıcıya mesaj at, konumunu iste. Kendi arabanı ilana koyunca da alıcılar gündüz sana yazar, geceleyin kimse yazmaz.")
+
+func _tab(t: String) -> void:
+	tab = t
+	m.go("market")
+
+class Glyph extends Control:
+	var kind := ""
+	var badge := 0
+	var font: Font
+	func _draw() -> void:
+		var c := size / 2
+		var w := Color("fff6e5")
+		var r := func(x: float, y: float, a: float, b: float, col := Color("fff6e5"), rad := 8):
+			var s := StyleBoxFlat.new()
+			s.bg_color = col
+			s.set_corner_radius_all(rad)
+			draw_style_box(s, Rect2(c + Vector2(x, y), Vector2(a, b)))
+		match kind:
+			"ilan", "satis":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-34, -8), c + Vector2(-20, -36), c + Vector2(20, -36), c + Vector2(36, -8)]), w)
+				r.call(-60, -10, 120, 34, w, 14)
+				for x in [-34, 34]:
+					draw_circle(c + Vector2(x, 24), 16, Color("17262b"))
+					draw_circle(c + Vector2(x, 24), 7, w)
+				if kind == "satis":
+					draw_circle(c + Vector2(48, -34), 24, Color("f5b81c"))
+					draw_string(font, c + Vector2(24, -24), "TL", HORIZONTAL_ALIGNMENT_CENTER, 48, 28, Color("17262b"))
+			"mesaj":
+				r.call(-54, -42, 108, 70, w, 22)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-30, 20), c + Vector2(-2, 24), c + Vector2(-34, 50)]), w)
+				for x in [-24, 0, 24]:
+					draw_circle(c + Vector2(x, -7), 7, Color("2f6fd0"))
+			"harita":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-32, -10), c + Vector2(32, -10), c + Vector2(0, 50)]), w)
+				draw_circle(c + Vector2(0, -16), 35, w)
+				draw_circle(c + Vector2(0, -16), 14, Color("1f8a8f"))
+			"banka":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-58, -18), c + Vector2(0, -50), c + Vector2(58, -18)]), w)
+				for x in [-44, -16, 12, 36]:
+					r.call(x - 2, -10, 14, 40, w, 2)
+				r.call(-58, 34, 116, 12, w, 3)
+			"yol":
+				for i in 4:
+					r.call(-56 + i * 29, 30 - i * 24, 24, 20 + i * 24, w if i < 3 else Color("f5b81c"), 5)
+			"alet":
+				r.call(-10, -14, 20, 66, w, 8)
+				draw_arc(c + Vector2(0, -26), 22, 0.2, PI - 0.2 + PI * 0.0, 20, w, 15)
+				draw_arc(c + Vector2(0, -26), 22, PI * 0.95, PI * 1.25, 12, w, 15)
+				draw_arc(c + Vector2(0, -26), 22, -PI * 0.25, PI * 0.05, 12, w, 15)
+			"bayrak":
+				r.call(-48, -48, 9, 100, w, 3)
+				for y in 4:
+					for x in 6:
+						draw_rect(Rect2(c + Vector2(-38 + x * 15, -46 + y * 15), Vector2(15, 15)), w if (x + y) % 2 else Color("17262b"))
+			"ayar":
+				for i in 8:
+					draw_line(c, c + Vector2.from_angle(i * TAU / 8) * 46, w, 17)
+				draw_circle(c, 34, w)
+				draw_circle(c, 14, Color("5a6468"))
+		if badge > 0:
+			draw_circle(Vector2(size.x - 24, 24), 27, Color("e2352b"))
+			draw_string(font, Vector2(size.x - 51, 36), str(badge), HORIZONTAL_ALIGNMENT_CENTER, 54, 34, Color.WHITE)
+
+# --- Mesajlar ---
+var open_t := {}
+
+func msgs() -> void:
+	_app("Mesajlar", "%d okunmamış" % Game.unread())
+	var any := false
+	for q in Game.s.chats:
+		any = true
+		var last: String = q.log[-1][1] if not q.log.is_empty() else ""
+		var c := Game.find(q.car, "garage")
+		var b: Button = m.button("Oku" if not q.wait else "Cevapla", func():
+			open_t = q
+			m.go("thread"), m.GREEN if q.wait else (m.YELLOW if q.new else BEIGE))
+		b.size_flags_horizontal = Control.SIZE_FILL
+		b.custom_minimum_size = Vector2(210, 88)
+		m.body.add_child(m.card([m.row([_lines([m.label(("● " if q.new else "") + q.who, 35, m.INK if not q.done or q.new else m.MUTED, true), m.label(("%s: " % Data.MODELS[c.model].name if not c.is_empty() else "") + (last if last.length() < 64 else last.left(62) + "..."), 28, m.MUTED)]), b])], Color("fff3cf") if q.new else Color("fffdf7")))
+	for c in Game.s.market:
+		if not c.chat.is_empty() and not c.gone:
+			any = true
+			var b: Button = m.button("Aç", func(): m.go("chat", c), BEIGE)
+			b.size_flags_horizontal = Control.SIZE_FILL
+			b.custom_minimum_size = Vector2(210, 88)
+			m.body.add_child(m.card([m.row([_lines([m.label(Data.SELLERS[c.seller].name, 35, m.INK, true), m.label("Satıcı, %s: %s" % [Data.MODELS[c.model].name, c.chat[-1][2].left(48)], 28, m.MUTED)]), b])]))
+	if not any:
+		m.body.add_child(m.label("Henüz mesaj yok. Bir arabanı ilana koy, alıcılar sabah dokuzla akşam dokuz arasında yazar.", 34))
+	m.foot.add_child(m.button("Geri", func(): m.go("apps"), m.PETROL))
+
+func thread() -> void:
+	var q := open_t
+	if q.is_empty() or not q in Game.s.chats:
+		msgs()
+		return
+	q.new = false
+	var c := Game.find(q.car, "garage")
+	_app(q.who, "" if c.is_empty() else "%s, %s" % [Data.MODELS[c.model].name, Data.money(c.listed)])
+	for l in q.log:
+		_bubble(l[1], l[0])
+	for r in Game.replies(q):
+		var b: Button = m.button(r[1], func(): answer(q, r[0]), Color("cfe3da"))
+		b.custom_minimum_size.y = 80
+		b.add_theme_font_size_override("font_size", 31)
+		m.body.add_child(b)
+	if q.stage == "yolda" and not q.done and not c.is_empty():
+		if q.b.get("here", false):
+			m.body.add_child(m.button("Kapıya çık, karşıla", func(): m.greet(c, q.b), m.GREEN))
+		else:
+			m.body.add_child(m.label("%s gelecek." % Game.clock(q.eta), 32, m.GREEN, true))
+	m.foot.add_child(m.button("Mesajlar", func(): m.go("msgs"), m.PETROL))
+	_bottom()
+
+func answer(q: Dictionary, id: String) -> void:
+	Game.reply(q, id)
+	m.play("mesaj")
+	q.new = false
+	if m.screen == "thread":
+		m.draw_screen()
+
+# --- Banka ve yarış uygulaması ---
+func bankapp() -> void:
+	_app("Mahalle Bankası", "Hesabım")
+	m.places._pair("Hesabında", Data.money(Game.s.cash), m.GREEN if Game.s.cash >= 0 else m.RED)
+	m.places._pair("Günlük kira", Data.money(Game.rent()))
+	if Game.s.debt > 0:
+		m.places._pair("Necati Usta'ya borcun", Data.money(Game.s.debt), m.RED)
+	var l: Dictionary = Game.s.loan
+	if not l.is_empty():
+		m.places._pair("Kalan kredi", Data.money(l.left), m.RED)
+		m.places._pair("Günlük taksit", Data.money(l.daily))
+	elif Game.unlocked("bank"):
+		m.places._pair("Çekebileceğin kredi", Data.money(Game.bank_limit()))
+	m.body.add_child(m.label("Kredi için şubeye git: garajın sağındaki bina. %s." % Game.hours("bank") if Game.unlocked("bank") else "Banka seviye 3 olunca sana kredi verir.", 32, m.MUTED))
+	m.foot.add_child(m.button("Geri", func(): m.go("apps"), m.PETROL))
+	if Game.unlocked("bank"):
+		m.foot.add_child(m.button("Yol tarifi", func(): m._go_place(Data.PLACES.bank, m.outside.place_at("bank")), m.YELLOW))
+
+func raceapp() -> void:
+	_app("Gece Yarışları", "%d galibiyet" % Game.s.wins)
+	var next := 0
+	while not posmod(Game.weekday() + next, 7) in Data.RACE_DAYS:
+		next += 1
+	m.body.add_child(m.label("Çarşamba, cuma ve pazar akşamı, 20:00 ile 01:00 arası sahil yolunda.", 34))
+	m.body.add_child(m.label("Bu akşam yarış var!" if next == 0 else "Sıradaki yarış: %s" % Data.DAYS[posmod(Game.weekday() + next, 7)], 38, m.GREEN if next == 0 else m.INK, true))
+	for k in Data.RACES:
+		var q: Dictionary = Data.RACES[k]
+		var open: bool = Game.level() >= q.level
+		m.body.add_child(m.card([m.row([m.label(q.name, 36, m.INK if open else m.MUTED, true), m._right(m.label("açık" if open else "Seviye %d" % q.level, 30, m.GREEN if open else m.RED, true))]), m.label(q.about, 30, m.MUTED)]))
+	m.body.add_child(m.label("Orijinal arabayla kimseyi geçemezsin. Motor, turbo, egzoz ve lastik şart; rakipler de her yarışta hızlanır.", 31, m.RED))
+	m.foot.add_child(m.button("Geri", func(): m.go("apps"), m.PETROL))
+	if Game.unlocked("race"):
+		m.foot.add_child(m.button("Yol tarifi", func(): m._go_place(Data.PLACES.race, m.outside.place_at("race")), m.YELLOW))
+
 # --- İlan listesi ---
 func market() -> void:
 	_app("Elden Ele", "2. el araç ilanları")
@@ -61,14 +242,14 @@ func market() -> void:
 	if order > 0:
 		list.sort_custom(func(a, b): return a.ask < b.ask if order == 1 else a.km < b.km)
 	if list.is_empty():
-		m.body.add_child(m.label("Bugünlük ilan kalmadı. Günü bitir, yarın yenileri gelir."))
+		m.body.add_child(m.label("Bugünlük ilan kalmadı. Yarın sabah yenileri gelir."))
 	for c in list:
 		var v := _lines([m.label(m.model_name(c), 38, m.INK, true), m.label("%s, %s" % [m.km(c), String(c.color).to_lower()], 30, m.MUTED),
 			m.label(Data.money(c.ask), 44, m.RED, true), m.label(Data.SELLERS[c.seller].name, 30, m.MUTED)])
 		m.body.add_child(m.card([m.row([photo(c, Vector2(300, 192)), v], 22),
 			m.button("Satıcı ilanı kaldırdı" if c.gone else ("İlana bak" if not c.loc else "İlana bak   (konum geldi)"), func(): m.go("ad", c), m.PETROL, not c.gone)]))
 	m.nav("market")
-	m.tip("market", "Necati Usta", "Beğendiğin ilana gir, satıcıya mesaj at, konumunu iste. Sonra yanına gidip arabaya kendi gözünle bak.\n\nEmekli ile memur çoğu zaman doğruyu söyler. Galericinin “kusursuz” dediği arabaya iki kere bak!")
+	m.tip("ads", "Necati Usta", "Beğendiğin ilana gir, satıcıya mesaj at, konumunu iste. Sonra yanına gidip arabaya kendi gözünle bak.\n\nEmekli ile memur çoğu zaman doğruyu söyler. Galericinin “kusursuz” dediği arabaya iki kere bak!")
 
 ## Senin arabaların: ilan ver, gelen teklifleri gör.
 func _mine() -> void:
@@ -79,7 +260,7 @@ func _mine() -> void:
 			m.label("İlanda: " + Data.money(c.listed) if c.listed > 0 else "İlanda değil", 34, m.GREEN if c.listed > 0 else m.MUTED, true)])
 		var b: Button
 		if c.listed > 0:
-			b = m.button("%d alıcı var" % c.buyers.size() if c.buyers.size() > 0 else "Alıcı bekleniyor", func(): m.go("buyers", c), m.GREEN)
+			b = m.button("%d alıcı geliyor" % c.buyers.size() if c.buyers.size() > 0 else "İlanda, bekleniyor", func(): m.go("buyers", c), m.GREEN)
 		else:
 			b = m.button("İlan ver", func():
 				m.offer_val = 0
@@ -161,6 +342,11 @@ func send(c: Dictionary, id: String) -> void:
 	_bottom()
 	await get_tree().create_timer(0.9).timeout
 	typing = ""
+	if not Game.awake_ok():
+		m.toast("%s bu saatte uyuyor. Sabah sekizden sonra yaz." % Data.SELLERS[c.seller].name, 3)
+		if m.screen == "chat":
+			m.draw_screen()
+		return
 	Game.message(c, id)
 	m.play("mesaj")
 	if m.screen == "chat" and m.cur == c:

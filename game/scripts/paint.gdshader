@@ -17,6 +17,16 @@ uniform sampler2D tex : hint_default_white, repeat_enable, filter_linear_mipmap;
 // Ezikler: xyz yer, w yarıçap. Boyası çizilir, altından sac görünür.
 uniform vec4 dents[8];
 uniform int dent_n = 0;
+// Sticker (tools/make_stickers.py): r ve g iki renk, b yazı. num: kapı numarası (0: yok).
+uniform bool skin_on = false;
+uniform sampler2D skin : repeat_disable, filter_linear_mipmap_anisotropic, hint_default_black;
+uniform vec3 skin1 : source_color = vec3(1.0);
+uniform vec3 skin2 : source_color = vec3(0.0);
+uniform int num = 0;
+uniform sampler2D digits : repeat_disable, filter_linear_mipmap;
+uniform vec3 num_at = vec3(0.0, 0.6, 0.24);
+// 0 parlak, 1 mat, 2 metalik, 3 inci, 4 krom, 5 galaksi, 6 altın
+uniform int finish = 0;
 varying vec3 p;
 varying vec3 pn;
 
@@ -36,6 +46,37 @@ float noise(vec3 x) {
 	return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
 		mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
+
+vec3 wrap(vec3 c, vec3 n) {
+	vec3 a = abs(n);
+	bool side = a.z >= a.y * 0.9 && a.z >= a.x;
+	vec2 uv = vec2(p.x / extent.x * 0.49 + 0.5, 0.0);
+	uv.y = side ? 0.495 * (1.0 - clamp(p.y / extent.y, 0.01, 0.99)) : 0.505 + 0.49 * (1.0 - clamp(p.z / extent.z * 0.5 + 0.5, 0.01, 0.99));
+	vec3 s = texture(skin, uv).rgb;
+	if (side && n.z < 0.0) s.b = texture(skin, vec2(1.0 - uv.x, uv.y)).b;
+	c = mix(c, skin1, s.r);
+	c = mix(c, skin2, max(s.g, s.b));
+	return c;
+}
+
+vec3 number(vec3 c, vec3 n) {
+	if (abs(n.z) < 0.55) return c;
+	vec2 q = vec2((p.x - num_at.x) * sign(n.z), p.y - num_at.y) / num_at.z;
+	float r = length(q);
+	if (r > 1.1) return c;
+	c = mix(c, skin1, 1.0 - smoothstep(0.97, 1.0, r));
+	c = mix(c, skin2, smoothstep(0.86, 0.88, r) * (1.0 - smoothstep(0.92, 0.94, r)));
+	int d = num;
+	float x = q.x / 0.56;
+	if (num > 9) {
+		x = q.x / 0.52 + (q.x < 0.0 ? 1.0 : -1.0) * 0.98;
+		d = q.x < 0.0 ? num / 10 : num % 10;
+	}
+	float y = q.y / 0.66;
+	if (abs(x) < 1.0 && abs(y) < 1.0)
+		c = mix(c, skin2, textureLod(digits, vec2((float(d) + 0.5 + x * 0.49) / 10.0, 0.5 - y * 0.49), 1.0).r);
+	return c;
+}
 varying float gloss;
 varying float flake;
 void vertex() {
@@ -49,7 +90,16 @@ void fragment() {
 	float d = dirt * smoothstep(0.25, 0.75, n + 0.45 - p.y * 0.35) * (1.0 - smoothstep(0.25, 0.6, mk.r + n * 0.1));
 	float r = rust * smoothstep(0.62, 0.72, noise(p * 7.0) * 0.5 + (0.75 - p.y) * 0.9);
 	vec3 t = texture(tex, UV).rgb;
-	vec3 k = mix(vec3(t.b * t.b), mix(base, coat, smoothstep(0.15, 0.55, mk.b + (n - 0.5) * 0.15)) * t.r, t.g);
+	vec3 body = base;
+	if (finish == 5) {
+		float neb = noise(p * 2.3 + 4.0) * 0.65 + noise(p * 6.0) * 0.35;
+		body = mix(base * 0.12, mix(vec3(0.35, 0.05, 0.6), vec3(0.03, 0.35, 0.7), noise(p * 1.4)), smoothstep(0.4, 0.8, neb));
+		float st = hash(floor(p * 70.0));
+		body += vec3(1.6) * step(0.988, st) * (1.0 - smoothstep(0.1, 0.45, length(fract(p * 70.0) - 0.5)));
+	}
+	if (skin_on) body = wrap(body, pn);
+	if (num > 0) body = number(body, pn);
+	vec3 k = mix(vec3(t.b * t.b), mix(body, coat, smoothstep(0.15, 0.55, mk.b + (n - 0.5) * 0.15)) * t.r, t.g);
 	vec3 c = mix(k, vec3(0.42, 0.33, 0.22), d * 0.8);
 	ALBEDO = mix(c, mix(vec3(0.32, 0.13, 0.05), vec3(0.5, 0.25, 0.1), noise(p * 30.0)), r);
 	float sc = 0.0;
@@ -84,6 +134,18 @@ void fragment() {
 		vec3 deep = env_ref(CAMERA_POSITION_WORLD, nn, 0.55) * ALBEDO * 0.75;
 		vec3 coat_ = env_ref(CAMERA_POSITION_WORLD, nn, mix(0.0, 0.5, matte)) * schlick(nv, 0.05) * mix(1.0, 0.45, matte);
 		float ao = clamp(t.r * 1.15, 0.0, 1.0);
+		if (finish == 2) {
+			ALBEDO *= 1.0 + 0.45 * (hash(floor(p * 240.0)) - 0.35) * clean * clamp(1.0 - length(fwidth(p)) * 110.0, 0.12, 1.0);
+		} else if (finish == 3) {
+			ALBEDO = mix(ALBEDO, ALBEDO.gbr * 1.25 + vec3(0.06), pow(1.0 - clamp(nv, 0.0, 1.0), 1.4) * clean * 0.9);
+			deep *= 1.5;
+		} else if (finish == 4 || finish == 6) {
+			vec3 metal = finish == 6 ? vec3(1.0, 0.72, 0.28) : vec3(1.0);
+			metal = mix(metal, metal * (ALBEDO + 0.25), finish == 6 ? 0.25 : 0.7);
+			coat_ = mix(coat_, env_ref(CAMERA_POSITION_WORLD, nn, 0.06) * metal * 1.15, clean);
+			ALBEDO *= mix(1.0, 0.25, clean);
+			deep *= 0.2;
+		}
 		EMISSION = (deep * clean + coat_ * gloss) * ao * smoothstep(-0.35, 0.25, nn.y + 0.35);
 		ALBEDO *= mix(1.0, 0.72, clean);
 	}

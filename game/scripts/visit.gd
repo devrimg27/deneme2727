@@ -510,11 +510,15 @@ func end() -> void:
 	if not mine:
 		m.cur = {}
 	m.outside.pos = me
+	Game._over(b)
+	if mine:
+		c.buyers.erase(b)
+	Game.tick(12)
 	m.world.city.sync()
 	if was_home:
 		if mine:
 			m.go("garage", c)
 		else:
-			m.go("garage")
+			m.go("room")
 	else:
 		m.outside.enter(me)

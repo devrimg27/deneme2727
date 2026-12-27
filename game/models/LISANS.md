@@ -30,3 +30,5 @@ CC0 (atıf gerekmez): `sehir/`, `doku/` ve `../env/` içindeki yüzey dokuları,
 Sürüş modeli (`scripts/car_physics.gd`), Marco Monster'ın "Car Physics for Games" yazısını ve spacejack/carphysics2d (MIT) çalışmasını temel alır.
 
 Jantlar, lastikler, sürüş kumandası sesleri ve radyo ezgileri bu proje için üretildi (`tools/carlib.py`, `tools/make_sounds.py`).
+
+Motor ve egzoz sesleri (`audio/motor/`, `tools/make_engines.py`), sticker desenleri (`models/sticker/`, `tools/make_stickers.py`) ve gece ışık haritası (`tools/make_lamps.py`) bu proje için hesapla üretildi; dışarıdan kayıt ya da resim kullanılmadı.

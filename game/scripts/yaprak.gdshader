@@ -19,7 +19,7 @@ void fragment() {
 	c.rgb = mix(vec3(dot(c.rgb, vec3(0.3, 0.6, 0.1))), c.rgb, 0.72);
 	ALBEDO = c.rgb * mix(vec3(1.0), vec3(1.12, 1.0, 0.8), (k.y - 0.88) * 3.0) * (0.45 + 0.55 * k.x);
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
-	EMISSION = ALBEDO * vec3(0.72, 0.85, 1.0) * amb * k.x * (0.55 + 0.3 * wn.y);
+	EMISSION = ALBEDO * vec3(0.72, 0.85, 1.0) * amb * k.x * (0.55 + 0.3 * wn.y) * mix(1.0, 0.05, night) + ALBEDO * lamps(wp) * 1.4 * night;
 	ALPHA = c.a * (1.0 + 0.012 * length(CAMERA_POSITION_WORLD - wp));
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }
