@@ -1,6 +1,8 @@
 extends Node
 ## Trafik uzun süre akıyor mu: kilitlenme, iç içe geçme, yoldan çıkma, kırmızıda geçme.
 func _ready() -> void:
+	seed(7)
+	Game.rng.seed = 7
 	var w := World.new()
 	add_child(w)
 	w.town()
@@ -29,4 +31,11 @@ func _ready() -> void:
 				if a.pos.distance_to(c.traffic[j].pos) < 2.2:
 					clash += 1
 	print("600 sn: yol ", gone.values().map(func(x): return int(x)), " en uzun bekleme ", worst, " iç içe ", clash, " yoldan çıkan ", off, " kırmızıda ", red)
-	get_tree().quit()
+	var bad := []
+	for q in [["iç içe geçme", clash, 0], ["yoldan çıkma", off, 0], ["kırmızıda geçme", red, 0], ["en uzun bekleme", worst, 60.0]]:
+		if q[1] > q[2]:
+			bad.append("%s: %s (sınır %s)" % q)
+	if gone.values().min() < 1000:
+		bad.append("bir araba takıldı, yalnız %d metre gitti" % gone.values().min())
+	print("SONUÇ: HEPSİ GEÇTİ" if bad.is_empty() else "HATA " + ", ".join(bad))
+	get_tree().quit(bad.size())

@@ -19,6 +19,7 @@ func _ready() -> void:
 		_simulate("dikkatsiz", false)
 	if part in ["", "para"]:
 		_old_saves()
+		_guards()
 		_money()
 		_codes()
 		_packs()
@@ -160,6 +161,54 @@ func _old_saves() -> void:
 			var g := FileAccess.open(p, FileAccess.WRITE)
 			g.store_buffer(keep[i])
 			g.close()
+
+## Kasa açıkları: hiçbir düğme art arda basınca ya da eksideyken para basmaz.
+func _guards() -> void:
+	Game.new_game()
+	Game.rng.seed = 11
+	Game.s.cash = 5000
+	check(not Game.pay(-1000) and Game.s.cash == 5000, "eksi tutar ödenmez")
+	for q in [[0, 40.0], [-9000, 40.0], [50000, 100.0], [50000, 130.0], [50000, -20.0], [700, 10.0]]:
+		var c := Game.make_car()
+		Game.s.cash = q[0]
+		c["fuel"] = q[1]
+		var paid := Game.refuel(c)
+		check(paid >= 0 and paid <= maxi(0, q[0]) and Game.s.cash == q[0] - paid and c.fuel >= clampf(q[1], 0, 100) and c.fuel <= 100.0, "benzin: kasa %d, depo %d" % q)
+	var c := Game.make_car()
+	c.merge({"defects": ["dent"], "known": ["dent"], "listed": 300000, "buyers": []}, true)
+	Game.s.garage = [c]
+	var b := {"name": "x", "offer": 200000, "max": 230000.0, "seen": ["dent"], "mood": 3}
+	Game.reassure(c, b, "dent")
+	var was := [b.offer, b.max, b.mood]
+	for i in 50:
+		Game.reassure(c, b, "dent")
+		Game.reassure(c, b, "rust")
+	check([b.offer, b.max, b.mood] == was, "aynı kusur ikinci kere anlatılınca teklif artmaz")
+	var cash: int = Game.s.cash
+	var n: int = Game.s.sold
+	Game.sell(c, {"name": "x", "offer": 0, "max": 0.0, "seen": []})
+	check(Game.s.garage.size() == 1 and Game.s.sold == n, "sıfır teklife araba gitmez")
+	Game.sell(c, b)
+	var got := [Game.s.cash, Game.s.xp, Game.s.sold, Game.s.deals.size()]
+	Game.sell(c, b)
+	Game.counter_buyer(c, b, 1000)
+	check(Game.s.cash == cash + int(was[0]) and got == [Game.s.cash, Game.s.xp, Game.s.sold, Game.s.deals.size()], "aynı araba iki kere satılmaz")
+	# İç içe yeni alanlar eklenir, var olan ilerleme durur.
+	Game.new_game()
+	Game.s.fiyat = {"until": 9, "renew": true}
+	Game.s.faith.erase("seen")
+	Game.s.faith.respect = 33
+	var old: Dictionary = JSON.parse_string(JSON.stringify(Game.s))
+	Game._open(old)
+	check(int(Game.s.fiyat.plan) == 0 and int(Game.s.fiyat.until) == 9 and int(Game.s.faith.respect) == 33 and Game.s.faith.has("seen"), "eski kaydın içindeki eksik alanlar tamamlanır")
+	# Göçük kayıttan aynen döner.
+	c = Game.make_car()
+	Game.s.garage = [c]
+	Game.add_dent(c, Vector3(1.8, 0.6, 0.2), 0.12)
+	Game.add_dent(c, Vector3(1.8, 0.6, 0.2), 0.25)
+	var dents := str(c.dents[0].map(func(x): return snappedf(x, 0.001)))
+	Game._open(JSON.parse_string(JSON.stringify(Game.s)))
+	check(c.dents.size() == 1 and str(Game.s.garage[0].dents[0].map(func(x): return snappedf(float(x), 0.001))) == dents, "derinleşen göçük kayıtta durur")
 
 func _money() -> void:
 	Game.new_game()

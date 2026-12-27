@@ -777,7 +777,7 @@ const JETON := 750 # petrolde kendin yıkarsan
 const GARAGE_WASH := 100 # garajda su ve köpük
 
 func pay(n: int, cat := "diger") -> bool:
-	if s.cash < n:
+	if n < 0 or s.cash < n:
 		return false
 	s.cash -= n
 	_log(cat)
@@ -1314,13 +1314,17 @@ func use_gift(id: String) -> void:
 	s.gifts[id] = int(s.day)
 
 func refuel(c: Dictionary, gift := false) -> int:
-	var need := 100.0 - float(c.get("fuel", 30))
+	c["fuel"] = clampf(float(c.get("fuel", 30)), 0.0, 100.0)
+	var need: float = 100.0 - c.fuel
 	if gift:
 		c["fuel"] = 100.0
 		commit()
 		return 0
+	# Kasa eksideyse benzin alınmaz.
+	if need <= 0 or s.cash <= 0:
+		return 0
 	var part := minf(1.0, s.cash / maxf(1.0, need * FULL_TANK / 100.0))
-	var cost := int(ceilf(need * part * FULL_TANK / 100.0))
+	var cost := mini(s.cash, int(ceilf(need * part * FULL_TANK / 100.0)))
 	s.cash -= cost
 	_log("yol")
 	c["fuel"] = float(c.get("fuel", 30)) + need * part
@@ -1850,6 +1854,9 @@ func _over(b: Dictionary) -> void:
 
 ## Alıcının gördüğü kusura cevap: itibarın iyiyse inanır, teklifini biraz yükseltir.
 func reassure(c: Dictionary, b: Dictionary, d: String) -> Dictionary:
+	# Aynı kusur bir alıcıya bir kere anlatılır.
+	if d in b.get("answered", []) or not d in c.defects:
+		return {"up": 0, "text": "Onu konuştuk ya abi."}
 	b.get_or_add("answered", []).append(d)
 	var gap: float = clean_value(c) * loss(c, d) * 0.4
 	if rng.randf() < 0.3 + s.rep / 220.0 + trust() * 0.08:
@@ -1867,6 +1874,9 @@ func profit_at(c: Dictionary, price: int) -> int:
 	return price - int(c.paid) - int(c.spent)
 
 func sell(c: Dictionary, b: Dictionary) -> int:
+	# Aynı arabanın parası iki kere alınmaz.
+	if b.offer <= 0 or find(int(c.id), "garage").is_empty():
+		return 0
 	var p := profit_at(c, b.offer)
 	c.erase("ozel") # parça arabayla gider, paket oyuncuda kalır
 	s.cash += b.offer
@@ -2102,9 +2112,11 @@ func save_game() -> void:
 	var f := FileAccess.open(SAVE + ".tmp", FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify(s))
+	var ok := f.store_string(JSON.stringify(s)) and f.get_error() == OK
 	f.close()
-	DirAccess.rename_absolute(SAVE + ".tmp", SAVE)
+	# Telefonun yeri dolduysa yarım dosya sağlam kaydın üstüne geçmez.
+	if ok:
+		DirAccess.rename_absolute(SAVE + ".tmp", SAVE)
 
 func load_game() -> bool:
 	for p in [SAVE, SPARE]:
@@ -2119,7 +2131,7 @@ func load_game() -> bool:
 	return false
 
 static func _good(d) -> bool:
-	return d is Dictionary and d.has("cash") and d.has("xp") and d.has("day") and d.get("market") is Array and d.get("garage") is Array
+	return d is Dictionary and [d.get("cash"), d.get("xp"), d.get("day")].all(func(x): return x is float or x is int) and d.get("market") is Array and d.get("garage") is Array and (d.garage + d.market).all(func(c): return c is Dictionary and c.has("model"))
 
 ## Başka telefondan taşınan kayıt. Tanımadığı araba varsa almaz.
 func import_save(d: Dictionary) -> bool:
@@ -2152,11 +2164,19 @@ func _open(d: Dictionary) -> void:
 			if c.buyers[k].name == q.who and q.has("b") and not q.done:
 				c.buyers[k] = q.b
 	s.merge({"lots": []})
-	s.merge(FRESH.duplicate(true))
+	_fill(s, FRESH.duplicate(true))
 	if s.park < 0:
 		s.park = _old_park()
 	if s.gal > 0 and s.staff.is_empty():
 		_hire()
+
+## Eski kayıtta olmayan alanları, iç içe olanlar dahil ekler; var olana dokunmaz.
+static func _fill(d: Dictionary, fresh: Dictionary) -> void:
+	for k in fresh:
+		if not d.has(k):
+			d[k] = fresh[k]
+		elif d[k] is Dictionary and fresh[k] is Dictionary:
+			_fill(d[k], fresh[k])
 
 ## 0.7 ve öncesi: seviye yolu uzadı, motor ve egzoz artık isimli.
 func _upgrade() -> void:
