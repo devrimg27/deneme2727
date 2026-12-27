@@ -173,14 +173,19 @@ static func daylight(env: Environment, sun: DirectionalLight3D, night := 0.0) ->
 	RenderingServer.global_shader_parameter_set("night", night)
 	RenderingServer.global_shader_parameter_set("car_env_gain", lerpf(1.0, 0.3, night))
 	sun.basis = Basis.looking_at(Vector3(0.52, -0.72, -0.46))
-	sun.light_energy = lerpf(1.55, 0.3, night)
+	sun.light_energy = lerpf(1.75, 0.3, night)
 	# Akşamüstü güneş kızarır, gece ay ışığı mavidir.
-	sun.light_color = Color("fff1dc").lerp(Color("ff9a55"), sin(night * PI)).lerp(Color("8fb0ff"), smoothstep(0.6, 1.0, night))
+	sun.light_color = Color("ffe9c8").lerp(Color("ff9a55"), sin(night * PI)).lerp(Color("8fb0ff"), smoothstep(0.6, 1.0, night))
 	env.sky_rotation = Vector3(0, 2.894, 0)
 	env.background_energy_multiplier = lerpf(1.5, 0.11, sqrt(night))
-	env.ambient_light_energy = lerpf(0.6, 0.45, night)
-	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.25
+	env.ambient_light_energy = lerpf(0.95, 0.6, night)
+	# Canlı renk: sinema tonu, az doygunluk ve kontrast. Parlamayı main.quality() telefona göre açar.
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = lerpf(1.0, 1.65, night)
+	env.tonemap_white = 6.0
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.07
+	env.adjustment_contrast = 1.0
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_depth_begin = 70
@@ -188,7 +193,8 @@ static func daylight(env: Environment, sun: DirectionalLight3D, night := 0.0) ->
 	env.fog_depth_curve = 1.0
 	env.fog_density = 0.62
 	env.fog_sky_affect = 0.0
-	env.fog_light_color = Color("9db4cc").lerp(Color("0b1220"), sqrt(night))
+	env.fog_sun_scatter = lerpf(0.25, 0.0, night)
+	env.fog_light_color = Color("a9c3de").lerp(Color("0b1220"), sqrt(night))
 
 const SKIN := "res://models/sehir/"
 
@@ -216,7 +222,7 @@ func town() -> World:
 			_near.get_or_add(k, []).append(posts[-1])
 	var top := {"col": "yuzey.jpg", "nor": "yuzey_n.jpg", "glow": "isik.jpg", "shade": "golge.jpg"}
 	var skins := {"yuzey": _skin("sehir", top), "zemin": _skin("sehir", top), "pencere": _skin("resim", {"tex": "pencere.png", "home": 1.0}), "tabela": _skin("resim", {"tex": "tabela.jpg", "lit": 0.12, "lit_night": 0.75}),
-		"raf": _skin("resim", {"tex": "raf.jpg", "lit": 0.22, "lit_night": 0.5}), "vitrin": _skin("cam"), "demir": _skin("demir"), "boya": _skin("boya", top), "isik": Car.mat(Color("fff6e4"), 1.0)}
+		"raf": _skin("resim", {"tex": "raf.jpg", "dim": 0.42, "lit": 0.05, "lit_night": 0.6}), "vitrin": _skin("cam"), "demir": _skin("demir"), "boya": _skin("boya", top), "isik": Car.mat(Color("d8c49a"), 1.0)}
 	skins.zemin.set_shader_parameter("ground", true)
 	skins.isik.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var all: Node3D = load(SKIN + "mahalle.glb").instantiate()
@@ -247,6 +253,7 @@ func town() -> World:
 	add_child(sea)
 	for i in 9:
 		_boat(Vector3(-60 + i * 33 % 130, -1.4, 116 + i * 17 % 50), i)
+	_birds()
 	city = City.new().setup(self)
 	add_child(city)
 	return self
@@ -295,6 +302,38 @@ func _props() -> void:
 			n.visibility_range_end = 95 if k[0] == "lamba" else 70
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if k[0] == "klima" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		add_child(n)
+
+## Mahallenin üstünde dönen martılar: tek çizim, kanadı ve yolu gölgelendirici çevirir.
+func _birds() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Gövde ve ikişer parçalı iki kanat; x: kanat açıklığı, z: ileri.
+	for q in [[Vector3(0, 0, 0.32), Vector3(0.07, 0, 0), Vector3(0, 0, -0.3)], [Vector3(0, 0, 0.32), Vector3(0, 0, -0.3), Vector3(-0.07, 0, 0)]]:
+		for v in q:
+			st.add_vertex(v)
+	for s: float in [-1.0, 1.0]:
+		for q in [[Vector3(0, 0, 0.14), Vector3(0.42, 0, 0.2), Vector3(0, 0, -0.08)], [Vector3(0.42, 0, 0.2), Vector3(0.42, 0, 0.0), Vector3(0, 0, -0.08)], [Vector3(0.42, 0, 0.2), Vector3(0.95, 0, -0.06), Vector3(0.42, 0, 0.0)]]:
+			for v: Vector3 in q:
+				st.add_vertex(Vector3(v.x * s, 0, v.z))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = st.commit()
+	mm.instance_count = 34
+	var r := RandomNumberGenerator.new()
+	r.seed = 8
+	for i in mm.instance_count:
+		# Üç sürü: ikisi mahallenin, biri sahilin üstünde.
+		var mid: Vector3 = [Vector3(-20, 27, -20), Vector3(30, 31, 20), Vector3(0, 15, 112)][i % 3]
+		mm.set_instance_transform(i, Transform3D(Basis(), mid + Vector3(r.randf_range(-12, 12), r.randf_range(-4, 5), r.randf_range(-12, 12))))
+		mm.set_instance_custom_data(i, Color(r.randf(), r.randf_range(14, 34), r.randf_range(0.75, 1.15), 1.0 if i % 2 else -1.0))
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	n.material_override = ShaderMaterial.new()
+	n.material_override.shader = load("res://scripts/marti.gdshader")
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.custom_aabb = AABB(Vector3(-90, 5, -80), Vector3(180, 45, 250))
+	add_child(n)
 
 func _fountain(p: Vector3) -> void:
 	var f := CPUParticles3D.new()

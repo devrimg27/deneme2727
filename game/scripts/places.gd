@@ -40,10 +40,10 @@ func step(dt: float) -> void:
 	if m.screen == "bank":
 		to = Vector3(0, 1.75, 1.7)
 		at = Vector3(0, 1.45, -2.5)
-	cam.fov = 58
+	cam.fov = 52
 	var x := Transform3D(Basis.IDENTITY, to).looking_at(at)
 	cam.global_transform = cam.global_transform.interpolate_with(x, minf(1, dt * 5)) if cam.global_position.distance_to(to) < 6 else x
-	cam.v_offset = -tan(deg_to_rad(29)) * 5.0 * clampf(m.sheet.size.y / maxf(m.ui.size.y, 1), 0, 0.75) * 0.9
+	m.frame(5.0)
 	if m.screen == "parts" and items.has(pick):
 		for k in items:
 			items[k].rotation.y = lerp_angle(items[k].rotation.y, items[k].rotation.y + dt * 1.2 if k == pick else 0.0, 1.0 if k == pick else minf(1, dt * 5))

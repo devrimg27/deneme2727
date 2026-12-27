@@ -7,10 +7,11 @@ signal tapped(at: Vector2)
 var vec := Vector2.ZERO
 var look := Vector2.ZERO
 var fingers := {}
+var edge := 24.0
 var blockers: Array = []
 
 func center() -> Vector2:
-	return Vector2(210, size.y - 260)
+	return Vector2(edge + 200, size.y - 210)
 
 func _over_button(p: Vector2) -> bool:
 	for root in blockers:

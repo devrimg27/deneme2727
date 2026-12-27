@@ -61,10 +61,12 @@ var thumbs := {}
 var thumb_vp: SubViewport
 var thumb_busy := false
 var sounds := {}
-var top_pad := 24.0
+## Yatay ekranda kamera deliği yanda kalır: soldan ve sağdan bu kadar boşluk bırakılır.
+var edge := 24.0
 var catalog := 8
 var env: Environment
 var photo_sky := PanoramaSkyMaterial.new()
+var town_sky := ShaderMaterial.new()
 var sun: DirectionalLight3D
 var map_at := Vector3(0, 0, 0)
 var pad: Pad
@@ -256,11 +258,18 @@ var shade := 1.0
 func quality(n: int) -> void:
 	level = clampi(n, 0, LEVELS.size() - 1)
 	var vp := get_viewport()
-	var w := float(DisplayServer.window_get_size().x)
+	var win := DisplayServer.window_get_size()
+	var w := float(mini(win.x, win.y))
 	vp.scaling_3d_scale = clampf(LEVELS[level][0] / maxf(w, 1), 0.35, 1.0)
 	vp.msaa_3d = LEVELS[level][1]
 	shade = LEVELS[level][2]
 	sun.shadow_enabled = world_kind == "town" and shade > 0
+	# Parlama yalnız güçlü telefonda.
+	env.glow_enabled = level < 2
+	env.glow_intensity = 0.55
+	env.glow_bloom = 0.04
+	env.glow_hdr_threshold = 0.95
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	_shadow(sun_far)
 
 var sun_far := 210.0
@@ -312,6 +321,9 @@ func _scene() -> void:
 	env.sky = Sky.new()
 	photo_sky.panorama = load("res://env/site.hdr")
 	env.sky.sky_material = photo_sky
+	town_sky.shader = load("res://scripts/gok.gdshader")
+	town_sky.set_shader_parameter("day", load("res://env/gok.hdr"))
+	town_sky.set_shader_parameter("stars", load("res://env/gece.jpg"))
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
@@ -382,14 +394,16 @@ func set_world(kind: String) -> void:
 	if kind == "town":
 		night_at = Game.night()
 		World.daylight(env, sun, night_at)
-		photo_sky.panorama = load("res://env/gok.hdr")
+		env.sky.sky_material = town_sky
 		return
 	RenderingServer.global_shader_parameter_set("night", 0.0)
 	sun.light_color = Color("fff0d8")
 	if kind == "strip":
 		World.daylight(env, sun, 1.0)
-		photo_sky.panorama = load("res://env/gok.hdr")
+		env.sky.sky_material = town_sky
 		return
+	env.sky.sky_material = photo_sky
+	env.adjustment_enabled = false
 	photo_sky.panorama = load("res://env/%s.hdr" % world.photo)
 	env.sky_rotation = Vector3.ZERO
 	env.fog_enabled = false
@@ -503,10 +517,8 @@ func _process(dt: float) -> void:
 			places.folk.step(dt)
 	elif auto_turn:
 		yaw += dt * 0.16
-	var vs := ui.size
-	_place(vs)
-	var cover := clampf((sheet.size.y if sheet.visible else 0.0) / maxf(vs.y, 1), 0, 0.75)
-	var need := (maxf(car_node.half, 2.2) + 0.3 if car_node else 2.45) / tan(atan(tan(deg_to_rad(cam.fov / 2)) * vs.x / maxf(vs.y, 1)))
+	_place(ui.size)
+	var need := (maxf(car_node.half, 2.2) + 0.3 if car_node else 2.45) / _half_width()
 	dist = maxf(3.4, clampf(need + 0.9, 7.0, 13.5) * pinch)
 	if screen == "map":
 		dist = 200.0
@@ -528,7 +540,7 @@ func _process(dt: float) -> void:
 		cam.position = p + cam_to + o
 		cam.position.y = maxf(cam.position.y, 0.25 + o.y)
 		cam.look_at(cam_to + o)
-	cam.v_offset = -tan(deg_to_rad(cam.fov / 2)) * dist * cover * 0.86
+	frame(dist)
 	world.cull(cam.position)
 	_pins()
 
@@ -547,22 +559,39 @@ func _pins() -> void:
 			if ps[i].get_rect().grow(5).intersects(ps[j].get_rect()):
 				ps[i].position.y = ps[j].position.y + ps[j].size.y + 8
 
-## Alt panel ve bildirim, metin satırları kesinleşince her karede yerine oturur.
+## Sağ panelin genişliği; dar ekranda sahneye de yer kalsın.
+func sheet_w() -> float:
+	return clampf(ui.size.x * 0.44, 820, 960)
+
+## Panelden arta kalan genişlik.
+func free_w() -> float:
+	return ui.size.x - (sheet_w() + edge if sheet.visible else 0.0)
+
+## Bir metre ötede, panelin solunda kalan yarım genişlik.
+func _half_width() -> float:
+	return tan(deg_to_rad(cam.fov / 2)) * free_w() / maxf(ui.size.y, 1)
+
+## Baktığımız şey (d metre ötede) panelin arkasında kalmasın, boş alanın ortasında dursun.
+func frame(d: float) -> void:
+	cam.v_offset = 0
+	cam.h_offset = tan(deg_to_rad(cam.fov / 2)) * d * (ui.size.x - free_w()) / maxf(ui.size.y, 1)
+
+## Para kutusu solda, panel sağda. Metin satırları kesinleşince her karede yerine oturur.
 func _place(vs: Vector2) -> void:
-	var limit: float = vs.y * {"apps": 0.8, "msgs": 0.75, "thread": 0.75, "road": 0.75, "tools": 0.75, "bankapp": 0.7, "raceapp": 0.75, "report": 0.8, "scrap": 0.6, "parts": 0.36, "bank": 0.6, "mechanic": 0.44, "engines": 0.6, "exhausts": 0.6, "market": 0.7, "ad": 0.7, "chat": 0.62, "vin": 0.66, "garage": 0.4}.get(screen, 0.46)
-	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, limit)
-	sheet.size = Vector2(vs.x, 0)
-	sheet.position = Vector2(0, vs.y - sheet.size.y)
-	toast_l.size = Vector2(vs.x - 100, 0)
-	toast_l.position = Vector2(50, hud.size.y + 24)
+	hud.position = Vector2(edge, 14)
+	hud.size = Vector2(660, 0)
+	var w := sheet_w()
+	var room_y := vs.y - 28 - 52 - (foot.get_combined_minimum_size().y + 18 if foot.get_child_count() > 0 else 18.0)
+	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, room_y)
+	sheet.size = Vector2(w, 0)
+	sheet.position = Vector2(vs.x - w - edge, vs.y - sheet.size.y - 14)
+	var left := hud.position.x + (hud.size.x if screen in ["walk", "room"] else (440.0 if screen == "drive" else 0.0))
+	var right := vs.x - edge - (500.0 if screen == "drive" else 290.0) if not sheet.visible else free_w() - 20
+	toast_l.size = Vector2(clampf(right - left - 40, 420, 900), 0)
+	toast_l.position = Vector2((left + right - toast_l.size.x) / 2, 24.0 if screen in ["walk", "room"] else hud.size.y + 34)
 	if note_b.visible:
-		note_b.position = Vector2(20, hud.size.y + 14)
-		note_b.size = Vector2(vs.x - 40 if not screen in ["walk", "drive"] else vs.x - 310, 0)
-	# Sokakta üst köşeler bulgular ve haritanın.
-	if screen in ["walk", "drive", "room", "race"]:
-		toast_l.position.y = vs.y - (560 if screen in ["walk", "room"] else 740) - toast_l.size.y
-	elif screen == "haggle":
-		toast_l.position.y = sheet.position.y - toast_l.size.y - 20
+		note_b.position = Vector2(edge + (440 if screen == "drive" else 0), hud.size.y + 24)
+		note_b.size = Vector2(700, 0)
 
 ## İki parmakla yakınlaşma.
 func _input(e: InputEvent) -> void:
@@ -676,12 +705,12 @@ func _ride_step(dt: float) -> void:
 	var door := Transform3D(Basis.IDENTITY, Vector3(s.x - 0.35, s.y + 0.3, -car_node.extent.z - 1.5)).looking_at(s + Vector3(0.3, -0.3, 0))
 	var seat := Transform3D(Basis.IDENTITY, s).looking_at(s + Vector3(1, -0.12, 0))
 	var g := car_node.chassis.global_transform
-	cam.v_offset = lerpf(cam.v_offset, 0, minf(1, dt * 6))
+	cam.h_offset = lerpf(cam.h_offset, 0, minf(1, dt * 6))
 	if ride.t < 0.9:
 		cam.global_transform = ride.from.interpolate_with(g * door, smoothstep(0.0, 0.9, ride.t))
 	else:
 		cam.global_transform = (g * door).interpolate_with(g * seat, smoothstep(0.9, 1.7, ride.t))
-		cam.fov = lerpf(cam.fov, 70, minf(1, dt * 4))
+		cam.fov = lerpf(cam.fov, 56, minf(1, dt * 4))
 		car_node.cockpit(true)
 		car_node.cabin_light(true)
 	if ride.t > 1.6 and not ride.shut:
@@ -828,8 +857,9 @@ func _layout() -> void:
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cl.add_child(ui)
 	if OS.has_feature("mobile"):
-		var scale_y := 1920.0 / maxf(DisplayServer.window_get_size().y, 1)
-		top_pad = maxf(24.0, DisplayServer.get_display_safe_area().position.y * scale_y + 12)
+		var win := DisplayServer.window_get_size()
+		var safe := DisplayServer.get_display_safe_area()
+		edge = clampf(maxf(safe.position.x, win.x - safe.end.x) * 1080.0 / maxf(win.y, 1) + 12, 24, 160)
 	pins = Control.new()
 	pins.set_anchors_preset(Control.PRESET_FULL_RECT)
 	pins.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -840,33 +870,30 @@ func _layout() -> void:
 	ui.add_child(foam)
 
 	hud = PanelContainer.new()
-	hud.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	var hs := style(PETROL, 0, 26)
-	hs.content_margin_top = top_pad
-	hs.corner_radius_bottom_left = 30
-	hs.corner_radius_bottom_right = 30
+	var hs := style(Color(PETROL, 0.93), 28, 20)
+	hs.content_margin_top = 10
+	hs.content_margin_bottom = 14
 	hud.add_theme_stylebox_override("panel", hs)
 	ui.add_child(hud)
-	cash_l = label("", 54, YELLOW, true)
-	info_l = label("", 30, CREAM)
+	cash_l = label("", 46, YELLOW, true)
+	cash_l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	info_l = label("", 26, CREAM)
+	info_l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	info_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	bar = _bar(YELLOW, 12)
+	bar = _bar(YELLOW, 8)
 	var hv := VBoxContainer.new()
 	hv.add_theme_constant_override("separation", 6)
 	var gear := button("Ayar", settings, Color("1f5a63"))
 	gear.size_flags_horizontal = Control.SIZE_FILL
-	gear.custom_minimum_size = Vector2(130, 84)
+	gear.custom_minimum_size = Vector2(108, 68)
 	gear.autowrap_mode = TextServer.AUTOWRAP_OFF
-	gear.add_theme_font_size_override("font_size", 30)
+	gear.add_theme_font_size_override("font_size", 27)
 	hv.add_child(row([cash_l, info_l, gear]))
 	hv.add_child(bar)
 	hud.add_child(hv)
 
 	sheet = PanelContainer.new()
-	var ss := style(CREAM, 0, 28)
-	ss.corner_radius_top_left = 40
-	ss.corner_radius_top_right = 40
-	ss.content_margin_bottom = 40
+	var ss := style(CREAM, 36, 26)
 	sheet.add_theme_stylebox_override("panel", ss)
 	ui.add_child(sheet)
 	var sv := VBoxContainer.new()
@@ -889,6 +916,7 @@ func _layout() -> void:
 	pad.set_anchors_preset(Control.PRESET_FULL_RECT)
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pad.visible = false
+	pad.edge = edge
 	ui.add_child(pad)
 	act = button("", func(): _drive_act(), YELLOW)
 	pad.add_child(act)
@@ -1078,14 +1106,19 @@ func ask(title: String, text: String, buttons: Array) -> void:
 	var cc := CenterContainer.new()
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	modal.add_child(cc)
-	var items := [label(title, 48, RED, true), label(text, 38)]
+	var items := [label(title, 48, RED, true), label(text, 36)]
+	var grid := GridContainer.new()
+	grid.columns = 1 if buttons.size() == 1 else 2
+	for k in ["h_separation", "v_separation"]:
+		grid.add_theme_constant_override(k, 18)
+	items.append(grid)
 	for b in buttons:
-		items.append(button(b[0], func():
+		grid.add_child(button(b[0], func():
 			modal.visible = false
 			if b[1].is_valid():
 				b[1].call(), YELLOW if b == buttons[0] else PETROL))
 	var p := card(items, CREAM)
-	p.custom_minimum_size.x = minf(ui.size.x - 100, 900)
+	p.custom_minimum_size.x = minf(ui.size.x - 100, 1060)
 	p.get_child(0).add_theme_constant_override("separation", 22)
 	cc.add_child(p)
 	modal.visible = true
@@ -1677,11 +1710,11 @@ func _wash_view(dt: float) -> void:
 	if not is_instance_valid(plate):
 		plate = Car.cyl(town, 2.75, 0.1, stage + Vector3(0, 0.04, 0), Car.mat(Color("34393c"), 0.75, 0.2), -1.0, 40)
 	cam.fov = lerpf(cam.fov, 50, minf(1, dt * 5))
-	var need := (maxf(car_node.half, 2.2) + 0.35) / tan(atan(tan(deg_to_rad(cam.fov / 2)) * ui.size.x / maxf(ui.size.y, 1)))
+	var need := (maxf(car_node.half, 2.2) + 0.35) / _half_width()
 	var p := stage + Vector3(sin(0.25), 0.34 + pitch * 0.25, -cos(0.25)) * need
 	cam.global_position = p if cam.global_position.distance_to(p) > 20 else cam.global_position.lerp(p, minf(1, dt * 5))
 	cam.look_at(stage + Vector3(0, 0.55, 0))
-	cam.v_offset = -tan(deg_to_rad(cam.fov / 2)) * need * clampf(sheet.size.y / maxf(ui.size.y, 1), 0, 0.75) * 0.86
+	frame(need)
 
 var plate: MeshInstance3D
 
@@ -1761,7 +1794,7 @@ func _s_work() -> void:
 			b = _buy_b(q.level[at], q.tool, Game.tune_cost(c, id, at), _tune.bind(id))
 		var rows := [row([phone._lines(t), _fit(b)])]
 		if q.has("ozel"):
-			rows.append(card([row([phone._lines([label("★ " + q.ozel.name, 33, Color("9a6a0c"), true), label(q.ozel.about + (", +%d beygir" % roundi(Game.base_hp(c) * q.ozel.power) if q.ozel.has("power") else ""), 27, MUTED)]), _fit(special_b(c, id, "ozel"))])], GOLD_CARD))
+			rows.append(card([row([phone._lines([label("★ " + q.ozel.name, 33, Color("9a6a0c"), true), label(q.ozel.about + (", +%d beygir" % roundi(Game.base_hp(c) * q.ozel.power) if q.ozel.has("power") else ""), 27, MUTED)] + _worth_row(Game.clean_value(Game.with_special(c, id, "ozel")) - Game.clean_value(c))), _fit(special_b(c, id, "ozel"))])], GOLD_CARD))
 		body.add_child(card(rows))
 	foot.add_child(button("Geri", func(): go("garage" if _home() else "mechanic"), PETROL))
 	tip("work", "Necati Usta", "Modifiyeyi herkes sevmez. Aile babası verdiğin paranın yarısını bile görmez, ama Meraklı Tolga gibi hastası fazlasını öder. Doğru alıcıyı bekle.\n\nAsıl işe yaradığı yer gece yarışları!")
@@ -1807,7 +1840,11 @@ func _swap(id: String, key: String, val) -> Array:
 func _compare(x: Dictionary) -> Array:
 	var a := Game.figures(cur)
 	var b := Game.figures(x)
-	return [_gain("Hızlanma", _quick(a[0]), _quick(b[0]), "%.1f → %.1f sn" % [a[0], b[0]]), _gain("Son hız", a[1] / 360.0, b[1] / 360.0, "%d → %d km/s" % [a[1], b[1]])]
+	var up := Game.clean_value(x) - Game.clean_value(cur)
+	return _worth_row(up) + [_gain("Hızlanma", _quick(a[0]), _quick(b[0]), "%.1f → %.1f sn" % [a[0], b[0]]), _gain("Son hız", a[1] / 360.0, b[1] / 360.0, "%d → %d km/s" % [a[1], b[1]])]
+
+func _worth_row(up: float) -> Array:
+	return [label("Arabanın değeri +" + Data.money(roundf(up / 500) * 500), 30, GREEN, true)] if up >= 500 else []
 
 func _s_engines() -> void:
 	_stage()
@@ -1904,7 +1941,7 @@ func _s_rimshop() -> void:
 	for id in Data.RIMS:
 		if not Data.RIMS[id].has("pack"):
 			continue
-		body.add_child(card([label("★ " + Data.RIMS[id].name, 36, Color("9a6a0c"), true), row([button("Üstünde gör", func(): car_node.refresh(Game.with_special(c, "rim", id)), Color("e6d9b8")), special_b(c, "rim", id)])], Color("e3f0de") if id == Game.rim(c) else GOLD_CARD))
+		body.add_child(card([label("★ " + Data.RIMS[id].name, 36, Color("9a6a0c"), true)] + _worth_row(Game.clean_value(Game.with_special(c, "rim", id)) - Game.clean_value(c)) + [row([button("Üstünde gör", func(): car_node.refresh(Game.with_special(c, "rim", id)), Color("e6d9b8")), special_b(c, "rim", id)])], Color("e3f0de") if id == Game.rim(c) else GOLD_CARD))
 	body.add_child(label("Parçacı jantları", 38, INK, true))
 	for id in Data.RIMS:
 		if Data.RIMS[id].has("pack"):
@@ -1999,17 +2036,19 @@ func special_b(c: Dictionary, key: String, id: String) -> Button:
 
 func _set_special(key: String, id: String) -> void:
 	var name_: String = Data.TUNES[key].name if Data.TUNES.has(key) else {"engine": "Motor", "exhaust": "Egzoz", "rim": "Jant"}[key]
+	var was := Game.clean_value(cur)
 	if not Game.set_special(cur, key, id):
 		return
+	var up := roundi((Game.clean_value(cur) - was) / 500) * 500
 	if id == "":
 		_fitted("%s sökülüyor" % name_, 15, "Eski parça yerine takıldı.", key in ["engine", "exhaust"])
 	else:
 		var n: String = {"engine": Data.ENGINES, "exhaust": Data.EXHAUSTS, "rim": Data.RIMS}[key][id].name if not Data.TUNES.has(key) else Data.TUNES[key].ozel.name
-		_fitted("%s takılıyor" % n, 30, "%s takıldı! %d beygir." % [n, roundi(Game.power(cur))], key in ["engine", "exhaust"])
+		_fitted("%s takılıyor" % n, 30, "%s takıldı! %d beygir%s" % [n, roundi(Game.power(cur)), ", değeri +%s." % Data.money(up) if up > 0 else "."], key in ["engine", "exhaust"])
 
 func _special_title(t: String) -> void:
 	body.add_child(label(t, 38, Color("9a6a0c"), true))
-	body.add_child(label("Seviye, alet ve oyun parası istemez. Arabayı satınca parça sende kalır, satış fiyatını artırmaz.", 27, MUTED))
+	body.add_child(label("Seviye, alet ve oyun parası istemez. Arabanın değerini artırır. Arabayı satınca paket sende kalır, yeni arabana yine takarsın.", 27, MUTED))
 
 func _chips(look: Dictionary, key: String, table: Dictionary, per: int) -> void:
 	var items := []
@@ -2274,15 +2313,15 @@ func _drive_step(dt: float) -> void:
 	drive_cam = lerp_angle(drive_cam, drive.angle + (PI if drive.gear < 0 and drive.vx < -1.5 else 0.0), 1.0 - exp(-dt * 3.2))
 	var f := Vector3(cos(drive_cam - pad.look.x * PI), 0, -sin(drive_cam - pad.look.x * PI))
 	var tall: float = maxf(0, car_node.top - 1.5)
-	cam.fov = lerpf(cam.fov, lerpf(60, 78, clampf(v / 110.0, 0, 1)), minf(1, dt * 3))
-	cam.v_offset = 0
+	cam.fov = lerpf(cam.fov, lerpf(50, 63, clampf(v / 110.0, 0, 1)), minf(1, dt * 3))
+	cam.h_offset = 0
 	cam.position = car_node.position - f * (car_node.half + 4.3 + v * 0.012 + tall * 2) + Vector3(0, 2.7 + tall * 1.4, 0)
 	cam.look_at(car_node.position + f * 3.5 + Vector3(0, 0.9 + tall, 0))
 	car_node.cockpit(cabin)
 	if cabin:
 		# Sürücü koltuğu: baş viraja hafifçe döner.
 		var s := car_node.eye()
-		cam.fov = 72
+		cam.fov = 56
 		cam.global_transform = car_node.chassis.global_transform * Transform3D(Basis.IDENTITY, s).looking_at(s + Vector3(1, -0.2 - pad.look.y * 0.5, drive.steer * 0.35).rotated(Vector3.UP, -pad.look.x * 1.9))
 	car_node.cabin_light(cabin and ctl.dome)
 	ctl.step(dt, cabin)
@@ -2293,9 +2332,9 @@ func _drive_step(dt: float) -> void:
 	dials.rpm = drive.rpm
 	dials.gear = "R" if drive.gear < 0 else str(drive.gear + 1)
 	dials.fuel = c.fuel
-	dials.position = Vector2(28, hud.size.y + 24)
+	dials.position = Vector2(edge, hud.size.y + 34)
 	dials.queue_redraw()
-	var y := hud.size.y + 282
+	var n := 0
 	out_b.visible = v < 4 and trip == "free"
 	horn_b.visible = not cabin
 	gyro_b.self_modulate = Color(1.0, 2.2, 1.3) if pad.gyro else Color.WHITE
@@ -2303,13 +2342,13 @@ func _drive_step(dt: float) -> void:
 		if not b.visible:
 			continue
 		b.size = Vector2(230, 80)
-		b.position = Vector2(ui.size.x - 256, y)
-		y += 92
+		b.position = Vector2(ui.size.x - edge - 230 - (n % 2) * 242, 276 + n / 2 * 92)
+		n += 1
 	var near := _drive_near()
 	act.visible = near != "" and v < 25 and ctl.on
 	act.text = {"garage": "Garaja gir", "fuel": "Benzin doldur: %s" % Data.money((100 - float(c.fuel)) * Game.FULL_TANK / 100.0), "depot": "Mezata gir", "wash": "Arabayı yıka", "mechanic": "Tamirciye sok", "expert": "Ekspertize sok: %s" % Data.money(Game.expert_cost(c) if trip == "test" else 2500), "scrap": "Hurdacıya gir", "race": "Yarışa gir", "": ""}[near]
 	act.size = Vector2(620, 110)
-	act.position = Vector2(ui.size.x / 2 - 310, ctl.start_b.position.y)
+	act.position = Vector2(ctl.mid - 310, ctl.start_b.position.y)
 	if c.fuel <= 0 and v < 1 and not modal.visible and trip == "test":
 		outside.end_test()
 		toast("Benzin bitti, satıcı arabayı geri aldı.")

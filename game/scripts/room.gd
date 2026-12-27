@@ -128,9 +128,9 @@ func step(dt: float) -> void:
 		far -= 0.1
 	var to := Transform3D(Basis.IDENTITY, h + back * far + back.cross(Vector3.UP).normalized() * -0.5).looking_at(h + Vector3(0, 0.05, 0) - back * 2)
 	var cam: Camera3D = m.cam
-	cam.v_offset = 0
+	m.frame(0)
 	cam.near = 0.05
-	cam.fov = 64
+	cam.fov = 56
 	cam.global_transform = cam.global_transform.interpolate_with(to, minf(1, dt * 14)) if cam.global_position.distance_to(to.origin) < 8 else to
 
 func nearest() -> Dictionary:
@@ -167,9 +167,9 @@ func _near() -> void:
 	o.act.visible = t != ""
 	var vs: Vector2 = m.ui.size
 	o.act.size = Vector2(420, 110)
-	o.act.position = Vector2(vs.x - 450, vs.y - 330)
+	o.act.position = Vector2(vs.x - m.edge - 440, vs.y - 290)
 	o.tel.size = Vector2(260, 110)
-	o.tel.position = Vector2(vs.x - 290, vs.y - 190)
+	o.tel.position = Vector2(vs.x - m.edge - 280, vs.y - 150)
 	if sig == "":
 		sig = "x"
 		m.pin_clear()

@@ -2,6 +2,8 @@ class_name Pad
 extends Control
 ## Sürüş kumandası: solda kaydırmalı direksiyon, sağda pedallar. Aynı anda birden çok parmak okur.
 
+## Kenar boşluğu (kamera deliği).
+var edge := 24.0
 var steer := 0.0
 var gas := 0.0
 var brake := 0.0
@@ -25,11 +27,10 @@ func calibrate() -> void:
 	tilt = 0.0
 
 func track() -> Rect2:
-	return Rect2(40, size.y - 330, size.x * 0.5 - 40, 210)
+	return Rect2(edge, size.y - 230, 500, 180)
 
 func pedal(i: int) -> Rect2:
-	var w := size.x * 0.2
-	return Rect2(size.x - (2 - i) * (w + 24) - 12, size.y - 400, w, 320)
+	return Rect2(size.x - edge - (2 - i) * 222 + 18, size.y - 340, 204, 310)
 
 func _input(e: InputEvent) -> void:
 	if not is_visible_in_tree():
@@ -62,7 +63,7 @@ func _process(dt: float) -> void:
 			s = tilt
 	var see := Vector2.ZERO
 	for k in fingers.values():
-		if k.from.y < size.y - 670 and k.from.distance_to(k.at) > 26:
+		if k.from.y < size.y - 400 and k.from.distance_to(k.at) > 26:
 			see = ((k.from - k.at) / size.x * 2.6).clamp(-Vector2.ONE, Vector2.ONE)
 		if t.grow(60).has_point(k.from):
 			var v := clampf((k.at.x - t.get_center().x) / (t.size.x * 0.42), -1, 1)
@@ -91,7 +92,7 @@ func _draw() -> void:
 	for a in [PI / 2, PI * 1.17, PI * 1.83]:
 		draw_line(c, c + Vector2.from_angle(a + steer * 1.4) * 64, Color("f5b81c"), 15)
 	if gyro:
-		draw_string(f, t.position + Vector2(0, t.size.y + 44), "Telefonu direksiyon gibi çevir", HORIZONTAL_ALIGNMENT_CENTER, t.size.x, 28, Color.WHITE)
+		draw_string(f, t.position + Vector2(0, t.size.y + 38), "Telefonu direksiyon gibi çevir", HORIZONTAL_ALIGNMENT_CENTER, t.size.x, 28, Color.WHITE)
 	for i in 2:
 		var r := pedal(i)
 		var on := brake if i == 0 else gas

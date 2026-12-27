@@ -210,7 +210,7 @@ func _input(e: InputEvent) -> void:
 		return
 	if e is InputEventScreenTouch:
 		var left: bool = e.position.x < m.ui.size.x * 0.5
-		if e.pressed and e.position.y > m.ui.size.y * 0.55:
+		if e.pressed and e.position.y > m.ui.size.y * 0.3:
 			fingers[e.index] = left
 			if not left:
 				shift()
@@ -327,16 +327,16 @@ func step(dt: float) -> void:
 	var cam: Camera3D = m.cam
 	cam.near = 0.05
 	if phase == "run":
-		cam.v_offset = 0
-		cam.fov = lerpf(66, 86, clampf(me.kmh() / 220.0, 0, 1))
+		m.frame(0)
+		cam.fov = lerpf(48, 62, clampf(me.kmh() / 220.0, 0, 1))
 		cam.position = Vector3(x - 10.2, 3.3, 0.3)
 		cam.look_at(Vector3(x + 7, -0.6, 0.2))
 	else:
 		var wide := is_instance_valid(foe_car) and foe_car.is_inside_tree()
-		cam.fov = 68
+		cam.fov = 48
 		cam.position = Vector3(x + (10.2 if wide else 6.4), 2.3, 0.0 if wide else 5.4)
 		cam.look_at(Vector3(x - 0.5, -2.0 if wide else -1.0, 0.0 if wide else 2.4))
-		cam.v_offset = 0
+		m.frame(9.0 if wide else 6.0)
 		m.voice.update(950, 0, phase != "end", false, dt)
 
 func _finish() -> void:
@@ -420,27 +420,29 @@ class Panel_ extends Control:
 		var ink := Color("17262b")
 		var cream := Color("fff6e5")
 		# Yol çubuğu
-		var y0: float = r.m.hud.size.y + 50
-		draw_rect(Rect2(60, y0 - 7, w - 120, 14), Color(1, 1, 1, 0.35))
+		var y0 := 50.0
+		var x0: float = r.m.edge + 700
+		var wide: float = w - x0 - r.m.edge - 30
+		draw_rect(Rect2(x0, y0 - 7, wide, 14), Color(1, 1, 1, 0.35))
 		for q in [[r.foe.pos.x, Color("e2553d")], [r.me.pos.x, Color("f5b81c")]]:
-			draw_circle(Vector2(60 + (w - 120) * clampf(q[0] / Game.RACE_M, 0, 1), y0), 22, ink)
-			draw_circle(Vector2(60 + (w - 120) * clampf(q[0] / Game.RACE_M, 0, 1), y0), 17, q[1])
+			draw_circle(Vector2(x0 + wide * clampf(q[0] / Game.RACE_M, 0, 1), y0), 22, ink)
+			draw_circle(Vector2(x0 + wide * clampf(q[0] / Game.RACE_M, 0, 1), y0), 17, q[1])
 		# Işıklar
 		if r.t < Race.GO + 1.2:
 			var b := StyleBoxFlat.new()
 			b.bg_color = ink
 			b.set_corner_radius_all(40)
-			draw_style_box(b, Rect2(w / 2 - 230, y0 + 50, 460, 130))
+			draw_style_box(b, Rect2(w / 2 - 230, y0 + 100, 460, 130))
 			for i in 4:
 				var on: bool = r.lit == 4 and i == 3 or r.lit < 4 and i < r.lit
 				var col := Color("4be36b") if i == 3 else Color("ffc02e")
-				draw_circle(Vector2(w / 2 - 165 + i * 110, y0 + 115), 44, col if on else Color("3a4448"))
+				draw_circle(Vector2(w / 2 - 165 + i * 110, y0 + 165), 44, col if on else Color("3a4448"))
 		if r.said_t > 0:
-			draw_string_outline(f, Vector2(0, h * 0.31), r.said, HORIZONTAL_ALIGNMENT_CENTER, w, 84, 22, ink)
-			draw_string(f, Vector2(0, h * 0.31), r.said, HORIZONTAL_ALIGNMENT_CENTER, w, 84, Color("f5b81c"))
+			draw_string_outline(f, Vector2(0, h * 0.42), r.said, HORIZONTAL_ALIGNMENT_CENTER, w, 84, 22, ink)
+			draw_string(f, Vector2(0, h * 0.42), r.said, HORIZONTAL_ALIGNMENT_CENTER, w, 84, Color("f5b81c"))
 		# Devir saati
-		var c := Vector2(w / 2, h - 470)
-		var rad := 200.0
+		var c := Vector2(w / 2, h - 212)
+		var rad := 170.0
 		draw_circle(c, rad + 26, Color(0.06, 0.1, 0.12, 0.88))
 		var ang := func(v: float) -> float: return deg_to_rad(140.0 + 260.0 * clampf(v / 7000.0, 0, 1))
 		draw_arc(c, rad - 8, ang.call(0), ang.call(7000), 60, Color("3a4448"), 20)
@@ -458,7 +460,7 @@ class Panel_ extends Control:
 		draw_string(f, c + Vector2(-100, 134), "km/s   %d. vites" % (r.me.gear + 1), HORIZONTAL_ALIGNMENT_CENTER, 200, 25, cream)
 		# Düğmeler
 		var ready: bool = r.t >= Race.GO and r.me.rpm >= Race.SWEET[0] and r.me.gear < 4
-		for q in [[Vector2(w * 0.17, h - 170), "GAZ", Color("2f7d4f") if not r.gas else Color("4be36b")], [Vector2(w * 0.83, h - 170), "VİTES", Color("f5b81c") if not ready else Color("4be36b")]]:
+		for q in [[Vector2(r.m.edge + 190, h - 190), "GAZ", Color("2f7d4f") if not r.gas else Color("4be36b")], [Vector2(w - r.m.edge - 190, h - 190), "VİTES", Color("f5b81c") if not ready else Color("4be36b")]]:
 			draw_circle(q[0], 142, ink)
 			draw_circle(q[0], 128, q[2])
 			draw_string(f, q[0] + Vector2(-130, 20), q[1], HORIZONTAL_ALIGNMENT_CENTER, 260, 60, ink)

@@ -25,7 +25,7 @@ parçalar birleştirildi, boya oyunun kendi malzemesiyle değiştirildi (`tools/
 >
 > THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-CC0 (atıf gerekmez): `sehir/`, `doku/` ve `../env/` içindeki yüzey dokuları, sokak eşyaları, ağaç kabuğu ve gökyüzü Poly Haven'dan (https://polyhaven.com). Binalar, yollar ve tabelalar bu proje için üretildi (`tools/make_town.py`, `tools/make_town_art.py`, `tools/make_props.py`); tabelalardaki adlar hayalîdir.
+CC0 (atıf gerekmez): çim dokusu ambientCG Grass004 (https://ambientcg.com), gece göğü Poly Haven kloppenheim_02; ikisi de `petroulacl/fps-buildings-env-kit` derlemesinden alındı. `sehir/`, `doku/` ve `../env/` içindeki yüzey dokuları, sokak eşyaları, ağaç kabuğu ve gökyüzü Poly Haven'dan (https://polyhaven.com). Binalar, yollar ve tabelalar bu proje için üretildi (`tools/make_town.py`, `tools/make_town_art.py`, `tools/make_props.py`); tabelalardaki adlar hayalîdir.
 
 Sürüş modeli (`scripts/car_physics.gd`), Marco Monster'ın "Car Physics for Games" yazısını ve spacejack/carphysics2d (MIT) çalışmasını temel alır.
 

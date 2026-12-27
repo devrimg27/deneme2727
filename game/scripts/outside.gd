@@ -30,6 +30,7 @@ var walk_v := 0.0
 func build(ui: Control) -> void:
 	stick = Stick.new()
 	stick.set_anchors_preset(Control.PRESET_FULL_RECT)
+	stick.edge = m.edge
 	stick.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(stick)
 	stick.tapped.connect(func(p): m.tap_part(p))
@@ -210,7 +211,7 @@ func step(dt: float) -> void:
 
 func _camera(dt: float) -> void:
 	var cam: Camera3D = m.cam
-	cam.v_offset = 0
+	m.frame(0)
 	cam.near = 0.05
 	var to: Transform3D
 	if not peek.is_empty():
@@ -230,6 +231,7 @@ func _camera(dt: float) -> void:
 		var side := d.cross(Vector3.UP)
 		to = Transform3D(Basis.IDENTITY, h + d * 2.1 + side * 0.25 + Vector3(0, 0.05, 0)).looking_at(h + side * 0.21 + Vector3(0, -0.5, 0))
 		me.visible = false
+		m.frame(2.1)
 	else:
 		var h := pos + Vector3(0, 1.6, 0)
 		var back := Vector3(-sin(cyaw) * cos(cpitch), sin(cpitch), -cos(cyaw) * cos(cpitch))
@@ -241,14 +243,14 @@ func _camera(dt: float) -> void:
 			far += 0.2
 		to = Transform3D(Basis.IDENTITY, h + back * far + back.cross(Vector3.UP).normalized() * -0.6).looking_at(h + Vector3(0, 0.05, 0) - back * 2)
 		if m.sheet.visible:
-			cam.v_offset = -0.9
+			m.frame(3.4)
 	var k := minf(1, dt * (14 if peek.is_empty() and m.screen == "walk" and not has_meta("ease") else 6))
 	if has_meta("ease"):
 		set_meta("ease", get_meta("ease") - dt)
 		if get_meta("ease") <= 0:
 			remove_meta("ease")
 	cam.global_transform = cam.global_transform.interpolate_with(to, k) if cam.global_position.distance_to(to.origin) < 25 else to
-	cam.fov = lerpf(cam.fov, 62.0 if m.screen != "haggle" else 48.0, minf(1, dt * 5))
+	cam.fov = lerpf(cam.fov, 54.0 if m.screen != "haggle" else 48.0, minf(1, dt * 5))
 
 ## Yakındaki şeye göre düğme.
 func _context() -> void:
@@ -291,9 +293,9 @@ func _place_near() -> String:
 func _hud(dt: float) -> void:
 	var vs: Vector2 = m.ui.size
 	act.size = Vector2(420, 110)
-	act.position = Vector2(vs.x - 450, vs.y - 330)
+	act.position = Vector2(vs.x - m.edge - 440, vs.y - 290)
 	tel.size = Vector2(260, 110)
-	tel.position = Vector2(vs.x - 290, vs.y - 190)
+	tel.position = Vector2(vs.x - m.edge - 280, vs.y - 150)
 	draw_map(pos, face, dt)
 	draw_panel()
 	# Etiketler yalnızca uzanabileceğin kadar yakındakiler için çıkar: arabanın etrafında dolaşman gerekir.
@@ -315,7 +317,7 @@ func _hud(dt: float) -> void:
 
 func draw_map(at: Vector3, f: float, dt: float) -> void:
 	map.visible = true
-	map.position = Vector2(m.ui.size.x - 262, m.hud.size.y + 22)
+	map.position = Vector2(m.ui.size.x - m.edge - 240, 18)
 	map.me = at
 	map.face = f
 	map.marks = [[at_garage(), Color("e8694f")]]
@@ -342,7 +344,7 @@ func draw_panel() -> void:
 		return
 	var c: Dictionary = q.c
 	var key := "%s %d %s %s %d" % [m.screen, c.id, str(c.known), str(c.argued), c.patience]
-	panel.position = Vector2(16, m.hud.size.y + 22)
+	panel.position = Vector2(m.edge, m.hud.size.y + 34)
 	panel.size = Vector2(430, 0)
 	if get_meta("ps", "") == key:
 		return

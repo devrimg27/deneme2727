@@ -65,20 +65,20 @@ const ASKS := {
 ## Özelleştirme. cost: aracın temiz fiyatına oranla her kademe. power: toplam güç artışı. tool: garajda takmak için gereken.
 const TUNES := {
 	"ecu": {"name": "Motor beyni yazılımı", "steps": ["Sokak yazılımı", "Yarış yazılımı"], "cost": [0.03, 0.05], "power": [0.08, 0.16], "level": [6, 13], "tool": "obd",
-		"ozel": {"name": "Usta yazılımı", "about": "Her silindire ayrı ayar", "power": 0.26}},
+		"ozel": {"name": "Usta yazılımı", "about": "Her silindire ayrı ayar", "worth": 0.06, "power": 0.26}},
 	"turbo": {"name": "Turbo", "steps": ["T25 küçük turbo", "GT35 büyük turbo"], "cost": [0.08, 0.13], "power": [0.2, 0.4], "level": [9, 20], "tool": "vinc",
-		"ozel": {"name": "Kartal çift turbo", "about": "Beklemeden basar, ıslığı uzaktan duyulur", "power": 0.6}},
+		"ozel": {"name": "Kartal çift turbo", "about": "Beklemeden basar, ıslığı uzaktan duyulur", "worth": 0.08, "power": 0.6}},
 	"susp": {"name": "Süspansiyon", "steps": ["Spor yay", "Basık coilover"], "cost": [0.02, 0.035], "level": [6, 10], "tool": "kriko",
-		"ozel": {"name": "Pist amortisörü", "about": "Virajda yatmaz, direksiyonu bıçak gibi"}},
+		"ozel": {"name": "Pist amortisörü", "about": "Virajda yatmaz, direksiyonu bıçak gibi", "worth": 0.04}},
 	"tires": {"name": "Lastik", "steps": ["Spor lastik", "Yarış lastiği"], "cost": [0.02, 0.03], "level": [6, 12], "tool": "kriko",
-		"ozel": {"name": "Sakız lastik", "about": "Asfalta yapışır, kalkışta patinaj çekmez"}},
+		"ozel": {"name": "Sakız lastik", "about": "Asfalta yapışır, kalkışta patinaj çekmez", "worth": 0.04}},
 	"brakes": {"name": "Fren", "steps": ["Delikli disk", "Dört piston kaliper"], "cost": [0.02, 0.03], "level": [6, 12], "tool": "kriko",
-		"ozel": {"name": "Karbon seramik fren", "about": "En kısa duruş, ısınınca gevşemez"}},
+		"ozel": {"name": "Karbon seramik fren", "about": "En kısa duruş, ısınınca gevşemez", "worth": 0.04}},
 	"film": {"name": "Cam filmi", "steps": ["Koyu film"], "cost": [0.008], "level": [6], "tool": ""},
 }
 
 ## "pack" yazan parçalar gerçek parayla alınan paketlerden gelir (Store.ITEMS). Paketi olan bunları her arabasına bedava takar;
-## arabanın satış fiyatını artırmaz, araba satılınca oyuncuda kalır. Böylece gerçek para oyun parasına dönüşmez.
+## worth: arabanın değerini bu oranda artırır. Araba satılınca parça onunla gider, paket oyuncuda kalır: sonraki arabaya yenisi takılır.
 ## Takılabilen motorlar. size: motor bölmesi en az bu kadar geniş olmalı (bay()), voice: sesi.
 const ENGINES := {
 	"i3t": {"name": "1.0 Turbo", "about": "Üç silindir, hafif ve az yakar", "hp": 110, "price": 48000, "level": 6, "size": 1, "voice": "i3"},
@@ -92,9 +92,9 @@ const ENGINES := {
 	"v8k": {"name": "6.2 V8 Kompresör", "about": "Kompresörlü canavar", "hp": 660, "price": 890000, "level": 28, "size": 3, "voice": "v8"},
 	"v10": {"name": "5.2 V10", "about": "On silindir, yarış sesi", "hp": 620, "price": 980000, "level": 30, "size": 3, "voice": "v10"},
 	"v12": {"name": "6.5 V12", "about": "On iki silindir, en tepedeki", "hp": 780, "price": 1650000, "level": 33, "size": 3, "voice": "v12"},
-	"fisek": {"name": "Fişek 1.8 Çift Turbo", "about": "Küçük ama deli: ıslık çalar, devire doymaz", "hp": 420, "price": 0, "level": 1, "size": 1, "voice": "fisek", "pack": "motor"},
-	"boga": {"name": "Boğa 6.8 V8 Kompresör", "about": "Kompresörü vınlar, asfaltı titretir", "hp": 760, "price": 0, "level": 1, "size": 1, "voice": "boga", "pack": "motor"},
-	"anka": {"name": "Anka 7.0 V12 Çift Turbo", "about": "Oyundaki en güçlü motor", "hp": 1000, "price": 0, "level": 1, "size": 1, "voice": "anka", "pack": "motor"},
+	"fisek": {"name": "Fişek 1.8 Çift Turbo", "about": "Küçük ama deli: ıslık çalar, devire doymaz", "hp": 420, "price": 0, "level": 1, "size": 1, "voice": "fisek", "pack": "motor", "worth": 0.18},
+	"boga": {"name": "Boğa 6.8 V8 Kompresör", "about": "Kompresörü vınlar, asfaltı titretir", "hp": 760, "price": 0, "level": 1, "size": 1, "voice": "boga", "pack": "motor", "worth": 0.26},
+	"anka": {"name": "Anka 7.0 V12 Çift Turbo", "about": "Oyundaki en güçlü motor", "hp": 1000, "price": 0, "level": 1, "size": 1, "voice": "anka", "pack": "motor", "worth": 0.35},
 }
 
 ## Egzozlar. loud: ses farkı dB, cut: boğukluk (Hz), drive: hırıltı, body: gövde tınısı (Hz), pop: gaz kesince patlama.
@@ -105,7 +105,7 @@ const EXHAUSTS := {
 	"cift": {"name": "Paslanmaz çift çıkış", "about": "Kalın, davudi", "cost": 0.045, "power": 0.08, "level": 14, "loud": 0.5, "cut": 2100, "drive": 0.2, "body": 110, "pop": 0.35},
 	"titan": {"name": "Titanyum yarış", "about": "İnce, metalik çığlık", "cost": 0.08, "power": 0.12, "level": 20, "loud": 1.5, "cut": 7500, "drive": 0.16, "body": 420, "pop": 0.5},
 	"duz": {"name": "Düz boru", "about": "Komşular uyanır!", "cost": 0.015, "power": 0.1, "level": 12, "loud": 3.0, "cut": 5200, "drive": 0.42, "body": 240, "pop": 0.8},
-	"ejderha": {"name": "Ejderha titanyum", "about": "Gazı bırakınca patlar, basınca kükrer", "cost": 0.0, "power": 0.2, "level": 1, "loud": 2.2, "cut": 6400, "drive": 0.26, "body": 150, "pop": 1.0, "pack": "yukseltme"},
+	"ejderha": {"name": "Ejderha titanyum", "about": "Gazı bırakınca patlar, basınca kükrer", "cost": 0.0, "power": 0.2, "level": 1, "loud": 2.2, "cut": 6400, "drive": 0.26, "body": 150, "pop": 1.0, "pack": "yukseltme", "worth": 0.07},
 }
 
 ## Oto yedek parçacıda satılan alet ve cihazlar. uses: kaç kere kullanılır (yoksa ömürlük).
@@ -204,9 +204,9 @@ const RIMS := {
 	"klasik": {"name": "Klasik tel", "from": "klasik", "cost": 0.03},
 	"turbin": {"name": "Türbin", "from": "turbin", "cost": 0.045},
 	"pist": {"name": "Pist", "from": "pist", "cost": 0.07},
-	"kral": {"name": "Kral altın", "from": "kral", "cost": 0.0, "pack": "vitrin"},
-	"neon": {"name": "Neon ışıklı", "from": "neon", "cost": 0.0, "pack": "vitrin", "glow": 0.75},
-	"elmas": {"name": "Elmas kesim", "from": "elmas", "cost": 0.0, "pack": "vitrin"},
+	"kral": {"name": "Kral altın", "from": "kral", "cost": 0.0, "pack": "vitrin", "worth": 0.08},
+	"neon": {"name": "Neon ışıklı", "from": "neon", "cost": 0.0, "pack": "vitrin", "worth": 0.06, "glow": 0.75},
+	"elmas": {"name": "Elmas kesim", "from": "elmas", "cost": 0.0, "pack": "vitrin", "worth": 0.07},
 }
 
 ## Mezat rakipleri. nerve: bütçesinin ne kadarını zorlar, jump: büyük artırma huyu, late: son anda girer.

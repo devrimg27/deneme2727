@@ -289,12 +289,26 @@ func _packs() -> void:
 	Store.buy("motor")
 	Store.buy("yukseltme")
 	check(Game.set_special(c, "engine", "anka") and Game.power(c) > hp * 3 and Game.s.cash == 0 and Voice.voice_of(c) == "anka", "alan bedava takar, ses değişir (%d beygir)" % Game.power(c))
+	# Dinletirken yola çıkınca eski ses sürmesin, takılan motor orijinalden belirgin duyulsun.
+	var vo := Voice.new()
+	add_child(vo)
+	vo.demo(c)
+	vo.setup(c)
+	check(vo.layers[0].stream.resource_path.contains("anka") and not vo.is_processing() and vo.clear > 5000 and vo.lift > 0, "yolda takılan motorun sesi çalar")
+	vo.setup(bare_car(c))
+	check(vo.clear == 0.0 and not vo.layers[0].stream.resource_path.contains("anka"), "sökünce orijinal ses döner")
+	vo.queue_free()
 	for k in ["turbo", "ecu", "tires", "brakes", "susp"]:
 		check(Game.set_special(c, k, "ozel") and Game.mod(c, k) == 3 and Game.own_mod(c, k) == (1 if k == "turbo" else 0), "%s özel parçası takılır" % k)
 	Game.set_special(c, "exhaust", "ejderha")
 	var q2 := Game.quarter(c)
 	check(q2 < q - 3 and q2 > 6.0, "gerçekten hızlandırır: %.1f → %.1f sn" % [q, q2])
-	check(Game.real_value(c) == v and not Game.sick(c, "oil"), "arabanın fiyatı artmaz, eski motorun dumanı tütmez")
+	check(Game.real_value(c) > v * 1.4 and Game.real_value(c) < v * 2.0 and not Game.sick(c, "oil"), "özel parçalar arabanın değerini artırır: %d → %d" % [v, Game.real_value(c)])
+	var bare: Dictionary = c.duplicate(true)
+	for k in bare.ozel.keys():
+		var one := bare.duplicate(true)
+		one.ozel = {k: bare.ozel[k]}
+		check(Game.clean_value(one) > Game.clean_value(c) - Game.special_worth(c), "%s tek başına da değer katar" % k)
 	var r := Game.make_rival(c, "bet")
 	check(r.time > q2 and r.time < q2 + 8 and not Data.RIMS[r.car.rim].has("pack"), "rakip yine yarışabilir: %.1f sn" % r.time)
 	check(not Game.set_special(c, "rim", "kral"), "alınmayan paketin jantı takılmaz")
@@ -303,6 +317,7 @@ func _packs() -> void:
 	check(Game.engine(c) == "stok" and Game.mod(c, "turbo") == 3, "iade edilen paketin motoru gider, öteki kalır")
 	b.account = []
 	b.restore()
+	check(Game.real_value(c) == v, "iade edilince değer de eski hâline döner")
 	check(absf(Game.power(c) - hp) < 0.01, "hepsi iade edilince araba eski hâline döner")
 	Store.buy("hepsi")
 	check(["motor", "yukseltme", "vitrin", "koleksiyon", "reklamsiz"].all(Store.has) and not Store.sells("motor"), "büyük paket hepsini açar")
@@ -642,3 +657,8 @@ func _auctions() -> void:
 			check(gain > 0 and won > n * 0.05 and won < n * 0.95, "ölçülü mezatçı kazanır ama hepsini alamaz")
 		else:
 			check(gain / maxf(1, won) < 60000, "gözü kara mezatçı az kazanır ya da kaybeder")
+
+func bare_car(c: Dictionary) -> Dictionary:
+	var x := c.duplicate(true)
+	x.erase("ozel")
+	return x

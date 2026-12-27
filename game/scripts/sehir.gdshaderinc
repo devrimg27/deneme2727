@@ -3,7 +3,7 @@ global uniform float night;
 global uniform sampler2D lamp_map : filter_linear, repeat_disable;
 uniform sampler2D sky : filter_linear_mipmap, repeat_enable;
 uniform float sky_turn = 2.894;
-uniform float amb = 1.25;
+uniform float amb = 1.75;
 varying vec3 wp;
 varying vec3 wn;
 varying float sun;
@@ -15,8 +15,9 @@ vec3 lamps(vec3 p) {
 }
 
 vec3 baked(vec3 c) {
-	vec3 day = max(c * c / 0.6, vec3(0.05)) * amb;
-	return night < 0.01 ? day : mix(day, day * vec3(0.13, 0.17, 0.3) + lamps(wp), night);
+	// Gölge gök mavisine çalar, simsiyah kalmaz.
+	vec3 day = (max(c * c / 0.6, vec3(0.05)) + vec3(0.03, 0.036, 0.05)) * amb;
+	return night < 0.01 ? day : mix(day, day * vec3(0.12, 0.15, 0.24) + lamps(wp), night);
 }
 
 vec3 mirror(vec3 eye, vec3 n, float lod) {

@@ -7,6 +7,8 @@ uniform float lit = 0.0;
 // Gece kendi ışığı: tabela, vitrin. home: pencerelerin bir kısmında ışık yanar.
 uniform float lit_night = 0.0;
 uniform float home = 0.0;
+// Dükkân içi gündüz dışarıdan loş görünür.
+uniform float dim = 1.0;
 
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -15,6 +17,7 @@ void vertex() {
 
 void fragment() {
 	vec4 c = texture(tex, UV);
+	c.rgb *= mix(dim, 1.0, night);
 	float glass = 1.0 - smoothstep(0.4, 0.7, c.a);
 	vec3 n = normalize(wn);
 	sun = COLOR.a * (1.0 - glass * 0.6);

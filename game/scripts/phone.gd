@@ -304,7 +304,7 @@ func pack(id: String) -> void:
 				m.body.add_child(m.card([m.row([_lines(a), m._small("Dinle", func(): m.voice.demo(Game.with_special(c, x[0], x[1])))])], m.GOLD_CARD))
 			else:
 				m.body.add_child(m.card(a, m.GOLD_CARD))
-	m.body.add_child(m.label("Bir kere ödenir, hep senin kalır; oyuna baştan başlasan da silinmez. Özel parçalar araba satılınca sende kalır ve satış fiyatını artırmaz.", 28, m.MUTED))
+	m.body.add_child(m.label("Bir kere ödenir, hep senin kalır; oyuna baştan başlasan da silinmez. Özel parçalar arabanın değerini artırır; arabayı satınca paket sende kalır, yeni arabana yine takarsın.", 28, m.MUTED))
 	if id == "hepsi" and not Store.has(id) and q.gives.any(Store.has):
 		m.body.add_child(m.label("Dikkat: bazı paketler zaten senin. Büyük paketin fiyatından düşülmez.", 30, m.RED, true))
 	m.foot.add_child(m.button("Geri", m.back, m.PETROL))
@@ -375,10 +375,10 @@ func _mine() -> void:
 # --- İlan sayfası ---
 func ad() -> void:
 	var c: Dictionary = m.cur
-	m.body.add_child(photo(c, Vector2(0, 520)))
+	m.body.add_child(photo(c, Vector2(0, 400)))
 	var small := []
 	for a in [PI, PI / 2 + 0.6, -0.55]:
-		var p := photo(c, Vector2(0, 190), a)
+		var p := photo(c, Vector2(0, 150), a)
 		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		small.append(p)
 	m.body.add_child(m.row(small, 10))

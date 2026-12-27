@@ -7,6 +7,7 @@ uniform sampler2DArray nor : repeat_enable, filter_linear_mipmap;
 uniform sampler2D glow : source_color, filter_linear;
 uniform sampler2D shade : filter_linear;
 uniform bool ground = false;
+varying float gloss;
 const vec3 PAL[24] = {vec3(1.000, 1.000, 1.000), vec3(0.852, 0.755, 0.547), vec3(0.774, 0.646, 0.442), vec3(0.718, 0.547, 0.349), vec3(0.681, 0.442, 0.313), vec3(0.563, 0.325, 0.247), vec3(0.612, 0.681, 0.612), vec3(0.401, 0.516, 0.456), vec3(0.456, 0.579, 0.681), vec3(0.279, 0.375, 0.456), vec3(0.832, 0.793, 0.718), vec3(0.547, 0.516, 0.456), vec3(0.755, 0.579, 0.516), vec3(0.349, 0.302, 0.237), vec3(0.893, 0.832, 0.456), vec3(0.218, 0.237, 0.218), vec3(0.056, 0.061, 0.066), vec3(0.112, 0.119, 0.126), vec3(0.349, 0.029, 0.020), vec3(0.023, 0.119, 0.218), vec3(0.029, 0.119, 0.056), vec3(0.531, 0.237, 0.006), vec3(0.893, 0.893, 0.852), vec3(0.106, 0.036, 0.011)};
 varying flat vec2 k;
 
@@ -27,6 +28,8 @@ void fragment() {
 	vec3 b = cross(n, t);
 	NORMAL = normalize((VIEW_MATRIX * vec4(t * m.x + b * m.y + n * max(m.z, 0.2), 0.0)).xyz);
 	vec3 e;
+	vec3 shine = vec3(0.0);
+	gloss = 0.0;
 	if (ground) {
 		vec2 g = (wp.xz + vec2(91.0, 105.0)) / vec2(182.0, 210.0);
 		vec3 q = textureLod(glow, g, 0.0).rgb;
@@ -35,7 +38,15 @@ void fragment() {
 		if (k.x < 0.5) {
 			// Asfalt: yamalar, lekeler, tekerlek izi
 			float p = texture(col, vec3(wp.xz / 17.0, 1.0)).g;
-			c = mix(c, vec3(0.21, 0.205, 0.2), 0.45) * mix(0.5, 0.78, smoothstep(0.1, 0.5, p));
+			c = mix(c, vec3(0.19, 0.19, 0.2), 0.45) * mix(0.36, 0.58, smoothstep(0.1, 0.5, p));
+			// Asfalt yandan bakınca göğü yansıtır; aşınmış yerler daha parlaktır.
+			vec3 eye = normalize(CAMERA_POSITION_WORLD - wp);
+			float f = pow(1.0 - clamp(eye.y, 0.0, 1.0), 5.0) * (0.3 + 0.7 * smoothstep(0.55, 0.15, p));
+			shine = mirror(CAMERA_POSITION_WORLD, normalize(vec3(m.x * 0.12, 1.0, m.y * 0.12)), 4.0) * f * (0.12 + 0.3 * sun);
+			gloss = 2.2 * (1.0 - 0.75 * night);
+		} else if (k.x > 1.5 && k.x < 3.5) {
+			// Kaldırım taşı güneşte bembeyaz yanmasın.
+			c *= vec3(0.66, 0.63, 0.6);
 		}
 	} else {
 		e = baked(COLOR.rgb);
@@ -43,9 +54,12 @@ void fragment() {
 	}
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
-	EMISSION = c * e * (0.8 + 0.2 * m.y);
+	EMISSION = c * e * (0.8 + 0.2 * m.y) + shine;
 }
 
 void light() {
 	DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION * (LIGHT_IS_DIRECTIONAL ? sun : 1.0) * LIGHT_COLOR / PI;
+	if (gloss > 0.0 && LIGHT_IS_DIRECTIONAL) {
+		DIFFUSE_LIGHT += pow(clamp(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0, 1.0), 28.0) * gloss * sun * ATTENUATION * LIGHT_COLOR;
+	}
 }

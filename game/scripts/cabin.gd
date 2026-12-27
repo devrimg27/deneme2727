@@ -38,6 +38,8 @@ var flash := {}
 var fume: CPUParticles3D
 var snd := {}
 var turned := 0.0
+## Orta düğmelerin merkezi.
+var mid := 960.0
 
 class Knob extends Button:
 	var kind := ""
@@ -427,8 +429,13 @@ func lit(k: String) -> bool:
 
 func _place(inside: bool) -> void:
 	size = m.ui.size
-	var w := (size.x - 48 - 5 * 10) / 6.0
-	var y := size.y - 542
+	# Direksiyonla pedalların arasındaki boşluk.
+	var a: float = m.edge + 520
+	var z: float = size.x - m.edge - 450
+	mid = (a + z) / 2
+	var w := minf((z - a - 50) / 6.0, 150)
+	a = mid - w * 3 - 25
+	var y := size.y - 134
 	for i in KEYS.size():
 		var k: String = KEYS[i]
 		var b: Knob = knobs[k]
@@ -436,7 +443,7 @@ func _place(inside: bool) -> void:
 		b.disabled = k == "window" and glass_l.is_empty()
 		b.modulate.a = 0.4 if b.disabled else 1.0
 		b.size = Vector2(w, 104)
-		b.position = Vector2(24 + (i % 6) * (w + 10), y - 114 * (i / 6))
+		b.position = Vector2(a + (i % 6) * (w + 10), y - 114 * (i / 6))
 		var l := lit(k)
 		b.col = Color("ff5a48") if k in ["hand", "hazard"] else (Color("4be07a") if k in ["left", "right", "motor"] else Color("f5b81c"))
 		if l != b.lit:
@@ -444,5 +451,5 @@ func _place(inside: bool) -> void:
 			b.queue_redraw()
 	start_b.visible = not on and crank <= 0
 	start_b.size = Vector2(560, 116)
-	start_b.position = Vector2(size.x / 2 - 280, size.y * 0.43 if inside else size.y - 684)
+	start_b.position = Vector2(mid - 280, size.y - (400 if inside else 270))
 	start_b.modulate = Color.WHITE.lerp(Color(1.25, 1.2, 1.0), 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.006))

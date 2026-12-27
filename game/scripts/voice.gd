@@ -10,6 +10,9 @@ var base: Array = [950.0, 2800.0, 5600.0]
 var tone := 1.0
 var ex: Dictionary = Data.EXHAUSTS.stok
 var varex := false
+## Takılan motorun sesi egzozda kaybolmasın: en az bu kadar tiz geçer (Hz), bu kadar yükselir (dB). Orijinal motorda ikisi de 0.
+var clear := 0.0
+var lift := 0.0
 var low: AudioEffectLowPassFilter
 var dist: AudioEffectDistortion
 var body: AudioEffectEQ6
@@ -44,7 +47,16 @@ static func voice_of(c: Dictionary) -> String:
 	return Data.ENGINES[e].voice if Data.ENGINES.has(e) else Data.MODELS[c.model].voice
 
 func setup(c: Dictionary, exhaust := "") -> void:
+	# Dinletme sürerken yola çıkılırsa iki ses birbirine karışmasın.
+	if _tw:
+		_tw.kill()
+		set_process(false)
 	stop()
+	var e := Game.engine(c)
+	var own: bool = Data.ENGINES.has(e)
+	var top: bool = own and Data.ENGINES[e].has("pack")
+	clear = 5200.0 if top else (2600.0 if own else 0.0)
+	lift = 4.0 if top else (2.0 if own else 0.0)
 	var v := voice_of(c)
 	base = RPMS.get(v, [950.0, 2800.0, 5600.0])
 	# Aynı motor her arabada biraz başka duyulur.
@@ -65,7 +77,7 @@ func setup(c: Dictionary, exhaust := "") -> void:
 	var hz := [32.0, 100.0, 320.0, 1000.0, 3200.0, 10000.0]
 	for i in 6:
 		var d: float = absf(log(hz[i] / float(ex.body)) / log(3.2))
-		body.set_band_gain_db(i, maxf(0.0, 1.3 - d) * 6.0)
+		body.set_band_gain_db(i, maxf(0.0, 1.3 - d) * 6.0 + ([-4.0, -3.0, 0.0, 5.0, 5.0, 2.0][i] if clear > 2600 else ([0.0, 0.0, 0.0, 3.0, 2.0, 0.0][i] if clear > 0 else 0.0)))
 
 ## gas 0..1, cabin: içeriden daha boğuk.
 func update(rpm: float, gas: float, on: bool, cabin := false, delta := 0.016) -> void:
@@ -81,12 +93,12 @@ func update(rpm: float, gas: float, on: bool, cabin := false, delta := 0.016) ->
 	var open := 1.0
 	if varex:
 		open = clampf(gas * 1.4 + (rpm - 3500.0) / 3000.0, 0.15, 1.0)
-	var db: float = lerpf(-19.0, -8.5, clampf(gas * 0.75 + rpm / 24000.0, 0, 1)) + ex.loud * (open if varex else 1.0) - (3.0 if cabin else 0.0) + volume
+	var db: float = lerpf(-19.0, -8.5, clampf(gas * 0.75 + rpm / 24000.0, 0, 1)) + ex.loud * (open if varex else 1.0) - ((1.0 if clear > 0 else 3.0) if cabin else 0.0) + lift + volume
 	for i in 3:
 		var w := maxf(0.0, 1.0 - absf(k - i))
 		layers[i].volume_db = db + linear_to_db(maxf(sqrt(w), 0.0001))
 		layers[i].pitch_scale = clampf(rpm / base[i] * tone, 0.3, 3.2)
-	low.cutoff_hz = clampf(ex.cut * open * (0.55 + 0.6 * gas + rpm / 12000.0) * (0.6 if cabin else 1.0), 350.0, 11000.0)
+	low.cutoff_hz = clampf(maxf(ex.cut * open, clear) * (0.55 + 0.6 * gas + rpm / 12000.0) * ((0.8 if clear > 0 else 0.6) if cabin else 1.0), 350.0, 11000.0)
 	pop_t -= delta
 	if last_gas > 0.6 and gas < 0.2 and rpm > 3400 and randf() < ex.pop * 1.3:
 		_burst = randi_range(1, 4)

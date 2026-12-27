@@ -246,7 +246,7 @@ func special(c: Dictionary, key: String) -> String:
 static func special_pack(key: String) -> String:
 	return {"engine": "motor", "rim": "vitrin"}.get(key, "yukseltme")
 
-## Özel parçayı takar; id "" ise söker. Bedavadır, alet ve seviye istemez, arabanın değerine yazılmaz.
+## Özel parçayı takar; id "" ise söker. Bedavadır, alet ve seviye istemez, arabanın değerini artırır (special_worth).
 func set_special(c: Dictionary, key: String, id: String) -> bool:
 	if id != "" and not Store.has(special_pack(key)):
 		return false
@@ -303,6 +303,33 @@ func mods_cost(c: Dictionary) -> int:
 		t += Data.PLATE_COST
 	return t
 
+## Özel parçaların arabaya kattığı değer. Oranla çalışır: ucuz arabaya takınca para basılmaz.
+## Altındaki oyun parçasının değeri de sayıldığı için aradaki fark eklenir (en az beşte ikisi).
+func special_worth(c: Dictionary) -> int:
+	var t := 0.0
+	for k in c.get("ozel", {}):
+		var id := special(c, k)
+		if id == "":
+			continue
+		var under := 0.0
+		var w := 0.0
+		if Data.TUNES.has(k):
+			w = Data.TUNES[k].ozel.worth
+			for i in own_mod(c, k):
+				under += tune_cost(c, k, i)
+		elif k == "engine":
+			# Arabanın kendi motorundan zayıf olan motor değer katmaz.
+			w = Data.ENGINES[id].worth if Data.ENGINES[id].hp > base_hp({"model": c.model, "engine": c.get("engine", "stok")}) else 0.0
+			under = Data.ENGINES[c.engine].price if c.get("engine", "stok") != "stok" else 0
+		elif k == "exhaust":
+			w = Data.EXHAUSTS[id].worth
+			under = exhaust_cost(c, c.get("exhaust", "stok"))
+		else:
+			w = Data.RIMS[id].worth
+			under = rim_cost(c, String(c.get("rim", "stok")))
+		t += maxf(stock_value(c) * w * 0.4, stock_value(c) * w - under * 0.7)
+	return _round(t, 500)
+
 func exhaust(c: Dictionary) -> String:
 	var q := special(c, "exhaust")
 	return q if Data.EXHAUSTS.has(q) else c.get("exhaust", "stok")
@@ -345,7 +372,7 @@ func figures(c: Dictionary) -> Array:
 	return [t + 0.6, pow(p / (0.6 * cda), 1.0 / 3.0) * 3.6 * 0.97]
 
 func clean_value(c: Dictionary) -> float:
-	return stock_value(c) + mods_cost(c) * 0.7
+	return stock_value(c) + mods_cost(c) * 0.7 + special_worth(c)
 
 func stock_value(c: Dictionary) -> float:
 	var base: float = Data.MODELS[c.model].base
@@ -1062,7 +1089,7 @@ func _visit(c: Dictionary, tries := 1) -> Dictionary:
 				seen.append(d)
 		var worth: float = clean_value(c) * maxf(0.3, 1.0 - loss_of(c, seen)) * b.mul * rng.randf_range(0.88, 1.01)
 		# Modifiyeyi herkes aynı görmez: meraklısı fazlasını verir, aile arabası arayan umursamaz.
-		worth += mods_cost(c) * (b.tune - 0.75)
+		worth += (mods_cost(c) + special_worth(c)) * (b.tune - 0.75)
 		if c.listed > worth * 1.3 or c.buyers.any(func(x): return x.name == b.name) or s.chats.any(func(x): return x.who == b.name and not x.done):
 			continue
 		var first := minf(c.listed, worth * rng.randf_range(0.84, 0.94))
@@ -1294,7 +1321,7 @@ func profit_at(c: Dictionary, price: int) -> int:
 
 func sell(c: Dictionary, b: Dictionary) -> int:
 	var p := profit_at(c, b.offer)
-	c.erase("ozel") # özel parçalar oyuncuda kalır
+	c.erase("ozel") # parça arabayla gider, paket oyuncuda kalır
 	s.cash += b.offer
 	s.profit += p
 	s.sold += 1

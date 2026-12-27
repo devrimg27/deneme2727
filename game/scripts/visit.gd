@@ -336,7 +336,7 @@ func _camera(dt: float) -> void:
 		var s := d.cross(Vector3.UP)
 		to = Transform3D(Basis.IDENTITY, h + d * 2.0 + s * 0.3 + Vector3(0, 0.05, 0)).looking_at(h + s * 0.2 + Vector3(0, -0.52, 0))
 		fov = 48.0
-		cam.v_offset = 0
+		m.frame(2.0)
 	else:
 		var mid: Vector3 = at if car == null or phase != "take" or gone_m == 0 else car.position
 		var focus: Vector3 = mid + (((man.position - mid) * 0.6).limit_length(1.7) if man.visible else Vector3.ZERO) + Vector3(0, 0.8, 0)
@@ -344,8 +344,8 @@ func _camera(dt: float) -> void:
 		var lx: float = (man.position - at).rotated(Vector3.UP, -ang).x if man.visible else 2.5
 		var from: Vector3 = at + Vector3(clampf(lx * 1.1, -4.0, 4.0), 2.6, 9.2 * side).rotated(Vector3.UP, ang)
 		to = Transform3D(Basis.IDENTITY, from).looking_at(focus)
-		fov = 62.0
-		cam.v_offset = -0.5
+		fov = 50.0
+		m.frame(7.0)
 	var far := cam.global_position.distance_to(to.origin) > 25
 	cam.global_transform = to if far else cam.global_transform.interpolate_with(to, minf(1, dt * (4 if m.screen == "deal" else 1.6)))
 	cam.fov = lerpf(cam.fov, fov, minf(1, dt * 4))

@@ -388,7 +388,7 @@ func _part_buy_drive() -> void:
 	await hold(m.outside.stick.center(), m.outside.stick.center() + Vector2(0, -130), 60)
 	expect(m.outside.pos.distance_to(a0) > 2, "topuzla yürünür")
 	var yaw0: float = m.outside.cyaw
-	await touch(Vector2(700, 900), Vector2(400, 900))
+	await touch(Vector2(1300, 600), Vector2(1000, 600))
 	expect(absf(m.outside.cyaw - yaw0) > 0.5, "sürükleyince etrafa bakılır")
 	m.go("chat", c)
 	await press("Taksiyle git")

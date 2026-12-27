@@ -15,7 +15,7 @@ Oyun bedava indirilir. Kod tarafı 0.9.0'da hazır; para akması için hesaplar�
 | Koleksiyon paketi | Mağaza ve boya ekranı | Yalnız görünüş. Almadan arabada denenir |
 
 Paketleri herkes görür; almayan altın anahtara basınca satın alma sayfası açılır. Motorun sesi ve kazancı almadan görülür.
-Özel parça bedava takılır, seviye istemez, araba satılınca oyuncuda kalır ve satış fiyatını artırmaz: gerçek para oyun parasına dönüşmez.
+Özel parça bedava takılır, seviye istemez, arabanın değerini oranla artırır (`worth`, `scripts/data.gd`): Anka motor %35, bütün set yaklaşık %80. Araba satılınca paket oyuncuda kalır, yeni arabaya yine takılır.
 Önerilen fiyatlar: motor 99,99, yükseltme 89,99, jant ve boya 59,99, büyük paket 249,99 TL (ayrı ayrı 379,95; büyük paket hep daha ucuz kalmalı).
 
 Sürüşün, pazarlığın ve yarışın ortasında reklam çıkmaz. Fiyatı mağaza söyler, oyunda yazılı fiyat yoktur.

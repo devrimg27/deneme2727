@@ -9,7 +9,7 @@ void vertex() {
 }
 
 void fragment() {
-	float f = 0.12 + 0.75 * pow(1.0 - clamp(dot(normalize(CAMERA_POSITION_WORLD - wp), wn), 0.0, 1.0), 3.0);
+	float f = 0.2 + 0.7 * pow(1.0 - clamp(dot(normalize(CAMERA_POSITION_WORLD - wp), wn), 0.0, 1.0), 3.0);
 	ALBEDO = mirror(CAMERA_POSITION_WORLD, wn, 0.0);
 	ALPHA = f;
 }
