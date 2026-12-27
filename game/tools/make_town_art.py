@@ -114,34 +114,4 @@ for i, (t, bg, fg, f) in enumerate(SIGNS):
     o.paste(Image.fromarray(a.clip(0, 255).astype("uint8")), (i % 2 * 1024, i // 2 * 128))
 o.save(OUT + "/tabela.jpg", quality=90)
 
-# --- Dükkân rafları: 4x2 göz, her biri 512x512 ---
-o = Image.new("RGB", (2048, 1024))
-PAL = {"market": [(200, 40, 40), (240, 190, 40), (40, 110, 190), (60, 150, 70), (240, 240, 235), (230, 120, 40)], "ekmek": [(196, 130, 62), (214, 156, 86), (170, 100, 44), (226, 178, 110)], "kitap": [(170, 60, 60), (60, 90, 150), (70, 130, 90), (230, 220, 200), (220, 170, 60)],
-       "alet": [(120, 124, 128), (200, 60, 40), (50, 80, 140), (60, 60, 62), (220, 170, 40)], "ilac": [(245, 245, 245), (225, 235, 240), (200, 225, 215), (180, 205, 230)], "manav": [(200, 50, 40), (240, 140, 30), (90, 150, 50), (250, 210, 60), (110, 50, 100)],
-       "giysi": [(60, 70, 100), (150, 60, 70), (210, 200, 180), (90, 110, 90), (40, 40, 44)], "cam": [(180, 200, 210), (60, 70, 80), (220, 225, 230)]}
-for i, k in enumerate(["market", "ekmek", "ilac", "alet", "kitap", "manav", "giysi", "cam"]):
-    im = Image.new("RGB", (1024, 1024), (206, 198, 182)); d = ImageDraw.Draw(im); p = PAL[k]
-    rows = {"giysi": 2, "manav": 4, "cam": 4}.get(k, 6)
-    for r in range(rows):
-        y0 = 40 + r * 940 // rows; h = 940 // rows
-        d.rectangle((10, y0, 1014, y0 + h - 8), fill=(74, 66, 56))
-        x = 18
-        while x < 1000:
-            w = R.randint(18, 60) if k != "giysi" else R.randint(26, 52); c = R.choice(p); hh = int(h * R.uniform(0.5, 0.86)); n = R.randint(1, 5)
-            for _ in range(n):
-                if x + w > 1008: break
-                j = R.uniform(0.75, 1.1); cc = tuple(min(255, int(v * j)) for v in c); b = (x, y0 + h - 12 - hh, x + w - 3, y0 + h - 12)
-                if k in ("ekmek", "manav"):
-                    for q in range(3): d.ellipse((x, y0 + h - 12 - hh + q * hh // 4, x + w, y0 + h - 12 - hh + q * hh // 4 + w * 0.9), fill=tuple(int(v * (0.8 + 0.1 * q)) for v in cc))
-                else:
-                    d.rectangle(b, fill=cc)
-                    d.rectangle((x + 2, b[1] + hh * 0.3, x + w - 5, b[1] + hh * 0.55), fill=tuple(int(v * 0.55 + 110) for v in cc)); d.line((x + w - 4, b[1], x + w - 4, b[3]), fill=tuple(v // 2 for v in cc), width=3)
-                x += w
-            x += R.randint(0, 10)
-        d.rectangle((0, y0 + h - 12, 1024, y0 + h), fill=(150, 142, 128))
-        a = np.asarray(im).astype(float)
-        yy = np.arange(1024)[:, None, None]
-        im = Image.fromarray(a.astype("uint8")); d = ImageDraw.Draw(im)
-    im = im.filter(ImageFilter.GaussianBlur(1.2)).resize((512, 512), Image.LANCZOS)
-    o.paste(im, (i % 4 * 512, i // 4 * 512))
-o.save(OUT + "/raf.jpg", quality=88)
+# Dükkân rafları (raf.jpg): tools/make_shelves.py

@@ -359,7 +359,7 @@ func draw_panel() -> void:
 		return
 	var c: Dictionary = q.c
 	var key := "%s %d %s %s %d" % [m.screen, c.id, str(c.known), str(c.argued), c.patience]
-	panel.position = Vector2(m.edge, m.hud.size.y + 34)
+	panel.position = Vector2(m.edge, m.hud.size.y + 34 + (m.guide.strip.size.y + 12 if m.guide.strip.visible and m.screen == "haggle" else 0.0))
 	panel.size = Vector2(430, 0)
 	if get_meta("ps", "") == key:
 		return

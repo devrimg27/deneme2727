@@ -21,7 +21,7 @@ func _ready() -> void:
 		new_game()
 
 ## Sonradan eklenen alanlar: eski kayıtlara da aynen eklenir.
-const FRESH := {"time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "level_seen": 1, "bank_bad": 0, "gifts": {}, "friends": [], "deals": [], "park": -1, "gal": 0, "trend": {}, "gal_day": 0, "staff": {}, "reviews": [], "soon": [], "votes": 0, "faith": {"day": 0, "done": [], "wudu": 0, "respect": 0, "streak": 0, "last": 0, "seen": 0}, "place": {"name": "Usta Garaj", "shut": false}, "book": {"last": null, "days": []}, "fiyat": {"until": 0, "renew": false, "plan": 0}, "story": {"at": 0, "day": 0}, "love": Bonds.LOVE, "cafe": Bonds.CAFE}
+const FRESH := {"time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "level_seen": 1, "bank_bad": 0, "gifts": {}, "friends": [], "deals": [], "park": -1, "gal": 0, "trend": {}, "gal_day": 0, "staff": {}, "reviews": [], "soon": [], "votes": 0, "faith": {"day": 0, "done": [], "wudu": 0, "respect": 0, "streak": 0, "last": 0, "seen": 0}, "place": {"name": "Usta Garaj", "shut": false}, "book": {"last": null, "days": []}, "fiyat": {"until": 0, "renew": false, "plan": 0}, "story": {"at": 0, "day": 0}, "guide": -1, "love": Bonds.LOVE, "cafe": Bonds.CAFE}
 
 func new_game() -> void:
 	s = {"cash": START_CASH, "day": 1, "xp": 0, "rep": 50, "next_id": 1, "debt": 0, "sold": 0,
@@ -589,7 +589,7 @@ func tune_cost(c: Dictionary, id: String, step: int) -> int:
 
 ## Takılı parçaların toplam bedeli.
 func mods_cost(c: Dictionary) -> int:
-	var t := rim_cost(c, String(c.get("rim", "stok"))) + exhaust_cost(c, c.get("exhaust", "stok")) + wrap_cost(c, c)
+	var t := rim_cost(c, String(c.get("rim", "stok"))) + stance_cost(c, "ride", c.get("ride", "stok")) + stance_cost(c, "tread", c.get("tread", "stok")) + exhaust_cost(c, c.get("exhaust", "stok")) + wrap_cost(c, c)
 	if c.get("engine", "stok") != "stok":
 		t += Data.ENGINES[c.engine].price
 	for id in c.get("mods", {}):
@@ -1138,6 +1138,22 @@ func set_rim(c: Dictionary, id: String) -> bool:
 	c.spent += rim_cost(c, id)
 	c["rim"] = id
 	c.get("ozel", {}).erase("rim")
+	commit()
+	return true
+
+## Yükseklik ("ride") ve lastik ölçüsü ("tread").
+func stance_cost(c: Dictionary, key: String, id: String) -> int:
+	return _round(Data.MODELS[c.model].base * (Data.RIDES if key == "ride" else Data.TREADS)[id].cost, 500)
+
+func set_stance(c: Dictionary, key: String, id: String) -> bool:
+	var k := stance_cost(c, key, id)
+	if s.cash < k:
+		return false
+	s.cash -= k
+	if k > 0:
+		_log("modif")
+	c.spent += k
+	c[key] = id
 	commit()
 	return true
 

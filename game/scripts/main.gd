@@ -98,6 +98,7 @@ var town: World
 var squeal: AudioStreamPlayer
 var screech: AudioStreamPlayer
 var out_b: Button
+var guide: Guide
 var horn_b: Button
 var pinch := 1.0
 var touches := {}
@@ -145,32 +146,16 @@ func _ready() -> void:
 	go("room")
 	if Game.autosave or OS.get_environment("BOOT") != "":
 		await _boot()
-	tip("welcome", "Necati Usta", "Hoş geldin çırak! Bu dükkân artık senin.\n\nSol alttaki yuvarlakla yürü. Telefonundan ilanlara bak, satıcıyla yazış, yanına git, arabayı incele, pazarlık et. Topla, ilana koy, kârla sat.\n\nGece olunca yatağına gel, yat. Acele etme, işe küçükten başla!")
+	if Game.autosave:
+		guide.boot()
 
 ## Açılış: bütün modeller arka planda yüklenir, her malzeme bir kere perde arkasında çizilir.
 ## Böylece oyunda ilk kez görünen araba ya da insan takılma yapmaz.
 func _boot() -> void:
 	booting = true
-	var veil := ColorRect.new()
-	veil.color = INK
-	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var veil := Loading.new().build(self, "zirve", "", true)
 	ui.add_child(veil)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 26)
-	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	box.grow_vertical = Control.GROW_DIRECTION_BOTH
-	veil.add_child(box)
-	for q in [["AL SAT USTA", 92, YELLOW], ["Dükkân açılıyor...", 38, CREAM]]:
-		var l := label(q[0], q[1], q[2], true)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.autowrap_mode = TextServer.AUTOWRAP_OFF
-		box.add_child(l)
-	var pb := ProgressBar.new()
-	pb.custom_minimum_size = Vector2(640, 26)
-	pb.show_percentage = false
-	pb.add_theme_stylebox_override("fill", style(YELLOW, 12, 0))
-	box.add_child(pb)
+	var pb := veil.bar
 	await get_tree().process_frame
 	var all := Kit.list()
 	var i := 0
@@ -474,6 +459,11 @@ func _process(dt: float) -> void:
 	if Game.autosave:
 		_adapt(dt)
 	_clock(dt)
+	guide.step(dt)
+	if screen == "tanit":
+		guide.step_film(dt)
+		_place(ui.size)
+		return
 	if screen == "race":
 		race.step(dt)
 		_place(ui.size)
@@ -598,10 +588,11 @@ func _place(vs: Vector2) -> void:
 	sheet.position = Vector2(vs.x - w - edge, vs.y - sheet.size.y - 14)
 	var left := hud.position.x + (hud.size.x if screen in ["walk", "room"] else (440.0 if screen == "drive" else 0.0))
 	var right := vs.x - edge - (500.0 if screen == "drive" else 290.0) if not sheet.visible else free_w() - 20
+	var below := guide.strip.size.y + 12 if guide.strip.visible else 0.0
 	toast_l.size = Vector2(clampf(right - left - 40, 420, 900), 0)
-	toast_l.position = Vector2((left + right - toast_l.size.x) / 2, 24.0 if screen in ["walk", "room"] else hud.size.y + 34)
+	toast_l.position = Vector2((left + right - toast_l.size.x) / 2, (24.0 if screen in ["walk", "room"] else hud.size.y + 34) + below)
 	if note_b.visible:
-		note_b.position = Vector2(edge + (440 if screen == "drive" else 0), hud.size.y + 24)
+		note_b.position = Vector2(edge + (440 if screen == "drive" else 0), hud.size.y + 24 + (below if not screen in ["walk", "room"] else 0.0))
 		note_b.size = Vector2(700, 0)
 
 ## İki parmakla yakınlaşma.
@@ -742,7 +733,9 @@ func _notification(what: int) -> void:
 func back() -> void:
 	if modal.visible:
 		return
-	if screen == "drive":
+	if screen == "tanit":
+		guide.done()
+	elif screen == "drive":
 		_drive_quit()
 	elif not auc.is_empty():
 		toast("Mezat sürüyor, çıkamazsın!")
@@ -995,6 +988,10 @@ func _layout() -> void:
 	modal.color = Color(INK, 0.6)
 	modal.set_anchors_preset(Control.PRESET_FULL_RECT)
 	modal.visible = false
+	guide = Guide.new()
+	guide.m = self
+	ui.add_child(guide)
+	guide.build()
 	ui.add_child(modal)
 
 func _bar(c: Color, h: int) -> ProgressBar:
@@ -1018,13 +1015,13 @@ func _hud() -> void:
 const SPEED := 1.0
 var minute := -1
 var night_at := 0.0
-var veil: ColorRect
+var veil: Control
 
 func _clock(dt: float) -> void:
 	note_t -= dt
 	if note_b.visible and (note_t <= 0 or not screen in CALM + ["drive"]):
 		note_b.visible = false
-	if modal.visible or veil or screen in ["race", "job", "bank", "parts", "cami", "abdest", "kafe", "kuafor", "bulusma"] or not ride.is_empty():
+	if modal.visible or veil or screen in ["race", "job", "bank", "parts", "cami", "abdest", "kafe", "kuafor", "bulusma", "tanit"] or not ride.is_empty():
 		return
 	Game.tick(dt * SPEED)
 	if int(Game.s.time) != minute:
@@ -1100,20 +1097,14 @@ func greet(c: Dictionary, b: Dictionary) -> void:
 func curtain(text: String, then: Callable) -> void:
 	if veil:
 		veil.free()
-	var v := ColorRect.new()
+	var v := Loading.new().build(self, Loading.pick(), text)
 	veil = v
-	v.color = INK
 	v.modulate.a = 0
-	v.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ui.add_child(v)
-	var l := label(text, 54, CREAM, true)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.set_anchors_preset(Control.PRESET_FULL_RECT)
-	v.add_child(l)
 	var tw := create_tween()
 	tw.tween_property(v, "modulate:a", 1.0, 0.25)
-	tw.tween_interval(0.75)
+	# İpucu okunacak kadar durur; testler beklemez.
+	tw.tween_interval(1.7 if Game.autosave else 0.75)
 	tw.tween_callback(func():
 		veil = null
 		then.call())
@@ -1188,6 +1179,9 @@ func field(e: LineEdit) -> void:
 func tip(id: String, title: String, text: String) -> void:
 	if id in Game.s.tips or modal.visible:
 		return
+	# Görevler bunları zaten anlatıyor.
+	if guide.active() and id in ["walk", "market", "ads", "haggle"]:
+		return
 	Game.s.tips.append(id)
 	Game.commit()
 	ask(title, text, [["Tamam usta", Callable()]])
@@ -1203,7 +1197,7 @@ func go(name: String, c := {}) -> void:
 	foam.queue_redraw()
 	toast_l.modulate.a = 0
 	pad.visible = name == "drive"
-	hud.visible = not name in ["cami", "abdest"]
+	hud.visible = not name in ["cami", "abdest", "tanit"]
 	if not hud.visible:
 		note_b.visible = false
 	if name != "drive":
@@ -1253,6 +1247,9 @@ func _s_room() -> void:
 
 func _s_cami() -> void:
 	cami.draw()
+
+func _s_tanit() -> void:
+	guide.draw_film()
 
 func _s_abdest() -> void:
 	cami.draw_wash()
@@ -1864,7 +1861,7 @@ func _s_work() -> void:
 	body.add_child(gold("Özel motor ve yükseltme paketleri", func():
 		set_meta("store_from", "work")
 		go("store")))
-	for q in [["engines", "Motor", Data.ENGINES[Game.engine(c)].name if Game.engine(c) != "stok" else "Orijinal motor"], ["exhausts", "Egzoz", Data.EXHAUSTS[Game.exhaust(c)].name], ["paint", "Boya ve sticker", c.color], ["rimshop", "Jant", Data.RIMS[Game.rim(c)].name], ["plate", "Plaka", c.plate]]:
+	for q in [["engines", "Motor", Data.ENGINES[Game.engine(c)].name if Game.engine(c) != "stok" else "Orijinal motor"], ["exhausts", "Egzoz", Data.EXHAUSTS[Game.exhaust(c)].name], ["paint", "Boya ve sticker", c.color], ["rimshop", "Jant, lastik, yükseklik", Data.RIMS[Game.rim(c)].name], ["plate", "Plaka", c.plate]]:
 		var b := button("Seç", func():
 			if q[0] == "paint":
 				set_meta("look", Game.look_of(c))
@@ -2025,9 +2022,30 @@ func _fitted(text: String, mins: int, done: String, loud: bool) -> void:
 		await get_tree().process_frame
 		scroll.scroll_vertical = at)
 
+## Duruş seçenekleri: önce arabanın üstünde görünür, beğenince takılır.
+func _stance(title: String, key: String, list: Dictionary) -> void:
+	var c := cur
+	body.add_child(label(title, 44, INK, true))
+	for id in list:
+		var mine: bool = id == c.get(key, "stok")
+		var b := button("✓ Takılı", Callable(), GREEN, false) if mine else _buy_b(6, "kriko", Game.stance_cost(c, key, id), func():
+			if Game.set_stance(c, key, id):
+				_fitted("%s ayarlanıyor" % title, 45, "%s: %s." % [title, list[id].name], false)
+			else:
+				toast("Paran yetmiyor."))
+		if not mine and id == "stok" and not b.disabled:
+			b.text = "Bedava"
+		var see := button("Üstünde gör", func():
+			var x := c.duplicate(true)
+			x[key] = id
+			car_node.refresh(x), Color("e6d9b8"))
+		body.add_child(card([label(list[id].name, 36, INK, true), label(list[id].about, 29, MUTED), row([see, b])], Color("e3f0de") if mine else Color("fffdf7")))
+
 func _s_rimshop() -> void:
 	_stage()
 	var c := cur
+	_stance("Yükseklik", "ride", Data.RIDES)
+	_stance("Lastik ölçüsü", "tread", Data.TREADS)
 	body.add_child(label("Jant seç", 44, INK, true))
 	_special_title("Özel jantlar")
 	for id in Data.RIMS:
@@ -2840,9 +2858,10 @@ func drive_settings() -> void:
 			toast("Jiroskop yönü değişti.")]])
 
 func settings() -> void:
-	if modal.visible or screen in ["job", "race"]:
+	if modal.visible or screen in ["job", "race", "tanit"]:
 		return
-	ask("Ayarlar", "Al Sat Usta, sürüm " + str(ProjectSettings.get_setting("application/config/version")), [
+	var film := [["Tanıtımı izle", guide.film.bind(true)]] if screen in ["room", "garage"] else []
+	ask("Ayarlar", "Hurdadan Zirveye, sürüm " + str(ProjectSettings.get_setting("application/config/version")), [
 		["Kapat", Callable()],
 		["Sürüş ve jiroskop", drive_settings],
 		["Görüntü ve hız", gfx_settings],
@@ -2856,7 +2875,8 @@ func settings() -> void:
 			["Hayır, kalsın", Callable()],
 			["Evet, sil", func():
 				Game.new_game()
-				_restart()]])]])
+				_restart()
+				guide.boot()]])]] + film)
 
 func save_menu() -> void:
 	var list := [["Tamam", Callable()],

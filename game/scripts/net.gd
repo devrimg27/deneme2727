@@ -78,7 +78,7 @@ class Clipboard extends Link:
 static var link: Link = Clipboard.new()
 
 # --- Arkadaş yarışı ---
-const LOOK := ["model", "color", "skin", "skin1", "skin2", "finish", "num", "rim", "exhaust", "plate_style", "engine"]
+const LOOK := ["model", "color", "skin", "skin1", "skin2", "finish", "num", "rim", "exhaust", "plate_style", "engine", "ride", "tread"]
 const STEP := 0.2
 
 ## Yarışın kaydı: araba, süre ve her 0,2 saniyede kaç santim gittiği.
@@ -106,7 +106,7 @@ static func rival(msg: Dictionary) -> Dictionary:
 	var car := Game.make_car()
 	car.merge({"model": d.model, "defects": [], "known": [], "told": [], "mods": {}, "dents": [], "hp": clampi(int(d.get("hp", 100)), 20, 3000), "num": clampi(int(d.get("num", 0)), 0, 99), "plate": clean_name(d.get("plate", ""))}, true)
 	var ok := {"color": Data.COLORS.keys() + Data.PAINTS.keys(), "skin": Data.SKINS.keys(), "skin1": Data.COLORS.keys() + Data.PAINTS.keys(), "skin2": Data.COLORS.keys() + Data.PAINTS.keys(),
-		"finish": Data.FINISHES.keys(), "rim": Data.RIMS.keys(), "exhaust": Data.EXHAUSTS.keys(), "plate_style": Data.PLATES.keys()}
+		"finish": Data.FINISHES.keys(), "rim": Data.RIMS.keys(), "exhaust": Data.EXHAUSTS.keys(), "plate_style": Data.PLATES.keys(), "ride": Data.RIDES.keys(), "tread": Data.TREADS.keys()}
 	for k in ok:
 		if d.get(k) in ok[k]:
 			car[k] = d[k]

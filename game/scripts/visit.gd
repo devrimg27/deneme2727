@@ -358,7 +358,7 @@ func draw_visit() -> void:
 		m.foot.add_child(m.button("Beklemeden konuş", skip, m.PETROL))
 	elif phase == "leave":
 		m.foot.add_child(m.button("Garaja dön" if home else "Tamam", end, m.PETROL))
-	elif phase == "take" and not get_meta("ask"):
+	elif phase == "take" and not get_meta("ask", false):
 		m.foot.add_child(m.button("Geç", skip, m.PETROL))
 
 func draw_deal() -> void:
@@ -477,7 +477,7 @@ func _take(dt: float) -> void:
 	if d.length() > 0.002:
 		m.world.city.settle(car, atan2(-d.z, d.x), dt)
 	car.roll(v * dt)
-	if gone_m > 5 and not get_meta("ask"):
+	if gone_m > 5 and not get_meta("ask", false):
 		_sold_box()
 	if gone_m > 45:
 		car.visible = false

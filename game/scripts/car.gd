@@ -186,9 +186,12 @@ func _wheels(d: Dictionary) -> void:
 	wheel_r = d.tyre[0]
 	set_meta("stock", d.rim)
 	set_meta("wide", d.tyre[1])
+	set_meta("base_r", wheel_r)
 	for p in d.wheels:
 		var w := MeshInstance3D.new()
 		w.position = Vector3(p[0], p[1], p[2])
+		w.set_meta("home", w.position)
+		w.set_meta("sz", Vector3(wheel_r, wheel_r, d.tyre[1]))
 		add_child(w)
 		wheels.append(w)
 	_rims("stok")
@@ -780,8 +783,52 @@ func _rims(id: String) -> void:
 	for w: MeshInstance3D in wheels:
 		w.mesh = _rim_glb[style][int(w.position.z > 0)]
 		w.material_override = _rim_glb[style][2]
-		w.set_meta("sz", Vector3(wheel_r, wheel_r, get_meta("wide")))
 		_turn(w, w.get_meta("spin", 0.0))
+
+static var _lugs: Mesh
+
+## Lastik ölçüsü: büyük teker arabayı kaldırır, geniş teker dışarı doğru büyür.
+func _tread(id: String) -> void:
+	if get_meta("tread", "") == id:
+		return
+	set_meta("tread", id)
+	var q: Dictionary = Data.TREADS[id]
+	var base: float = get_meta("base_r")
+	wheel_r = base * q.r
+	set_meta("grow", wheel_r - base)
+	for w: MeshInstance3D in wheels:
+		var h: Vector3 = w.get_meta("home")
+		w.set_meta("sz", Vector3(wheel_r, wheel_r, get_meta("wide") * q.w))
+		w.position = h + Vector3(0, wheel_r - base, signf(h.z) * get_meta("wide") * (q.w - 1.0) * 0.32)
+		_turn(w, w.get_meta("spin", 0.0))
+		for l in w.get_children():
+			l.queue_free()
+		if q.get("lug", false):
+			if _lugs == null:
+				_lugs = _lug_mesh(w.mesh.get_aabb())
+			var n := MeshInstance3D.new()
+			n.mesh = _lugs
+			n.material_override = mat(Color("17181a"), 0.95)
+			w.add_child(n)
+
+## Arazi lastiğinin dişleri: ortada iki sıra çapraz takoz, omuzlarda yanağa dönen iri takozlar.
+static func _lug_mesh(b: AABB) -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r := b.end.y
+	var z0 := b.get_center().z
+	var hw := b.size.z / 2
+	const N := 22
+	for i in N:
+		for row in 4:
+			var side := -1.0 if row % 2 == 0 else 1.0
+			var edge := row > 1
+			var box := BoxMesh.new()
+			box.size = Vector3(0.09, 0.16 if edge else 0.115, hw * (0.38 if edge else 0.44))
+			var a := (i + (0.5 if (row % 2 == 0) != edge else 0.0)) * TAU / N
+			var t := Transform3D(Basis(Vector3.BACK, a), Vector3.ZERO) * Transform3D(Basis(Vector3.UP, side * (0.12 if edge else 0.5)), Vector3(0, r - (0.05 if edge else 0.03), z0 + side * hw * (0.84 if edge else 0.3)))
+			st.append_from(box, 0, t)
+	return st.commit()
 
 ## Jantların matlığı 0..1. Mat arabanın jantı kendi malzemesini alır.
 func dull(v: float) -> void:
@@ -858,7 +905,9 @@ func night_lights(on: bool) -> void:
 
 ## Takılan parçaların görünen hâli: basık duruş, egzoz ucu, cam filmi, mat boya.
 func _mods(c: Dictionary) -> void:
-	chassis.position.y = -0.035 * mini(Game.mod(c, "susp"), 2)
+	var ride: String = c.get("ride", "stok")
+	_tread(c.get("tread", "stok"))
+	chassis.position.y = Data.RIDES[ride].y + get_meta("grow", 0.0) * 2.0 if ride != "stok" else get_meta("grow", 0.0) * 2.0 - 0.035 * mini(Game.mod(c, "susp"), 2)
 	for t in tips:
 		t.queue_free()
 	tips.clear()

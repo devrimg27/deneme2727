@@ -24,4 +24,6 @@ static func list() -> Array:
 		out.append("res://models/insan/y%d.glb" % (i + 1))
 	for k in ["kuafor_koltuk", "kahve_arabasi", "cay_takimi", "pasta_havuc", "pasta_cilek", "kruvasan", "saksi_buyuk", "sarkit", "kanepe", "yuvarlak_masa", "sandalye", "vazo", "antoryum", "raf_ahsap", "saksi_uzun"]:
 		out.append("res://models/mekan/%s.glb" % k)
+	for k in ["lastik", "koli", "kova", "pasli_raf", "yagdanlik", "varil", "bidon", "merdiven", "el_arabasi", "alet_canta", "yangin_tupu", "alet_arabasi", "saat", "celik_raf", "kompresor", "kaynak", "boru_anahtar", "anahtar", "sprey"]:
+		out.append("res://models/garaj/%s.glb" % k)
 	return out.filter(func(k): return ResourceLoader.exists(k))

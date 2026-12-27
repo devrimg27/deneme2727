@@ -51,7 +51,7 @@ func setup(c: Dictionary, wheelbase := 2.5) -> CarPhysics:
 	mu = 0.92 + 0.07 * Game.mod(c, "tires") - (0.14 if "tires" in c.defects else 0.0)
 	stop = 1.0 + 0.1 * Game.mod(c, "brakes") - (0.35 if "brakes" in c.defects else 0.0)
 	worn = "tires" in c.defects or "brakes" in c.defects
-	stiff = 1.0 + 0.35 * Game.mod(c, "susp")
+	stiff = 1.0 + 0.35 * Game.mod(c, "susp") + Data.RIDES[c.get("ride", "stok")].stiff
 	cda = 1.0 if m.kg < 3000 and m.kg > 1700 else (3.2 if m.kg >= 3000 else 0.66)
 	if Game.sick(c, "oil") or Game.sick(c, "gasket"):
 		hp *= 0.85

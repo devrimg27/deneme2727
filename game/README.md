@@ -1,10 +1,11 @@
-# Al Sat Usta
+# Hurdadan Zirveye
 
 Telefon için ikinci el araba alıp satma oyunu (Godot 4.5.1). İsimler ve metinler özgündür; arabaların kaynakları `models/LISANS.md` dosyasında.
 
 - `scripts/game.gd`: kurallar ve kayıt
 - `scripts/data.gd`: arabalar, kusurlar, karakterler, metinler
 - `scripts/main.gd`: ekranlar ve dokunma
+- `scripts/loading.gd`: açılış ve yüklenme perdesi, ipuçları (görseller `kapak/`, `tools/make_cover.py`; logo `tools/make_logo.py`; ikon `tools/make_icon.py`)
 - `scripts/car.gd`, `scripts/car_meta.gd`: arabaların kurulması (modeller `tools/convert_cars.py` ile hazırlanır)
 - `scripts/car_physics.gd`, `scripts/pad.gd`: sürüş fiziği ve dokunmatik direksiyon
 - `scripts/cabin.gd`, `scripts/gauge.gd`, `scripts/dash_meta.gd`: kontak, sinyal, silecek, radyo... ve çalışan gösterge paneli (yerini `tools/fit_dash.tscn` hesaplar)
@@ -24,6 +25,7 @@ Telefon için ikinci el araba alıp satma oyunu (Godot 4.5.1). İsimler ve metin
 - `scripts/cami.gd`: şadırvan, cami içi, abdest ve namaz
 - `scripts/venue.gd`: Nazar Bayan Kuaförü ve Züleyha Sare Kafe, dışı ve içi
 - `scripts/bonds.gd`: sevgili ve Züleyha Sare ile yakınlık, konuşmalar, lüks araba fırsatları (kurallar)
+- `scripts/guide.gd`: yeni oyuncuya tanıtım filmi ve ilk arabayı aldırıp sattıran görevler
 - `scripts/story.gd`: Deniz ve Kaç Eder? uygulamasının hikâyesi (seviyeyle açılan bölümler)
 - `scripts/social.gd`: kuaför, kafe, yanında yürüyen ve yan koltukta oturan sevgili, buluşma ekranı
 - `scripts/places.gd`, `scripts/shop.gd`: yedek parçacı, banka, tamirci, ekspertiz, hurdacı, seviye yolu ve aletlerin 3B hâli

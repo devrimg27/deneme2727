@@ -62,8 +62,8 @@ static func shell(w: World, p: int) -> void:
 	var b := w.hi
 	var mid := (a + b) / 2
 	var sz := b - a
-	var wall: Material = [w._tex("siva", 0.35, Color("9c9180")), w._tex("tugla", 0.45, Color("d8cdbd")), w._tex("siva", 0.5, Color("f1e8d6")), w._tex("siva", 0.5, Color("f0efe9")), w._tex("siva", 0.5, Color("e4e7e8")), w._tex("siva", 0.5, Color("3a4046"), 0.6)][p]
-	var ground: Material = [w._tex("beton", 0.32, Color("8d887e"), 0.95), w._tex("beton", 0.32, Color("b0aca3"), 0.8), w._tex("beton", 0.32, Color("cfcdc6"), 0.55), _flat(Color("8a9298"), 0.32), _flat(Color("a9b0b5"), 0.2), _flat(Color("2c3238", 0.8), 0.12)][p]
+	var wall: Material = [w._tex("hasar", 0.4, Color("e6ddcf")), w._tex("badana", 0.5, Color("efe6da")), w._tex("boyali", 0.4, Color("f3ead9")), w._tex("boyali", 0.4, Color("f0efe9")), w._tex("boyali", 0.4, Color("e4e7e8")), w._tex("boyali", 0.4, Color("3a4046"), 0.6)][p]
+	var ground: Material = [w._tex("zemin", 0.3, Color("a8a49c"), 0.85), w._tex("zemin", 0.3, Color("c0bcb4"), 0.7), w._tex("zemin", 0.3, Color("d4d2cc"), 0.5), w._tex("zemin", 0.3, Color("c3ccd3"), 0.32), w._tex("zemin", 0.3, Color("dfe6ec"), 0.2), _flat(Color("2c3238", 0.8), 0.12)][p]
 	if p == 5:
 		# Cila: tavandaki ışıkların aksi yarı saydam zeminin altında durur.
 		ground.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -72,7 +72,7 @@ static func shell(w: World, p: int) -> void:
 	Car.box(w, Vector3(sz.x, 0.1, sz.z), Vector3(mid.x, -0.05, mid.z), ground)
 	Car.box(w, Vector3(sz.x, 0.1, sz.z), Vector3(mid.x, b.y + 0.05, mid.z), _flat([Color("3b352d"), Color("5a5750"), Color("8d8f8c"), Color("b9bcba"), Color("d3d6d6"), Color("171a1d")][p]))
 	Car.box(w, Vector3(0.2, b.y, sz.z), Vector3(a.x - 0.1, b.y / 2, mid.z), wall)
-	Car.box(w, Vector3(0.2, b.y, sz.z), Vector3(b.x + 0.1, b.y / 2, mid.z), wall if p == 5 or p == 0 else w._tex("tugla", 0.45, Color("cfc4b4")))
+	Car.box(w, Vector3(0.2, b.y, sz.z), Vector3(b.x + 0.1, b.y / 2, mid.z), wall if p == 5 or p == 0 else w._tex("kiremit", 0.5, Color("e6dccd")))
 	for z in [a.z - 0.1, b.z + 0.1]:
 		Car.box(w, Vector3(sz.x, b.y, 0.2), Vector3(mid.x, b.y / 2, z), wall)
 	# Tavan kirişleri.
@@ -105,7 +105,7 @@ static func shell(w: World, p: int) -> void:
 static func lights(w: World, p: int) -> void:
 	var a := w.lo
 	var b := w.hi
-	w.glow = [0.68, 0.8, 0.9, 1.0, 1.1, 1.0][p]
+	w.glow = [0.85, 0.9, 0.9, 1.0, 1.1, 1.0][p]
 	if p == 0:
 		var cable := _flat(Color("1b1b1b"))
 		for q in [Vector3(-8.0, 2.35, -1.2), Vector3(-5.0, 2.35, 3.6)]:
@@ -120,7 +120,7 @@ static func lights(w: World, p: int) -> void:
 			bulb.material_override = glow(Color("ffd98f"))
 			w.add_child(bulb)
 			spot(w, Vector2(1.5, 1.5), q + Vector3(0, 0.02, 0.1), Vector3.ZERO, Color(1, 0.75, 0.4, 0.35), true).material_override.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-			w._lamp(q, 8.5, 1.3, Color("ffc88a"))
+			w._lamp(q, 9.5, 1.5, Color("ffe0b8"))
 		return
 	var tube := glow(Color("ffeecb") if p == 1 else Color("fffaf0"))
 	if p < 5:
@@ -225,6 +225,12 @@ static func tools(w: World, p: int) -> void:
 			it.position = Vector3(r - 0.35, 0.91, 1.35 + (j % 5) * 0.62) if j < 5 else Vector3(r - 0.9, 0, -0.1 - (j - 5) * 0.9)
 			it.rotation.y = -PI / 2
 			j += 1
+	# Panodaki el aletleri ve tezgâhtaki yağdanlık.
+	for i in 7:
+		var big := i % 3 == 0
+		var h := thing(w, "boru_anahtar" if big else "anahtar", Vector3(r - 0.14, 1.45 if big else 1.55, 1.45 + i * 0.38), PI / 2, 1.1)
+		h.rotation.z = 0.0
+	thing(w, "sprey", Vector3(r - 0.16, 0.91, 4.0), -PI / 2)
 	w._text(w, "ALETLER", Vector3(r - 0.12, 2.45, 2.6), 0.003, Color("fff6e5")).rotation.y = -PI / 2
 	if p < 5:
 		var l := w._text(w, "DUVARIN ARKASI BOŞ\nTelefon, Garajım: genişlet", Vector3(r - 0.02, 1.9, -4.4), 0.0026, Color("3a2f24"))
@@ -258,13 +264,24 @@ static func props(w: World, p: int) -> void:
 		else:
 			m.transform = Transform3D(Basis(Vector3.UP, 0), Vector3(-13.5, 0, -6.2)) * m.transform
 
+## Gerçek eşya: models/garaj içinden. solid: ayak izi kadar yer kapatır.
+static func thing(w: World, id: String, pos: Vector3, turn := 0.0, k := 1.0, solid := 0.0) -> Node3D:
+	var n: Node3D = Kit.scene("res://models/garaj/%s.glb" % id).instantiate()
+	w.add_child(n)
+	n.position = pos
+	n.rotation.y = turn
+	n.scale = Vector3.ONE * k
+	if solid > 0:
+		w.solid.append([pos.x - solid, pos.z - solid, pos.x + solid, pos.z + solid])
+	return n
+
 static func tires(w: World, at: Array) -> void:
-	var t := TorusMesh.new()
-	t.inner_radius = 0.19
-	t.outer_radius = 0.32
-	t.rings = 20
-	t.ring_segments = 8
-	w._many(t, _flat(Color("1d1e20"), 0.9), at)
+	var n: Node3D = Kit.scene("res://models/garaj/lastik.glb").instantiate()
+	var t: MeshInstance3D = n.find_children("*", "MeshInstance3D", true, false)[0]
+	# Modelin tabanı yerde, dizilişler ise lastiğin ortasına göre verilir.
+	var c := t.mesh.get_aabb().get_center()
+	w._many(t.mesh, null, at.map(func(q: Transform3D): return q * Transform3D(Basis().scaled(Vector3.ONE * 1.06), -c * 1.06)))
+	n.free()
 
 ## Arka atölyedeki iki direkli kaldırma aleti.
 static func lift(w: World, pos: Vector3, c: Color) -> void:
@@ -304,7 +321,7 @@ static func extras(w: World, p: int) -> void:
 	var back := w.lo.z
 	if p <= 1:
 		for i in (9 if p == 0 else 4):
-			spot(w, Vector2.ONE * rnd.randf_range(0.8, 2.4), Vector3(rnd.randf_range(-10.5, b.x - 1), 0.006 + i * 0.0005, rnd.randf_range(-5, 5)), flat, Color(0.05, 0.04, 0.03, 0.5))
+			spot(w, Vector2.ONE * rnd.randf_range(0.8, 2.4), Vector3(rnd.randf_range(-10.5, b.x - 1), 0.006 + i * 0.0005, rnd.randf_range(-5, 5)), flat, Color(0.05, 0.04, 0.03, 0.28))
 		for i in (10 if p == 0 else 3):
 			spot(w, Vector2(rnd.randf_range(1.2, 3.2), rnd.randf_range(1.0, 2.6)), Vector3(rnd.randf_range(-11, b.x - 1), rnd.randf_range(1.2, 3.0), back + 0.03 + i * 0.002), Vector3.ZERO, Color(0.13, 0.11, 0.07, 0.4))
 	if p == 0:
@@ -316,10 +333,16 @@ static func extras(w: World, p: int) -> void:
 			list.append(Transform3D(Basis(Vector3.UP, i), Vector3(-3.4 + sin(i * 3.0) * 0.05, 0.1 + i * 0.19, -6.65)))
 		tires(w, list)
 		w.solid.append([-3.8, -7.2, -2.2, -6.1])
-		for q in [[Vector3(-2.45, 0.24, -5.4), 0.6, 0.2], [Vector3(-2.5, 0.22, -4.7), 0.5, -0.3], [Vector3(-2.45, 0.7, -5.3), 0.45, 0.5]]:
-			Car.box(w, Vector3(q[1], q[1] * 0.8, q[1]), q[0], _flat(Color("9a7b52"))).rotation.y = q[2]
+		for q in [[Vector3(-2.45, 0, -5.4), 1.35, 0.2], [Vector3(-2.5, 0, -4.7), 1.15, -0.3], [Vector3(-2.45, 0.46, -5.3), 1.0, 0.5]]:
+			thing(w, "koli", q[0], q[2], q[1])
 		w.solid.append([-2.9, -5.8, -2.0, -4.3])
-		Car.cyl(w, 0.14, 0.3, Vector3(-6.0, 0.15, 2.2), Car.mat(Color("5e7f8c"), 0.5, 0.3), 0.18)
+		thing(w, "kova", Vector3(-6.0, 0, 2.2), 0.4, 0.8)
+		thing(w, "pasli_raf", Vector3(-10.9, 0, -6.8), 0, 1, 0.45)
+		thing(w, "yagdanlik", Vector3(-10.75, 0.98, -6.8), 0.6)
+		thing(w, "varil", Vector3(-8.5, 0, -6.8), 0.7, 0.95, 0.34)
+		thing(w, "bidon", Vector3(-7.9, 0, -6.75), 0.5)
+		thing(w, "bidon", Vector3(-4.4, 0, -6.8), -0.3)
+		thing(w, "merdiven", Vector3(-5.0, 0, -6.85), 0.0, 1.3)
 		var plank := _flat(Color("6d5238"))
 		Car.box(w, Vector3(1.6, 1.0, 0.03), Vector3(-6.6, 2.2, back + 0.02), _flat(Color("20262a"), 0.2))
 		for i in 4:
@@ -327,10 +350,27 @@ static func extras(w: World, p: int) -> void:
 	if p == 1:
 		tires(w, range(4).map(func(i): return Transform3D(Basis(), Vector3(0.0, 0.1 + i * 0.19, -6.5))))
 		w.solid.append([-0.4, -7.2, 0.6, -6.1])
+		thing(w, "pasli_raf", Vector3(-10.9, 0, -6.8), 0, 1, 0.45)
+		thing(w, "koli", Vector3(-10.9, 1.9, -6.8), 0.3)
+		thing(w, "varil", Vector3(-8.5, 0, -6.8), 0.7, 0.95, 0.34)
+		thing(w, "bidon", Vector3(-7.9, 0, -6.75), 0.5)
+		thing(w, "el_arabasi", Vector3(-1.3, 0, -6.75), 0.0, 1.0, 0.3)
+		thing(w, "alet_canta", Vector3(-4.7, 0, -6.85), 0.2)
+		thing(w, "yangin_tupu", Vector3(-5.4, 0, -6.95), 0.0)
 	if p >= 2:
 		w.solid.append([-11.9, -11.6, -8.2, -8.2])
 		lift(w, Vector3(-4.6, 0, -9.6), [0, 0, Color("d8a11c"), Color("c4302a"), Color("c4302a"), Color("f5b81c")][p])
+		thing(w, "yangin_tupu", Vector3(-7.4, 0, -11.35), 0.0)
+		thing(w, "alet_arabasi", Vector3(-2.2, 0, -10.9), 0.0, 1.0, 0.5)
+		thing(w, "saat", Vector3(-4.6, 3.45, back + 0.02), 0.0, 1.5)
+		if p == 2:
+			thing(w, "celik_raf", Vector3(1.2, 0, -11.2), 0.0, 0.1, 0.5)
+			thing(w, "koli", Vector3(1.0, 0.72, -11.2), 0.2)
+			thing(w, "koli", Vector3(1.35, 1.42, -11.2), -0.3, 0.8)
+			thing(w, "varil", Vector3(2.4, 0, -11.1), 0.4, 1.0, 0.34)
 	if p >= 3:
+		thing(w, "kompresor", Vector3(b.x - 0.7, 0, -8.6), 0.0, 1.0, 0.7)
+		thing(w, "kaynak", Vector3(b.x - 0.7, 0, -10.8), -0.6, 1.0, 0.45)
 		# Duvarda lastik rafı.
 		var rack := Car.mat(Color("3b4145"), 0.5, 0.5)
 		var list := []
@@ -404,7 +444,7 @@ static func room(w: World, p: int) -> void:
 	tools(w, p)
 	board(w)
 	props(w, p)
-	w.solid = [[-11.1, 3.7, -9.5, 6.3], [-9.6, 5.6, -8.9, 6.2], [w.hi.x - 0.75, 1.0, w.hi.x, 4.2], [-12, -2.3, -9.7, 2.3]]
+	w.solid = w.solid + [[-11.1, 3.7, -9.5, 6.3], [-9.6, 5.6, -8.9, 6.2], [w.hi.x - 0.75, 1.0, w.hi.x, 4.2], [-12, -2.3, -9.7, 2.3]]
 	extras(w, p)
 
 ## Tabelada yazan ad ve uzun adlar için küçültme payı.

@@ -378,7 +378,7 @@ func _result() -> void:
 
 ## Yarışın kaydını kod olarak panoya koyar.
 func _dare() -> void:
-	Net.link.send(Net.challenge(c, my_time, trace), "Al Sat Usta'da 402 metreyi %s saniyede geçtim! Geçebilir misin? Bu mesajın tamamını kopyala, oyunda telefondan Yarışlar > Arkadaş yarışı'na gir." % ("%.2f" % my_time).replace(".", ","))
+	Net.link.send(Net.challenge(c, my_time, trace), "Hurdadan Zirveye oyununda 402 metreyi %s saniyede geçtim! Geçebilir misin? Bu mesajın tamamını kopyala, oyunda telefondan Yarışlar > Arkadaş yarışı'na gir." % ("%.2f" % my_time).replace(".", ","))
 	m.ask("Kod hazır", "Mesaj kopyalandı. WhatsApp'ı aç, arkadaşına yapıştırıp gönder.\n\nO da aynı oyunda senin arabana, senin sürüşüne karşı yarışacak.", [["Tamam", Callable()]])
 
 func leave() -> void:

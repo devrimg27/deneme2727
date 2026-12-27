@@ -37,8 +37,8 @@ if PROPS:
     q = load("outdoor_table_chair_set_01")
     ch = q["outdoor_table_chair_set_01_chair_01"]; bb = [Vector(v) for v in ch.bound_box]; ctr = sum(bb, Vector()) / 8; ch.data.transform(Tr((-ctr.x, -ctr.y, 0)))
     turn = 0 if ctr.y > 0 else math.pi   # sandalye masaya baksın
-    finish([(q["outdoor_table_chair_set_01_table"], Matrix())] + [(q["outdoor_table_chair_set_01_chair_01"], Rz(a) @ Tr((0, .66, 0)) @ Rz(turn)) for a in (.2, math.pi + .1, math.pi / 2)], "masa", 2600, 512)
-    q = load("street_lamp_01"); finish([(q["street_lamp_01"], Matrix.Scale(1.32, 4))], "lamba", 1700, 512)
+    finish([(q["outdoor_table_chair_set_01_table"], Matrix())] + [(q["outdoor_table_chair_set_01_chair_01"], Rz(a) @ Tr((0, .66, 0)) @ Rz(turn)) for a in (.2, math.pi + .1, math.pi / 2)], "masa", 1170, 512)
+    q = load("street_lamp_01"); finish([(q["street_lamp_01"], Matrix.Scale(1.32, 4))], "lamba", 930, 512)
     q = load("metal_trash_can"); finish([(q[k], Tr((-.5, 0, 0))) for k in ("metal_trash_can", "metal_trash_can_handle_left", "metal_trash_can_handle_right")], "cop", 700, 256)
     q = load("trashbag"); finish([(q["trashbag"], Matrix()), (q["trashbag"], Tr((.5, .1, 0)) @ Rz(2) @ Matrix.Scale(.85, 4))], "poset", 700, 256)
     q = load("utility_box_02"); finish([(q["utility_box_02"], Matrix())], "kutu", 420, 512)

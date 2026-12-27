@@ -236,6 +236,22 @@ const RIMS := {
 	"elmas": {"name": "Elmas kesim", "from": "elmas", "cost": 0.0, "pack": "vitrin", "worth": 0.07},
 }
 
+## Duruş: gövde yerden y metre yükselir ya da alçalır. stiff: yolda sertlik farkı.
+const RIDES := {
+	"yer": {"name": "Yere yapışık", "about": "Hava yastıklı, çamurluk lastiğe iner", "y": -0.075, "cost": 0.05, "stiff": 0.25},
+	"basik": {"name": "Basık", "about": "Bir parmak boşluk kalır, sokakta en çok sevilen", "y": -0.042, "cost": 0.025, "stiff": 0.12},
+	"stok": {"name": "Fabrika yüksekliği", "about": "Geldiği gibi", "y": 0.0, "cost": 0.0, "stiff": 0.0},
+	"yuksek": {"name": "Yükseltilmiş", "about": "Tümsek ve bozuk yol dert olmaz", "y": 0.075, "cost": 0.03, "stiff": -0.08},
+	"arazi": {"name": "Arazi yüksekliği", "about": "Off-road takımı, herkese yukarıdan bakarsın", "y": 0.15, "cost": 0.06, "stiff": -0.16},
+}
+## Lastik ölçüsü. r: çap, w: genişlik katı, lug: dişli arazi tabanı.
+const TREADS := {
+	"stok": {"name": "Fabrika ölçüsü", "about": "Geldiği gibi", "r": 1.0, "w": 1.0, "cost": 0.0},
+	"genis": {"name": "Geniş taban", "about": "Çamurluğu doldurur, arkadan bakınca belli olur", "r": 1.02, "w": 1.32, "cost": 0.03},
+	"dev": {"name": "Büyük çap", "about": "Boy boy büyük tekerlek", "r": 1.1, "w": 1.12, "cost": 0.04},
+	"arazi": {"name": "Dişli arazi lastiği", "about": "İri dişli taban, çamurdan çıkar", "r": 1.13, "w": 1.25, "cost": 0.05, "lug": true},
+}
+
 ## Mezat rakipleri. nerve: bütçesinin ne kadarını zorlar, jump: büyük artırma huyu, late: son anda girer.
 const RIVALS := [
 	{"name": "Hurdacı Şeref", "nerve": 0.82, "jump": 0.1, "late": 0.1, "line": "Kilosuna bakarım ben!"},

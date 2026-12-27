@@ -17,11 +17,13 @@ void fragment() {
 	vec4 c = texture(tex, UV);
 	sun = 1.0;
 	// Her ağaç biraz başka yeşil.
-	c.rgb *= mix(vec3(0.6, 0.66, 0.5), vec3(0.78, 0.7, 0.5), k.y);
-	ALBEDO = c.rgb * mix(vec3(0.62, 0.74, 0.78), vec3(1.0), smoothstep(0.55, 0.85, k.y)) * mix(vec3(1.0), vec3(1.12, 1.0, 0.8), clamp((k.y - 0.88) * 3.0, -0.3, 1.0)) * (0.45 + 0.55 * k.x);
+	c.rgb *= mix(vec3(0.5, 0.63, 0.46), vec3(0.66, 0.67, 0.46), k.y);
+	ALBEDO = c.rgb * mix(vec3(0.62, 0.74, 0.78), vec3(1.0), smoothstep(0.55, 0.85, k.y)) * mix(vec3(1.0), vec3(1.12, 1.0, 0.8), clamp((k.y - 0.88) * 3.0, -0.3, 1.0)) * (0.6 + 0.4 * k.x);
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
-	EMISSION = ALBEDO * vec3(0.72, 0.85, 1.0) * amb * k.x * (0.55 + 0.3 * wn.y) * mix(1.0, 0.1, night) + ALBEDO * lamps(wp) * 0.8 * night;
-	ALPHA = c.a * (1.0 + 0.012 * length(CAMERA_POSITION_WORLD - wp));
+	EMISSION = ALBEDO * vec3(0.72, 0.85, 1.0) * amb * mix(0.55, 1.0, k.x) * (0.62 + 0.3 * wn.y) * mix(1.0, 0.1, night) + ALBEDO * lamps(wp) * 0.8 * night;
+	float d = length(CAMERA_POSITION_WORLD - wp);
+	// Kameranın dibindeki yaprak seyrelip kaybolur: ağacın altında yürürken ekran kapanmaz.
+	ALPHA = c.a * (1.0 + 0.012 * d) * smoothstep(2.6, 5.2, d);
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }
 

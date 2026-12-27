@@ -104,11 +104,10 @@ func tap(text: String) -> void:
 func _touch_test() -> void:
 	# Masaüstünde dokunmatik ekran yok; kaydırma alanı ancak varsa parmakla kayar.
 	Input.emulate_touch_from_mouse = true
-	await tap("Tamam usta")
-	expect(not m.modal.visible, "dokunma pencereyi kapatır")
 	await tap("Telefon")
 	expect(m.screen == "apps", "dokunma ekran değiştirir")
 	await tap("Tamam usta")
+	expect(not m.modal.visible, "dokunma pencereyi kapatır")
 	await snap("70_telefon")
 	m.phone._tab("al")
 	await frames(3)
@@ -134,6 +133,7 @@ func _touch_test() -> void:
 
 func _ready() -> void:
 	Game.autosave = false
+	RenderingServer.render_loop_enabled = false # snap() açar
 	Game.rng.seed = 21
 	Game.new_game()
 	if not load("res://scripts/main.gd").can_instantiate():
@@ -171,6 +171,8 @@ func _ready() -> void:
 		await _part_trade()
 	if part in ["", "13"]:
 		await _part_cabins(["keci", "doruk", "minibus", "akbaba", "makam"])
+	if part in ["", "16"]:
+		await _part_guide()
 	if part in ["", "14"]:
 		await _part_life()
 	if part in ["", "15"]:
@@ -183,6 +185,110 @@ func _wait(cond: Callable, most := 400) -> void:
 	while not cond.call() and n < most:
 		n += 1
 		await frames(1)
+
+func _step(id: String) -> void:
+	await frames(16)
+	var now: String = Guide.STEPS[Game.s.guide][0] if m.guide.active() else "bitti"
+	expect(now == id, "sıradaki görev %s: %s" % [id, now])
+
+## Tanıtım filmi ve ilk araba görevleri, baştan sona.
+func _part_guide() -> void:
+	var g: Guide = m.guide
+	g.boot()
+	expect(m.screen == "tanit" and not m.hud.visible, "yeni oyuncuya film açılır")
+	for i in Guide.FILM.size():
+		await frames(50)
+		await snap("90_film%d" % i)
+		await press("Devam" if i < Guide.FILM.size() - 1 else "Başlayalım")
+	expect(m.screen == "room" and g.active(), "filmden sonra görevler başlar")
+	await frames(30)
+	await _step("walk")
+	await snap("91_yuru")
+	var w := func():
+		for i in 40:
+			m.room.pos += Vector3(0.1, 0, 0)
+			await frames(1)
+	await w.call()
+	await _step("phone")
+	await snap("91_telefon")
+	expect(g.target != null and g.target.text == "Telefon", "telefon düğmesi parlar")
+	await press("Telefon")
+	await _step("ad")
+	expect(not m.modal.visible, "görev varken aynı ipucu çıkmaz")
+	await snap("91_ilanlar")
+	m.phone._tab("al")
+	await frames(16)
+	expect(m.phone.order == 1, "ucuz ilanlar önde")
+	await snap("91_ilan")
+	await press("İlana bak")
+	await _step("loc")
+	await press("Mesaj at")
+	await frames(16)
+	await snap("91_mesaj")
+	m.phone.send(m.cur, "konum")
+	await frames(70)
+	await _step("go")
+	var c: Dictionary = m.cur
+	expect(c.loc and c.ask <= Game.s.cash, "ilk araba paraya yeter")
+	c.loc = false
+	await _step("loc")
+	m.phone.send(c, "konum")
+	c.loc = true
+	await frames(70)
+	await _step("go")
+	await press("Taksiyle git")
+	await _step("look")
+	await snap("91_bak")
+	c.checked = ["body", "tires", "engine"]
+	await _step("buy")
+	m.outside.start_talk(m.outside.city().stands[int(c.id)])
+	await frames(16)
+	expect(g.target != null and g.target.text == "Teklif ver", "teklif düğmesi parlar")
+	await snap("91_pazarlik")
+	Game._buy(c, 90000)
+	m.outside.bought(c)
+	m.outside.leave_talk()
+	await _step("home")
+	expect(m.outside.goal != null, "garajın yolu çizilir")
+	await snap("91_eve")
+	c.erase("out")
+	m.go("garage", c)
+	await frames(3)
+	close()
+	await _step("list")
+	await snap("91_garaj")
+	c.listed = 120000
+	await _step("sell")
+	Game.s.garage.erase(c)
+	Game.s.sold = 1
+	m.go("room")
+	await _step("sleep")
+	var cash: int = Game.s.cash
+	Game.s.day = 2
+	await _step("bitti")
+	expect(Game.s.cash == cash + Guide.REWARD and m.modal.visible, "hediye verilir")
+	await snap("91_bitti")
+	close()
+	await frames(5)
+	expect(not g.strip.visible, "görev şeridi kalkar")
+	Game.s.guide = -1
+	g.boot()
+	expect(not g.active() and m.screen == "room", "eski oyuncuya tanıtım çıkmaz")
+	m.settings()
+	await press("Tanıtımı izle")
+	await frames(10)
+	m.back()
+	await frames(5)
+	expect(m.screen == "room" and not g.active(), "film yeniden izlenir")
+	# Yardımı kapatma
+	Game.s.day = 1
+	Game.s.sold = 0
+	Game.s.guide = 0
+	await frames(16)
+	g.stop_ask()
+	await press("Görevleri kapat")
+	await frames(16)
+	expect(not g.active() and not g.strip.visible, "yardım kapanır")
 
 ## Nazar Bayan Kuaförü, sevgiliyle gezme, Züleyha Sare Kafe.
 func _part_bonds() -> void:
@@ -666,6 +772,23 @@ func _part_money() -> void:
 		m.car_node.refresh(c)
 		await frames(8)
 		await snap("84_jant_" + id)
+	c.erase("ozel")
+	var had: int = Game.s.cash
+	Game.s.cash = 9000000
+	for q in [["ride", "yer", "tread", "genis"], ["ride", "arazi", "tread", "arazi"]]:
+		var money: int = Game.s.cash
+		var cost := Game.stance_cost(c, q[0], q[1]) + Game.stance_cost(c, q[2], q[3])
+		var ok := Game.set_stance(c, q[0], q[1])
+		ok = Game.set_stance(c, q[2], q[3]) and ok
+		expect(ok and Game.s.cash == money - cost, "duruş ve lastik takılır, parası düşer (%d, %d, %d)" % [money, cost, Game.s.cash])
+		m.draw_screen()
+		m.car_node.refresh(c)
+		await snap("84_durus_" + q[1])
+	expect(m.car_node.chassis.position.y > 0.15 and m.car_node.wheels[0].get_child_count() == 1, "arazi duruşu gözle görülür")
+	Game.set_stance(c, "ride", "stok"); Game.set_stance(c, "tread", "stok")
+	Game.s.cash = had
+	m.car_node.refresh(c)
+	expect(absf(m.car_node.chassis.position.y) < 0.001 and m.car_node.wheels[0].position.is_equal_approx(m.car_node.wheels[0].get_meta("home")), "fabrika ayarına döner")
 	m.go("exhausts", c)
 	await frames(4)
 	await snap("85_egzoz")

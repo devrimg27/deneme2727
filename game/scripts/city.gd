@@ -117,7 +117,7 @@ func _meet() -> void:
 	var o := world.town_pos(World.RACE.x, World.RACE.y)
 	for i in 4:
 		var c := _car(-900 - i, ["firtina", "lodos", "atmaca", "karayel"][i], i)
-		c.merge({"skin": ["alev", "simsek", "dovme", "kaplan"][i], "color": ["Siyah", "Beyaz", "Mor", "Turuncu"][i], "skin1": ["Turuncu", "Elektrik mavisi", "Fuşya", "Siyah"][i], "skin2": ["Limon", "Siyah", "Beyaz", "Limon"][i], "num": 11 + i * 16, "rim": "turbin", "exhaust": "titan", "plate_style": ["siyah", "mor", "pembe", "sari"][i], "defects": []}, true)
+		c.merge({"skin": ["alev", "simsek", "dovme", "kaplan"][i], "color": ["Siyah", "Beyaz", "Mor", "Turuncu"][i], "skin1": ["Turuncu", "Elektrik mavisi", "Fuşya", "Siyah"][i], "skin2": ["Limon", "Siyah", "Beyaz", "Limon"][i], "num": 11 + i * 16, "ride": ["yer", "basik", "basik", "yer"][i], "tread": "genis", "rim": "turbin", "exhaust": "titan", "plate_style": ["siyah", "mor", "pembe", "sari"][i], "defects": []}, true)
 		parked.append({"c": c, "pos": o + Vector3(-7.5 + i * 5.2, 0, -4.4 if i % 2 else 4.4), "angle": 0.0 if i % 2 else PI, "car": null, "man": null, "racer": true})
 	for i in 7:
 		folk.append({"pos": o + Vector3(-7.0 + i * 2.4, 0, -6.3 if i % 2 else 6.3), "turn": (0.0 if i % 2 else PI) + (i % 3 - 1) * 0.5, "look": extra(i), "pose": ["bekle", "", "mesaj"][i % 3], "chat": -1, "car": null, "man": null, "racer": true})

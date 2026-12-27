@@ -61,6 +61,7 @@ func apps() -> void:
 		for q in list.slice(i, i + 3):
 			var b: Button = m.button("", q[3], q[2])
 			b.custom_minimum_size = Vector2(0, 208)
+			b.set_meta("tag", q[1])
 			var g := Glyph.new()
 			g.kind = q[0]
 			g.badge = n if q[0] == "mesaj" else 0
@@ -757,6 +758,10 @@ func market() -> void:
 		_mine()
 		m.nav("market")
 		return
+	# İlk arabada para az: önce ucuz ilanlar gelsin.
+	if m.guide.active() and Game.s.guide <= 3 and not m.has_meta("cheap"):
+		m.set_meta("cheap", true)
+		order = 1
 	var sorts := []
 	for i in 3:
 		var b: Button = m.button(["Yeni", "Ucuzdan", "Az km"][i], func():

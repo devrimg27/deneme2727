@@ -315,6 +315,7 @@ func town() -> World:
 	sh.mesh = st.commit()
 	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	add_child(sh)
+	_hide_behind()
 	_props()
 	Car.box(self, Vector3(2400, 0.1, 1000), Vector3(77, -0.2, -395), Car.mat(Color("5b6644"), 1.0))
 	var sea := MeshInstance3D.new()
@@ -333,6 +334,28 @@ func town() -> World:
 	Cami.street(self)
 	Venue.street(self)
 	return self
+
+## Binaların arkasında kalan hiçbir şey çizilmez: görüntü aynı kalır, telefon rahatlar.
+## Kutular binadan biraz küçüktür; vitrinin ya da köşenin ardındaki yanlışlıkla kaybolmasın.
+func _hide_behind() -> void:
+	var v := PackedVector3Array()
+	var n := PackedInt32Array()
+	for b in TownData.BLOCKS:
+		var a := Vector3(b[0] + IN, b[4], b[1] + IN)
+		var z := Vector3(b[2] - IN, b[5] - 0.4, b[3] - IN)
+		if z.x - a.x < 1.5 or z.z - a.z < 1.5 or z.y - a.y < 2.5:
+			continue
+		var o := v.size()
+		for i in 8:
+			v.append(Vector3(z.x if i & 1 else a.x, z.y if i & 2 else a.y, z.z if i & 4 else a.z))
+		for i in [0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 4, 2, 4, 6, 2, 1, 3, 5, 5, 3, 7, 2, 6, 3, 3, 6, 7]:
+			n.append(o + i)
+	var q := OccluderInstance3D.new()
+	q.occluder = ArrayOccluder3D.new()
+	q.occluder.set_arrays(v, n)
+	add_child(q)
+
+const IN := 1.6
 
 ## Garajın dış yüzü: tabela ve cephe büyütme basamağına göre değişir.
 var face: Node3D
@@ -354,6 +377,9 @@ func _props() -> void:
 	var bark := Car.mat(Color("8d8274"), 1.0)
 	bark.albedo_texture = load(SKIN + "kabuk.jpg")
 	bark.vertex_color_use_as_albedo = true
+	bark.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	bark.distance_fade_min_distance = 2.4
+	bark.distance_fade_max_distance = 4.2
 	var groups := {}
 	for kind in TownData.PLACES:
 		if kind == "fiskiye":
@@ -370,8 +396,10 @@ func _props() -> void:
 	var far := {}
 	for k in groups:
 		var tree: bool = k[0] in TREES
-		_crowd(_model(k[0], meshes, leaf, bark), groups[k], 0, TREES[k[0]][1] if tree else {"lamba": 110, "cali": 80, "klima": 60}.get(k[0], 70), tree or not k[0] in ["klima", "cali"], _cell(k[1], k[2], 56))
+		_crowd(_model(k[0], meshes, leaf, bark), groups[k], 0, TREES[k[0]][1] if tree else {"lamba": 110, "cali": 80, "klima": 60}.get(k[0], 70), not tree and not k[0] in ["klima", "cali"], _cell(k[1], k[2], 56))
 		if tree:
+			# Gölgeyi hafif hâli düşürür: yerde fark edilmez, yükü beşte bire iner.
+			_crowd(_model(TREES[k[0]][0], meshes, leaf, bark), groups[k], 0, TREES[k[0]][1], true, _cell(k[1], k[2], 56), true)
 			far.get_or_add([TREES[k[0]][0], k[1], k[2], TREES[k[0]][1]], []).append_array(groups[k])
 	# Uzak ağaçlar: 200 metreye kadar bölge bölge, sonrası dokuz bölgelik kümeler hâlinde çizilir.
 	# Küme 200 - 79 metrede başlar (bölge ile küme ortasının en çok farkı): arada boşluk kalmaz, üst üste binen yer aynı görünür.
@@ -402,7 +430,7 @@ func _model(id: String, meshes: Dictionary, leaf: Material, bark: Material) -> M
 static func _cell(x: int, z: int, size: float) -> Vector3:
 	return Vector3((x + 0.5) * size, 0, (z + 0.5) * size)
 
-func _crowd(mesh: Mesh, at: Array, from: float, to: float, shadow: bool, mid: Vector3) -> void:
+func _crowd(mesh: Mesh, at: Array, from: float, to: float, shadow: bool, mid: Vector3, only := false) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh
@@ -414,12 +442,17 @@ func _crowd(mesh: Mesh, at: Array, from: float, to: float, shadow: bool, mid: Ve
 	n.position = mid
 	# Uzaklık kutunun ortasından ölçülür: aynı bölgenin yakın ve uzak hâli tam aynı yerde yer değiştirsin.
 	var w := 0.0
+	var lo := 1e6
+	var hi := -1e6
+	var tall := mesh.get_aabb().end.y
 	for t in at:
+		lo = minf(lo, t.origin.y - 0.6)
+		hi = maxf(hi, t.origin.y + tall * t.basis.y.length())
 		w = maxf(w, maxf(absf(t.origin.x - mid.x), absf(t.origin.z - mid.z)) + 5)
-	n.custom_aabb = AABB(Vector3(-w, -25, -w), Vector3(w * 2, 70, w * 2))
+	n.custom_aabb = AABB(Vector3(-w, lo, -w), Vector3(w * 2, hi - lo, w * 2))
 	n.visibility_range_begin = from
 	n.visibility_range_end = to
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if only else (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	add_child(n)
 
 ## Mahallenin üstünde dönen martılar: tek çizim, kanadı ve yolu gölgelendirici çevirir.
@@ -502,6 +535,9 @@ var board: Label3D
 func _tex(file: String, k: float, c := Color.WHITE, rough := 0.9) -> StandardMaterial3D:
 	var m := Car.mat(c, rough)
 	m.albedo_texture = load("res://models/doku/%s.jpg" % file)
+	if ResourceLoader.exists("res://models/doku/%s_n.jpg" % file):
+		m.normal_enabled = true
+		m.normal_texture = load("res://models/doku/%s_n.jpg" % file)
 	m.uv1_triplanar = true
 	m.uv1_scale = Vector3.ONE * k
 	return m
