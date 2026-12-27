@@ -19,14 +19,14 @@ Oyun bedava indirilir. Kod tarafı 0.9.0'da hazır; para akması için hesaplar�
 
 Paketleri herkes görür; almayan altın anahtara basınca satın alma sayfası açılır. Motorun sesi ve kazancı almadan görülür.
 Özel parça bedava takılır, seviye istemez, arabanın değerini oranla artırır (`worth`, `scripts/data.gd`): Anka motor %35, bütün set yaklaşık %80. Araba satılınca paket oyuncuda kalır, yeni arabaya yine takılır.
-Önerilen fiyatlar: motor 99,99, yükseltme 89,99, jant ve boya 59,99, tampon ve hava 79,99, efsane arabalar 149,99, arazi canavarı 99,99, büyük paket 1199,99 TL (oyun sahibinin kararı). Dikkat: ayrı ayrı toplam bugün 978,93 TL, yani büyük paket daha pahalı; yayından önce tek paketlerin fiyatı yükseltilmeli ya da büyük paket indirilmeli.
+Kararlaştırılan fiyatlar: reklamsız 349, motor 199,99, yükseltme 179,99, jant ve boya 129,99, tampon ve hava 169,99, efsane arabalar 299,99, arazi canavarı 199,99, koleksiyon 79,99, büyük paket 1199,99 TL. Ayrı ayrı toplam 1608,93 TL; büyük paket hep daha ucuz kalmalı, mağazada öyle yazıyor.
 
 Sürüşün, pazarlığın ve yarışın ortasında reklam çıkmaz. Fiyatı mağaza söyler, oyunda yazılı fiyat yoktur.
 
 ## Öneriler (kazanca etkisine göre)
 1. **Ödüllü reklamı ana gelir yap.** Tür olarak en çok ödenen reklamdır ve oyuncuyu kızdırmaz.
 2. **Reklamsız paket 349 TL** (oyun sahibinin kararı). Mağazada sonradan değiştirilebilir.
-3. **Her ay yeni bir görünüş paketi.** Koleksiyon paketi ilk örnek. 29,99 ile 59,99 TL arası; bayram, milli takım renkleri, retro gibi temalar. Gerçek marka ve kulüp adı kullanılmaz.
+3. **Her ay yeni bir görünüş paketi.** Koleksiyon paketi ilk örnek. 79,99 TL civarı; bayram, milli takım renkleri, retro gibi temalar. Gerçek marka ve kulüp adı kullanılmaz.
 4. **Büyük paketi öne çıkar.** Kişi başı en çok geliri genelde toplu paket getirir.
 5. **Arkadaş yarışı oyuncu getirir.** Paylaşılan her kod bedava reklamdır.
 6. **Türkçeden sonra İngilizce.** Zengin ülkelerde bir reklam izlenmesi Türkiye'dekinin birkaç katı öder.
