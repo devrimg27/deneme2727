@@ -55,6 +55,7 @@ var skid: Skid
 var steps: Adim
 var ezan: Ezan
 var puff: CPUParticles3D
+var dust: CPUParticles3D
 var gyro_b: Button
 var trip := "free"
 var trip_m := 0.0
@@ -281,7 +282,7 @@ func judge(fps: float) -> void:
 func _keep_level() -> void:
 	Game.s["gfx_at"] = [level, best]
 
-const MARK := "user://acik"
+var MARK := Kilit.at("acik")
 ## Açılışta hangi kademe? Oyun geçen sefer düzgün kapanmadıysa (telefon dondu, sistem kapattı) bir kademe hafif açılır.
 static func first_level(kept, ram_gb: float, crashed: bool) -> Array:
 	var most := LEVELS.size() - 1
@@ -1208,7 +1209,7 @@ func _story(i: int) -> void:
 	var bs := []
 	for k in q[3].size():
 		bs.append([q[3][k][0], func(): ask(q[1], Story.finish(i, k), [["Devam", Callable()]])])
-	ask(q[1], q[2], bs)
+	ask(q[1], Story.tale(i), bs)
 
 func _sued(q: Dictionary) -> void:
 	q.told = true
@@ -1269,8 +1270,8 @@ func _saga(i: int) -> void:
 				var t := Story.live(i, k)
 				play("good")
 				_hud()
-				ask(c.title, t + ("\n\nBulduğun parça: %s" % c.part if c.has("part") else ""), [["Devam", _actor_off]])])
-	ask(c.title, c.text, bs)
+				ask(c.title, t + ("\n\nBulduğun parça: %s" % c.part if c.has("part") else "") + ("\n\n" + Story.note(i, k) if Story.note(i, k) != "" else ""), [["Devam", _actor_off]])])
+	ask(c.title, Story.text(i), bs)
 
 ## Mesaj ve kapı haberleri üstte kısa bir şerit olarak görünür.
 func _event(kind: String, q: Dictionary) -> void:
@@ -1421,8 +1422,9 @@ func go(name: String, c := {}) -> void:
 		squeal.stop()
 		screech.stop()
 		ctl.leave()
-		if is_instance_valid(puff):
-			puff.emitting = false
+		for q in [puff, dust]:
+			if is_instance_valid(q):
+				q.emitting = false
 	outside.hide()
 	if name in ["room", "garage", "catalog"]:
 		where = "in"
@@ -2664,6 +2666,7 @@ func _drive_step(dt: float) -> void:
 		gas = brake
 		brake = x if float(c.fuel) > 0 else 0.0
 	_stick(dt, c)
+	_ground()
 	drive.on = ctl.on
 	drive.hand = ctl.hand or pad.sel == "P"
 	bumps_in -= 1
@@ -2720,7 +2723,7 @@ func _drive_step(dt: float) -> void:
 	var held := pad.brake
 	_level(squeal, held * clampf(v / 45, 0, 1) * (1.0 if "brakes" in c.defects else 0.6))
 	_marks(v)
-	_level(screech, clampf(maxf(drive.scrub_f, drive.scrub_r) * 0.9 - 0.15, 0, 1) if v > 8 else 0.0)
+	_level(screech, clampf(maxf(drive.scrub_f, drive.scrub_r) * 0.9 - 0.15, 0, 1) * (1.0 - drive.soft) if v > 8 else 0.0)
 	car_node.pose(drive, dt)
 	car_node.lights(pad.brake > 0.1, drive.gear < 0)
 	car_node.smoke.emitting = ctl.on and Game.sick(c, "oil") and gas > 0.3
@@ -2859,6 +2862,21 @@ func _fined(kind: String, cost: int, text: String, cop: Dictionary) -> void:
 	play("bad")
 	ask("Polis çevirdi!", "“İyi günler, ehliyet ve ruhsat lütfen. %s”\n\nCeza: %s" % [text, Data.money(cost)], [["Tamam memur bey", Callable()]])
 
+## Tekerlerin altı: kaçı çimde ya da toprakta?
+func _ground() -> void:
+	var right := 0.0
+	var left := 0.0
+	for w: Node3D in car_node.wheels:
+		if world.is_soft(car_node.global_transform * Vector3(w.position.x, 0, w.position.z)):
+			if w.position.z > 0:
+				right += 0.25
+			else:
+				left += 0.25
+	drive.soft = right + left
+	drive.edge = (right - left) * 2.0
+	if drive.soft > 0.9 and drive.kmh() > 40 and drive.lug < 0.5:
+		_feel("cim", "Çimdesin: tekerler az tutar, araba yavaşlar.")
+
 ## Kilitlenen, kayan ya da patinaj yapan tekerlek asfaltta iz bırakır, sertse duman çıkarır.
 func _marks(v: float) -> void:
 	if skid == null:
@@ -2872,17 +2890,31 @@ func _marks(v: float) -> void:
 		var k := drive.scrub_f if w.position.x > 0 else drive.scrub_r
 		var p := car_node.global_transform * Vector3(w.position.x, 0, w.position.z)
 		p.y = world.ground(p)
-		skid.mark(i, p, wide, k)
+		var dirt := world.is_soft(p)
+		if dirt:
+			# Toprakta teker hep iz bırakır, kayınca koyulaşır.
+			k = 0.0 if v < 2 else maxf(k, 0.45)
+		skid.mark(i, p, wide, k, dirt)
+		if dirt:
+			continue
 		if k > hard:
 			hard = k
 			at = Vector3(w.position.x, 0.12, 0)
 	if puff == null or not is_instance_valid(puff):
 		puff = Car.puffs(Color(0.93, 0.93, 0.93, 0.5), 22, 1.0)
 		add_child(puff)
+		dust = Car.puffs(Color(0.72, 0.6, 0.44, 0.95), 30, 1.5)
+		dust.scale_amount_min = 1.6
+		dust.scale_amount_max = 3.2
+		add_child(dust)
 	puff.emitting = hard > 0.72 and v > 12
 	puff.position = car_node.global_transform * at
 	puff.rotation = car_node.rotation
 	puff.emission_box_extents = Vector3(0.1, 0.02, car_node.extent.z * 0.8)
+	dust.emitting = drive.soft > 0.2 and v > 14
+	dust.position = car_node.global_transform * Vector3(-car_node.half * 0.65, 0.1, 0)
+	dust.rotation = car_node.rotation
+	dust.emission_box_extents = puff.emission_box_extents
 
 var bumps_in := 0 # çevredekiler beş karede bir yeniden toplanır
 var bumps := []

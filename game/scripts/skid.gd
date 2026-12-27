@@ -27,7 +27,7 @@ void vertex() {
 void fragment() {
 	float e = smoothstep(0.0, 0.18, UV.y) * smoothstep(1.0, 0.82, UV.y);
 	float g = 0.72 + 0.28 * step(0.5, fract(UV.y * 4.0));
-	ALBEDO = vec3(0.012);
+	ALBEDO = COLOR.rgb;
 	ALPHA = e * g * COLOR.a * left;
 }" % [KEEP + FADE, FADE]
 	q.material = mt
@@ -53,7 +53,7 @@ func _process(dt: float) -> void:
 	mt.set_shader_parameter("now", now)
 
 ## key: hangi teker. power 0 ise iz kesilir.
-func mark(key, p: Vector3, wide: float, power: float) -> void:
+func mark(key, p: Vector3, wide: float, power: float, dirt := false) -> void:
 	if power < 0.05:
 		last.erase(key)
 		return
@@ -67,7 +67,7 @@ func mark(key, p: Vector3, wide: float, power: float) -> void:
 	var x := d / l
 	var z := x.cross(Vector3.UP).normalized()
 	multimesh.set_instance_transform(at, Transform3D(Basis(x * (l + 0.05), z.cross(x), z * wide), last[key] + d / 2 + Vector3(0, 0.017 + 0.00001 * (at % 300), 0)))
-	multimesh.set_instance_color(at, Color(1, 1, 1, clampf(power, 0, 1) * 0.62))
+	multimesh.set_instance_color(at, Color(0.07, 0.045, 0.025, clampf(power, 0, 1) * 0.75) if dirt else Color(0.012, 0.012, 0.012, clampf(power, 0, 1) * 0.62))
 	multimesh.set_instance_custom_data(at, Color(now, 0, 0))
 	born = now
 	multimesh.visible_instance_count = maxi(multimesh.visible_instance_count, at + 1)

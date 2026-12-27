@@ -11,6 +11,26 @@ const SEED := "hurdadan-zirveye/kayit/9f1c6e0b7ad24c5383e2b14f60d7a95c"
 ## Kilitsiz eski kayıtlar yalnız deneme APK'sında ve geliştirirken açılır: mağazada hiç kilitsiz sürüm çıkmadı.
 static var old_ok := OS.has_feature("deneme") or OS.has_feature("editor")
 
+## Testler oyuncunun kaydına dokunmaz: her test kendi klasöründe çalışır, bitince klasör silinir.
+static var _dir := ""
+static func at(name: String) -> String:
+	if _dir == "":
+		_dir = "user://"
+		for a in OS.get_cmdline_args() if OS.has_feature("editor") else PackedStringArray():
+			if a.begins_with("res://tests/"):
+				_dir = "user://deneme_%d/" % OS.get_process_id()
+				DirAccess.make_dir_recursive_absolute(_dir)
+	return _dir + name
+
+static func testing() -> bool:
+	return at("") != "user://"
+
+static func clear_tests() -> void:
+	if testing():
+		for f in DirAccess.get_files_at(_dir):
+			DirAccess.remove_absolute(_dir + f)
+		DirAccess.remove_absolute(_dir)
+
 static func _key(part: String) -> PackedByteArray:
 	return (SEED + part).sha256_buffer()
 

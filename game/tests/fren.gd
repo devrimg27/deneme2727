@@ -1,6 +1,8 @@
 extends Node
 ## Fren ve direksiyon ölçümü: savrulma açısı, durma yolu, iz.
-func run(k: String, defects: Array, v0: float, brake: float, wheel: float, hand := false) -> void:
+var bad := 0
+## most: en çok yol (m), skid: en çok arka kayma (derece)
+func run(k: String, defects: Array, v0: float, brake: float, wheel: float, hand := false, most := INF, skid := INF) -> void:
 	var p := CarPhysics.new().setup({"model": k, "defects": defects, "id": 1}, 2.5)
 	p.vx = v0 / 3.6
 	var slip := 0.0
@@ -14,14 +16,18 @@ func run(k: String, defects: Array, v0: float, brake: float, wheel: float, hand 
 		scr = maxf(scr, maxf(p.scrub_f, p.scrub_r))
 		t += 1 / 120.0
 	print("%-9s %s %d km/s fren %.1f direksiyon %.1f %s: arka kayma %.1f°, dönüş %.0f°, yol %.0f m, iz %.2f" % [k, defects, v0, brake, wheel, "EL FRENİ" if hand else "", slip, rad_to_deg(-p.angle), p.pos.length(), scr])
+	if p.pos.length() > most or slip > skid or not is_finite(p.vx):
+		bad += 1
+		print("  HATA: sınır yol %.0f m, kayma %.0f°" % [most, skid])
 func _ready() -> void:
 	for k in ["poyraz", "karayel", "simsek", "kervan"]:
-		run(k, [], 90, 1, 0)
-		run(k, [], 90, 1, 1)
-		run(k, [], 60, 1, 1)
+		run(k, [], 90, 1, 0, false, 46, 1)
+		run(k, [], 90, 1, 1, false, 46, 10)
+		run(k, [], 60, 1, 1, false, 22, 10)
 		run(k, ["tires", "brakes"], 90, 1, 1)
 		run(k, [], 60, 0, 1, true)
-	get_tree().quit()
+	print("SONUÇ: ", "HEPSİ GEÇTİ" if bad == 0 else "%d HATA" % bad)
+	get_tree().quit(bad)
 
 func _enter_tree() -> void:
 	for k in ["fistik", "poyraz", "karayel", "kafile"]:

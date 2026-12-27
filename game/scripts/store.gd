@@ -19,7 +19,7 @@ const ITEMS := {
 }
 
 ## Haklar oyun kaydından ayrı durur: "Baştan başla" bunları silmez.
-const FILE := "user://haklar.json"
+static var FILE := Kilit.at("haklar.json")
 const QUIET_DAYS := 2       # ilk oyun günlerinde araya reklam girmez
 const GAP := 360.0          # iki ara reklam arası en az saniye
 const AFTER_REWARD := 180.0 # ödüllü reklam izleyene bu kadar süre ara reklam çıkmaz

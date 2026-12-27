@@ -167,6 +167,15 @@ func surface(p: Vector3) -> String:
 	var r := int(floorf(p.z / T + ORIGIN.y + 0.5))
 	return "cim" if r >= 0 and r < ROWS and c >= 0 and c < COLS and TOWN[r][c] in "nhfsp" else "yol"
 
+## Araba için yumuşak zemin mi? Kır, tarla, kumsal ve parkların çimi.
+func is_soft(p: Vector3) -> bool:
+	var v := _val(p)
+	if v != 1:
+		return v == 3
+	var c := int(floorf(p.x / T + ORIGIN.x + 0.5))
+	var r := int(floorf(p.z / T + ORIGIN.y + 0.5))
+	return r >= 0 and r < ROWS and c >= 0 and c < COLS and TOWN[r][c] in "Ttg"
+
 var _near := {}
 
 ## Yakındaki direk ve ağaçlar: 6 metrelik karelere ayrılmış liste.
@@ -329,12 +338,16 @@ func _skin(shader: String, tex := {}) -> ShaderMaterial:
 		m.set_shader_parameter(k, load(SKIN + tex[k]) if tex[k] is String else tex[k])
 	return m
 
-## Mahalle: binalar ve yollar tools/make_town.py ile hazırlanır, ışıkları önceden pişmiştir.
-func town() -> World:
+## Yerin haritası: yol, kaldırım, duvar, kır.
+func read_grid() -> void:
 	var img := Image.new()
 	img.load_png_from_buffer(Marshalls.base64_to_raw(TownData.GRID))
 	img.convert(Image.FORMAT_L8)
 	_grid = img.get_data()
+
+## Mahalle: binalar ve yollar tools/make_town.py ile hazırlanır, ışıkları önceden pişmiştir.
+func town() -> World:
+	read_grid()
 	for p in TownData.POSTS:
 		if Venue.clears(p[0], p[1]):
 			continue

@@ -164,10 +164,13 @@ func saga() -> void:
 	var got := Story.parts()
 	if not got.is_empty():
 		m.body.add_child(m.card([m.label("Bulduğun parçalar", 32, m.INK, true), m.label("• " + "\n• ".join(got), 31)], Color("eef6ea")))
+	var ally := Story.ally()
+	if ally != "":
+		m.body.add_child(m.card([m.label("Tayfun", 32, m.INK, true), m.label({"cirak": "Yanında çırak: bütün tamirler %10 ucuz.", "ortak": "Ortağın: onun müşterileri de geliyor, alıcılar %2 fazla veriyor."}[ally], 31)], Color("e6f0fb")))
 	for i in range(at - 1, -1, -1):
 		var c: Dictionary = Story.SAGA[i]
 		var k := int(Story.saga().picks[i])
-		m.body.add_child(m.card([m.label("%d. %s" % [i + 1, c.title], 36, m.INK, true), m.label(c.text, 29), m.label("Sen: “%s”" % c.picks[k][0], 29, Color("2f6fd0"), true), m.label(c.picks[k][1], 29)]))
+		m.body.add_child(m.card([m.label("%d. %s" % [i + 1, c.title], 36, m.INK, true), m.label(Story.text(i), 29), m.label("Sen: “%s”" % c.picks[k][0], 29, Color("2f6fd0"), true), m.label(c.picks[k][1], 29)]))
 	m.foot.add_child(m.button("Geri", func(): m.go("apps"), m.PETROL))
 
 ## Alıcıların yazdıkları.

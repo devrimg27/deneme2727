@@ -1,0 +1,45 @@
+# Oyunun kendi kendini denemesi: kod her değiştiğinde GitHub çalıştırır.
+name: Testler
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kurallar:
+    name: Oyun kuralları
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GODOT_V: 4.5.1-stable
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Godot'yu indir
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/$GODOT_V
+          file=Godot_v${GODOT_V}_linux.x86_64.zip
+          curl -fsSL --retry 4 -O "$base/$file" -O "$base/SHA512-SUMS.txt"
+          grep " $file\$" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$file" -d "$RUNNER_TEMP/godot"
+          mv "$RUNNER_TEMP/godot/"Godot_v* "$RUNNER_TEMP/godot/godot"
+          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+          rm "$file" SHA512-SUMS.txt
+      - uses: actions/cache@v4
+        with:
+          path: game/.godot/imported
+          key: import-${{ env.GODOT_V }}-${{ hashFiles('game/models/**', 'game/audio/**', 'game/tools/*.gd') }}
+      - name: Oyun dosyalarını hazırla
+        run: timeout 1200 godot --headless --path game --import 2>&1 | tail -20
+      - name: Testleri çalıştır
+        run: JOBS=4 bash game/tests/hepsi.sh

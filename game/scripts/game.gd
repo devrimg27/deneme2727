@@ -5,9 +5,10 @@ signal changed
 ## Oyun dünyasında olan şeyler: mesaj, geldi.
 signal event(kind: String, data: Dictionary)
 
-const SAVE := "user://kayit.json"
-## Son sağlam günün kopyası: asıl dosya bozulursa buradan açılır.
-const SPARE := "user://kayit.yedek.json"
+var SAVE := Kilit.at("kayit.json")
+## Sağlam yazılmış son kopya: asıl dosya bozulursa buradan açılır. Birkaç dakikada bir ve gün bitince yenilenir.
+var SPARE := Kilit.at("kayit.yedek.json")
+const SPARE_EVERY := 180000 # ms
 const START_CASH := 130000
 const LOAN := 80000
 
@@ -15,13 +16,16 @@ var rng := RandomNumberGenerator.new()
 var autosave := true
 var s := {}
 
+func _exit_tree() -> void:
+	Kilit.clear_tests()
+
 func _ready() -> void:
 	rng.randomize()
 	if not load_game():
 		new_game()
 
 ## Sonradan eklenen alanlar: eski kayıtlara da aynen eklenir.
-const FRESH := {"time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "level_seen": 1, "bank_bad": 0, "gifts": {}, "friends": [], "deals": [], "park": -1, "gal": 0, "trend": {}, "gal_day": 0, "staff": {}, "reviews": [], "soon": [], "votes": 0, "faith": {"day": 0, "done": [], "wudu": 0, "respect": 0, "streak": 0, "last": 0, "seen": 0}, "place": {"name": "Usta Garaj", "shut": false}, "book": {"last": null, "days": []}, "fiyat": {"until": 0, "renew": false, "plan": 0}, "story": {"at": 0, "day": 0}, "yol": Story.YOL, "cases": [], "guide": -1, "love": Bonds.LOVE, "cafe": Bonds.CAFE, "vault": {}, "pack_wait": {}, "pack_on": [], "me": {"on": {}, "own": []}, "sign": {"zemin": "stok", "yazi": "stok", "neon": false, "slogan": ""}, "card": {"theme": "petrol", "car": 0, "friends": []}}
+const FRESH := {"time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "level_seen": 1, "bank_bad": 0, "gifts": {}, "friends": [], "deals": [], "park": -1, "gal": 0, "trend": {}, "gal_day": 0, "staff": {}, "reviews": [], "soon": [], "votes": 0, "faith": {"day": 0, "done": [], "wudu": 0, "respect": 0, "streak": 0, "last": 0, "seen": 0}, "place": {"name": "Usta Garaj", "shut": false}, "book": {"last": null, "days": []}, "fiyat": {"until": 0, "renew": false, "plan": 0}, "story": {"at": 0, "day": 0, "picks": []}, "yol": Story.YOL, "cases": [], "guide": -1, "love": Bonds.LOVE, "cafe": Bonds.CAFE, "vault": {}, "pack_wait": {}, "pack_on": [], "me": {"on": {}, "own": []}, "sign": {"zemin": "stok", "yazi": "stok", "neon": false, "slogan": ""}, "card": {"theme": "petrol", "car": 0, "friends": []}}
 
 func new_game() -> void:
 	s = {"cash": START_CASH, "day": 1, "xp": 0, "rep": 50, "next_id": 1, "debt": 0, "sold": 0,
@@ -789,7 +793,7 @@ func pay(n: int, cat := "diger") -> bool:
 	return true
 
 func fix_cost(c: Dictionary, d: String) -> int:
-	return int(round(clean_value(c) * fix_rate(c, d) / 100.0) * 100)
+	return int(round(clean_value(c) * fix_rate(c, d) * (0.9 if Story.ally() == "cirak" else 1.0) / 100.0) * 100)
 
 ## Yeni arabalar az, eskiler çok yol yapmıştır ama herkes başka kullanır.
 func _km(years: Array, _model: String) -> int:
@@ -2018,7 +2022,7 @@ func _visit(c: Dictionary, tries := 1) -> Dictionary:
 		for d in c.defects:
 			if c.disclosed and d in c.known or Data.DEFECTS[d].spot == "" or rng.randf() < b.eye:
 				seen.append(d)
-		var worth: float = clean_value(c) * maxf(0.3, 1.0 - loss_of(c, seen)) * b.mul * rng.randf_range(0.88, 1.01) * (1.0 + trust() * 0.025) * (1.01 if Bonds.glowing() else 1.0)
+		var worth: float = clean_value(c) * maxf(0.3, 1.0 - loss_of(c, seen)) * b.mul * rng.randf_range(0.88, 1.01) * (1.0 + trust() * 0.025) * (1.01 if Bonds.glowing() else 1.0) * (1.02 if Story.ally() == "ortak" else 1.0)
 		# Modifiyeyi herkes aynı görmez: meraklısı fazlasını verir, aile arabası arayan umursamaz.
 		worth += (mods_cost(c) + special_worth(c)) * (b.tune - 0.75)
 		if c.listed > worth * 1.3 or c.buyers.any(func(x): return x.name == b.name) or s.chats.any(func(x): return x.who == b.name and not x.done):
@@ -2365,7 +2369,7 @@ func next_day() -> Array:
 		_fill_market()
 	commit()
 	if autosave and FileAccess.file_exists(SAVE):
-		DirAccess.copy_absolute(SAVE, SPARE)
+		spare()
 	return news
 
 # --- Hurdacı ---
@@ -2506,8 +2510,15 @@ func finish_race(c: Dictionary, r: Dictionary, kind: String, bet: int, won: bool
 	return got
 
 # --- Kayıt ---
+var spare_at := -SPARE_EVERY
 func save_game() -> void:
-	Kilit.write(SAVE, s)
+	if Kilit.write(SAVE, s) and Time.get_ticks_msec() - spare_at >= SPARE_EVERY:
+		spare()
+
+## Az önce sağlam yazılan kaydın kopyası. Kopya da önce yan dosyaya gider, yarım kalırsa eskisi durur.
+func spare() -> void:
+	if DirAccess.copy_absolute(SAVE, SPARE + ".tmp") == OK and DirAccess.rename_absolute(SPARE + ".tmp", SPARE) == OK:
+		spare_at = Time.get_ticks_msec()
 
 func load_game() -> bool:
 	for p in [SAVE, SPARE]:

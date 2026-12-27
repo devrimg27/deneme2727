@@ -14,6 +14,12 @@ var mass := 1200.0
 var hp := 100.0
 var mu := 0.95
 var stop := 1.0
+## Çim ve toprak: soft 0..1 kaç tekerin yumuşak zeminde olduğu, edge sağ (+) ya da sol (-) yanın daha çok battığı.
+## dry: asfalttaki tutuş, lug: arazi lastiği ve yüksek araba çimde daha az zorlanır.
+var soft := 0.0
+var edge := 0.0
+var dry := 0.95
+var lug := 0.0
 var stiff := 1.0
 var rear := false
 var base := 2.5
@@ -64,6 +70,8 @@ func setup(c: Dictionary, wheelbase := 2.5) -> CarPhysics:
 	rear = m.drive == "R"
 	base = wheelbase
 	mu = 0.92 + 0.07 * Game.mod(c, "tires") - (0.14 if "tires" in c.defects else 0.0)
+	dry = mu
+	lug = (0.6 if c.get("tread", "stok") == "arazi" else 0.0) + (0.2 if c.get("ride", "stok") == "yuksek" else 0.0)
 	stop = 1.0 + 0.1 * Game.mod(c, "brakes") - (0.55 if "brakes" in c.defects else 0.0)
 	worn = "tires" in c.defects or "brakes" in c.defects
 	stiff = 1.0 + 0.35 * Game.mod(c, "susp") + Game.ride_stiff(c)
@@ -108,9 +116,10 @@ func no_gear() -> void:
 func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 	# Direksiyon elden hızlı, merkeze daha yavaş döner.
 	clock += dt
+	mu = dry * (1.0 - soft * lerpf(0.36, 0.12, lug))
 	braking = brake > 0.3 and vx > 2.0
 	# Kabak lastik ve eğri şase hep bir yana çeker; balata bitikse frende de savurur.
-	var drag := (pull * (1.0 + 0.45 * sin(clock * 0.8)) + bias * brake * float(gear >= 0)) * clampf((vx - 2.0) / 9.0, 0, 1)
+	var drag := (edge * 0.12 * (1.0 - lug) + pull * (1.0 + 0.45 * sin(clock * 0.8)) + bias * brake * float(gear >= 0)) * clampf((vx - 2.0) / 9.0, 0, 1)
 	var want := clampf(wheel + drag, -1.0, 1.0) * max_steer()
 	steer = move_toward(steer, want, dt * (1.6 if absf(want) > absf(steer) else 2.4) * (0.35 + 0.65 / (1.0 + absf(vx) * 0.05)))
 	var back := gear < 0
@@ -173,7 +182,7 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 	var s := signf(vx)
 	var bf := stopf * nf / n
 	var br := minf(stopf * nr / n * 0.92 + hb, mu * nr * 0.94)
-	var fx := drive - s * (bf + br + idle + 0.012 * n * moving) - 0.6 * cda * vx * absf(vx)
+	var fx := drive - s * (bf + br + idle + (0.012 + soft * lerpf(0.065, 0.025, lug)) * n * moving) - 0.6 * cda * vx * absf(vx)
 	var uf := clampf((absf(drive) * float(not rear) + bf) / (mu * nf), 0.0, 0.88 if stopf > 0.0 else 0.95)
 	var ur := clampf((absf(drive) * float(rear) + br) / (mu * nr), 0.0, 0.8 if stopf > 0.0 else 0.95)
 	if hand and vx > 3.0:
@@ -182,6 +191,8 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 	var b := base * 0.54
 	var old := vx
 	if vx > 3.0:
+		# Toprakta araba yana kayarken daha geç toplanır.
+		var help := 1.0 - 0.5 * soft
 		var sf := atan2(vy + a * yaw, vx) - steer
 		var sr := atan2(vy - b * yaw, vx)
 		var ff := tire(sf, nf, uf)
@@ -195,8 +206,8 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 		if not hand:
 			var ref := clampf(vx * tan(steer) / base, -0.92 * mu * G / vx, 0.92 * mu * G / vx)
 			if absf(yaw) > absf(ref) or yaw * ref < 0.0:
-				yaw = lerpf(yaw, ref, minf(1.0, (5.0 if stopf > 0.0 else 3.0) * clampf(absf(sr) * 9.0, 0, 1) * dt))
-			vy = lerpf(vy, yaw * b, minf(1.0, 5.0 * clampf((absf(sr) - 0.09) * 10.0, 0, 1) * dt))
+				yaw = lerpf(yaw, ref, minf(1.0, help * (5.0 if stopf > 0.0 else 3.0) * clampf(absf(sr) * 9.0, 0, 1) * dt))
+			vy = lerpf(vy, yaw * b, minf(1.0, help * 5.0 * clampf((absf(sr) - 0.09) * 10.0, 0, 1) * dt))
 			if stopf > 0.0:
 				vy = lerpf(vy, yaw * b, minf(1.0, 3.0 * dt))
 		vx += (fx / mass - ff * sin(steer) / mass + vy * yaw) * dt

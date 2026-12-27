@@ -20,6 +20,7 @@ func _ready() -> void:
 	if part in ["", "mezat"]:
 		_court()
 		_yadigar()
+		_echoes()
 	if part in ["", "para"]:
 		_old_saves()
 		_voices()
@@ -229,6 +230,63 @@ func _yadigar() -> void:
 			check(plan.limit(World.GARAGE) in [30, 50] and World.OLD_SPOTS < World.PARK.size(), "yeni satıcı yerleri ve hız sınırı")
 		plan.free()
 
+func _at(c: float, r: float) -> Vector3:
+	return World.new_pos(c, r)
+
+## Hikâyede verilen cevaplar sonradan karşına çıkar: metin, para ve kalıcı fark.
+func _echoes() -> void:
+	var play := func(picks: Array) -> void:
+		Game.new_game()
+		Game.s.sold = 1
+		Game.s.cash = 1000000
+		for i in picks.size():
+			Story.live(i, picks[i])
+	var tells := {}
+	for q in [Story.ECHO, Story.RECALL]:
+		for i in q:
+			for e in q[i]:
+				if e[0] >= i or e[1].size() != 2 or e[1][0] == e[1][1] or tells.has(e[1][0]):
+					check(false, "iz yanlış: %d" % i)
+				tells[e[1][0]] = true
+	play.call([0, 0, 0, 0, 0, 0])
+	var easy := Story.cash(6, 0)
+	var said := Story.text(6)
+	play.call([0, 0, 0, 1, 0, 0])
+	check(easy == -60000 and Story.cash(6, 0) == -80000 and Story.text(6) != said and Story.text(6).contains("80.000"), "Tayfun'a karşı duran limanda fazla öder")
+	Game.s.cash = 70000
+	check(not Story.can(6, 0) and Story.can(6, 1), "parası yetmeyen öteki cevabı verebilir")
+	Game.s.cash = 80000
+	check(Story.live(6, 0) != "" and Game.s.cash == 0, "ödenen tutar söylenen tutardır")
+	play.call([0, 0, 1])
+	check(Story.cash(4, 0) == -7000, "Vehbi sözünü tutanın masrafını paylaşır")
+	Game.s.cash = -500
+	check(Story.can(4, 1), "kasa eksideyken de hikâye tıkanmaz")
+	var ends := {}
+	for bits in 8:
+		var l := []
+		for i in 11:
+			l.append(0)
+		l[5] = bits & 1
+		l[7] = bits >> 1 & 1
+		l[9] = bits >> 2 & 1
+		play.call(l)
+		ends[Story.end()] = true
+		check(Story.text(11).contains(Story.ENDS[Story.end()][1]) and Story.ally() == ["cirak", "ortak"][l[9]], "son %d: %s" % [bits, Story.ENDS[Story.end()][0]])
+	check(ends.size() == 3, "hikâyenin üç sonu var")
+	var c := Game.make_car()
+	c.defects = ["oil"]
+	Game.s.yol.picks = []
+	var full := Game.fix_cost(c, "oil")
+	Game.s.yol.picks = range(10).map(func(_i): return 0)
+	check(Game.fix_cost(c, "oil") < full * 0.92 and Game.fix_cost(c, "oil") > full * 0.88, "Tayfun çırak olunca tamir ucuzlar")
+	# Kayıttan sonra ve cevapların tutulmadığı eski kayıtta
+	Game._open(JSON.parse_string(JSON.stringify(Game.s)))
+	check(Story.ally() == "cirak", "cevaplar kayıtta durur")
+	Game.s.story = {"at": 4.0, "day": 0.0}
+	check(Story.tale(5) == Story.CHAPTERS[5][2], "eski kayıtta iz yoksa metin sade kalır")
+	Story.finish(4, 1)
+	check(Game.s.story.picks == [-1, -1, -1, -1, 1] and Story.tale(5).contains("bu kadar güvendi"), "Deniz de verdiğin cevabı hatırlar")
+
 func _old_saves() -> void:
 	for v in ["0.6", "0.7", "0.8"]:
 		var d = JSON.parse_string(FileAccess.get_file_as_string("res://tests/eski/%s.json" % v))
@@ -244,25 +302,25 @@ func _old_saves() -> void:
 		check(Game.s.day == int(d.day) + 3 and Game.gift_left("tow"), "%s kaydı oynanmaya devam eder" % v)
 	check(not Game._good({"cash": 1}) and not Game._good(null), "yarım kayıt kabul edilmez")
 	# Bozuk dosya: yedekten açılır, bozuk olan silinmez.
-	var keep := [Game.SAVE, Game.SPARE].map(func(p): return FileAccess.get_file_as_bytes(p) if FileAccess.file_exists(p) else PackedByteArray())
+	check(Kilit.testing() and Game.SAVE.begins_with("user://deneme_") and Store.FILE.begins_with("user://deneme_"), "testler oyuncunun kaydına dokunmaz")
 	Game.new_game()
 	Game.s.cash = 4321
+	Game.spare_at = -Game.SPARE_EVERY
 	Game.save_game()
-	DirAccess.copy_absolute(Game.SAVE, Game.SPARE)
+	check(FileAccess.file_exists(Game.SPARE), "ilk kayıtta yedek de yazılır")
+	Game.s.cash = 5555
+	Game.save_game()
+	check(Kilit.read(Game.SPARE).cash == 4321 and Kilit.read(Game.SAVE).cash == 5555, "yedek her kayıtta değil, birkaç dakikada bir yenilenir")
 	var f := FileAccess.open(Game.SAVE, FileAccess.WRITE)
 	f.store_string("{\"cash\": 12")
 	f.close()
 	Game.s = {}
-	check(Game.load_game() and Game.s.cash == 4321 and FileAccess.file_exists(Game.SAVE + ".bozuk"), "bozuk kayıt yerine yedek açılır")
+	check(Game.load_game() and int(Game.s.cash) == 4321 and FileAccess.file_exists(Game.SAVE + ".bozuk"), "bozuk kayıt yerine yedek açılır")
 	DirAccess.remove_absolute(Game.SAVE + ".bozuk")
-	for i in 2:
-		var p: String = [Game.SAVE, Game.SPARE][i]
-		if keep[i].is_empty():
-			DirAccess.remove_absolute(p)
-		else:
-			var g := FileAccess.open(p, FileAccess.WRITE)
-			g.store_buffer(keep[i])
-			g.close()
+	Game.s.cash = 6666
+	Game.spare_at -= Game.SPARE_EVERY
+	Game.save_game()
+	check(Kilit.read(Game.SPARE).cash == 6666, "süre dolunca yedek yenilenir")
 
 ## Kasa açıkları: hiçbir düğme art arda basınca ya da eksideyken para basmaz.
 func _guards() -> void:
@@ -1348,6 +1406,48 @@ func _physics() -> void:
 	check(_run(broken.call(["electric"]), 12, 1, 0, 0).kmh() < _run(a, 12, 1, 0, 0).kmh() - 1, "beyin arızası motoru tekletir")
 	check(_run(a, 4, 0, 1, 0).vx < -2, "fren basılı kalınca geri gider")
 	check(_run(a, 3, 0.5, 0, 1).angle < -0.3, "sağ direksiyon sağa döner")
+	# Çim ve toprak: az tutar, yavaşlatır; arazi lastiği farkı kapatır.
+	var field := func(c: Dictionary, soft: float, edge: float, secs: float, gas: float, wheel: float) -> CarPhysics:
+		var q := CarPhysics.new().setup(c)
+		q.soft = soft
+		q.edge = edge
+		return _run({}, secs, gas, 0, wheel, q)
+	var halt := func(c: Dictionary, soft: float) -> float:
+		var q := CarPhysics.new().setup(c)
+		q.soft = soft
+		q.vx = 70 / 3.6
+		var n := 0
+		while q.vx > 0.1 and n < 3000:
+			q.step(1.0 / 120, 0, 0.9, 0)
+			n += 1
+		return q.pos.length()
+	var off: Dictionary = a.duplicate(true)
+	off.merge({"tread": "arazi", "ride": "yuksek"}, true)
+	var road_v: float = field.call(a, 0.0, 0.0, 20, 1, 0).kmh()
+	var grass_v: float = field.call(a, 1.0, 0.0, 20, 1, 0).kmh()
+	check(grass_v < road_v * 0.8 and grass_v > 35, "çimde yavaşlar ama saplanmaz: %d yerine %d km/s" % [road_v, grass_v])
+	check(field.call(off, 1.0, 0.0, 20, 1, 0).kmh() > grass_v + 8, "arazi lastiği çimde daha hızlı: %d km/s" % field.call(off, 1.0, 0.0, 20, 1, 0).kmh())
+	check(halt.call(a, 1.0) > halt.call(a, 0.0) * 1.2, "çimde geç durur: %d yerine %d m" % [halt.call(a, 0.0), halt.call(a, 1.0)])
+	var turn := func(soft: float) -> float:
+		var q := CarPhysics.new().setup(a)
+		q.soft = soft
+		q.vx = 60 / 3.6
+		_run({}, 1.5, 0.3, 0, 1, q)
+		return absf(q.angle)
+	check(turn.call(1.0) < turn.call(0.0) * 0.85, "çimde daha az döner: %d yerine %d derece" % [rad_to_deg(turn.call(0.0)), rad_to_deg(turn.call(1.0))])
+	check(field.call(a, 0.5, 1.0, 6, 0.6, 0).angle < -0.02 and field.call(a, 0.5, -1.0, 6, 0.6, 0).angle > 0.02, "tek yanı çime inen araba o yana çeker")
+	var again: CarPhysics = field.call(a, 1.0, 0.0, 3, 1, 0)
+	again.soft = 0.0
+	_run({}, 0.1, 1, 0, 0, again)
+	check(is_equal_approx(again.mu, again.dry), "asfalta çıkınca tutuş geri gelir")
+	var plan := World.new()
+	plan.read_grid()
+	check(not plan.is_soft(_at(World.GARAGE.x, World.GARAGE.y)) and not plan.is_soft(_at(64, 19)), "sokakta çim yok")
+	var many := 0
+	for i in World.PARK.size():
+		many += int(plan.is_soft(City.spot(i).pos))
+	check(many == 0 and plan.is_soft(_at(8, 9)), "kır yumuşak, satıcıların durduğu yer sert")
+	plan.free()
 
 func _auctions() -> void:
 	Game.new_game()
@@ -1475,7 +1575,7 @@ func _smooth() -> void:
 func _locks() -> void:
 	Game.new_game()
 	Game.s.cash = 777
-	var path := "user://kilit_deneme.json"
+	var path := Kilit.at("kilit_deneme.json")
 	check(Kilit.write(path, Game.s) and Kilit.read(path).cash == 777, "kilitli kayıt açılır")
 	var raw := FileAccess.get_file_as_bytes(path)
 	check(raw.get_string_from_ascii().find("cash") < 0 and Kilit.shut("a") != Kilit.shut("a"), "kayıt düz yazı okunmaz")

@@ -4,7 +4,7 @@ extends RefCounted
 ## (kod WhatsApp'tan gider); sunucu gelince yalnız Link'in yeni bir türü yazılır. Plan: COKOYUNCULU.md
 
 const V := 1 # zarf sürümü: biçim değişirse artar, eski kodlar yine okunur
-const FILE := "user://kimlik.json"
+static var FILE := Kilit.at("kimlik.json")
 const MAX_BYTES := 3000000
 
 # --- Kimlik ---

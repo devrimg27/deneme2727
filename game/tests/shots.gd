@@ -2145,6 +2145,23 @@ func _part_story() -> void:
 	await snap("195_telefon")
 	m.go("hikaye")
 	await snap("196_yadigar")
+	# Eski cevapların izleri: en uzun bölümler ekrana sığmalı
+	for i in [4, 8, 11]:
+		Game.s.yol.at = i
+		Game.s.yol.call = true
+		Game.s.yol.picks = range(i).map(func(_i): return 1)
+		m._saga(i)
+		await frames(3)
+		var box: Control = m.modal.get_child(m.modal.get_child_count() - 1).get_child(0)
+		expect(find_label(Story.text(i).right(40)) and m.modal.get_global_rect().grow(1).encloses(box.get_global_rect()), "bölüm %d ekrana sığar" % (i + 1))
+		await snap("196_iz_%d" % i)
+		m.modal.visible = false
+	Game.s.yol.at = 12
+	Game.s.yol.picks = range(12).map(func(_i): return 1)
+	Game.s.yol.call = false
+	m.go("hikaye")
+	await snap("196_yadigar_son")
+	Game.s.cash = 400000
 	# Mahkeme
 	Game.sue({"id": 1, "who": "Hakan Bey", "car": "Rüzgar", "price": 420000, "cost": 60000, "found": ["gasket", "km"]})
 	m._sued(Game.s.cases[0])
@@ -2198,6 +2215,33 @@ func _part_faults() -> void:
 	m.cabin = false
 	m.pad.gas = 0.0
 	await frames(30)
+	# Çimde: az tutar, toprak izi ve toz kalkar
+	c.merge({"defects": []}, true)
+	var free := Vector3.INF
+	for i in 4000:
+		var p := World.new_pos(3 + i % 80, 3 + i / 80 * 0.5)
+		if range(-2, 12).all(func(k): return m.world.is_soft(p + Vector3(k * 3, 0, 0)) and not m.world.blocked(p + Vector3(k * 3, 0, 0), 3.0)):
+			free = p
+			break
+	expect(free != Vector3.INF, "arabanın girebileceği çim var")
+	m.start_drive(c, [free.x, free.z, 0.0])
+	await wait_veil()
+	close()
+	m.ctl.on = true
+	m.ctl.hand = false
+	m.pad.gas = 1.0; m.pad.steer = 0.0
+	await frames(330)
+	expect(m.drive.soft == 1.0 and m.drive.mu < m.drive.dry * 0.7 and m.dust.emitting, "çimde tutuş düşer, toz kalkar: %.1f %.2f %d km/s" % [m.drive.soft, m.drive.mu, m.drive.kmh()])
+	await snap("202_cim")
+	m.pad.gas = 0.0
+	m.pad.brake = 1.0
+	await frames(100)
+	m.pad.brake = 0.0
+	expect(m.skid.multimesh.visible_instance_count > 20, "toprakta teker izi kalır: %d" % m.skid.multimesh.visible_instance_count)
+	m.pad.look.x = 1.0 # arkaya bak
+	await frames(12)
+	await snap("203_cim_iz")
+	m.pad.look.x = 0.0
 	m.pad.set_process(true); m.pad.set_process_input(true)
 
 func _part_style() -> void:

@@ -46,6 +46,7 @@ Telefon için ikinci el araba alıp satma oyunu (Godot 4.5.1). İsimler ve metin
 - `scripts/*.gdshader`: yol, duvar, cam, yaprak, deniz görünümü
 
 ## Test
+    bash game/tests/hepsi.sh                    # ekran istemeyen bütün testler; GitHub da her değişiklikte bunu çalıştırır (.github/workflows/test.yml)
     godot --headless --path game res://tests/tests.tscn   # PART=kurallar, mezat, dikkatli, dikkatsiz, para
     SHOTS=/klasor sh game/tests/shots.sh        # PART=1..14 ile parçalar aynı anda koşabilir
 

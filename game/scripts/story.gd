@@ -20,6 +20,20 @@ const CHAPTERS := [
 	[30, "Mezuniyet", "Deniz kep ve cübbeyle dükkâna geldi, yanında ailesi var.\n\n“Mezun oldum usta. Kaç Eder? artık yüzlerce şehirde. İlk günden beri yanımdaydın, bundan sonra üyeliğin hep yarı fiyatına. Duvara bir de fotoğraf asalım mı?”",
 		[["As bakalım, tam girişe.", "Fotoğrafın altına şunu yazdı: “Dürüst ustam.” Üyelikler artık yarı fiyat."], ["Sen hep gel, o yeter.", "Deniz sarıldı. “Her cuma çaydayım.” Üyelikler artık yarı fiyat."]]]]
 
+## Eski cevaplar sonradan karşına çıkar. bölüm: [[hangi bölümdeki cevap, [birinciyi seçene, ikinciyi seçene]]]
+const RECALL := {
+	1: [[0, ["“O gün anlattıklarını tek tek yazmıştım, hepsi bunun içinde.”", "“Geçmiş olsun dileğini babama söyledim, hâlâ anlatır.”"]]],
+	3: [[2, ["“Cemil'e ‘Benim dükkânımda kimse kandırılmaz’ demişsin. Bütün mahalle bunu konuşuyor.”", "“Cemil'e kapıyı göstermişsin. Duyunca içim rahatladı.”"]]],
+	5: [[4, ["“‘O para helal olmaz’ demiştin ya, onu açılış ekranına yazdım.”", "“O gün kararı bana bırakmıştın. İlk defa biri bana bu kadar güvendi.”"]]],
+	7: [[6, ["Kapıyı Cemil açtı, elinde süpürge: “Tebrikler mühendis!”", "Cemil de gelmiş, Halil Amca'yla yan yana oturuyor. Helalleştiklerinden beri beraber çay içiyorlar."]]]}
+
+static func _recall(list: Array, picks: Array, col: int) -> Array:
+	return list.filter(func(e): return e[0] < picks.size() and int(picks[e[0]]) in [0, 1] and e.size() > col).map(func(e): return e[col][int(picks[e[0]])])
+
+## Bölümün anlatımı, eski cevapların izleriyle.
+static func tale(i: int) -> String:
+	return "\n\n".join([CHAPTERS[i][2]] + _recall(RECALL.get(i, []), Game.s.story.get("picks", []), 1))
+
 static func due() -> int:
 	var i: int = Game.s.story.at
 	return i if i < CHAPTERS.size() and Game.level() >= CHAPTERS[i][0] and Game.s.story.day != Game.s.day else -1
@@ -28,6 +42,10 @@ static func due() -> int:
 static func finish(i: int, pick: int) -> String:
 	var q: Array = CHAPTERS[i]
 	Game.s.story.at = i + 1
+	var l: Array = Game.s.story.get_or_add("picks", [])
+	while l.size() < i: # eski kayıtta cevaplar tutulmuyordu
+		l.append(-1)
+	l.append(pick)
 	Game.s.story.day = Game.s.day
 	Game.s.xp += 15
 	Game.commit()
@@ -90,6 +108,58 @@ const SAGA := [
 		"text": "Kalabalık ikiye ayrıldı. Ortada, güneşin altında, kıpkırmızı Yadigâr duruyor. Elli yıl önceki fotoğrafın aynısı, bu sefer yanında sen varsın.\n\nCebindeki paslı anahtarı çevirdin. Motor bir öksürdü, sonra pırpır diye çalıştı. Necati Usta gülerek ağladı: “Duyuyor musun Osman? Torunun zirveye çıktı.”",
 		"picks": [["Haydi, herkes binsin! Sahile gidiyoruz.", "Yadigâr o gün sahile on iki sefer yaptı. Artık senin, hiç satılmayacak.", {"rep": 20, "car": true}], ["Dedemin fotoğrafının yanına yenisini asalım.", "İki fotoğraf yan yana duruyor: 1974 ve bugün. Yadigâr artık senin, hiç satılmayacak.", {"rep": 20, "car": true}]], "part": "Yadigâr"}]
 
+## Cevapların sonraki bölümlere etkisi. bölüm: [[hangi cevap, [birinciyi seçene, ikinciyi seçene], [etki, etki]]]
+## Etki: rep, xp ve paralı cevabın fiyat farkı (cost).
+const ECHO := {
+	1: [[0, ["“Necati anlattı, arabayı toplayacağım demişsin. Bu mahallede söz çabuk duyulur.”", "“Necati anlattı, önce Cevdet'i sormuşsun. Kızgınlık insanı yorar evlat, sen önce arabayı bul.”"], [{"rep": 2}, {"xp": 10}]]],
+	2: [[1, ["“İdris seni övdü, emanetin kıymetini bilir dedi.”", "“Sahilde herkese çay ısmarlamışsın, haberi buraya kadar geldi.”"], [{"xp": 10}, {"rep": 3}]]],
+	3: [[2, ["“Vehbi'ye bir direksiyon için para saymışsın. Demek paran var.”", "“Vehbi'ye ömür boyu bedava bakım sözü vermişsin. Bu kafayla zengin olunmaz.”"]]],
+	4: [[2, ["Saatçi Vehbi de bahçede, okulun saatini kuruyor. Seni görünce şapkasını kaldırdı.", "Kapıda saatçi Vehbi göründü, elinde alet çantası: “Sen benim arabama bakacaktın ya, bu sefer ben sana bakayım.” Masrafın 5.000 TL'sini üstlendi."], [{"rep": 2}, {"cost": -5000}]]],
+	5: [[3, ["“Tayfun eve gelince senden bahsetti: ‘Dükkânını satmıyor,’ dedi. Osman'ın torunu olduğunu o an anladım.”", "“Tayfun eve öfkeyle geldi: ‘Karşıma dikildi,’ dedi. Osman'ın torunu olduğunu o an anladım.”"]]],
+	6: [[3, ["“Tayfun fiyatı artırmamı istedi. Dükkânını satmayan adama saygım var dedim, artırmadım.”", "“Bir de Tayfun'un notu var: sen gelirsen 80.000 istenecek. Karşısına dikilmişsin, unutmamış.”"], [{}, {"cost": 20000}]]],
+	7: [[4, ["En önde Çınar Ortaokulu'nun çocukları: “Servisimizi o yaptı!” diye bağırıyorlar.", "En önde tulumlu çocuklar var. Biri fısıldadı: “Kapının altına bak usta, bize sen öğretmiştin.”"], [{"rep": 3}, {"xp": 30}]]],
+	8: [[5, ["“Babam onu affettiğini anlatırken ağladı.”", "“Babam, ‘Oğluna sen anlat dedi, sözünü tuttum,’ dedi.”"]], [7, ["“Stadyumda herkesin önünde söyledin, ağır geldi. Ama haklıydın.”", "“Stadyumda beni rezil edebilirdin, etmedin. Bunu unutmadım.”"], [{"xp": 15}, {"rep": 4}]]],
+	9: [[8, ["“Seninle jantları taktığımız gün ellerim yağ içindeydi. Yıllar sonra ilk defa bir işe yaradım.”", "“‘Ödeşelim’ demiştin ya, son müşteri de dün parasını aldı.”"]]],
+	10: [[9, ["Tayfun'un tulumunda kocaman “Çırak” yazıyor, gelene gidene gururla gösteriyor.", "Tayfun eski bir tabela getirmiş: “Osman ile Cevdet”. Kırk yıl sonra yeniden duvarda."], [{"rep": 2}, {"rep": 2}]]]}
+## Üç son: Cevdet'i ve Tayfun'u ne kadar bağışladığına göre.
+const MERCY := [[5, 0], [7, 1], [9, 1]]
+const ENDS := [
+	["Sözünün eri", "Kimsenin hatasını örtmedin, herkese doğrusunu söyledin. Tayfun yanına geldi: “Bana kimse yalan söylemeden konuşmamıştı. Sayende adam oldum.”", {"xp": 150}],
+	["Mahallenin ustası", "Cevdet Bey ile Tayfun kalabalığın arasından yürüyüp yanında durdular. Kimi alkışladı, kimi ağladı, kimi “Osman Usta görse” dedi.", {"rep": 10, "xp": 80}],
+	["Gönül alan usta", "Cevdet Bey dedenin fotoğrafını göğsüne bastırdı. Tayfun kalabalığa döndü: “Bu adam bizi yıkabilirdi, elimizden tuttu.” Mahalle hep bir ağızdan adını bağırdı.", {"rep": 20}]]
+
+## Hikâyenin gittiği son: 0, 1 ya da 2.
+static func end() -> int:
+	var n := 0
+	for m in MERCY:
+		n += int(saga().picks.size() > m[0] and int(saga().picks[m[0]]) == m[1])
+	return [0, 1, 2, 2][n]
+
+## Tayfun'un sonu kalıcıdır: çırak olursa tamir ucuzlar, ortak olursa alıcılar fazla verir.
+static func ally() -> String:
+	var l: Array = saga().picks if Game.s.has("yol") else []
+	return "" if l.size() < 10 else ["cirak", "ortak"][clampi(int(l[9]), 0, 1)]
+
+static func text(i: int) -> String:
+	var l: Array = [SAGA[i].text] + _recall(ECHO.get(i, []), saga().picks, 1)
+	return "\n\n".join(l + ([ENDS[end()][1]] if i == SAGA.size() - 1 else []))
+
+## Cevabın parası, eski cevapların getirdiği farkla.
+static func cash(i: int, k: int) -> int:
+	var n := int(SAGA[i].picks[k][2].get("cash", 0))
+	if n < 0:
+		for e in _recall(ECHO.get(i, []), saga().picks, 2):
+			n -= int(e.get("cost", 0))
+	return n
+
+## Cevaptan sonra söylenen: ne kazandın, ileride ne olur.
+static func note(i: int, k: int) -> String:
+	if i == 9:
+		return ["Tayfun artık çırağın: bütün tamirler %10 ucuz.", "Tayfun artık ortağın: alıcılar %2 fazla veriyor."][k]
+	if i == SAGA.size() - 1:
+		return "Hikâyenin sonu: " + ENDS[end()][0]
+	return "Bu cevabın ileride karşına çıkacak." if i in [0, 2, 3, 5, 7] else ""
+
 static func saga() -> Dictionary:
 	return Game.s.yol
 
@@ -118,7 +188,7 @@ static func place(id: String) -> Vector3:
 
 ## Cevap verilebilir mi? Parası yetmeyen öteki cevabı seçer.
 static func can(i: int, k: int) -> bool:
-	return Game.s.cash + int(SAGA[i].picks[k][2].get("cash", 0)) >= 0
+	return Game.s.cash + mini(0, cash(i, k)) >= 0 or cash(i, k) == 0
 
 ## Bölümü bitirir, etkisini işler, karşılığını döner.
 static func live(i: int, k: int) -> String:
@@ -127,15 +197,19 @@ static func live(i: int, k: int) -> String:
 		return ""
 	var c: Dictionary = SAGA[i]
 	var e: Dictionary = c.picks[k][2]
+	var paid := cash(i, k)
+	var more: Array = _recall(ECHO.get(i, []), q.picks, 2) + ([ENDS[end()][2]] if i == SAGA.size() - 1 else [])
 	q.at = i + 1
 	q.call = false
 	q.day = Game.s.day
 	q.picks.append(k)
-	if e.has("cash"):
-		Game.s.cash += int(e.cash)
+	if paid != 0:
+		Game.s.cash += paid
 		Game._log("diger")
-	Game.s.rep = clampi(Game.s.rep + int(e.get("rep", 0)), 0, 100)
-	Game.s.xp += 20 + int(e.get("xp", 0))
+	Game.s.xp += 20
+	for x in [e] + more:
+		Game.s.rep = clampi(Game.s.rep + int(x.get("rep", 0)), 0, 100)
+		Game.s.xp += int(x.get("xp", 0))
 	if e.get("car", false):
 		Game.heirloom()
 	Game.commit()
