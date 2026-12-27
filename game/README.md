@@ -24,6 +24,7 @@ Telefon için ikinci el araba alıp satma oyunu (Godot 4.5.1). İsimler ve metin
 - `scripts/cami.gd`: şadırvan, cami içi, abdest ve namaz
 - `scripts/venue.gd`: Nazar Bayan Kuaförü ve Züleyha Sare Kafe, dışı ve içi
 - `scripts/bonds.gd`: sevgili ve Züleyha Sare ile yakınlık, konuşmalar, lüks araba fırsatları (kurallar)
+- `scripts/story.gd`: Deniz ve Kaç Eder? uygulamasının hikâyesi (seviyeyle açılan bölümler)
 - `scripts/social.gd`: kuaför, kafe, yanında yürüyen ve yan koltukta oturan sevgili, buluşma ekranı
 - `scripts/places.gd`, `scripts/shop.gd`: yedek parçacı, banka, tamirci, ekspertiz, hurdacı, seviye yolu ve aletlerin 3B hâli
 - `scripts/race.gd`: gece yarışı (402 metre, elle vites)

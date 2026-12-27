@@ -21,7 +21,7 @@ func _ready() -> void:
 		new_game()
 
 ## Sonradan eklenen alanlar: eski kayıtlara da aynen eklenir.
-const FRESH := {"time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "level_seen": 1, "bank_bad": 0, "gifts": {}, "friends": [], "deals": [], "park": -1, "gal": 0, "trend": {}, "gal_day": 0, "staff": {}, "reviews": [], "soon": [], "votes": 0, "faith": {"day": 0, "done": [], "wudu": 0, "respect": 0, "streak": 0, "last": 0, "seen": 0}, "place": {"name": "Usta Garaj", "shut": false}, "book": {"last": null, "days": []}, "fiyat": {"until": 0, "renew": false}, "love": Bonds.LOVE, "cafe": Bonds.CAFE}
+const FRESH := {"time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "level_seen": 1, "bank_bad": 0, "gifts": {}, "friends": [], "deals": [], "park": -1, "gal": 0, "trend": {}, "gal_day": 0, "staff": {}, "reviews": [], "soon": [], "votes": 0, "faith": {"day": 0, "done": [], "wudu": 0, "respect": 0, "streak": 0, "last": 0, "seen": 0}, "place": {"name": "Usta Garaj", "shut": false}, "book": {"last": null, "days": []}, "fiyat": {"until": 0, "renew": false, "plan": 0}, "story": {"at": 0, "day": 0}, "love": Bonds.LOVE, "cafe": Bonds.CAFE}
 
 func new_game() -> void:
 	s = {"cash": START_CASH, "day": 1, "xp": 0, "rep": 50, "next_id": 1, "debt": 0, "sold": 0,
@@ -365,6 +365,9 @@ static func unlocks(l: int) -> Array:
 	for k in Data.MODELS:
 		if Data.MODELS[k].level == l:
 			out.append(["araba", "Yeni araba: " + Data.MODELS[k].name])
+	for p in PLANS:
+		if p.level == l:
+			out.append(["yer", "Kaç Eder? uygulaması: %s paketi" % p.name])
 	for u in Data.UNLOCKS.get(l, []):
 		out.append(["yer", u])
 	for q in [[Data.ITEMS, "alet", "Parçacıda: "], [Data.ENGINES, "motor", "Motor: "], [Data.EXHAUSTS, "motor", "Egzoz: "], [Data.SKINS, "boya", "Sticker: "]]:
@@ -693,21 +696,33 @@ func fix_rate(c: Dictionary, d: String) -> float:
 func scarred(c: Dictionary) -> bool:
 	return loss(c, "dent") > 0.13 and "dent" in c.defects
 
-## Kaç Eder? uygulaması: aylık üyelikle modelin, yılın ve kilometrenin fiyatını söyler.
-const MEMBER_FEE := 4900
+## Kaç Eder? uygulaması: aylık paketler seviyeyle açılır. spread yanılma payı, top tanıdığı en yüksek model seviyesi.
+const PLANS := [
+	{"name": "Başlangıç", "level": 5, "fee": 25000, "spread": 0.12, "top": 10, "about": "Ucuz modelleri tanır, kaba bir aralık söyler."},
+	{"name": "Esnaf", "level": 12, "fee": 75000, "spread": 0.05, "top": 99, "about": "Bütün arabaları tanır, dar bir aralık söyler."},
+	{"name": "Usta", "level": 20, "fee": 200000, "spread": 0.01, "top": 99, "about": "Senin arabanın bildiğin kusurunu ve parçasını da hesaplar, ilanlardaki kelepirleri gösterir."}]
 const MEMBER_DAYS := 30
 
 func member() -> bool:
 	return s.fiyat.until >= s.day
 
-func join() -> bool:
-	if member():
+func plan() -> Dictionary:
+	return PLANS[s.fiyat.plan]
+
+func plan_fee(i: int) -> int:
+	return PLANS[i].fee / 2 if Story.half_price() else PLANS[i].fee
+
+## Aynı paketse yenilemeyi açar, başka paketse yeni bir ay başlatır.
+func join(i: int) -> bool:
+	if level() < PLANS[i].level:
+		return false
+	if member() and s.fiyat.plan == i:
 		s.fiyat.renew = true
 		commit()
 		return true
-	if not pay(MEMBER_FEE, "uyelik"):
+	if not pay(plan_fee(i), "uyelik"):
 		return false
-	s.fiyat = {"until": s.day + MEMBER_DAYS - 1, "renew": true}
+	s.fiyat = {"until": s.day + MEMBER_DAYS - 1, "renew": true, "plan": i}
 	commit()
 	return true
 
@@ -719,17 +734,30 @@ func quit_member() -> void:
 func _member_day(news: Array) -> void:
 	if s.fiyat.until == 0 or member():
 		return
-	if s.fiyat.renew and pay(MEMBER_FEE, "uyelik"):
+	var fee := plan_fee(s.fiyat.plan)
+	if s.fiyat.renew and pay(fee, "uyelik"):
 		s.fiyat.until = s.day + MEMBER_DAYS - 1
-		news.append("Kaç Eder? üyeliğin yenilendi: %s." % Data.money(MEMBER_FEE))
+		news.append("Kaç Eder? üyeliğin yenilendi: %s." % Data.money(fee))
 	else:
 		news.append("Kaç Eder? üyeliğin bitti." if not s.fiyat.renew else "Kaç Eder? üyeliğin bitti, yenilemeye paran yetmedi.")
-		s.fiyat = {"until": 0, "renew": false}
+		s.fiyat = FRESH.fiyat.duplicate()
 
-## Kusursuz arabanın bugünkü tahmini fiyatı: [en az, en çok]. Kusurları uygulama bilmez.
-func estimate(model: String, year: int, km: int) -> Array:
+## Bugünkü tahmini fiyat: [en az, en çok]. Paket modeli tanımıyorsa boş döner. c: Usta paketinde hesaplanan gerçek araba.
+func estimate(model: String, year: int, km: int, c := {}) -> Array:
+	var p := plan()
+	if Data.MODELS[model].level > p.top:
+		return []
 	var v := stock_value({"model": model, "year": year, "km": km})
-	return [_round(v * 0.95, 1000), _round(v * 1.05, 1000)]
+	if s.fiyat.plan == 2 and not c.is_empty():
+		v = known_value(c)
+	var off: float = (float(hash([model, year]) % 1000) / 1000.0 - 0.5) * p.spread
+	return [_round(v * (1.0 - p.spread + off), 1000), _round(v * (1.0 + p.spread + off), 1000)]
+
+## Usta paketi: bilinen değerine göre en ucuz ilanlar.
+func bargains() -> Array:
+	var out: Array = s.market.filter(func(c): return not c.gone and c.ask < known_value(c) * 0.97)
+	out.sort_custom(func(a, b): return a.ask / known_value(a) < b.ask / known_value(b))
+	return out.slice(0, 3)
 
 func loss_of(c: Dictionary, only: Array) -> float:
 	var t := 0.0

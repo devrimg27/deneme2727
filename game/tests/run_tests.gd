@@ -628,16 +628,21 @@ func _manage() -> void:
 	check(Game.place_name() == "Usta Garaj" and not Game.shut() and Game.book_sum(30).is_empty(), "eski kayıt açık garajla başlar")
 
 func _member() -> void:
-	print("  -- Kaç Eder? üyeliği")
+	print("  -- Kaç Eder? paketleri ve Deniz'in hikâyesi")
 	Game.rng.seed = 5
 	Game.new_game()
-	check(not Game.member(), "üyelik başta yok")
-	Game.s.cash = Game.MEMBER_FEE - 1
-	check(not Game.join(), "para yetmezse olmaz")
 	Game.s.cash = 3000000
 	Game.commit()
-	check(Game.join() and Game.join() and Game.s.cash == 3000000 - Game.MEMBER_FEE, "bir kere ödenir")
-	check(Game.book_sum(1).uyelik == [0, Game.MEMBER_FEE], "deftere yazılır")
+	check(not Game.member() and not Game.join(0), "seviye 5'ten önce kapalı")
+	Game.s.xp = Game.xp_for(5)
+	check(not Game.join(1) and not Game.join(2), "üst paketler kapalı")
+	var fee: int = Game.PLANS[0].fee
+	Game.s.cash = fee - 1
+	check(not Game.join(0), "para yetmezse olmaz")
+	Game.s.cash = 3000000
+	Game.commit()
+	var out0: int = Game.book_sum(1).get("uyelik", [0, 0])[1]
+	check(Game.join(0) and Game.join(0) and Game.s.cash == 3000000 - fee and Game.book_sum(1).uyelik[1] == out0 + fee, "bir kere ödenir, deftere yazılır")
 	var d0: int = Game.s.day
 	while Game.s.day < d0 + 29:
 		Game.next_day()
@@ -645,29 +650,57 @@ func _member() -> void:
 	Game.next_day()
 	check(Game.member() and Game.s.fiyat.until == d0 + 59, "kendisi yenilenir")
 	Game.quit_member()
-	while Game.s.day < d0 + 60:
-		check(Game.member(), "iptal edince kalan gün kullanılır") if Game.s.day == d0 + 59 else null
+	while Game.s.day < d0 + 59:
 		Game.next_day()
+	check(Game.member(), "iptal edince kalan gün kullanılır")
+	Game.next_day()
 	check(not Game.member(), "iptalden sonra yenilenmez")
-	Game.join()
+	Game.s.cash = 3000000
+	Game.join(0)
 	Game.s.fiyat.until = Game.s.day
 	Game.s.cash = 0
-	Game._member_day([])
 	Game.s.day += 1
 	Game._member_day([])
 	check(not Game.member() and Game.s.cash == 0, "para yoksa borç yazmaz, biter")
-	var a := Game.estimate("poyraz", 2000, 50000)
-	var b := Game.estimate("poyraz", 2000, 250000)
-	check(a[0] > b[1] and a[0] < a[1], "çok kilometre ucuz eder: %d, %d" % [a[0], b[0]])
-	var c := Game.make_car()
-	c.defects = []
-	c.mods = {}
-	var e := Game.estimate(c.model, c.year, c.km)
-	check(Game.stock_value(c) >= e[0] - 1000 and Game.stock_value(c) <= e[1] + 1000, "tahmin gerçek değeri kapsar")
+	# Paketler: tanıdığı model ve yanılma payı.
+	Game.s.xp = Game.xp_for(20)
+	Game.s.cash = 3000000
+	var width := []
+	for i in 3:
+		check(Game.join(i), Game.PLANS[i].name + " paketi alınır")
+		var e := Game.estimate("poyraz", 2000, 50000)
+		width.append(e[1] - e[0])
+		check(e[1] > Game.estimate("poyraz", 2000, 250000)[1], "çok kilometre ucuz eder")
+		check(Game.estimate("simsek", 2020, 50000).is_empty() == (i == 0), "tanıdığı modeller")
+		var ok := true
+		for k in 60:
+			var c := Game.make_car()
+			if Data.MODELS[c.model].level > Game.PLANS[i].top:
+				continue
+			var g := Game.estimate(c.model, c.year, c.km, c)
+			var v: float = Game.known_value(c) if i == 2 else Game.stock_value(c)
+			ok = ok and v >= g[0] - 1000 and v <= g[1] + 1000
+		check(ok, "tahmin gerçek değeri kapsar")
+	check(width[0] > width[1] and width[1] > width[2], "pahalı paket daha az yanılır")
+	check(Game.bargains().all(func(c): return c.ask < Game.known_value(c)), "kelepirler gerçekten ucuz: %d" % Game.bargains().size())
+	# Hikâye: bölümler seviyeyle, günde bir.
+	Game.new_game()
+	check(Story.due() == -1, "hikâye seviye 1'de başlamaz")
+	Game.s.xp = Game.xp_for(30)
+	var read := 0
+	for i in 12:
+		if Story.due() >= 0:
+			check(Story.finish(Story.due(), i % 2) != "" and Story.due() == -1, "bölüm: " + Story.CHAPTERS[read][1])
+			read += 1
+		Game.s.day += 1
+	check(read == Story.CHAPTERS.size() and Story.half_price() and Game.plan_fee(2) == Game.PLANS[2].fee / 2, "hikâye biter, üyelik yarı fiyat")
+	for p in Game.PLANS:
+		check(Story.CHAPTERS.any(func(q): return q[0] == p.level), "paketin hikâyesi var: " + p.name)
 	var d: Dictionary = JSON.parse_string(JSON.stringify(Game.s))
 	d.erase("fiyat")
+	d.erase("story")
 	Game._open(d)
-	check(not Game.member(), "eski kayıt açılır")
+	check(not Game.member() and Game.s.story.at == 0, "eski kayıt açılır")
 
 func _bonds() -> void:
 	print("  -- kuaför, sevgili, Züleyha Sare")

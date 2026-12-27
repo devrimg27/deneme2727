@@ -1035,6 +1035,8 @@ func _clock(dt: float) -> void:
 		World.daylight(env, sun, night_at)
 	if screen in CALM and Game.level() > Game.s.level_seen:
 		_level_up()
+	elif screen in CALM and Story.due() >= 0:
+		_story(Story.due())
 	elif Game.s.time >= Game.LATE and screen in CALM + ["drive"] and not visit.busy():
 		if screen == "drive":
 			if trip == "test":
@@ -1058,6 +1060,14 @@ func _level_up() -> void:
 	if got.size() > 9:
 		got = got.slice(0, 9) + ["ve %d şey daha" % (got.size() - 9)]
 	ask("Seviye %d! %s" % [to, Game.rank()], "Açılanlar:\n" + "\n".join(got), [["Güzel!", Callable()], ["Seviye yolunu gör", func(): go("road")]] if where != "mech" else [["Güzel!", Callable()]])
+
+func _story(i: int) -> void:
+	var q: Array = Story.CHAPTERS[i]
+	play("mesaj")
+	var bs := []
+	for k in q[3].size():
+		bs.append([q[3][k][0], func(): ask(q[1], Story.finish(i, k), [["Devam", Callable()]])])
+	ask(q[1], q[2], bs)
 
 ## Mesaj ve kapı haberleri üstte kısa bir şerit olarak görünür.
 func _event(kind: String, q: Dictionary) -> void:

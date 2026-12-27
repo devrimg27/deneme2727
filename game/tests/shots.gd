@@ -41,6 +41,7 @@ func close() -> void:
 func lv(n: int, time := 660.0) -> void:
 	Game.s.xp = Game.xp_for(n)
 	Game.s.level_seen = n
+	Game.s.story = {"at": 99, "day": 0}
 	Game.s.time = time
 
 ## Perde inip kalksın.
@@ -299,25 +300,43 @@ func _part_bonds() -> void:
 	m.outside.pos = Vector3(deal.out[0] + 1.7, 0, deal.out[1])
 	await frames(10)
 	expect(m.outside.act.text == "Arabaya bin", "binilir: " + m.outside.act.text)
-	# Kaç Eder? uygulaması
-	Game.s.fiyat = {"until": 0, "renew": false}
+	# Deniz'in hikâyesi ve Kaç Eder? uygulaması
+	Game.s.fiyat = {"until": 0, "renew": false, "plan": 0}
+	Game.s.story = {"at": 1, "day": 0}
 	m.go("apps")
-	await frames(3)
 	close()
+	await frames(5)
+	expect(m.modal.visible, "hikâye bölümü açılır")
+	await snap("77_hikaye")
+	var said: Array = Story.CHAPTERS[1][3][0]
+	await press(said[0])
+	await frames(2)
+	expect(find_label(said[1]), "cevaba karşılık verir")
+	await press("Devam")
+	expect(Game.s.story.at == 2, "bölüm biter")
+	await frames(10)
+	expect(not m.modal.visible, "günde bir bölüm")
 	m.phone.open_price()
 	await frames(3)
-	expect(not find_label("Tahmini fiyat"), "üye olmadan fiyat görünmez")
+	expect(not find_label("Tahmini fiyat") and find_button(m.ui, "Esnaf paketini al") == null, "üye olmadan fiyat görünmez, üst paket kilitli")
 	await snap("77_fiyat_uyelik")
-	await press("Üye ol")
+	await press("Başlangıç paketini al")
 	await frames(3)
 	expect(find_label("Tahmini fiyat"), "üye olunca görünür")
 	var model: String = m.phone.query.model
 	await press("Sonraki")
 	expect(m.phone.query.model != model, "model değişir")
-	var before: Array = Game.estimate(m.phone.query.model, m.phone.query.year, m.phone.query.km)
+	var hi := func(): return Game.estimate(m.phone.query.model, m.phone.query.year, m.phone.query.km)[1]
+	var before: int = hi.call()
 	(m.body.find_child("km", true, false) as HSlider).value = 300000
-	expect(m.phone.query.km == 300000 and find_label(Data.money(Game.estimate(m.phone.query.model, m.phone.query.year, 300000)[1])) and before[1] > Game.estimate(m.phone.query.model, m.phone.query.year, 300000)[1], "kilometreye göre değişir")
+	expect(m.phone.query.km == 300000 and find_label(Data.money(hi.call())) and before > hi.call(), "kilometreye göre değişir")
 	await snap("77_fiyat")
+	lv(20, Game.s.time)
+	await press("Paketler")
+	await press("Usta paketini al")
+	await frames(3)
+	expect(Game.s.fiyat.plan == 2 and find_label("elepir"), "Usta paketi kelepirleri söyler")
+	await snap("77_fiyat_usta")
 	await press("Geri")
 	expect(m.screen == "apps", "telefona dönülür")
 	await snap("77_telefon")
