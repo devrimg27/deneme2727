@@ -1,0 +1,30 @@
+# Mağazaya koyma ve güncelleme
+
+## Hesap sahibinin yapacakları (kimlik ister, başkası yapamaz)
+1. **Google Play geliştirici hesabı** (tek seferlik kayıt ücreti). Yeni kişisel hesapta önce 12 kişiyle, aralıksız 14 gün kapalı test şart.
+2. **AdMob hesabı.** Uygulama eklenir; bir "ödüllü" ve bir "geçiş" reklam birimi açılır. Gizlilik mesajı (Avrupa izni) da AdMob'da oluşturulur, yoksa reklam gelmeyebilir.
+3. **Play Console'da iki ürün** (tek seferlik): `reklamsiz` ve `koleksiyon`. Kimlikler aynen böyle yazılır, sonradan değişmez.
+4. iPhone için **Apple Developer hesabı** (yılda 99 dolar) ve son derleme için Mac ya da bulut Mac.
+
+## Paket çıkarmadan önce koda yazılacaklar
+- `scripts/ads.gd` içindeki `REAL`: iki reklam birimi kimliği
+- `project.godot` içindeki `admob/general/android/app_id`
+- `sh tools/yayin.sh`: `build/al-sat-usta.aab`. Kimlikler ya da gizli anahtar eksikse kendisi durur.
+
+## Güncelleme sözü
+Play Store güncellemeyi eski oyunun üstüne kurar ve çoğunlukla yalnız değişen kısmı indirir. Bunun bozulmaması için:
+- `com.alsatusta.oyun` paket adı **hiç değişmez**.
+- Her sürümde `version/code` bir artar.
+- Hep aynı yükleme anahtarı kullanılır. Anahtar dosyası ve parolası depoda değil, hesap sahibinde durur (iki ayrı yerde yedekli). Play Uygulama İmzalama açık bırakılır; yükleme anahtarı kaybolursa Google yenisini kabul eder.
+- Yeni kayıt alanı `Game.FRESH` içine eklenir, biçim değişirse `_open` eski kaydı çevirir. `tests/eski/` içindeki gerçek eski kayıtlar her testte açılır; her sürümde o sürümün kaydı buraya eklenir.
+
+Tek istisna: elden gönderilen deneme APK'sı başka anahtarla imzalıdır. Mağaza sürümüne geçerken deneme sürümü bir kere silinir; kayıt "Ayarlar > Kayıt ve gizlilik > Kaydımı kopyala" ile taşınır.
+
+## Mağaza formları
+- Yaş anketi: bahisli yarış durdukça "simüle bahis" işaretlenir. Hedef yaş 13 altı seçilmez.
+- Reklam içerir: evet. Uygulama içi satın alma: evet.
+- Veri güvenliği: AdMob cihaz kimliği ve reklam etkileşimi toplar; oyun başka veri toplamaz.
+- Gizlilik adresi: deponun ana dalındaki `GIZLILIK.md`.
+
+## iPhone
+`TEAM=... sh tools/ios_hazirla.sh` Xcode projesini çıkarır (Linux'ta denendi, hatasız çıkıyor; Mac'te derlenmedi). Aynı oyun, aynı reklam kodu. Satın alma için Godot'nun InAppStore eklentisi Mac'te derlenip eklenecek; oyundaki karşılığı `Billing.Apple` yazıldı ama gerçek App Store'da denenmedi. Bugün Xcode 26 ve iOS 26 SDK şart.

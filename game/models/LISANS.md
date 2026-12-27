@@ -32,3 +32,5 @@ Sürüş modeli (`scripts/car_physics.gd`), Marco Monster'ın "Car Physics for G
 Jantlar, lastikler, sürüş kumandası sesleri ve radyo ezgileri bu proje için üretildi (`tools/carlib.py`, `tools/make_sounds.py`).
 
 Motor ve egzoz sesleri (`audio/motor/`, `tools/make_engines.py`), sticker desenleri (`models/sticker/`, `tools/make_stickers.py`) ve gece ışık haritası (`tools/make_lamps.py`) bu proje için hesapla üretildi; dışarıdan kayıt ya da resim kullanılmadı.
+
+Reklam ve satın alma eklentileri: `addons/admob` (godot-admob-plugin 5.1.0, Poing Studios, MIT) ve `addons/GodotGooglePlayBilling` (3.3.0, Godot topluluğu, MIT). Lisans metinleri klasörlerinde.

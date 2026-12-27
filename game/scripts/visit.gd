@@ -485,7 +485,12 @@ func _take(dt: float) -> void:
 func _sold_box() -> void:
 	set_meta("ask", true)
 	var k := Game.profit_at(c, b.offer)
-	m.ask("Satıldı!", "%s, %s karşılığında %s aldı.\n\n%s" % [m.model_name(c), Data.money(b.offer), b.name, ("Kârın: " if k >= 0 else "Zararın: ") + Data.money(absi(k))], [["Bereket versin", end]])
+	m.ask("Satıldı!", "%s, %s karşılığında %s aldı.\n\n%s" % [m.model_name(c), Data.money(b.offer), b.name, ("Kârın: " if k >= 0 else "Zararın: ") + Data.money(absi(k))], [["Bereket versin", func():
+		end()
+		Store.rest(Callable())]] + m.gift("tip", "alıcı %s bahşiş versin" % Data.money(Game.tip_of(b.offer)), func():
+		Game.take_tip(b.offer)
+		m.play("cash")
+		end(), end))
 
 ## Sahneyi toplar; satılmadıysa araba dükkâna geri girer.
 func end() -> void:

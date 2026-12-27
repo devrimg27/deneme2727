@@ -113,3 +113,30 @@ def scales(n):
         o = np.where(ins > 0, np.clip((d - .5) * 14, 0, 1), o); f = np.where(ins > 0, (tone > .72) * np.clip((.5 - d) * 14, 0, 1), f)
     return o, f
 save("ejder", scales(26), scales(26))
+# --- Koleksiyon paketi ---
+# Ebru: su üstünde açılan boya halkaları, tarakla çekilmiş
+def ebru(seed):
+    r = np.random.default_rng(seed); x = U * 2 + .05 * np.sin(V * 21) + .03 * np.sin(V * 47 + U * 6); y = V + .035 * np.sin(U * 34)
+    a = np.zeros((H, W), "f4"); b = np.zeros((H, W), "f4")
+    for _ in range(46):
+        cx, cy, R = r.uniform(0, 2.1), r.uniform(0, 1), r.uniform(.05, .17); d = np.hypot(x - cx, y - cy) * (1 + .12 * np.sin(np.arctan2(y - cy, x - cx) * 5 + cx * 9)); m = d < R
+        k = d / R * r.integers(2, 5); ring = (k % 1) < .55; t = r.random() < .5
+        a = np.where(m, ring * t, a); b = np.where(m, ring * (not t), b)
+    return a * 1.0, b * 1.0
+save("ebru", ebru(3), ebru(5))
+# Kilim: basamaklı baklavalar ve elibelinde şeritleri
+def kilim(n):
+    st = 1 / 13; x = (U * n) % 1; y = (V * n * .4) % 1; qx = np.floor(abs(x - .5) / st) * st; qy = np.floor(abs(y - .5) / st) * st; d = qx + qy
+    a = (d < .5) * (d > .36) + (d < .22) * (d > .12) + (d > .74); b = (d < .34) * (d > .24) + (d < .1) + (d > .56) * (d < .66)
+    return a * 1.0, b * 1.0
+k = kilim(8); q = (V * 40 % 1 > .5) * 1.0; m = band(V, .1, .62); e = band(V, .62, .68) + band(V, .05, .1); zig = (abs((U * 40) % 1 - .5) * 2 > ((V - .62) / .06) % 1) * 1.0
+save("kilim", (k[0] * m + e * zig, k[1] * m + e * (1 - zig)), kilim(8))
+# Yıldızlı gece: girdaplar ve parlak yıldızlar
+def gece(seed, top):
+    r = np.random.default_rng(seed); x = U * 2; f = V * 9 + np.sin(U * 9) * .5; hal = np.zeros((H, W), "f4"); core = np.zeros((H, W), "f4")
+    for i in range(16 if top else 11):
+        cx, cy, R = r.uniform(.05, 1.95), r.uniform(.05, .95) if top else r.uniform(.4, .95), r.uniform(.07, .16); d = np.hypot(x - cx, V - cy); w = np.exp(-(d / R) ** 2 * 1.6)
+        f = f * (1 - w) + w * (d / R * 5 + np.arctan2(V - cy, x - cx) / np.pi); hal = np.maximum(hal, (d < R * .8) * ((d / R * 5 + np.arctan2(V - cy, x - cx) / np.pi) % 1 < .4) * 1.0); core = np.maximum(core, np.clip((R * .28 - d) * 90, 0, 1))
+    lines = np.clip((.42 - abs(f % 1 - .5) * 2) * 6, 0, 1); hill = (V < .26 + .06 * np.sin(U * 11) + .04 * np.sin(U * 27)) * (0 if top else 1.0)
+    return np.clip(lines * (1 - hill) * (1 - core), 0, 1), np.clip(core + hal * .85 + hill * ((V * 26 + np.sin(U * 40) * .4) % 1 < .3), 0, 1)
+save("yildizli", gece(4, 0), gece(9, 1))

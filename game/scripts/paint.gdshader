@@ -25,7 +25,7 @@ uniform vec3 skin2 : source_color = vec3(0.0);
 uniform int num = 0;
 uniform sampler2D digits : repeat_disable, filter_linear_mipmap;
 uniform vec3 num_at = vec3(0.0, 0.6, 0.24);
-// 0 parlak, 1 mat, 2 metalik, 3 inci, 4 krom, 5 galaksi, 6 altın
+// 0 parlak, 1 mat, 2 metalik, 3 inci, 4 krom, 5 galaksi, 6 altın, 7 bukalemun
 uniform int finish = 0;
 varying vec3 p;
 varying vec3 pn;
@@ -139,6 +139,12 @@ void fragment() {
 		} else if (finish == 3) {
 			ALBEDO = mix(ALBEDO, ALBEDO.gbr * 1.25 + vec3(0.06), pow(1.0 - clamp(nv, 0.0, 1.0), 1.4) * clean * 0.9);
 			deep *= 1.5;
+		} else if (finish == 7) {
+			// Bakış açısı değiştikçe renk döner: mor, turkuaz, altın.
+			float h = clamp(nv, 0.0, 1.0) * 1.5 + dot(nn, vec3(0.25, 0.3, 0.15));
+			vec3 flip = 0.5 + 0.5 * cos(6.2832 * (h + vec3(0.0, 0.33, 0.67)));
+			ALBEDO = mix(ALBEDO, flip * (0.35 + 0.65 * max(ALBEDO.r, max(ALBEDO.g, ALBEDO.b))), 0.75 * clean);
+			deep *= 1.6;
 		} else if (finish == 4 || finish == 6) {
 			vec3 metal = finish == 6 ? vec3(1.0, 0.72, 0.28) : vec3(1.0);
 			metal = mix(metal, metal * (ALBEDO + 0.25), finish == 6 ? 0.25 : 0.7);

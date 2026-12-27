@@ -164,8 +164,157 @@ func _ready() -> void:
 		await _part_phone()
 	if part in ["", "8"]:
 		await _part_race()
+	if part in ["", "11"]:
+		await _part_money()
 	print("ARAYÜZ TURU TAMAM ", part)
 	get_tree().quit(0)
+
+## Reklam, mağaza, arkadaş yarışı ve kayıt taşıma ekranları.
+func _part_money() -> void:
+	close()
+	lv(25)
+	Game.s.day = 5
+	Game.s.cash = 400000
+	var c := Game.make_car()
+	c.model = "simsek"; c.defects = []; c.known = []; c["mastered"] = true; c.fuel = 100
+	Game.s.garage = [c]
+	m.go("apps")
+	close()
+	expect(find_button(m.ui, "Mağaza") == null, "eklenti yokken Mağaza düğmesi yok")
+	m.go("work", c)
+	m.set_meta("look", Game.look_of(c))
+	m.go("paint")
+	expect(find_button(m.ui, "Ebru") == null, "satılmayan paket boyada görünmez")
+	var a := Sahte.Rek.new()
+	var b := Sahte.Mag.new()
+	Store.owned = []
+	close()
+	Store.setup(a, b)
+	await frames(3)
+	await press("Ebru")
+	await frames(8)
+	await press("Bukalemun")
+	await frames(8)
+	expect(find_button(m.ui, "Koleksiyon paketi") != null and find_button(m.ui, "Uygula") == null, "paket parçası denenir ama almadan takılmaz")
+	await snap("90_deneme")
+	m.go("apps")
+	close()
+	await snap("91_telefon")
+	await press("Mağaza")
+	await snap("92_magaza")
+	b.next = "iptal"
+	await press("Satın al: 79")
+	expect(m.phone.m.screen == "store" and not Store.has("reklamsiz"), "iptal ekranda anlatılır")
+	b.next = "ok"
+	await press("Satın al: 49")
+	await snap("92_magaza_alindi")
+	# Gün sonu reklamı ve sabah hakkı
+	m.go("room")
+	m.end_day()
+	await wait_veil()
+	expect(a.shown == ["ara"] and m.modal.visible, "gün bitince ara reklam, sonra sabah")
+	await snap("93_sabah")
+	var cash: int = Game.s.cash
+	await press("Reklam izle")
+	expect(a.shown[-1] == "odul" and Game.s.cash == cash + Game.rent() / 2 and not m.modal.visible, "kiranın yarısı geri gelir")
+	# Reklam açıkken ekran kilitli, yarıda kalırsa sabah ekranı yitmez
+	a.hold = true
+	c = Game.s.garage[0]
+	Game.s.time = 700.0
+	Game.list_car(c, int(Game.known_value(c) * 0.85), true)
+	m.go("buyers", c)
+	await snap("94_one_cikar")
+	await press("Reklam izle")
+	expect(m.modal.visible and find_button(m.modal, "") == null, "reklam açılırken ekran kilitli")
+	a.open.call(true)
+	await frames(3)
+	expect(not m.modal.visible and c.has("boost"), "ilan öne çıktı")
+	a.hold = false
+	for i in 900:
+		await frames(1)
+		if Game.s.chats.size() >= 2:
+			break
+	expect(Game.s.chats.size() >= 2, "alıcılar yazdı")
+	# Satış: bahşiş
+	var t: Dictionary = Game.s.chats[0]
+	t.b.offer = 200000
+	if not t.b in c.buyers:
+		c.buyers.append(t.b)
+	close()
+	m.greet(c, t.b)
+	await frames(30)
+	close()
+	Game.sell(c, t.b)
+	m.visit._sold_box()
+	await frames(3)
+	await snap("95_satildi")
+	cash = Game.s.cash
+	await press("Reklam izle")
+	await frames(5)
+	expect(Game.s.cash == cash + Game.tip_of(200000) and m.screen == "room", "bahşiş geldi, garaja dönüldü")
+	# Kayıt kodu
+	close()
+	m.save_menu()
+	await snap("96_kayit")
+	Net.link = Pano.new()
+	await press("Kaydımı")
+	close()
+	cash = Game.s.cash
+	Game.s.cash = 1
+	m._load_code()
+	await snap("96_yukle")
+	await press("Evet")
+	expect(Game.s.cash == cash, "kayıt kodla geri geldi")
+	# Arkadaş yarışı
+	c = Game.make_car()
+	c.model = "poyraz"; c.defects = []; c.known = []
+	Game.s.garage = [c]
+	var x := c.duplicate(true)
+	x.merge({"model": "firtina", "skin": "alev", "skin1": "Limon", "skin2": "Turuncu", "color": "Siyah"}, true)
+	var tr := []
+	for i in 70:
+		tr.append(minf(410.0, 2.4 * pow((i + 1) * 0.2, 2.0)))
+	Net._me = {"id": "arkadas", "name": "Emre"}
+	Net.link.send(Net.challenge(x, 12.9, tr))
+	m.go("friends")
+	await press("Kopyaladığım kodu")
+	await snap("97_arkadas")
+	await press("Yarış")
+	await frames(20)
+	close()
+	await snap("98_arkadas_yarisi")
+	await press("Çizgiye")
+	close()
+	var r: Race = m.race
+	var n := 0
+	while r.phase == "run" and n < 3000:
+		n += 1
+		r.gas = r.t >= Race.GO or r.revs < 4200
+		if r.me.rpm > 5800 and r.t > Race.GO and r.me.shift <= 0:
+			r.shift()
+		if n % 6 == 0:
+			await frames(1)
+		else:
+			r.step(1.0 / 60)
+		if n == 500:
+			await snap("98_yolda")
+			r.fingers = {}
+	await frames(5)
+	expect(absf(r.foe_time - 12.9) < 0.05 and not r.won and Game.s.garage.size() == 1, "arkadaşın kaydı kendi süresinde bitirdi (%.2f)" % r.foe_time)
+	await snap("99_sonuc")
+	await press("Arkadaşına meydan oku")
+	expect(not Net.rival(Net.link.fetch("yaris")).is_empty(), "kendi kodun hazır")
+	close()
+	await press("Telefona dön")
+	expect(m.screen == "friends", "yarıştan telefona dönülür")
+
+class Pano extends Net.Link:
+	var t := ""
+	func send(msg: Dictionary, text := "") -> bool:
+		t = text + Net.pack(msg)
+		return true
+	func fetch(kind: String) -> Dictionary:
+		return Net.unpack(t, kind)
 
 func _part_buy_drive() -> void:
 	await snap("1_hosgeldin")

@@ -32,6 +32,8 @@ func _ready() -> void:
 			var n: int = page * 9 + i
 			var c := {"id": n + 1, "model": ["poyraz", "karayel", "atmaca", "lodos", "firtina", "kasirga", "simsek", "ruzgar", "cekirge"][(n * 2 + page) % 9], "color": Data.PAINTS.keys()[(n * 3 + 1) % 16], "defects": ["rims"] if i == 4 else [], "plate": "34 USTA 34",
 				"plate_style": Data.PLATES.keys()[n % 10], "skin": skins[(n + 1) % skins.size()] if page < 2 else "yok", "skin1": ["Beyaz", "Limon", "Siyah", "Altın"][n % 4], "skin2": ["Siyah", "Turuncu", "Buz mavisi", "Fuşya"][(n + 1) % 4], "num": n * 7 % 100 if page < 2 else 0, "finish": fins[n % 7] if page > 0 else "parlak", "exhaust": "titan"}
+			if OS.has_environment("PAKET"):
+				c.merge({"skin": ["ebru", "kilim", "yildizli", "yok", "yok", "ebru", "kilim", "yildizli", "yok"][i], "skin1": ["Turuncu", "Beyaz", "Limon"][i % 3], "skin2": ["Beyaz", "Siyah", "Buz mavisi"][i % 3], "color": ["Kırmızı", "Siyah", "Mor", "Mor", "Siyah", "Mavi", "Beyaz", "Siyah", "Beyaz"][i], "finish": "bukalemun" if i in [3, 4, 8] else "parlak", "num": 0, "plate_style": ["nazar", "gece"][i % 2]}, true)
 			var k := Car.new().build(c)
 			add_child(k)
 			k.position = Vector3((i % 3 - 1) * 5.6, 0, (i / 3 - 1) * 4.6)

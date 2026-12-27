@@ -24,13 +24,16 @@ Telefon için ikinci el araba alıp satma oyunu (Godot 4.5.1). İsimler ve metin
 - `scripts/race.gd`: gece yarışı (402 metre, elle vites)
 - `scripts/voice.gd`: motor ve egzoz sesi (`audio/motor/`, `tools/make_engines.py`)
 - `models/sticker/`: sticker desenleri (`tools/make_stickers.py`), `models/sehir/lamba.png`: gece ışıkları (`tools/make_lamps.py`)
-- `PARA.md`: gelir planı
+- `scripts/store.gd`: gerçek para (satın alınan haklar, reklam sıklığı, ödüllü reklam), `scripts/ads.gd`: AdMob, `scripts/billing.gd`: Google Play ve App Store
+- `scripts/net.gd`: çok oyunculunun temeli (oyuncu kimliği, mesaj zarfı, arkadaş yarışı kodu)
+- `addons/`: AdMob ve Google Play Billing eklentileri (MIT), `addons/magaza`: bunları pakete koyar
+- `PARA.md`: gelir planı, `YAYIN.md`: mağazaya koyma ve güncelleme, `COKOYUNCULU.md`: çok oyunculu planı, `../GIZLILIK.md`: gizlilik metni
 - `scripts/town_data.gd`: çarpışma ızgarası ve eşya yerleri (`tools/make_town.py` şehirle birlikte üretir)
 - `scripts/*.gdshader`: yol, duvar, cam, yaprak, deniz görünümü
 
 ## Test
-    godot --headless --path game res://tests/tests.tscn   # PART=kurallar, mezat, dikkatli, dikkatsiz
-    SHOTS=/klasor sh game/tests/shots.sh        # PART=1..10 ile parçalar aynı anda koşabilir
+    godot --headless --path game res://tests/tests.tscn   # PART=kurallar, mezat, dikkatli, dikkatsiz, para
+    SHOTS=/klasor sh game/tests/shots.sh        # PART=1..11 ile parçalar aynı anda koşabilir
 
     godot --headless --path game res://tests/traffic.tscn  # 10 dakikalık trafik: üst üste binme, yoldan çıkma, tıkanma
 
@@ -40,6 +43,8 @@ Telefon için ikinci el araba alıp satma oyunu (Godot 4.5.1). İsimler ve metin
 
 ## Android
     godot --headless --path game --export-release Android build/al-sat-usta.apk
+
+Bu, reklamsız ve mağazasız deneme APK'sıdır. Reklamlı ve satın almalı paket: `tools/yayin.sh`, iPhone projesi: `tools/ios_hazirla.sh` (bkz. `YAYIN.md`).
 
 `android_key/debug.keystore` yalnızca deneme sürümleri içindir (parola: `android`).
 Mağaza sürümü ayrı ve gizli bir anahtarla imzalanmalıdır.

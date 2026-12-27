@@ -87,7 +87,7 @@ var phone: Phone
 var outside: Outside
 ## "in": garajda, "out": sokakta.
 var where := "in"
-const OUT := ["walk", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "thread", "bankapp", "raceapp", "road", "tools", "report", "scrap"]
+const OUT := ["walk", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "scrap"]
 ## Bu ekranlarda seviye atlama ve kapı haberleri araya girebilir.
 const CALM := ["room", "garage", "walk", "apps", "market", "buyers", "msgs", "mechanic"]
 var town: World
@@ -133,6 +133,9 @@ func _ready() -> void:
 	screech = _loop("lastik")
 	Game.changed.connect(_hud)
 	Game.event.connect(_event)
+	Store.changed.connect(func():
+		if screen in ["store", "apps", "paint", "plate"] and not booting and not modal.visible:
+			draw_screen())
 	quality({"orta": 2, "hizli": 3}.get(Game.s.get("gfx", "oto"), 0))
 	_hud()
 	go("room")
@@ -716,8 +719,10 @@ func back() -> void:
 		go("work")
 	elif screen in ["apps", "tools"]:
 		home()
-	elif screen in ["msgs", "bankapp", "road", "raceapp"]:
+	elif screen in ["msgs", "bankapp", "road", "raceapp", "store"]:
 		go("apps")
+	elif screen == "friends":
+		go("raceapp")
 	elif screen == "thread":
 		go("msgs")
 	elif screen in ["parts", "bank", "scrap", "report"]:
@@ -1081,6 +1086,33 @@ func ask(title: String, text: String, buttons: Array) -> void:
 	cc.add_child(p)
 	modal.visible = true
 
+## Ödüllü hak düğmesi: yalnız gerçekten verilebiliyorsa çıkar. then ödülü uygular, no reklam yarıda kalınca çalışır.
+func gift(id: String, what: String, then: Callable, no := Callable()) -> Array:
+	return [[Store.gift_text(what), take_gift.bind(id, then, no)]] if Store.can_gift(id) else []
+
+func take_gift(id: String, then: Callable, no := Callable()) -> void:
+	if not Store.has("reklamsiz"):
+		ask("Reklam açılıyor", "Bitince ödülün hemen verilir.", [])
+	Store.gift(id, func(won):
+		modal.visible = false
+		if won:
+			play("good")
+			then.call()
+		else:
+			toast("Reklam yarıda kaldı, ödül verilmedi.", 3)
+			if no.is_valid():
+				no.call())
+
+func field(e: LineEdit) -> void:
+	e.custom_minimum_size.y = 100
+	e.add_theme_font_override("font", bold)
+	for k in ["normal", "focus"]:
+		e.add_theme_stylebox_override(k, style(Color("fffdf7"), 18, 22))
+	for k in ["font_color", "caret_color"]:
+		e.add_theme_color_override(k, INK)
+	e.add_theme_color_override("font_placeholder_color", MUTED)
+	e.add_theme_font_size_override("font_size", 44)
+
 func tip(id: String, title: String, text: String) -> void:
 	if id in Game.s.tips or modal.visible:
 		return
@@ -1161,6 +1193,12 @@ func _s_bankapp() -> void:
 
 func _s_raceapp() -> void:
 	phone.raceapp()
+
+func _s_friends() -> void:
+	phone.friends()
+
+func _s_store() -> void:
+	phone.store()
 
 func _s_parts() -> void:
 	places.parts()
@@ -1377,10 +1415,7 @@ func make_offer() -> void:
 				[["Bin, kendim süreyim", func(): outside.ride_from(c)],
 				["Çekici garaja götürsün: %s" % Data.money(Game.TOW), func():
 					Game.tow()
-					Game.tick(30)
-					c.erase("out")
-					go("garage", c)],
-				["Dursun, sonra alırım", outside.leave_talk]])
+					_towed(c)]] + gift("tow", "çekici bedava", _towed.bind(c), outside.leave_talk) + [["Dursun, sonra alırım", outside.leave_talk]])
 		"counter":
 			play("bad")
 			offer_val = mini(offer_val + 5000, c.counter)
@@ -1395,6 +1430,13 @@ func make_offer() -> void:
 			toast("O kadar paran yok.")
 		"full":
 			toast("Garaj dolu. Önce bir araba sat.")
+
+## Çekici arabayı garaja bıraktı (parası ya da hakkı kullanıldı).
+func _towed(c: Dictionary) -> void:
+	Game.tick(30)
+	c.erase("out")
+	Game.commit()
+	go("garage", c)
 
 func _tabs(g: Array, c: Dictionary) -> void:
 	if g.size() < 2:
@@ -1428,9 +1470,9 @@ func _s_garage() -> void:
 		body.add_child(label("Bu araban dışarıda, bıraktığın yerde duruyor. Haritada yeşil görünür.", 34))
 		body.add_child(button("Çekici getirsin: %s" % Data.money(Game.TOW), func():
 			Game.tow()
-			c.erase("out")
-			Game.commit()
-			go("garage", c), YELLOW))
+			_towed(c), YELLOW))
+		if Store.can_gift("tow"):
+			body.add_child(button(Store.gift_text("çekici bedava"), take_gift.bind("tow", _towed.bind(c)), GREEN))
 		nav("garage")
 		return
 	show_car(c)
@@ -1850,10 +1892,19 @@ func _swatches(title: String, key: String, look: Dictionary, names_: Array) -> v
 	if not items.is_empty():
 		body.add_child(row(items, 9))
 
+## Paket parçası, paket alındıysa ya da satılıyorsa listede görünür; alınmadan da arabada denenebilir.
+func pack_shown(q: Dictionary) -> bool:
+	return not q.has("pack") or Store.has(q.pack) or Store.sells(q.pack)
+
+func _pack_foot() -> void:
+	foot.add_child(button("Koleksiyon paketi: %s" % Store.prices.get("koleksiyon", ""), func(): go("store"), GREEN))
+
 func _chips(look: Dictionary, key: String, table: Dictionary, per: int) -> void:
 	var items := []
 	for id in table:
 		var q: Dictionary = table[id]
+		if not pack_shown(q):
+			continue
 		var ok: bool = Game.level() >= q.level
 		var b := button(q.name if ok else "%s\nseviye %d" % [q.name, q.level], func():
 			look[key] = id
@@ -1907,6 +1958,9 @@ func _s_paint() -> void:
 	foot.add_child(button("Vazgeç", func():
 		car_node.refresh(c)
 		go("work"), PETROL))
+	if [Data.SKINS[look.skin], Data.FINISHES[look.finish]].any(func(q): return q.has("pack") and not Store.has(q.pack)) and [look.skin, look.finish] != [c.get("skin", "yok"), c.get("finish", "parlak")]:
+		_pack_foot()
+		return
 	if home_ and not Game.has("tabanca"):
 		foot.add_child(button("Boya tabancası lazım", func(): toast("Boya tabancası oto yedek parçacıda (seviye 13). Şimdilik tamircide boyat.", 3.4), Color("e6d9b8")))
 		return
@@ -1945,6 +1999,8 @@ func _s_plate() -> void:
 	else:
 		var items := []
 		for id in Data.PLATES:
+			if not pack_shown(Data.PLATES[id]):
+				continue
 			var b := button(Data.PLATES[id].name, func():
 				set_meta("plate_style", id)
 				_keep_scroll(), Color(String(Data.PLATES[id].bg)))
@@ -1956,17 +2012,13 @@ func _s_plate() -> void:
 			if items.size() == 5:
 				body.add_child(row(items, 9))
 				items = []
+		if not items.is_empty():
+			body.add_child(row(items, 9))
 	if Game.level() >= 25:
 		var e := LineEdit.new()
 		e.text = get_meta("plate_text")
 		e.max_length = 11
-		e.custom_minimum_size.y = 100
-		e.add_theme_font_override("font", bold)
-		for k in ["normal", "focus"]:
-			e.add_theme_stylebox_override(k, style(Color("fffdf7"), 18, 22))
-		e.add_theme_color_override("font_color", INK)
-		e.add_theme_color_override("caret_color", INK)
-		e.add_theme_font_size_override("font_size", 44)
+		field(e)
 		e.text_changed.connect(func(x): set_meta("plate_text", x.to_upper()))
 		e.text_submitted.connect(func(_x): _keep_scroll())
 		body.add_child(label("Plakaya ne yazsın? (%s)" % Data.money(Data.PLATE_TEXT), 32))
@@ -1978,6 +2030,9 @@ func _s_plate() -> void:
 		car_node.refresh(c)
 		go("work"), PETROL))
 	var cost := (Data.PLATE_COST if st != c.get("plate_style", "stok") else 0) + (Data.PLATE_TEXT if get_meta("plate_text") != c.plate else 0)
+	if q.has("pack") and not Store.has(q.pack) and st != c.get("plate_style", "stok"):
+		_pack_foot()
+		return
 	foot.add_child(button("Tak: %s" % Data.money(cost), func():
 		if Game.set_plate(c, st, get_meta("plate_text")):
 			play("cash")
@@ -1999,7 +2054,9 @@ func start_drive(c: Dictionary, from := [], why := "free") -> void:
 			Game.tow()
 			Game.refuel(c)
 			play("cash")
-			draw_screen()], ["Kalsın", Callable()]])
+			draw_screen()]] + gift("fuel", "depo bedava dolsun", func():
+			Game.refuel(c, true)
+			draw_screen()) + [["Kalsın", Callable()]])
 		return
 	cur = c
 	where = "out"
@@ -2151,7 +2208,7 @@ func _drive_step(dt: float) -> void:
 		play("bad")
 		ask("Benzin bitti!", "Yolda kaldın. Çekici seni garaja götürür.", [["Çekici çağır: %s" % Data.money(Game.TOW), func():
 			Game.tow()
-			go("garage", c)]])
+			go("garage", c)]] + gift("tow", "çekici bedava", func(): go("garage", c)))
 
 ## Kilitlenen, kayan ya da patinaj yapan tekerlek asfaltta iz bırakır, sertse duman çıkarır.
 func _marks(v: float) -> void:
@@ -2272,14 +2329,23 @@ func _drive_act() -> void:
 			Game.commit()
 			go("garage", cur)
 		"fuel":
-			play("cash")
-			toast("Depo doldu: " + Data.money(Game.refuel(cur)))
+			if Store.can_gift("fuel") and cur.fuel < 60:
+				drive.set_velocity(Vector2.ZERO)
+				ask("Benzinlik", "Depoda %%%d benzin var." % roundi(cur.fuel), [["Depoyu doldur", _fill]] + gift("fuel", "depo bedava dolsun", func():
+					Game.refuel(cur, true)
+					toast("Depo doldu, bizden olsun!")) + [["Vazgeç", Callable()]])
+			else:
+				_fill()
 		"wash":
 			_wash_here()
 		"depot":
 			outside.get_out()
 			lot_i = 0
 			go("depot")
+
+func _fill() -> void:
+	play("cash")
+	toast("Depo doldu: " + Data.money(Game.refuel(cur)))
 
 func _expert_here() -> void:
 	var c := cur
@@ -2301,7 +2367,9 @@ func _drive_quit() -> void:
 	ask("Yolculuğu bitir", "Çekici arabayı garaja götürsün mü?", [["Çekici çağır: %s" % Data.money(Game.TOW), func():
 		Game.tow()
 		Game.tick(30)
-		go("garage", cur)], ["Sürmeye devam", Callable()]])
+		go("garage", cur)]] + gift("tow", "çekici bedava", func():
+		Game.tick(30)
+		go("garage", cur)) + [["Sürmeye devam", Callable()]])
 
 # --- Depo mezadı ---
 func _s_depot() -> void:
@@ -2468,6 +2536,11 @@ func _s_buyers() -> void:
 	if c.buyers.is_empty():
 		body.add_child(label("Randevulu alıcı yok. Alıcılar 09:00 ile 21:00 arası telefonuna mesaj atar; cevap verirsen gelirler.", 34))
 	body.add_child(button("Mesajlar" + (" (%d konuşma)" % talks if talks > 0 else ""), func(): go("msgs"), YELLOW))
+	if Game.s.time >= 540 and Game.s.time < 1200 and Store.can_gift("boost"):
+		body.add_child(button(Store.gift_text("ilanı öne çıkar, alıcılar hemen yazsın"), take_gift.bind("boost", func():
+			Game.boost(c)
+			toast("İlanın en üstte! Mesajlarını takip et.", 3)
+			draw_screen()), GREEN))
 	for b in c.buyers:
 		var here: bool = b.get("here", false)
 		var eta: float = b.get("eta", Game.now())
@@ -2522,6 +2595,7 @@ func settings() -> void:
 		["Sürüş ve jiroskop", drive_settings],
 		["Görüntü ve hız", gfx_settings],
 		["Araba kataloğu", func(): go("catalog")],
+		["Kayıt ve gizlilik", save_menu],
 		["Emeği geçenler", func(): ask("Emeği geçenler", Data.CREDITS, [["Kapat", Callable()]])],
 		["Sesi kapat" if Game.s.sound else "Sesi aç", func():
 			Game.s.sound = not Game.s.sound
@@ -2530,11 +2604,37 @@ func settings() -> void:
 			["Hayır, kalsın", Callable()],
 			["Evet, sil", func():
 				Game.new_game()
-				thumbs.clear()
-				cur = {}
-				show_car({})
-				outside.reset()
-				go("room")]])]])
+				_restart()]])]])
+
+func save_menu() -> void:
+	var list := [["Tamam", Callable()],
+		["Kaydımı kopyala", func():
+			Net.link.send(Net.letter("kayit", Game.s))
+			ask("Kayıt kopyalandı", "Kendine WhatsApp'tan gönder ya da notlarına yapıştır. Yeni telefonda oyunu kur, metni kopyala, \"Kopyaladığım kaydı yükle\"ye bas.", [["Tamam", Callable()]])],
+		["Kopyaladığım kaydı yükle", _load_code]]
+	list.append(["Gizlilik", func(): ask("Gizlilik", Data.PRIVACY, [["Tamam", Callable()]])])
+	if Store.ads and Store.ads.privacy_needed():
+		list.append(["Reklam izinlerim", Store.ads.privacy])
+	ask("Kayıt ve gizlilik", "Oyunun kendini her an kaydeder; güncelleme gelince silinmez. Telefon değiştirirken kaydını kodla taşıyabilirsin.", list)
+
+func _load_code() -> void:
+	var q: Dictionary = Net.link.fetch("kayit")
+	if q.is_empty():
+		toast("Panoda oyun kaydı yok. Metnin tamamını kopyaladığından emin ol.", 3.4)
+		return
+	ask("Bu kayıt yüklensin mi?", "%d. gün, %s. Şimdiki oyunun yerine geçer." % [int(q.data.get("day", 0)), Data.money(int(q.data.get("cash", 0)))], [["Vazgeç", Callable()], ["Evet, yükle", func():
+		if not Game.import_save(q.data):
+			toast("Bu kayıt açılamadı, oyunun değişmedi.", 3)
+			return
+		_restart()
+		toast("Kaydın yüklendi.")]])
+
+func _restart() -> void:
+	thumbs.clear()
+	cur = {}
+	show_car({})
+	outside.reset()
+	go("room")
 
 ## Bütün modelleri, açılmamış olanları da, garajda gösterir.
 func _s_catalog() -> void:
@@ -2578,5 +2678,8 @@ func end_day() -> void:
 		outside.reset()
 		room.pos = Room.BED + Vector3(1.2, 0, -0.6)
 		go("room")
-		play("good")
-		ask("Günaydın! %s" % Data.DAYS[Game.weekday()], "\n".join(news), [["Güne başla", Callable()]]))
+		# Gün bitti, yeni gün başlamadı: araya giren reklamın en rahat yeri.
+		Store.rest(func():
+			play("good")
+			ask("Günaydın! %s" % Data.DAYS[Game.weekday()], "\n".join(news), [["Güne başla", Callable()]] + gift("rent", "kiranın yarısı geri gelsin", func():
+				toast("%s geri geldi." % Data.money(Game.half_rent()), 3)))))

@@ -6,6 +6,8 @@ signal changed
 signal event(kind: String, data: Dictionary)
 
 const SAVE := "user://kayit.json"
+## Son sağlam günün kopyası: asıl dosya bozulursa buradan açılır.
+const SPARE := "user://kayit.yedek.json"
 const START_CASH := 130000
 const LOAN := 80000
 
@@ -19,7 +21,7 @@ func _ready() -> void:
 		new_game()
 
 ## Sonradan eklenen alanlar: eski kayıtlara da aynen eklenir.
-const FRESH := {"time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "level_seen": 1, "bank_bad": 0}
+const FRESH := {"time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "level_seen": 1, "bank_bad": 0, "gifts": {}, "friends": []}
 
 func new_game() -> void:
 	s = {"cash": START_CASH, "day": 1, "xp": 0, "rep": 50, "next_id": 1, "debt": 0, "sold": 0,
@@ -810,8 +812,19 @@ func set_exhaust(c: Dictionary, id: String, home := false) -> String:
 		commit()
 	return r
 
-func refuel(c: Dictionary) -> int:
+## Günlük haklar (tow, fuel, boost, rent, tip): her biri oyun gününde bir kere. Store karşılığını alır, sonra use_gift çağırır.
+func gift_left(id: String) -> bool:
+	return int(s.gifts.get(id, 0)) < int(s.day)
+
+func use_gift(id: String) -> void:
+	s.gifts[id] = int(s.day)
+
+func refuel(c: Dictionary, gift := false) -> int:
 	var need := 100.0 - float(c.get("fuel", 30))
+	if gift:
+		c["fuel"] = 100.0
+		commit()
+		return 0
 	var part := minf(1.0, s.cash / maxf(1.0, need * FULL_TANK / 100.0))
 	var cost := int(ceilf(need * part * FULL_TANK / 100.0))
 	s.cash -= cost
@@ -823,6 +836,27 @@ func refuel(c: Dictionary) -> int:
 func tow() -> void:
 	s.cash -= TOW
 	commit()
+
+## Öne çıkan ilan: sıradaki üç alıcı hemen yazar. Fiyat uçuksa yine yazan olmaz.
+func boost(c: Dictionary) -> void:
+	c["boost"] = 3
+	c["ping"] = now()
+	commit()
+
+## Sabah ödenen kiranın yarısı geri gelir.
+func half_rent() -> int:
+	s.cash += rent() / 2
+	commit()
+	return rent() / 2
+
+## Satıştan sonra alıcının bahşişi.
+func tip_of(price: int) -> int:
+	return clampi(_round(price * 0.015, 250), 500, 7500)
+
+func take_tip(price: int) -> int:
+	s.cash += tip_of(price)
+	commit()
+	return tip_of(price)
 
 ## Test sürüşünde kaza: satıcı hasarı peşin alır ve biraz bozulur.
 func test_crash(c: Dictionary) -> int:
@@ -1022,9 +1056,13 @@ func _threads() -> void:
 		if s.chats.filter(func(q): return q.car == c.id and not q.done).size() >= MAX_CHATS:
 			c["ping"] = n + 20
 			continue
-		var b := _visit(c)
+		var up: bool = c.get("boost", 0) > 0
+		var b := _visit(c, 4 if up else 1)
 		var hot := clampf(known_value(c) / maxf(c.listed, 1), 0.7, 1.3)
 		c["ping"] = n + rng.randf_range(16, 48) / hot / (0.8 + s.rep / 250.0)
+		if up:
+			c["boost"] = int(c.boost) - 1
+			c["ping"] = n + 4
 		if b.is_empty():
 			c["cold"] = int(c.get("cold", 0)) + 1
 			continue
@@ -1266,6 +1304,8 @@ func next_day() -> Array:
 		news.append("Necati Usta sana %s borç verdi. Düştüğün yerden kalk!" % Data.money(loan))
 		_fill_market()
 	commit()
+	if autosave and FileAccess.file_exists(SAVE):
+		DirAccess.copy_absolute(SAVE, SPARE)
 	return news
 
 # --- Hurdacı ---
@@ -1349,7 +1389,7 @@ func make_rival(c: Dictionary, kind: String) -> Dictionary:
 	var model: String = keys[rng.randi() % 3]
 	var years: Array = Data.MODELS[model].years
 	car.merge({"model": model, "year": rng.randi_range((years[0] + years[1]) / 2, years[1]), "defects": [], "known": [], "told": [], "color": Data.PAINTS.keys()[rng.randi() % Data.PAINTS.size()],
-		"skin": Data.SKINS.keys()[rng.randi_range(2, Data.SKINS.size() - 1)], "skin1": ["Beyaz", "Siyah", "Altın", "Limon"][rng.randi() % 4], "skin2": Data.PAINTS.keys()[rng.randi() % Data.PAINTS.size()],
+		"skin": Data.SKINS.keys()[rng.randi_range(2, 12)], "skin1": ["Beyaz", "Siyah", "Altın", "Limon"][rng.randi() % 4], "skin2": Data.PAINTS.keys()[rng.randi() % Data.PAINTS.size()],
 		"num": rng.randi_range(1, 99), "exhaust": ["spor", "cift", "titan"][rng.randi() % 3], "rim": Data.RIMS.keys()[rng.randi_range(1, Data.RIMS.size() - 1)], "mods": {"tires": 1}}, true)
 	var lo := 20.0
 	var hi := 1600.0
@@ -1367,6 +1407,8 @@ func bet_max() -> int:
 ## Yarış bitti. Ruhsatınada kaybeden arabasını bırakır.
 func finish_race(c: Dictionary, r: Dictionary, kind: String, bet: int, won: bool) -> int:
 	var got := 0
+	if kind == "dost":
+		return 0
 	s.raced += 1
 	s.races[kind] += 1
 	s.wins += int(won)
@@ -1403,11 +1445,33 @@ func save_game() -> void:
 	DirAccess.rename_absolute(SAVE + ".tmp", SAVE)
 
 func load_game() -> bool:
-	if not FileAccess.file_exists(SAVE):
+	for p in [SAVE, SPARE]:
+		if not FileAccess.file_exists(p):
+			continue
+		var d = JSON.parse_string(FileAccess.get_file_as_string(p))
+		if _good(d):
+			_open(d)
+			return true
+		# Bozuk dosya silinmez, incelenebilsin diye kenara konur.
+		DirAccess.rename_absolute(p, p + ".bozuk")
+	return false
+
+static func _good(d) -> bool:
+	return d is Dictionary and d.has("cash") and d.has("xp") and d.has("day") and d.get("market") is Array and d.get("garage") is Array
+
+## Başka telefondan taşınan kayıt. Tanımadığı araba varsa almaz.
+func import_save(d: Dictionary) -> bool:
+	if not _good(d):
 		return false
-	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-	if typeof(d) != TYPE_DICTIONARY or not d.has("cash") or not d.has("market"):
-		return false
+	for c in d.garage + d.market:
+		if not c is Dictionary or not Data.MODELS.has(c.get("model")):
+			return false
+	_open(d)
+	commit()
+	return true
+
+## Eski sürümün kaydını bugünkü sürüme getirir. Sürüm testleri: tests/eski
+func _open(d: Dictionary) -> void:
 	s = _ints(d)
 	if int(s.get("ver", 0)) < 8:
 		_upgrade()
@@ -1427,7 +1491,6 @@ func load_game() -> bool:
 				c.buyers[k] = q.b
 	s.merge({"lots": []})
 	s.merge(FRESH.duplicate(true))
-	return true
 
 ## 0.7 ve öncesi: seviye yolu uzadı, motor ve egzoz artık isimli.
 func _upgrade() -> void:

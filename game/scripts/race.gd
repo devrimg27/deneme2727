@@ -32,12 +32,29 @@ var won := false
 var got := 0
 var lit := 0
 var after := 0.0
+## Yarışın kaydı: her Net.STEP saniyede kaç metre. Arkadaşa giden kod bundan yapılır.
+var trace := []
+var x0 := 0.0
+var foe_x0 := 0.0
 
 func lobby(car: Dictionary) -> void:
 	c = car
 	phase = "pick"
 	rival = {}
 	c.erase("out")
+	m.go("race", c)
+
+## Arkadaşının koduyla yarış: her gün, her saat, parasız. Rakip onun gerçek yarışının kaydı.
+func friend(car: Dictionary, r: Dictionary) -> void:
+	c = car
+	kind = "dost"
+	bet = 0
+	rival = r
+	phase = "offer"
+	m.cur = c
+	_stage()
+	_line_up()
+	_foe()
 	m.go("race", c)
 
 func _stage() -> void:
@@ -71,7 +88,8 @@ func _stage() -> void:
 func _line_up() -> void:
 	me = CarPhysics.new().setup(c, m.car_node.base)
 	me.manual = true
-	me.pos = Vector2(-m.car_node.half, 2.1)
+	x0 = -m.car_node.half
+	me.pos = Vector2(x0, 2.1)
 	revs = 900
 	t = 0
 	acc = 0
@@ -80,6 +98,7 @@ func _line_up() -> void:
 	foe_time = 0
 	after = 0
 	lit = 0
+	trace = []
 	gas = false
 	fingers = {}
 	_put(m.car_node, me, 0.0)
@@ -97,7 +116,8 @@ func _foe() -> void:
 	m.world.add_child(foe_car)
 	foe_car.refresh(rival.car)
 	foe = CarPhysics.new().setup(rival.car, foe_car.base)
-	foe.pos = Vector2(-foe_car.half, -2.1)
+	foe_x0 = -foe_car.half
+	foe.pos = Vector2(foe_x0, -2.1)
 	_put(foe_car, foe, 0)
 	foe_car.night_lights(true)
 	foe_voice.setup(rival.car)
@@ -140,7 +160,7 @@ func _choose(k: String) -> void:
 	m.draw_screen()
 
 func _offer() -> void:
-	m.places.head(rival.who.name, Data.RACES[kind].name, m.RED)
+	m.places.head(rival.who.name, "Arkadaş yarışı" if kind == "dost" else Data.RACES[kind].name, m.RED)
 	m.places.note("“%s”" % rival.who.line)
 	var a := Game.figures(c)
 	var b := Game.figures(rival.car)
@@ -166,6 +186,9 @@ func _offer() -> void:
 	m.foot.add_child(m.button("Vazgeç", func():
 		foe_car.queue_free()
 		foe_voice.stop()
+		if kind == "dost":
+			leave()
+			return
 		phase = "pick"
 		m.draw_screen(), m.PETROL))
 	m.foot.add_child(m.button("Çizgiye geç", _start, m.GREEN))
@@ -245,11 +268,29 @@ func sim(dt: float) -> void:
 		me.step(1.0 / 60, 0.0 if done or not gas else (0.45 if spin > 0 else 1.0), 0.75 if done else 0.0, 0)
 		if me.pos.x > Game.RACE_M and not done:
 			my_time = t - GO
+		if not done and t - GO >= (trace.size() + 1) * Net.STEP:
+			trace.append(me.pos.x - x0)
 		var foe_done := foe_time > 0
+		if rival.has("trace") and not foe_done:
+			_ghost()
+			continue
 		foe_gas = float(t - GO > rival.react and not foe_done)
 		foe.step(1.0 / 60, foe_gas, 0.75 if foe_done else 0.0, 0)
 		if foe.pos.x > Game.RACE_M and not foe_done:
 			foe_time = t - GO
+
+## Arkadaşın kaydı aynen oynar.
+func _ghost() -> void:
+	var p: Array = rival.trace
+	var k := (t - GO) / Net.STEP
+	var i := mini(int(k), p.size() - 2)
+	var x: float = lerpf(p[i], p[i + 1], minf(k - i, 1.0)) + foe_x0
+	foe.vx = (p[i + 1] - p[i]) / Net.STEP
+	foe.pos.x = x
+	foe.rpm = 2200.0 + fposmod(foe.vx * 95.0, 3900.0)
+	foe_gas = 1.0
+	if t - GO >= rival.time:
+		foe_time = rival.time
 
 func step(dt: float) -> void:
 	for h in crowd:
@@ -319,6 +360,14 @@ func _result() -> void:
 		m.places._pair("Kazancın" if got > 0 else "Kaybın", Data.money(absi(got)), m.GREEN if got > 0 else m.RED)
 	if not won:
 		m.places.note("Arabayı güçlendir, vitesi tam yeşilde at. Bir dahakine!")
+	if my_time > 0:
+		m.body.add_child(m.button("Arkadaşına meydan oku", _dare, m.YELLOW))
+	if kind == "dost":
+		m.foot.add_child(m.button("Telefona dön", leave, m.PETROL))
+		m.foot.add_child(m.button("Bir daha", func():
+			foe_car.queue_free()
+			friend(c, rival), m.GREEN))
+		return
 	m.foot.add_child(m.button("Eve dön" if not c in Game.s.garage else "Yola dön", leave, m.PETROL))
 	if c in Game.s.garage:
 		m.foot.add_child(m.button("Bir yarış daha", func():
@@ -327,8 +376,16 @@ func _result() -> void:
 			_line_up()
 			m.draw_screen(), m.GREEN))
 
+## Yarışın kaydını kod olarak panoya koyar.
+func _dare() -> void:
+	Net.link.send(Net.challenge(c, my_time, trace), "Al Sat Usta'da 402 metreyi %s saniyede geçtim! Geçebilir misin? Bu mesajın tamamını kopyala, oyunda telefondan Yarışlar > Arkadaş yarışı'na gir." % ("%.2f" % my_time).replace(".", ","))
+	m.ask("Kod hazır", "Mesaj kopyalandı. WhatsApp'ı aç, arkadaşına yapıştırıp gönder.\n\nO da aynı oyunda senin arabana, senin sürüşüne karşı yarışacak.", [["Tamam", Callable()]])
+
 func leave() -> void:
 	_close()
+	if kind == "dost":
+		m.go("friends")
+		return
 	var p: Vector3 = m.outside.place_at("race")
 	if c in Game.s.garage:
 		m.start_drive(c, [p.x + 8, p.z + 1.75, 0.0])
@@ -348,7 +405,7 @@ func quit() -> void:
 		m.ask("Yarışı bırak", "Bırakırsan kaybetmiş sayılırsın.", [["Devam", Callable()], ["Bırak", func():
 			my_time = 0
 			_finish()]])
-	elif phase == "offer":
+	elif phase == "offer" and kind != "dost":
 		pass
 	else:
 		leave()

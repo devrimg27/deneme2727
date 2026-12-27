@@ -480,7 +480,11 @@ func ride_from(c: Dictionary, why := "free") -> void:
 			Game.tick(30)
 			Game.refuel(c)
 			c.erase("out")
-			m.go("garage", c)], ["Kalsın", Callable()]])
+			m.go("garage", c)]] + m.gift("fuel", "gidip deposu bedava dolsun", func():
+			Game.refuel(c, true)
+			c.erase("out")
+			Game.commit()
+			m.go("garage", c)) + [["Kalsın", Callable()]])
 		return
 	var q: Dictionary = city().stands.get(int(c.id), {})
 	var at := [pos.x, pos.z, 0.0]

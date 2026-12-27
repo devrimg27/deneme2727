@@ -17,6 +17,10 @@ func _ready() -> void:
 		_simulate("dikkatli", true)
 	if part in ["", "dikkatsiz"]:
 		_simulate("dikkatsiz", false)
+	if part in ["", "para"]:
+		_old_saves()
+		_money()
+		_codes()
 	if not part in ["", "kurallar"]:
 		_end()
 		return
@@ -119,6 +123,184 @@ func _ready() -> void:
 	_physics()
 	_town()
 	_end()
+
+## Güncelleme sözü: eski sürümlerin gerçek kaydı açılır, para, gün ve arabalar aynen durur.
+func _old_saves() -> void:
+	for v in ["0.6", "0.7", "0.8"]:
+		var d = JSON.parse_string(FileAccess.get_file_as_string("res://tests/eski/%s.json" % v))
+		var cars: Array = d.garage.map(func(c): return [c.model, c.plate, int(c.paid)])
+		Game._open(d.duplicate(true))
+		check(Game.s.cash == int(d.cash) and Game.s.day == int(d.day) and Game.s.garage.map(func(c): return [c.model, c.plate, int(c.paid)]) == cars, "%s kaydı açılır: para, gün, arabalar aynı" % v)
+		for k in Game.FRESH:
+			if not Game.s.has(k):
+				check(false, "%s kaydında eksik alan: %s" % [v, k])
+		for i in 3:
+			Game.tick(300)
+			Game.next_day()
+		check(Game.s.day == int(d.day) + 3 and Game.gift_left("tow"), "%s kaydı oynanmaya devam eder" % v)
+	check(not Game._good({"cash": 1}) and not Game._good(null), "yarım kayıt kabul edilmez")
+	# Bozuk dosya: yedekten açılır, bozuk olan silinmez.
+	var keep := [Game.SAVE, Game.SPARE].map(func(p): return FileAccess.get_file_as_bytes(p) if FileAccess.file_exists(p) else PackedByteArray())
+	Game.new_game()
+	Game.s.cash = 4321
+	Game.save_game()
+	DirAccess.copy_absolute(Game.SAVE, Game.SPARE)
+	var f := FileAccess.open(Game.SAVE, FileAccess.WRITE)
+	f.store_string("{\"cash\": 12")
+	f.close()
+	Game.s = {}
+	check(Game.load_game() and Game.s.cash == 4321 and FileAccess.file_exists(Game.SAVE + ".bozuk"), "bozuk kayıt yerine yedek açılır")
+	DirAccess.remove_absolute(Game.SAVE + ".bozuk")
+	for i in 2:
+		var p: String = [Game.SAVE, Game.SPARE][i]
+		if keep[i].is_empty():
+			DirAccess.remove_absolute(p)
+		else:
+			var g := FileAccess.open(p, FileAccess.WRITE)
+			g.store_buffer(keep[i])
+			g.close()
+
+func _money() -> void:
+	Game.new_game()
+	Store.owned = []
+	check(not Store.open() and not Store.can_gift("tow") and not Store.can_break(), "eklenti yokken reklam ve mağaza görünmez")
+	var a := Sahte.Rek.new()
+	var b := Sahte.Mag.new()
+	Store.setup(a, b)
+	check(Store.sells("reklamsiz") and Store.prices.reklamsiz == "79,99 TL", "fiyatı mağaza söyler")
+	Game.s.day = 2
+	check(not Store.can_break(), "ilk iki gün araya reklam girmez")
+	Game.s.day = 3
+	var ran := [0]
+	Store.rest(func(): ran[0] += 1)
+	Store.rest(func(): ran[0] += 1)
+	check(a.shown == ["ara"] and ran[0] == 2, "ara reklam bir kere çıkar, hemen ardından çıkmaz, oyun hep sürer")
+	Store.last_full = -INF
+	a.finish = false
+	var got := []
+	Store.gift("tow", func(w): got.append(w))
+	check(got == [false] and Game.gift_left("tow"), "yarıda kalan reklam hak yemez, ödül vermez")
+	a.finish = true
+	Store.gift("tow", func(w): got.append(w))
+	check(got == [false, true] and not Store.can_gift("tow") and Store.can_gift("fuel"), "izleyen ödülü alır, aynı hak günde bir kere")
+	check(not Store.can_break(), "ödüllü reklam izleyene ara reklam hemen çıkmaz")
+	Game.s.day += 1
+	check(Store.can_gift("tow"), "ertesi gün hak yenilenir")
+	a.stock = false
+	check(not Store.can_gift("tow"), "yüklenmiş reklam yoksa düğme çıkmaz")
+	a.stock = true
+	a.hold = true
+	Store.gift("tow", func(_w): pass)
+	check(Store.busy and AudioServer.is_bus_mute(0) and not Store.can_gift("fuel"), "reklam açıkken ses kapalı, ikincisi açılmaz")
+	a.open.call(true)
+	check(not Store.busy and not AudioServer.is_bus_mute(0), "reklam bitince ses geri gelir")
+	Store.today.reward = Store.DAY_REWARD
+	check(not Store.can_gift("fuel"), "günlük reklam sınırı")
+	Store.today.reward = 0
+	b.next = "iptal"
+	Store.buy("reklamsiz")
+	check(not Store.has("reklamsiz") and Store.said.begins_with("Satın alma iptal") and not Store.busy, "vazgeçilen satın alma hak vermez")
+	b.next = "bekliyor"
+	Store.buy("reklamsiz")
+	check(not Store.has("reklamsiz"), "bekleyen ödeme hak vermez")
+	b.next = "ok"
+	Store.buy("reklamsiz")
+	Store.last_reward = -INF
+	Store.last_full = -INF
+	Game.s.day += 1
+	var n := a.shown.size()
+	Store.rest(func(): ran[0] += 1)
+	Store.gift("fuel", func(w): got.append(w))
+	check(Store.has("reklamsiz") and a.off and a.shown.size() == n and got[-1] and ran[0] == 3, "reklamsız paket: hiç reklam yok, haklar reklamsız verilir")
+	Game.new_game()
+	check(Store.has("reklamsiz"), "baştan başlamak satın alınanı silmez")
+	Store.buy("koleksiyon")
+	b.account = ["reklamsiz"]
+	b.restore()
+	check(Store.owned == ["reklamsiz"], "iade edilen paket geri gider, öteki kalır")
+	# Google Play cevaplarının okunması
+	var gp := Sahte.Gp.new()
+	var p := Billing.Play.new()
+	p.c = gp
+	var seen := {"b": [], "f": [], "p": {}, "all": []}
+	p.bought.connect(func(id): seen.b.append(id))
+	p.failed.connect(func(k): seen.f.append(k))
+	p.prices.connect(func(d): seen.p = d)
+	p.all_owned.connect(func(l): seen.all = l)
+	gp.query_product_details_response.connect(p._details)
+	gp.on_purchase_updated.connect(p._updated)
+	p._details({"response_code": 0, "product_details": [{"product_id": "reklamsiz", "one_time_purchase_offer_details_list": [{"formatted_price": "₺79,99"}]}]})
+	check(seen.p == {"reklamsiz": "₺79,99"}, "Google fiyatı okunur")
+	gp.on_purchase_updated.emit({"response_code": 0, "purchases": [{"purchase_state": 2, "is_acknowledged": false, "purchase_token": "x", "product_ids": ["reklamsiz"]}]})
+	check(seen.b.is_empty() and seen.f == ["bekliyor"] and gp.ok.is_empty(), "Google: ödenmemiş sipariş onaylanmaz")
+	gp.on_purchase_updated.emit({"response_code": 0, "purchases": [{"purchase_state": 1, "is_acknowledged": false, "purchase_token": "x", "product_ids": ["reklamsiz"]}]})
+	check(seen.b == ["reklamsiz"] and gp.ok == ["x"], "Google: ödenen sipariş verilir ve onaylanır")
+	gp.on_purchase_updated.emit({"response_code": 1})
+	check(seen.f[-1] == "iptal", "Google: iptal anlaşılır")
+	gp.free()
+	Store.owned = []
+	Store.prices = {}
+	Store.ads = null
+	Store.bill = null
+	# Ödüllerin kendisi
+	Game.s.cash = 1000
+	var c := Game.make_car()
+	c.fuel = 10
+	var spent: int = c.spent
+	Game.refuel(c, true)
+	check(c.fuel == 100.0 and Game.s.cash == 1000 and int(c.spent) == spent, "bedava depo para almaz")
+	c.defects = []
+	c.known = []
+	Game.s.garage = [c]
+	Game.s.time = 660.0
+	Game.list_car(c, int(Game.known_value(c) * 0.8), true)
+	Game.boost(c)
+	Game.tick(12)
+	check(Game.s.chats.size() >= 2, "öne çıkan ilana alıcılar hemen yazar (%d)" % Game.s.chats.size())
+
+func _codes() -> void:
+	Game.new_game()
+	Net._me = {"id": "abc", "name": "Usta [b]Ali[/b]"}
+	var code := "Selam!\n" + Net.pack(Net.letter("kayit", Game.s)) + "\nbunu dene"
+	var q := Net.unpack(code, "kayit")
+	check(not q.is_empty() and q.name == "Usta bAli/b", "kayıt kodu mesajın içinden okunur, ad temizlenir")
+	var cash: int = Game.s.cash
+	Game.s.cash = 5
+	check(Game.import_save(q.data) and Game.s.cash == cash, "taşınan kayıt aynen açılır (%d harf)" % code.length())
+	check(Net.unpack(code, "yaris").is_empty() and Net.unpack(code.replace("ASU:e", "ASU:f"), "kayit").is_empty() and Net.unpack(code.left(300), "kayit").is_empty() and Net.unpack("merhaba", "kayit").is_empty(), "yanlış, bozuk ve yarım kod açılmaz")
+	check(not Game.import_save({"cash": 1, "xp": 0, "day": 1, "market": [], "garage": [{"model": "yok"}]}) and Game.s.cash == cash, "tanınmayan araba kaydı bozmaz")
+	# Yarış kaydı: aynı süreyle ve aynı arabayla geri gelir.
+	var c := Game.make_car()
+	c.model = "poyraz"
+	c.merge({"skin": "alev", "color": "Beyaz", "finish": "krom"}, true)
+	var p := CarPhysics.new().setup(c)
+	var trace := []
+	var t := 0.0
+	while p.pos.x < Game.RACE_M:
+		p.step(1.0 / 60, 1, 0, 0)
+		t += 1.0 / 60
+		if t >= (trace.size() + 1) * Net.STEP:
+			trace.append(p.pos.x)
+	var msg := Net.unpack(Net.pack(Net.challenge(c, t, trace)), "yaris")
+	var r := Net.rival(msg)
+	check(not r.is_empty() and absf(r.time - t) < 0.01 and r.car.model == "poyraz" and r.car.skin == "alev" and r.trace.size() == trace.size() + 1, "arkadaş yarışı kodu: araba ve sürüş aynı")
+	var race := Race.new()
+	race.c = c
+	race.me = CarPhysics.new().setup(c)
+	race.me.manual = true
+	race.rival = r
+	race.foe = CarPhysics.new().setup(r.car)
+	for i in 60 * 40:
+		race.sim(1.0 / 60)
+	check(absf(race.foe_time - t) < 0.02, "arkadaşın kaydı aynı sürede bitirir (%.2f, %.2f)" % [race.foe_time, t])
+	race.free()
+	for bad_ in [{"model": "yok", "p": [1]}, {"model": "poyraz", "p": "x"}, {"model": "poyraz", "p": [{}, 2]}, {"model": "poyraz", "p": [100, 200]}]:
+		check(Net.rival({"name": "x", "data": bad_}).is_empty(), "uydurma yarış kaydı alınmaz")
+	msg.data.hp = 999999999
+	msg.data.skin = "../../x"
+	r = Net.rival(msg)
+	check(r.hp == 3000 and not r.car.has("skin") or r.car.get("skin") != "../../x", "kayıttaki garip değerler düzeltilir")
+	Net._me = {}
 
 func _end() -> void:
 	print("SONUÇ: ", "HEPSİ GEÇTİ" if bad == 0 else "%d HATA" % bad)

@@ -146,6 +146,9 @@ const SKINS := {
 	"neon": {"name": "Neon şehir", "cost": 0.03, "level": 21},
 	"kaplan": {"name": "Kaplan", "cost": 0.03, "level": 26},
 	"ejder": {"name": "Ejder pulu", "cost": 0.035, "level": 26},
+	"ebru": {"name": "Ebru", "cost": 0.02, "level": 1, "pack": "koleksiyon"},
+	"kilim": {"name": "Kilim", "cost": 0.02, "level": 1, "pack": "koleksiyon"},
+	"yildizli": {"name": "Yıldızlı gece", "cost": 0.02, "level": 1, "pack": "koleksiyon"},
 }
 ## Boya cinsi. kind: paint.gdshader içindeki sıra.
 const FINISHES := {
@@ -156,12 +159,14 @@ const FINISHES := {
 	"krom": {"name": "Krom", "cost": 0.025, "level": 20, "kind": 4},
 	"galaksi": {"name": "Galaksi", "cost": 0.03, "level": 32, "kind": 5},
 	"altin": {"name": "Altın krom", "cost": 0.04, "level": 34, "kind": 6},
+	"bukalemun": {"name": "Bukalemun", "cost": 0.02, "level": 1, "kind": 7, "pack": "koleksiyon"},
 }
 ## Plaka renkleri: [zemin, yazı]
 const PLATES := {
 	"stok": {"name": "Beyaz", "bg": "f2f2ee", "fg": "16181a"}, "siyah": {"name": "Siyah", "bg": "17181a", "fg": "f5f5f0"}, "sari": {"name": "Sarı", "bg": "f6c21c", "fg": "17181a"},
 	"mavi": {"name": "Mavi", "bg": "1f4fb8", "fg": "ffffff"}, "kirmizi": {"name": "Kırmızı", "bg": "c02a20", "fg": "ffffff"}, "yesil": {"name": "Yeşil", "bg": "1f7a45", "fg": "ffffff"},
 	"pembe": {"name": "Pembe", "bg": "ff6fb0", "fg": "3a0d24"}, "turkuaz": {"name": "Turkuaz", "bg": "17c3c9", "fg": "08282a"}, "mor": {"name": "Mor", "bg": "5b2a9c", "fg": "ffe14d"}, "altin": {"name": "Altın", "bg": "d6a431", "fg": "2a1c05"},
+	"nazar": {"name": "Nazar", "bg": "0b3f9e", "fg": "8fe3ff", "pack": "koleksiyon"}, "gece": {"name": "Gece", "bg": "120b2e", "fg": "ff5ad1", "pack": "koleksiyon"},
 }
 const PLATE_COST := 3500
 const PLATE_TEXT := 18000
@@ -203,7 +208,10 @@ const LOOT := [
 	["Halı ruloları", 8000], ["Eski televizyon", 900], ["Motor bloğu", 11000], ["Oyuncak araba koleksiyonu", 15000],
 ]
 
-const CREDITS := "Çekirge, Poyraz, Yörük, Lodos ve Kervan modelleri: Daniel Zhabotinsky (sketchfab.com/DanielZhabotinsky). Fıstık, Rüzgâr, Yayla, Karayel, Bozkır, Atmaca, Kafile, Kasırga: \"Generic passenger car pack\", Comrade1280. Fırtına GT: \"130\", mononofu (sketchfab.com/guest248). Şimşek Konsept: \"Car Concept\", Eric Chadwick, (c) 2024 Darmstadt Graphics Group GmbH. Garaj eşyaları: \"Garage\", EugeneUA. Hepsi CC BY 4.0, değiştirilerek kullanıldı.\n\nSokak dokuları, eşyaları ve gökyüzü: Poly Haven (CC0).\nİnsanlar ve hareketleri: Microsoft Rocketbox, Copyright (c) Microsoft Corporation, MIT lisansı.\nSürüş modeli: Marco Monster ve spacejack/carphysics2d çalışmaları temel alındı.\nYazı tipi: Baloo 2, SIL OFL.\nMotor: Godot."
+## GIZLILIK.md'nin kısası. Mağaza sayfasına uzun olanın adresi yazılır.
+const PRIVACY := "Oyun adını, telefon numaranı, rehberini ya da konumunu istemez. Kaydın telefonunda durur; Android yedeğin açıksa Google hesabına da yedeklenir.\n\nReklamlı sürümde reklamı Google AdMob gösterir ve bunun için reklam kimliği gibi cihaz bilgilerini kullanır. Satın almaları Google Play ya da App Store yürütür, kart bilgilerin bize gelmez.\n\nArkadaşına gönderdiğin yarış kodunda yalnız yazdığın ad, rastgele bir oyuncu numarası, araban ve süren vardır."
+
+const CREDITS := "Çekirge, Poyraz, Yörük, Lodos ve Kervan modelleri: Daniel Zhabotinsky (sketchfab.com/DanielZhabotinsky). Fıstık, Rüzgâr, Yayla, Karayel, Bozkır, Atmaca, Kafile, Kasırga: \"Generic passenger car pack\", Comrade1280. Fırtına GT: \"130\", mononofu (sketchfab.com/guest248). Şimşek Konsept: \"Car Concept\", Eric Chadwick, (c) 2024 Darmstadt Graphics Group GmbH. Garaj eşyaları: \"Garage\", EugeneUA. Hepsi CC BY 4.0, değiştirilerek kullanıldı.\n\nSokak dokuları, eşyaları ve gökyüzü: Poly Haven (CC0).\nİnsanlar ve hareketleri: Microsoft Rocketbox, Copyright (c) Microsoft Corporation, MIT lisansı.\nSürüş modeli: Marco Monster ve spacejack/carphysics2d çalışmaları temel alındı.\nYazı tipi: Baloo 2, SIL OFL.\nReklam eklentisi: Poing Studios, MIT. Satın alma eklentisi: Godot Foundation, MIT.\nMotor: Godot."
 
 const SPOTS := {
 	"engine": {"name": "Yağ çubuğu", "ok": "Yağ temiz, rengi yerinde.", "bad": "Yağ kapağında süt gibi köpük var!"},

@@ -40,6 +40,8 @@ func apps() -> void:
 	var list := [["ilan", "İlanlar", Color("f5b81c"), func(): _tab("al")], ["satis", "Satışlarım", Color("2f7d4f"), func(): _tab("sat")], ["mesaj", "Mesajlar" + (" (%d)" % n if n > 0 else ""), Color("2f6fd0"), func(): m.go("msgs")],
 		["harita", "Harita", Color("1f8a8f"), func(): m.go("map")], ["banka", "Banka", Color("123a6b"), func(): m.go("bankapp")], ["yol", "Seviye yolu", Color("c4402c"), func(): m.go("road")],
 		["alet", "Aletlerim", Color("7a4d2a"), func(): m.go("tools")], ["bayrak", "Yarışlar", Color("5b2a9c"), func(): m.go("raceapp")], ["ayar", "Ayarlar", Color("5a6468"), m.settings]]
+	if Store.open():
+		m.body.add_child(m.button("Mağaza: reklamsız oyna, özel görünüş" if not Store.has("reklamsiz") else "Mağaza", func(): m.go("store"), m.GREEN))
 	for i in range(0, list.size(), 3):
 		var r := []
 		for q in list.slice(i, i + 3):
@@ -210,9 +212,77 @@ func raceapp() -> void:
 		var open: bool = Game.level() >= q.level
 		m.body.add_child(m.card([m.row([m.label(q.name, 36, m.INK if open else m.MUTED, true), m._right(m.label("açık" if open else "Seviye %d" % q.level, 30, m.GREEN if open else m.RED, true))]), m.label(q.about, 30, m.MUTED)]))
 	m.body.add_child(m.label("Orijinal arabayla kimseyi geçemezsin. Motor, turbo, egzoz ve lastik şart; rakipler de her yarışta hızlanır.", 31, m.RED))
+	m.body.add_child(m.button("Arkadaş yarışı", func(): m.go("friends"), m.GREEN))
 	m.foot.add_child(m.button("Geri", func(): m.go("apps"), m.PETROL))
 	if Game.unlocked("race"):
 		m.foot.add_child(m.button("Yol tarifi", func(): m._go_place(Data.PLACES.race, m.outside.place_at("race")), m.YELLOW))
+
+# --- Arkadaş yarışı ---
+func friends() -> void:
+	_app("Arkadaş yarışı", "%d kayıt" % Game.s.friends.size())
+	m.body.add_child(m.label("Arkadaşının gönderdiği mesajı kopyala, aşağıdaki düğmeye bas. Onun kaydına karşı yarışırsın; para ve araba gitmez.", 32))
+	m.body.add_child(m.button("Kopyaladığım kodu ekle", _paste, m.YELLOW))
+	m.body.add_child(m.label("Adın", 28, m.MUTED))
+	var e := LineEdit.new()
+	e.text = Net.me().name
+	e.placeholder_text = "Adın (arkadaşın bunu görür)"
+	e.max_length = 16
+	m.field(e)
+	e.text_changed.connect(Net.set_name)
+	m.body.add_child(e)
+	for q in Game.s.friends:
+		var r := Net.rival(q)
+		if r.is_empty():
+			continue
+		m.body.add_child(m.card([m.row([_lines([m.label(r.who.name, 36, m.INK, true), m.label("%s   %.2f sn" % [Data.MODELS[r.car.model].name, r.time], 29, m.MUTED)]), m._fit(m.button("Yarış", _pick_car.bind(r), m.GREEN))])]))
+	if Game.s.friends.is_empty():
+		m.body.add_child(m.label("Kendi kodun için bir gece yarışı yap; bitince \"Arkadaşına meydan oku\" çıkar.", 30, m.MUTED))
+	m.foot.add_child(m.button("Geri", func(): m.go("raceapp"), m.PETROL))
+
+func _paste() -> void:
+	var q: Dictionary = Net.link.fetch("yaris")
+	if q.is_empty() or Net.rival(q).is_empty():
+		m.toast("Panoda yarış kodu yok. Mesajın tamamını kopyaladığından emin ol.", 3.2)
+		return
+	Game.s.friends = Game.s.friends.filter(func(x): return x.id != q.id or x.data.get("model") != q.data.get("model"))
+	Game.s.friends.push_front(q)
+	Game.s.friends = Game.s.friends.slice(0, 12)
+	Game.commit()
+	m.play("good")
+	m.draw_screen()
+
+func _pick_car(r: Dictionary) -> void:
+	var mine: Array = Game.s.garage.filter(func(c): return not c.has("out"))
+	if mine.is_empty():
+		m.toast("Yarışmak için garajında bir araba olmalı.", 3)
+		return
+	if mine.size() == 1:
+		m.race.friend(mine[0], r)
+		return
+	var list := []
+	for c in mine:
+		list.append(["%s, %d beygir" % [m.model_name(c), roundi(Game.power(c))], func(): m.race.friend(c, r)])
+	m.ask("Hangi arabayla?", "", list)
+
+# --- Mağaza (gerçek para) ---
+func store() -> void:
+	_app("Mağaza", "gerçek para")
+	if Store.said != "":
+		m.body.add_child(m.label(Store.said, 32, m.GREEN if Store.said.begins_with("Teş") else m.RED, true))
+	for id in Store.ITEMS:
+		var q: Dictionary = Store.ITEMS[id]
+		if not Store.has(id) and not Store.sells(id):
+			continue
+		var b: Button = m.button("Senin" if Store.has(id) else ("Açılıyor..." if Store.busy else "Satın al: " + Store.prices[id]), func():
+			Store.buy(id)
+			m.draw_screen(), m.GREEN, Store.sells(id) and not Store.busy)
+		m.body.add_child(m.card([m.label(q.name, 40, m.INK, true), m.label(q.about, 30, m.MUTED), b]))
+	m.body.add_child(m.label("Ödemeyi %s alır. Oyun parası ve güçlü parça gerçek parayla satılmaz, hepsi oynayarak kazanılır." % ("App Store" if OS.get_name() == "iOS" else "Google Play"), 28, m.MUTED))
+	if Store.bill:
+		m.body.add_child(m.button("Satın aldıklarımı geri yükle", func():
+			Store.bill.restore()
+			m.toast("Hesabındaki satın alımlar sorgulandı.", 3), BEIGE))
+	m.foot.add_child(m.button("Geri", func(): m.go("apps"), m.PETROL))
 
 # --- İlan listesi ---
 func market() -> void:
