@@ -461,7 +461,7 @@ func _service(dt: float, me: Vector3) -> void:
 		return
 	var a := siren
 	a.age += dt
-	if a.leg == 0 and not a.has("pull") and a.car and a.pos.distance_to(me) < 34:
+	if a.leg == 0 and not a.has("pull") and a.car and a.pos.distance_to(me) < 25:
 		a["pull"] = 0.0 # hastanın yanına geldi: sağa yanaşıyor
 	if a.has("pull") and a.pull < 99.0:
 		a.pull += dt
@@ -750,8 +750,8 @@ func _recycle(a: Dictionary, me: Vector3, near: float, far: float) -> void:
 	for o in traffic:
 		if o != a and o.cell == c:
 			return
-	if claims.has(a.cell):
-		claims[a.cell].erase(a)
+	a["jam"] = 0.0
+	a.wait = 0.0
 	a.cell = c
 	a.t = 0.1
 	a.stop = 0.0
@@ -868,6 +868,18 @@ var claims := {}
 
 ## Kavşağa girebilir mi? Işığa ve içerideki arabalara bakar.
 func _may_enter(a: Dictionary, c: Vector2i) -> bool:
+	# Kavşakta olmayan ve oraya gitmeyen (uzağa taşınmış, yön değiştirmiş) arabanın hakkı düşer; her araba bir kere yazılır.
+	var l: Array = claims.get_or_add(c, [])
+	for n in range(l.size() - 1, -1, -1):
+		var o: Dictionary = l[n]
+		var here: bool = o.cell == c or o.cell + DIRS[o.out] == c
+		if not here:
+			l.remove_at(n)
+			continue
+		for k in n:
+			if is_same(l[k], o):
+				l.remove_at(n)
+				break
 	if a in claims.get(c, []) and (a.pass or not has_light(c)):
 		return true
 	if a.get("siren", false):
@@ -881,7 +893,8 @@ func _may_enter(a: Dictionary, c: Vector2i) -> bool:
 	if has_light(c) and (light(c, a.out) != 2 or (a.v < 2 and left(c, a.out) < 2)):
 		return false
 	# Yan yana iki kavşakta karşılıklı bekleyenler kilitlenmesin.
-	if a.wait > 8 and _arms(a.cell) >= 3 and claims.get(c, []).all(func(o): return is_same(o, a) or o.wait > 5 and traffic.find(o) > traffic.find(a)):
+	# İki kavşaktan hep aynı yöndeki önce geçer: ikisi birden atılmaz, ikisi birden beklemez.
+	if a.jam > 8 and _arms(a.cell) >= 3 and (a.cell.y * 200 + a.cell.x < c.y * 200 + c.x or a.jam > 25) and claims.get(c, []).all(func(o): return is_same(o, a) or o.cell != c and _arms(o.cell) < 3 or o.wait > 5):
 		claims.get_or_add(c, []).append(a)
 		a["go"] = a.out
 		return true
@@ -907,12 +920,18 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 	var ahead_car := {}
 	var hot: bool = a.get("siren", false)
 	var yields := false
+	# Sıkışan araba birkaç saniye boyunca yol hakkını kullanır; yoksa biraz kıpırdayınca bekleme sayacı sıfırlanır, yine takılır.
+	a["jam"] = maxf(0.0, a.get("jam", 0.0) + (dt if a.v < 1.0 else -dt * 1.5))
+	a["slip"] = 4.0 if a.wait > 2.5 else maxf(0.0, a.get("slip", 0.0) - dt)
 	if not hot and rushing():
 		var s: Vector3 = siren.pos - a.pos
 		yields = s.length() < 48 and absf(s.dot(Vector3(-f.z, 0, f.x))) < 7 and _way(siren).dot(s) < 4
 	var next: Vector2i = a.cell + DIRS[a.out]
 	var rest: float = (1.0 - a.t) * a.len
 	var close := blocks.filter(func(q): return absf(q.x - a.pos.x) < 24 and absf(q.z - a.pos.z) < 24)
+	var mid := _arms(a.cell) >= 3
+	if hot:
+		a["hold"] = false
 	for j in traffic.size():
 		if j == i:
 			continue
@@ -921,6 +940,8 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 			continue
 		var d: Vector3 = o.pos - a.pos
 		var ahead := d.dot(f)
+		if hot and absf(ahead) < 10 and _way(o).dot(f) > 0.5 and d.dot(Vector3(-f.z, 0, f.x)) > 0 and (d - f * ahead).length() < 4.0:
+			a.hold = true # sağında araba varken sağa kırmaz
 		if a.curve and o.curve and a.run < 6 and o.run < 6 and o.end == a.end and not hot:
 			# Şeritler birleşirken fermuar gibi sıraya girilir: önde olan geçer, arkadaki bekler.
 			var gap2: float = (a.run - o.run) * 14.0 + rest - (1.0 - o.t) * o.len
@@ -930,7 +951,10 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 			continue
 		if ahead > 0 and ahead < 17 and (d - f * ahead).length() < (1.7 if hot or o.get("siren", false) else 1.9) and ahead - 5.4 < free:
 			# Yan yoldan çıkanla burun buruna gelip kilitlenmesinler: biri yol verir.
-			if _way(o).dot(f) < 0.3 and (j > i or hot) and a.wait > 2.5 or hot and a.wait > 7:
+			if _way(o).dot(f) < 0.3 and (j > i or hot) and a.slip > 0 or hot and a.jam > 7:
+				continue
+			# Kavşağın içinde birbirini bekleyip kilitlenenler: aynı yöne giden dışında kimseyi beklemez, kavşak açılır.
+			if a.jam > 12 and mid and _way(o).dot(f) < 0.8:
 				continue
 			free = ahead - 5.4
 			ahead_car = o
@@ -962,13 +986,18 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 				claims[next].erase(a)
 		elif _reach(a, close, 0.0, 16.0) >= 16.0:
 			a.pass = false
-	a["slip"] = 4.0 if a.wait > 3.0 else maxf(0.0, a.get("slip", 0.0) - dt)
 	if a.slip > 0:
 		# Yanına ya da arkasına yaslanmış araba yolunu kapatmaz: çarpışmadan sonra sıkışıp kalmaz, çeker gider.
 		close = close.filter(func(q): return (q - a.pos).dot(f) > 1.9 or q.distance_to(a.pos) > 3.6)
 	var back := false
 	if not close.is_empty():
-		var gap := _reach(a, close, -PASS if a.pass else ((0.8 if a.get("pull", 99.0) < 99.0 else -1.75) if hot else 0.0), 16.0)
+		# Yolun ortasında duran arabanın solundan sığmayan ambulans sağından geçer; önü açılınca ortaya döner.
+		if hot and not a.pass:
+			if a.get("right", false):
+				a["right"] = _reach(a, close, -1.75, 16.0) < 16.0
+			elif a.wait > 1.5 and _reach(a, close, -1.75, 16.0) < 16.0:
+				a["right"] = _reach(a, close, RIGHT, 16.0) >= 16.0
+		var gap := _reach(a, close, _lane(a, hot, yields), 16.0)
 		if gap < 16:
 			free = minf(free, gap - (0.8 if a.pass else 4.4))
 			# Dibine girmişse önce biraz geri alır.
@@ -997,7 +1026,7 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 			top = 5.0
 		if a.get("pull", 99.0) < 99.0:
 			top = minf(top, 5.0)
-	elif yields and siren.pos.distance_to(a.pos) < 30 and _arms(a.cell) < 3: # kavşağın içindeki durmaz, çıkar gider
+	elif yields and a.slip <= 0 and siren.pos.distance_to(a.pos) < 30 and _arms(a.cell) < 3: # kavşağın içindeki durmaz, çıkar gider
 		top = 0.0 if a.side > 0.4 else 3.0
 	var want := 0.0 if a.stop > 0 else clampf(free * 1.1, 0, top)
 	if a.blind and not ahead_car.is_empty():
@@ -1009,7 +1038,7 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 	# Yana ancak ilerlerken kayar: direksiyon kırar gibi.
 	var go: float = -0.9 * dt if back else a.v * dt
 	# Ambulans yolun ortasından gider, önündekiler sağa yanaşıp yol verir.
-	a.side = _shift(a.side, -PASS if a.pass else ((0.8 if a.get("pull", 99.0) < 99.0 else -1.75) if hot else (0.5 if yields else 0.0)), absf(go) if not yields else maxf(absf(go), dt * 0.7))
+	a.side = _shift(a.side, _lane(a, hot, yields), absf(go) if not yields else maxf(absf(go), dt * 0.7))
 	var old: Vector3 = a.pos
 	var was: Vector2i = a.cell
 	_advance(a, go)
@@ -1025,7 +1054,7 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 	a["vel"] = mv / dt
 	var far := a.pos.distance_to(me) as float
 	if a.has("kind"):
-		if far > 205 or a.get("done", false) and far > SEEN:
+		if far > (260.0 if hot else 205.0) or a.get("done", false) and far > SEEN:
 			leaving.append(a)
 			return
 	elif far > 200:
@@ -1060,6 +1089,16 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 ## Sollarken yana ne kadar açılır (m) ve bir metre yolda en çok ne kadar kayar.
 const PASS := 3.35
 const TURN := 0.55
+const RIGHT := 1.0
+## Şeridin neresinden gider?
+func _lane(a: Dictionary, hot: bool, yields: bool) -> float:
+	if a.pass:
+		return -PASS
+	if hot:
+		if a.get("hold", false):
+			return -1.75
+		return 0.8 if a.get("pull", 99.0) < 99.0 else (RIGHT if a.get("right", false) else -1.75)
+	return 0.5 if yields else 0.0
 ## Yolu kapatabilecek duran her şey: oyuncu, arabaları, kaza yapanlar. Arabalar üç noktayla anlatılır.
 var blocks := []
 var still_t := 0.0

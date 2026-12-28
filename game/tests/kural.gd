@@ -7,7 +7,7 @@ func check(ok: bool, t: String) -> void:
 		bad.append(t)
 
 func _ready() -> void:
-	seed(3)
+	seed(int(OS.get_environment("TOHUM")) if OS.has_environment("TOHUM") else 3)
 	Game.autosave = false
 	Game.new_game()
 	Game.rng.seed = 3
@@ -15,6 +15,8 @@ func _ready() -> void:
 	add_child(w)
 	w.town()
 	var c := w.city
+	if OS.has_environment("TOHUM"):
+		c.rng.seed = int(OS.get_environment("TOHUM"))
 	var r := w.rules
 	print("levha ", r.get_meta("signs"), " radar yeri ", r.radar_spots().size())
 	check(r.get_meta("signs") > 25 and r.radar_spots().size() > 8, "levhalar ve radar yerleri var")
@@ -28,10 +30,12 @@ func _ready() -> void:
 		await _shots(w)
 		get_tree().quit()
 		return
+	c.next_crash = 1e9 # kaza yapanların arkasında beklemesi doğal
 	# Ambulans on kere çağrılır: yetişsin, takılmasın, kimseye girmesin.
 	var me := w.town_pos(18, 19) + Vector3(0, 0, -6.2)
 	var came := 0
 	var worst := 0.0
+	var locked := 0.0
 	var clash := 0
 	var red := 0
 	var crossed := 0
@@ -48,6 +52,9 @@ func _ready() -> void:
 			t += 0.05
 			best = minf(best, a.pos.distance_to(me))
 			worst = maxf(worst, a.wait)
+			for q in c.traffic:
+				if q.wait > locked and q.crash <= 0 and City.has_light(q.cell + World.DIRS[q.out]) == false:
+					locked = q.wait
 			if OS.has_environment("AYRINTI"):
 				for q in c.traffic:
 					if q.wait > 40 and fmod(q.wait, 20.0) < 0.05:
@@ -70,6 +77,7 @@ func _ready() -> void:
 		c.step(0.05, me)
 	check(came >= 9, "ambulans yanına gelir (%d/10)" % came)
 	check(worst < 12, "ambulans takılmaz (%.1f sn)" % worst)
+	check(locked < 90, "hiçbir araba kavşakta kilitlenmez (%.0f sn)" % locked)
 	check(clash < 60, "ambulans kimsenin içinden geçmez (%d kare)" % clash)
 	check(crossed > 3, "ambulans kırmızıda durmaz (%d)" % crossed)
 	check(red == 0, "ötekiler kırmızıda durur")
@@ -111,6 +119,7 @@ func _ready() -> void:
 	check(freed == 6, "çarpılan ambulans yoluna devam eder (%d/6)" % freed)
 	check(picked >= 5, "ambulans hastayı alır (%d/6)" % picked)
 	check(stuck < 15, "çarpışmadan sonra takılmaz (%.1f sn)" % stuck)
+	c.next_crash = 25.0
 	# Devriye gelir gider
 	c.next_patrol = 0
 	c.step(0.05, me)
