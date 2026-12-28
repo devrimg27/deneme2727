@@ -36,12 +36,19 @@ func _ready() -> void:
 				h.pose = a
 			for f in 40:
 				h.step(0.04)
+			if OS.has_environment("KIRP"):
+				h.blink = -0.08 if float(OS.get_environment("KIRP")) > 0 else 1.0
+				h.gaze = Vector2.ZERO
+				h.gaze_for = 9.0
+				h._eyes(0.0)
 			i += 1
 	var mid := (i - 1) * 0.95 / 2
 	cam.position = Vector3(mid, 1.0, i * 0.95 / 2 / tan(deg_to_rad(15)) / (float(get_viewport().size.x) / get_viewport().size.y) + 0.6)
 	if an.size() == 1 and OS.has_environment("FACE"):
-		cam.position.y = 1.6
-		cam.position.z *= 0.3
+		cam.position.y = 1.7 if not OS.has_environment("BOY") else float(OS.get_environment("BOY"))
+		cam.position.z *= 0.42
+		l.light_energy = 0.55
+		e.environment.ambient_light_energy = 0.45
 		cam.position.x = float(OS.get_environment("FACE"))
 	for f in 4:
 		await get_tree().process_frame

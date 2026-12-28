@@ -41,6 +41,19 @@ static func _deri(src: BaseMaterial3D, who: String, ten: bool) -> ShaderMaterial
 		_deriler[k] = n
 	return _deriler[k]
 
+## Saç iki kat çizilir: önce dolu yeri, sonra ince uçları.
+static func _sac(src: BaseMaterial3D) -> ShaderMaterial:
+	if not _deriler.has(src.albedo_texture):
+		var n := ShaderMaterial.new()
+		n.shader = preload("res://scripts/sac.gdshader")
+		n.set_shader_parameter("tex", src.albedo_texture)
+		var u := ShaderMaterial.new()
+		u.shader = preload("res://scripts/sac_uc.gdshader")
+		u.set_shader_parameter("tex", src.albedo_texture)
+		n.next_pass = u
+		_deriler[src.albedo_texture] = n
+	return _deriler[src.albedo_texture]
+
 static func _lib(sex: String) -> AnimationLibrary:
 	if not libs.has(sex):
 		var n: Node = Kit.scene("res://models/insan/hareket_%s.glb" % sex).instantiate()
@@ -73,7 +86,9 @@ func build(who: String) -> Human:
 	sk = n.find_children("*", "Skeleton3D", true, false)[0]
 	head = sk.find_bone("Bip01 Head")
 	jaw = sk.find_bone("Bip01 MJaw")
-	for b in ["Bip01 REyeBlinkTop", "Bip01 LEyeBlinkTop"]:
+	belly = sk.find_bone("Bip01 Spine1")
+	stoop = randf_range(-0.035, 0.07)
+	for b in ["Bip01 REyeBlinkTop", "Bip01 LEyeBlinkTop", "Bip01 REye", "Bip01 LEye"]:
 		lids.append(sk.find_bone(b))
 	for s in ["L", "R"]:
 		legs.append(["Thigh", "Calf", "Foot"].map(func(b): return sk.find_bone("Bip01 %s %s" % [s, b])))
@@ -88,6 +103,8 @@ func build(who: String) -> Human:
 				mt.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
 				mt.cull_mode = BaseMaterial3D.CULL_DISABLED
 				mt.roughness = 0.52
+				if not World.lite:
+					m.set_surface_override_material(s, _sac(mt))
 			elif mt.resource_name == "bas" or not World.lite:
 				m.set_surface_override_material(s, _deri(mt, who, mt.resource_name == "bas"))
 	ap = AnimationPlayer.new()
@@ -153,11 +170,50 @@ func step(dt: float) -> void:
 		var g := sk.get_bone_global_pose(head)
 		var up := g.basis.inverse() * Vector3.UP
 		sk.set_bone_pose_rotation(head, sk.get_bone_pose_rotation(head) * Quaternion(up.normalized(), yaw * 0.8))
+	_eyes(dt)
+	# Herkesin duruşu kendine: kimi hafif kambur, kimi dik; dönerken gövde içe yatar.
+	if belly >= 0:
+		var turn := wrapf(global_rotation.y - heading, -PI, PI) / maxf(dt, 0.001) if dt > 0.0 and is_inside_tree() else 0.0
+		heading = global_rotation.y if is_inside_tree() else 0.0
+		lean = lerpf(lean, clampf(turn, -2.0, 2.0) * minf(speed, 3.0) * 0.022, minf(1.0, dt * 5.0))
+		var pb := sk.get_bone_global_pose(sk.get_bone_parent(belly)).basis.orthonormalized().inverse()
+		sk.set_bone_pose_rotation(belly, Quaternion((pb * Vector3.RIGHT).normalized(), stoop) * Quaternion((pb * Vector3.BACK).normalized(), -lean) * sk.get_bone_pose_rotation(belly))
 	if floor_at.is_valid():
 		_ground(dt)
 	if jaw >= 0:
 		var o := talking * (0.035 + 0.04 * sin(t * 13) + 0.03 * sin(t * 7.3))
 		sk.set_bone_pose_rotation(jaw, sk.get_bone_rest(jaw).basis.get_rotation_quaternion() * Quaternion(AX, maxf(0, o)))
+
+var belly := -1
+var stoop := 0.0
+var lean := 0.0
+var heading := 0.0
+var blink := 0.0
+var glance := Vector2.ZERO
+var gaze := Vector2.ZERO
+var gaze_for := 0.0
+## Göz kırpma ve kaçamak bakışlar: göz bebekleri bir noktaya takılı kalmaz.
+func _eyes(dt: float) -> void:
+	blink -= dt
+	if blink < -0.16:
+		blink = randf_range(1.6, 5.5) if randf() > 0.12 else 0.1
+	var shut := maxf(0.0, 1.0 - absf(blink + 0.08) / 0.08) if blink < 0.0 else 0.0
+	gaze_for -= dt
+	if gaze_for < 0.0:
+		gaze_for = randf_range(0.5, 2.6)
+		glance = Vector2(randf_range(-0.2, 0.2), randf_range(-0.09, 0.07)) * (0.35 if look_at_me or talking > 0.0 else 1.0)
+	gaze = gaze.lerp(glance, minf(1.0, dt * 22.0))
+	for i in 4:
+		var b: int = lids[i]
+		if b < 0:
+			continue
+		var pr := sk.get_bone_global_rest(sk.get_bone_parent(b)).basis.orthonormalized().inverse()
+		if i < 2:
+			# Kapağın kemiği kirpiğin üstündedir: göz yuvarının önünden aşağı iner; bakış inince biraz da o iner.
+			sk.set_bone_pose_position(b, sk.get_bone_rest(b).origin + pr * Vector3(0, -0.0145, 0.0042) * clampf(shut + maxf(gaze.y, 0.0) * 1.5, 0.0, 1.0))
+			continue
+		var q := Quaternion((pr * Vector3.UP).normalized(), gaze.x) * Quaternion((pr * Vector3.RIGHT).normalized(), gaze.y)
+		sk.set_bone_pose_rotation(b, q * sk.get_bone_rest(b).basis.get_rotation_quaternion())
 
 ## Öne uzanan ayak geri dönmeye başladığı an yere basmış demektir.
 func _steps() -> void:
