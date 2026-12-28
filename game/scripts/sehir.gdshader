@@ -17,11 +17,13 @@ varying flat vec3 pal;
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	sis = fog_at(wp, CAMERA_POSITION_WORLD);
 	k = floor(UV2 + 0.5);
 	pal = PAL[int(k.y)];
 }
 
 void fragment() {
+	FOG = ground ? fog_at(wp, CAMERA_POSITION_WORLD) : sis; // zeminin üçgenleri büyük: köşeden hesap tutmaz
 	vec3 uv = vec3(UV, k.x);
 	vec3 c = texture(col, uv).rgb * pal;
 	float macro = texture(col, vec3(wp.xz / 41.0 + wp.y / 29.0, 4.0)).g;
@@ -69,6 +71,7 @@ void fragment() {
 	if (k.x > 13.5 && k.x < 14.5) {
 		c *= vec3(0.62, 0.58, 0.5); // kum güneşte bembeyaz yanmasın
 	}
+	c = vivid(c);
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	EMISSION = c * e * (0.8 + 0.2 * m.y) + shine;

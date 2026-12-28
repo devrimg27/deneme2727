@@ -113,6 +113,7 @@ void fragment() {
 	if (num > 0) body = number(body, pn);
 	vec3 k = mix(vec3(t.b * t.b), mix(body, coat, smoothstep(0.15, 0.55, mk.b + (n - 0.5) * 0.15)) * t.r, t.g);
 	vec3 c = mix(k, vec3(0.42, 0.33, 0.22), d * 0.8);
+	c = max(mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, canli), 0.0);
 	ALBEDO = c;
 	if (r > 0.0) ALBEDO = mix(c, mix(vec3(0.32, 0.13, 0.05), vec3(0.5, 0.25, 0.1), noise(p * 30.0)), r);
 	float sc = 0.0;

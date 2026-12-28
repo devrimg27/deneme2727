@@ -317,7 +317,7 @@ var low := 0
 var best := 1
 
 ## Kademe: [en çok kaç piksel yükseklik, kenar yumuşatma, gölge uzaklığı]
-const LEVELS := [[1080, Viewport.MSAA_4X, 1.0], [900, Viewport.MSAA_2X, 0.75], [760, Viewport.MSAA_2X, 0.5], [640, Viewport.MSAA_2X, 0.35], [540, Viewport.MSAA_DISABLED, 0.0]]
+const LEVELS := [[1080, Viewport.MSAA_4X, 1.0], [900, Viewport.MSAA_2X, 0.75], [760, Viewport.MSAA_2X, 0.5], [640, Viewport.MSAA_2X, 0.35], [600, Viewport.MSAA_DISABLED, 0.0]]
 ## Binaların ayrıntısı kademeye göre ne kadar uzağa çizilsin (World.DETAIL çarpanı).
 const DETAIL := [1.0, 0.85, 0.7, 0.55, 0.36]
 var shade := 1.0
@@ -334,7 +334,10 @@ func quality(n: int) -> void:
 	sun.shadow_enabled = world_kind == "town" and shade > 0
 	if is_instance_valid(town):
 		town.detail(DETAIL[level])
-	# Parlama yalnız güçlü telefonda.
+	# Parlama yalnız güçlü telefonda. O açıkken tam ekran geçiş zaten var; kapalıyken renk tonu için ayrıca açılmaz.
+	World.lite = level >= 2
+	if world_kind in ["town", "strip"]:
+		World.daylight(env, sun, 1.0 if world_kind == "strip" else night_at)
 	env.glow_enabled = level < 2
 	town_sky.set_shader_parameter("sade", level > 2)
 	env.glow_intensity = 0.55
@@ -504,10 +507,12 @@ func set_world(kind: String) -> void:
 		return
 	env.sky.sky_material = photo_sky
 	env.adjustment_enabled = false
+	RenderingServer.global_shader_parameter_set("canli", 1.0)
 	photo_sky.panorama = load("res://env/%s.hdr" % world.photo)
 	env.sky_rotation = Vector3.ZERO
 	env.fog_enabled = false
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_white = 1.0
 	env.tonemap_exposure = 1.0
 	env.background_energy_multiplier = 1.0
 	env.ambient_light_energy = world.glow

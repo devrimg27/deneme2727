@@ -8,10 +8,12 @@ const vec3 GLASS[6] = {vec3(0.05, 0.10, 0.15), vec3(0.04, 0.09, 0.09), vec3(0.09
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	sis = fog_at(wp, CAMERA_POSITION_WORLD);
 	tint = floor(UV2.x + 0.5);
 }
 
 void fragment() {
+	FOG = sis;
 	// glTF dışa aktarımı dikey ekseni çevirir.
 	vec2 m = vec2(UV.x, UV.y);
 	vec2 cell = vec2(1.6, 3.6);
@@ -38,7 +40,7 @@ void fragment() {
 	c = mix(c, frame * e, bar);
 	float on = step(0.66, fract(r * 13.7)) * (1.0 - slab) * (1.0 - bar);
 	c += mix(vec3(1.0, 0.8, 0.52), vec3(0.8, 0.9, 1.0), step(0.5, fract(r * 5.1))) * on * night * (0.35 + 0.5 * r);
-	EMISSION = c;
+	EMISSION = vivid(c);
 }
 
 void light() {

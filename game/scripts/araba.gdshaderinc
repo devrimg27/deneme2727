@@ -1,6 +1,7 @@
 // Arabaların ortak ışığı: çevre resmi (tools/make_env.py) boyaya, cama ve metale yansır.
 global uniform sampler2D car_env : filter_linear_mipmap, repeat_enable;
 global uniform float car_env_gain;
+global uniform float canli;
 varying vec3 wp;
 varying vec3 wn;
 varying flat float turn;

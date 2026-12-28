@@ -12,9 +12,11 @@ void vertex() {
 	tone = step(7.0, UV2.y);
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	sis = fog_at(wp, CAMERA_POSITION_WORLD);
 }
 
 void fragment() {
+	FOG = sis;
 	vec2 g = mapuv(wp.xz);
 	sun = textureLod(shade, g, 0.0).r;
 	float w = texture(col, vec3(wp.xz / 3.1, 1.0)).g + texture(col, vec3(wp.xz / 13.0, 4.0)).g * 0.5;

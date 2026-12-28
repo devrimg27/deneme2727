@@ -4,12 +4,31 @@ global uniform sampler2D lamp_map : filter_linear, repeat_disable;
 uniform sampler2D sky : filter_linear_mipmap, repeat_enable;
 uniform float sky_turn = 2.894;
 uniform float amb = 2.1;
+// Sis köşelerde hesaplanır (World.daylight doldurur): nokta nokta hesaptan çok ucuz, görünümü aynı.
+global uniform vec4 sis_renk; // renk, yoğunluk
+global uniform vec4 sis_gunes; // güneşe bakınca parlayan renk
+// Zayıf telefonun hızlı renk tonu biraz soluktur; canlılığı burada geri gelir (1: değişmez).
+global uniform float canli;
+varying vec4 sis;
 varying vec3 wp;
 varying vec3 wn;
 varying float sun;
 // Haritanın kuzeybatı köşesi ve boyu (scripts/world.gd ORIGIN, COLS, ROWS)
 const vec2 MAP0 = vec2(287.0, 301.0);
 const vec2 MAPS = vec2(1232.0, 406.0);
+
+vec4 fog_at(vec3 p, vec3 eye) {
+	vec3 d = p - eye;
+	float l = length(d);
+	float s = max(dot(d / max(l, 0.01), vec3(-0.5199, 0.7198, 0.4599)), 0.0);
+	s *= s;
+	s *= s;
+	return vec4(sis_renk.rgb + sis_gunes.rgb * s * s, smoothstep(70.0, 900.0, l) * sis_renk.a);
+}
+
+vec3 vivid(vec3 c) {
+	return max(mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, canli), 0.0);
+}
 
 // Işık haritaları iki kattır: üstte batı yarısı, altta doğu yarısı.
 vec2 mapuv(vec2 p) {

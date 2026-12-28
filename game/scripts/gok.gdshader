@@ -2,6 +2,7 @@ shader_type sky;
 // Gündüz göğü akşam olunca yıldızlı göğe döner.
 global uniform float night;
 uniform sampler2D day : filter_linear, repeat_enable;
+global uniform float canli;
 uniform bool sade = false; // zayıf telefon: yıldız fotoğrafı yalnız gece okunur
 uniform sampler2D stars : source_color, filter_linear, repeat_enable;
 
@@ -19,5 +20,6 @@ void sky() {
 		d = mix(d, vec3(dot(d, vec3(0.25, 0.6, 0.15))) * vec3(0.8, 0.97, 1.16), 0.45) + vec3(0.05, 0.09, 0.14);
 		d = mix(d, vec3(0.62, 0.72, 0.82), haze * 0.55);
 		COLOR = mix(d * mix(vec3(1.0), vec3(1.9, 0.95, 0.55), dusk), s * s / (1.0 + s * s * 1.2) * vec3(1.5, 1.75, 2.3) * 1.8 + vec3(0.05, 0.08, 0.17), k);
+		COLOR = max(mix(vec3(dot(COLOR, vec3(0.3, 0.59, 0.11))), COLOR, canli), 0.0);
 	}
 }

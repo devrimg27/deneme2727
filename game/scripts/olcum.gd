@@ -64,8 +64,8 @@ func _start() -> void:
 		["Gölge ters", func(): m.sun.shadow_enabled = not m.sun.shadow_enabled, func(): m.quality(m.level)],
 		["Işık ve gökyüzü sade", func(): _plain(true), func(): _plain(false)],
 		["Yalnız gökyüzü kapalı", func(): m.env.background_mode = Environment.BG_COLOR, func(): m.env.background_mode = Environment.BG_SKY],
-		["Yalnız sis kapalı", func(): m.env.fog_enabled = false, func(): m.env.fog_enabled = true],
-		["Renk ayarı kapalı", func(): m.env.adjustment_enabled = false, func(): m.env.adjustment_enabled = true],
+		["Yalnız sis kapalı", func(): _fog(false), func(): _fog(true)],
+		["Öteki renk tonu", func(): _other(not World.lite), func(): _other(not World.lite)],
 		["Renk tonu sade", func(): _tone(true), func(): _tone(false)],
 		["Şehrin yapıları kapalı"] + kind.call(func(q): return q is GeometryInstance3D and q.get_parent() == m.town and not q in trees),
 		["Arayüz kapalı", func(): m.ui.visible = false, func(): m.ui.visible = true],
@@ -95,6 +95,15 @@ func _plain(on: bool) -> void:
 		e.background_mode = sky[0]
 		e.ambient_light_source = sky[1]
 		e.fog_enabled = sky[2]
+
+func _fog(on: bool) -> void:
+	m.env.fog_enabled = on
+	World._haze(m.env, m.sun)
+
+## Hızlı ton ile sinema tonu arasında gider gelir.
+func _other(on: bool) -> void:
+	World.lite = on
+	World.daylight(m.env, m.sun, m.night_at)
 
 var tone := 0
 func _tone(on: bool) -> void:

@@ -13,11 +13,13 @@ uniform float dim = 1.0;
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	sis = fog_at(wp, CAMERA_POSITION_WORLD);
 }
 
 void fragment() {
+	FOG = sis;
 	vec4 c = texture(tex, UV);
-	c.rgb *= mix(dim, 1.0, night);
+	c.rgb = vivid(c.rgb) * mix(dim, 1.0, night);
 	float glass = 1.0 - smoothstep(0.4, 0.7, c.a);
 	vec3 n = normalize(wn);
 	sun = COLOR.a * (1.0 - glass * 0.6);

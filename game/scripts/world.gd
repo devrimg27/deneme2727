@@ -283,6 +283,21 @@ func route(a: Vector3, b: Vector3) -> Array:
 	return out + [road_mid(to), b]
 
 ## Güneş, pişen ışıkla aynı yerden gelir (tools/make_town.py SUN); gök fotoğrafı da ona göre döner.
+## Zayıf telefon: renk tonu tam ekran ikinci bir geçiş yerine çizerken uygulanır. Sayılar sinema tonuna
+## (AgX + doygunluk 1.22 + kontrast 1.06) kare kare eşlendi: gündüzden geceye beş nokta.
+static var lite := false
+const LITE_LIGHT := [1.21, 1.94, 2.23, 2.41, 2.47]
+const LITE_VIVID := [1.16, 1.21, 1.26, 1.3, 1.36]
+static func _along(l: Array, k: float) -> float:
+	var i := mini(int(k * 4), 3)
+	return lerpf(l[i], l[i + 1], clampf(k * 4 - i, 0, 1))
+
+static func _haze(env: Environment, sun: DirectionalLight3D) -> void:
+	var c := env.fog_light_color.srgb_to_linear() * env.fog_light_energy
+	RenderingServer.global_shader_parameter_set("sis_renk", Vector4(c.r, c.g, c.b, env.fog_density if env.fog_enabled else 0.0))
+	c = sun.light_color.srgb_to_linear() * sun.light_energy * PI * env.fog_sun_scatter
+	RenderingServer.global_shader_parameter_set("sis_gunes", Vector4(c.r, c.g, c.b, 0))
+
 static func daylight(env: Environment, sun: DirectionalLight3D, night := 0.0) -> void:
 	RenderingServer.global_shader_parameter_set("night", night)
 	RenderingServer.global_shader_parameter_set("car_env_gain", lerpf(1.0, 0.3, night))
@@ -308,6 +323,13 @@ static func daylight(env: Environment, sun: DirectionalLight3D, night := 0.0) ->
 	env.fog_sky_affect = 0.0
 	env.fog_sun_scatter = lerpf(0.25, 0.0, night)
 	env.fog_light_color = Color("a9c3de").lerp(Color("0b1220"), sqrt(night))
+	_haze(env, sun)
+	RenderingServer.global_shader_parameter_set("canli", _along(LITE_VIVID, night) if lite else 1.0)
+	if lite:
+		env.adjustment_enabled = false
+		env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+		env.tonemap_white = 20.0
+		env.tonemap_exposure = _along(LITE_LIGHT, night)
 
 ## Bu uzaklıktan sonra binaların sade hâli çizilir (m).
 const DETAIL := 135.0

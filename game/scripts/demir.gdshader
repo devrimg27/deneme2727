@@ -6,6 +6,7 @@ render_mode cull_back, ambient_light_disabled, specular_disabled, depth_draw_nev
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	sis = fog_at(wp, CAMERA_POSITION_WORLD);
 }
 
 float bar(float x, float step_, float w) {
@@ -15,6 +16,7 @@ float bar(float x, float step_, float w) {
 }
 
 void fragment() {
+	FOG = sis;
 	float v = max(bar(UV.x, 0.125, 0.0085), max(1.0 - smoothstep(0.028, 0.036, UV.y), smoothstep(0.96, 0.968, UV.y)));
 	sun = COLOR.a;
 	ALBEDO = UV2.y > 1.5 ? vec3(0.55) : vec3(0.02);
