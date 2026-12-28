@@ -1,0 +1,82 @@
+# Gerçek telefon denemesi: oyunun deneme paketini Google'ın deposundaki gerçek telefonlarda açar (Firebase Test Lab), ölçümü kayda yazar.
+# Ücretsiz planda günde 5 gerçek telefon hakkı var; bu yüzden kendiliğinden değil, .github/telefon.txt değişince çalışır.
+# FIREBASE_ANAHTAR gizli kasadadır (Settings > Secrets > Actions); yoksa iş uyarı verip durur.
+name: Gerçek telefon denemesi
+
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/telefon.txt']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: telefon
+  cancel-in-progress: false
+
+jobs:
+  telefon:
+    name: Gerçek telefonlarda aç
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GODOT_V: 4.8-stable
+      VAR: ${{ secrets.FIREBASE_ANAHTAR != '' }}
+    steps:
+      - name: Anahtar var mı
+        run: |
+          [ "$VAR" = true ] || { echo "::error::FIREBASE_ANAHTAR gizli kasada yok"; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Telefonları seç
+        env:
+          ANAHTAR: ${{ secrets.FIREBASE_ANAHTAR }}
+        run: |
+          umask 077; printf '%s' "$ANAHTAR" > "$RUNNER_TEMP/anahtar.json"
+          python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["project_id"])' "$RUNNER_TEMP/anahtar.json" > "$RUNNER_TEMP/proje" || { echo "::error::Kasadaki yazı JSON anahtar değil"; exit 1; }
+          echo "::add-mask::$(cat "$RUNNER_TEMP/proje")"
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/anahtar.json" --quiet > /dev/null 2>&1 || { echo "::error::Anahtar kabul edilmedi"; exit 1; }
+          rm "$RUNNER_TEMP/anahtar.json"
+          gcloud config set project "$(cat "$RUNNER_TEMP/proje")" --quiet 2> /dev/null
+          gcloud services enable testing.googleapis.com toolresults.googleapis.com --quiet > /dev/null 2>&1 || echo "::warning::Test izinleri kendiliğinden açılamadı; konsoldan Testing API ve Tool Results API açılmalı"
+          gcloud firebase test android models list --filter=form=PHYSICAL --format=json > "$RUNNER_TEMP/modeller.json"
+          python3 -I .github/telefon_sec.py "$RUNNER_TEMP/modeller.json" .github/telefon.txt > "$RUNNER_TEMP/secilen.txt"
+          cat "$RUNNER_TEMP/secilen.txt"
+      - name: Godot'yu ve Android şablonunu indir
+        run: |
+          cd "$RUNNER_TEMP"; base=https://github.com/godotengine/godot/releases/download/$GODOT_V
+          app=Godot_v${GODOT_V}_linux.x86_64.zip; tpz=Godot_v${GODOT_V}_export_templates.tpz
+          curl -fsSL --retry 4 -O "$base/$app" -O "$base/$tpz" -O "$base/SHA512-SUMS.txt"
+          grep -e " $app\$" -e " $tpz\$" SHA512-SUMS.txt | sha512sum -c -
+          mkdir -p bin; unzip -q "$app" -d bin; mv bin/Godot_v* bin/godot; echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          t="$HOME/.local/share/godot/export_templates/4.8.stable"; mkdir -p "$t"; unzip -qj "$tpz" templates/android_release.apk templates/android_debug.apk templates/version.txt -d "$t"; rm "$app" "$tpz"
+          mkdir -p ~/.config/godot
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME_17_X64" > ~/.config/godot/editor_settings-4.8.tres
+      - uses: actions/cache@v4
+        with:
+          path: game/.godot/imported
+          key: import-${{ env.GODOT_V }}-${{ hashFiles('game/models/**', 'game/audio/**', 'game/tools/*.gd') }}
+      - name: Paketi çıkar
+        run: |
+          timeout 1200 godot --headless --path game --import 2>&1 | tail -5
+          sh game/tools/lab_paket.sh "$RUNNER_TEMP/lab.apk"
+      - name: Gerçek telefonlarda çalıştır
+        run: |
+          args=(); while read -r model surum ad; do args+=(--device "model=$model,version=$surum,locale=tr,orientation=landscape"); done < "$RUNNER_TEMP/secilen.txt"
+          gcloud firebase test android run --type game-loop --app "$RUNNER_TEMP/lab.apk" --timeout 6m "${args[@]}" --format=json > "$RUNNER_TEMP/sonuc.json" 2> "$RUNNER_TEMP/kayit.txt" || echo "::warning::En az bir telefonda deneme düzgün bitmedi"
+          grep -vE "https?://" "$RUNNER_TEMP/kayit.txt" | tail -30
+          python3 -c 'import json,sys; [print(q) for q in json.load(open(sys.argv[1]))]' "$RUNNER_TEMP/sonuc.json" || true
+          yer=$(grep -oE "storage/browser/[^]]+" "$RUNNER_TEMP/kayit.txt" | head -1 | sed 's#storage/browser/##; s#/$##')
+          mkdir -p "$RUNNER_TEMP/cikti"; gcloud storage cp -r "gs://$yer/*" "$RUNNER_TEMP/cikti/" > /dev/null 2>&1 || true
+          find "$RUNNER_TEMP/cikti" -name logcat | while read -r f; do echo "=== $(basename "$(dirname "$f")")"; grep -oE "LAB\|.*" "$f" || echo "ölçüm satırı yok"; grep -E "FATAL|SCRIPT ERROR|lowmemorykiller.*alsatusta|Fatal signal" "$f" | cut -c1-200 | head -10; done
+          rm -f "$RUNNER_TEMP"/cikti/*.apk
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: telefon-denemesi
+          path: ${{ runner.temp }}/cikti
+          if-no-files-found: ignore
+          retention-days: 7

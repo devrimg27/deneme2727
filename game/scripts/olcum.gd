@@ -7,6 +7,7 @@ const WAIT := 0.7 # kapatınca oturması için
 const LONG := 2.3 # ölçme süresi
 
 var m: Node
+static var last := "" # son ölçümün yazısı (scripts/lab.gd okur)
 var steps := [] # [ad, kapat, aç]
 var got := [] # [ad, ms, ekran kartı ms, işlemci ms, çizim, üçgen]
 var i := -1
@@ -164,6 +165,7 @@ func _finish() -> void:
 	m.where = "in"
 	m.go("room")
 	var say := text()
+	last = say
 	var base: float = got[0][1]
 	m.ask("Ölçüm bitti", "Telefonun bu köşeyi saniyede %d kare çiziyor. Sonucu bize gönderirsen oyunu senin telefonunda da hızlandırırız." % roundi(1000.0 / maxf(base, 0.1)),
 		[["Bize gönder", Olcum._send.bind(m, say)], ["Kapat", Callable()]])

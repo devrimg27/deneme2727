@@ -668,7 +668,7 @@ const DOSEME := {"cekirge": Color(1.2, 0.98, 0.78), "yoruk": Color(1.22, 0.96, 0
 ## Sürerken eski kaba konsol ve direksiyon yerine ayrıntılı takım görünür (tools/make_kokpit.py).
 func _konsol(on: bool) -> void:
 	if not has_meta("konsol"):
-		if not on or lite or World.lite or get_meta("model", "simsek") == "simsek": # onun kabini kendine özel
+		if not on or lite or World.lite:
 			return
 		var q := dash_at()
 		var p: Vector3 = q[0]
@@ -677,7 +677,7 @@ func _konsol(on: bool) -> void:
 		if DOSEME.has(get_meta("model")):
 			var t: Color = DOSEME[get_meta("model")]
 			tone = Vector3(t.r, t.g, t.b)
-		var take := {"new": [], "old": [], "skin": []}
+		var take := {"new": [], "old": [], "skin": [], "trim": []}
 		var room := 0.0
 		for m: MeshInstance3D in find_children("*interior*", "MeshInstance3D", true, false):
 			if parts.steer.is_ancestor_of(m):
@@ -687,23 +687,36 @@ func _konsol(on: bool) -> void:
 			s.set_shader_parameter("doseme", tone)
 			take.skin.append([m, m.material_override, s])
 			room = maxf(room, maxf(absf(m.get_aabb().position.z), absf(m.get_aabb().end.z)))
-		room = clampf(room, 0.55, 0.95)
+		for m: MeshInstance3D in find_children("*trim*", "MeshInstance3D", true, false):
+			if m.material_override is ShaderMaterial and not parts.steer.is_ancestor_of(m) and not String(m.name).begins_with("kit"):
+				var s := (m.material_override as ShaderMaterial).duplicate()
+				s.set_shader_parameter("icten", Vector3(1, p.y + 0.12, p.x - 0.1))
+				take.trim.append([m, m.material_override, s])
+		room = clampf(maxf(room, extent.z * 0.84), 0.55, 1.0) # tools/make_kokpit.py ile aynı
 		for t in take.skin:
-			t[2].set_shader_parameter("kes", Vector4(p.x - 0.17, p.y - 0.42, room - 0.05, 1.0))
+			t[2].set_shader_parameter("kes", Vector4(minf(p.x - 0.17, parts.steer.get_meta("home").x - 0.01), p.y - 0.42, 0.5 if get_meta("model") == "simsek" else room - 0.05, 1.0))
+		for id in paints: # Kasırga'nın eski konsolunun bir parçası gövde ağında
+			paints[id].set_shader_parameter("kabin", Vector3(p.y + 0.12, p.x - 0.12, p.y - 0.02 if get_meta("model") == "kasirga" else 0.0))
+		take.skin.append_array(take.trim)
 		var far: float = q[2] / 0.7
-		var kit: Node3D = preload("res://models/kokpit.glb").instantiate()
+		var kit: Node3D = load("res://models/kokpit/%s.glb" % get_meta("model")).instantiate()
 		var wheel_: AABB = take.old[0].get_aabb() if not take.old.is_empty() else AABB(Vector3.ZERO, Vector3.ONE * 0.37)
 		var ax := steer_axis * (1.0 if steer_axis.x > 0 else -1.0)
 		for m: MeshInstance3D in kit.find_children("*", "MeshInstance3D", true, false):
-			var up := String(m.name).begins_with("konsol")
+			var up := not String(m.name).begins_with("direksiyon")
 			m.owner = null
 			m.get_parent().remove_child(m)
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			if String(m.name).ends_with("yazi"):
+			if String(m.name).ends_with("yazi") or String(m.name).ends_with("etiket"):
 				var y := StandardMaterial3D.new()
-				y.albedo_texture = preload("res://models/kokpit.png")
-				y.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-				y.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				y.albedo_texture = preload("res://models/kokpit/yazi.png")
+				y.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				if String(m.name).ends_with("yazi"): # ekranlar kendi ışığıyla parlar, etiketler parlamaz
+					y.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				else:
+					y.emission_enabled = true
+					y.emission_texture = y.albedo_texture
+					y.emission_energy_multiplier = 0.3
 				m.material_override = y
 			else:
 				var s := ShaderMaterial.new()
@@ -715,12 +728,22 @@ func _konsol(on: bool) -> void:
 				s.set_shader_parameter("shine", 0.6)
 				s.set_shader_parameter("gren", 3.0)
 				s.set_shader_parameter("doseme", tone if up else Vector3.ONE)
+				if m.name == "boya": # boyalı sac konsol gövdenin renginde
+					var body: Vector3 = Vector3.ONE * 0.7
+					for id in paints:
+						var b: Variant = paints[id].get_shader_parameter("base")
+						if b != null:
+							body = Vector3(b.r, b.g, b.b) if b is Color else b
+							break
+					s.set_shader_parameter("tint", Color(body.x, body.y, body.z))
+					s.set_shader_parameter("doseme", Vector3.ONE)
+					s.set_shader_parameter("rough", 0.3)
 				if up and g[1] > 0:
 					s.set_shader_parameter("uzat", Vector2(clampf(((g[0] + 0.05 - p.x) / far - 0.09) / 0.27, 0.15, 6.0) + 0.0001, clampf((g[1] - 0.03 - p.y) / far - 0.012, -0.25, 0.06)))
 				m.material_override = s
 			if up:
 				chassis.add_child(m)
-				m.transform = Transform3D(Basis.from_scale(Vector3(far, far, maxf(far, maxf((room + p.z) / 0.36, (room - p.z) / 1.08)))), p)
+				m.transform = Transform3D(Basis.from_scale(Vector3.ONE * far), p)
 			else:
 				parts.steer.add_child(m)
 				m.basis = Basis(ax, Vector3.BACK.cross(ax), Vector3.BACK).orthonormalized() * Basis.from_scale(Vector3.ONE * clampf(wheel_.size.z / 0.372, 0.85, 1.25))

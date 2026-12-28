@@ -61,6 +61,17 @@ func _ready() -> void:
 			cam.fov = 42 if v in VIEWS else 78
 			cam.near = 0.05
 			n.cockpit(v == "ic")
+			if v == "ic":
+				var sv := SubViewport.new()
+				sv.size = Vector2i(Gauge.W, Gauge.H)
+				sv.disable_3d = true
+				var g := Gauge.new()
+				g.size = sv.size
+				g.font = load("res://fonts/Baloo2.ttf")
+				g.d.merge({"on": true, "kmh": 64.0, "rpm": 2600.0, "gear": "3", "fuel": 62.0, "heat": 0.45, "km": 148250, "top": 220.0}, true)
+				sv.add_child(g)
+				n.add_child(sv)
+				g.screen(n, sv)
 			var s := maxf(1.0, n.half / 2.2)
 			cam.look_at_from_position(n.to_global(q[0] * (s if v in ["on", "arka"] else 1.0)), n.to_global(q[1]))
 			w.cull(cam.position)

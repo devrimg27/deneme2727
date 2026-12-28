@@ -128,21 +128,7 @@ func leave() -> void:
 
 func _fit() -> void:
 	var q: Dictionary = DashMeta.M[c.model]
-	var e := car.eye()
-	var d: Vector3 = car.dash_at()[1]
-	panel = MeshInstance3D.new()
-	var mesh := QuadMesh.new()
-	mesh.size = Vector2(0.44, 0.165) * q.far
-	panel.mesh = mesh
-	var mt := StandardMaterial3D.new()
-	mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mt.albedo_texture = view.get_texture()
-	mt.albedo_color = Color(0.9, 0.9, 0.9)
-	panel.material_override = mt
-	panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	panel.visibility_range_end = 4.0
-	panel.transform = Transform3D(Basis.IDENTITY, e + d * q.far).looking_at(e + d * 3)
-	car.chassis.add_child(panel)
+	panel = gauge.screen(car, view)
 	# Silecekler: ön camın dış yüzünde, alttan dönen iki kol.
 	arms.clear()
 	var g: Array = q.glass
@@ -351,6 +337,9 @@ func step(dt: float, inside: bool) -> void:
 		d.lamps = Lamba.of(c, p)
 		d.dark = 0.55 if crank > 0 and fmod(clock, 0.2) < 0.1 else (0.35 if "electric" in c.defects and on and fmod(clock, 5.3) < 0.09 else 0.0)
 		gauge.queue_redraw()
+		# Beyaz ve sarı kadranlar gece göz almasın.
+		var pale := Color(String(gauge.look.yuz)).get_luminance() > 0.4
+		panel.material_override.albedo_color = Color.WHITE * lerpf(0.9, 0.5 if pale else 0.8, clampf(m.night_at, 0, 1))
 	_place(inside)
 
 func lit(k: String) -> bool:

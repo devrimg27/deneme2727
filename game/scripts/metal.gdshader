@@ -28,6 +28,8 @@ uniform vec3 doseme = vec3(1.0);
 global uniform sampler2D desen : filter_linear, repeat_enable;
 // Kabine ayrıntılı konsol takılınca eskisi bu kutudan silinir: x, y en az; z yarı en. w: açık.
 uniform vec4 kes = vec4(0.0);
+// Kabinden bakınca sürücüye bakan ayna yüzleri parlar. x: açık, y: ayna en az yükseklik, z: en az ileri.
+uniform vec3 icten = vec3(0.0);
 // Konsolun önü cama uzar: x çarpan, y yükselme.
 uniform vec2 uzat = vec2(1.0, 0.0);
 varying vec3 op;
@@ -64,7 +66,12 @@ void fragment() {
 	if (vcol) {
 		c *= COLOR.rgb;
 		m = COLOR.a;
-		ro = mix(ro, 0.16, m);
+		ro = mix(ro, m > 0.97 ? 0.16 : 0.4, m); // krom ayna gibi, gümüş plastik mat
+	}
+	if (icten.x > 0.5 && on.x < -0.8 && op.y > icten.y && op.x > icten.z) {
+		c = vec3(0.62, 0.66, 0.7);
+		m = 1.0;
+		ro = 0.05;
 	}
 	// Bakımsız jant: fren tozu ve oksit.
 	if (dull > 0.0) {
@@ -87,13 +94,20 @@ void fragment() {
 		m = smoothstep(0.35, 0.75, lum) * (1.0 - smoothstep(0.12, 0.3, max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)))) * 0.85 * cov;
 		c *= mix(1.0, 0.45 + 0.7 * lum, cov);
 	}
-	if (gren > 1.5 && m < 0.5) c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, gren > 2.5 ? 0.8 : 0.3) * doseme;
+	if (gren > 1.5 && m < 0.5) {
+		// Ahşap, bej, kırmızı gibi renkli parçalar döşemenin rengine bulanmaz.
+		float hi = max(COLOR.r, max(COLOR.g, COLOR.b));
+		float renkli = vcol ? smoothstep(0.12, 0.3, (hi - min(COLOR.r, min(COLOR.g, COLOR.b))) / max(hi, 1e-4)) : 0.0;
+		c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, gren > 2.5 ? 0.9 : 0.3) * mix(doseme, vec3(1.0), renkli);
+	}
 	// Tavan döşemesi: kabinin üstünde aşağı bakan yüzler açık bez rengidir.
 	float tavan = gren > 0.5 && gren < 2.5 ? (1.0 - smoothstep(-0.75, -0.35, on.y)) * smoothstep(0.98, 1.08, op.y) : 0.0;
 	c = max(c, vec3(0.2, 0.193, 0.178) * tavan);
 	float ort = 0.0; // çevreden yumuşak ışık
 	if (gren > 0.0 && m < 0.5) {
-		gn = putur(nn, gren > 1.5 ? 420.0 : 520.0, gren > 1.5 ? 0.4 : 0.35);
+		// Göze çok yakın yüzde (direk, tavan, ayna) pütür kum gibi görünmesin.
+		float yakin = mix(0.25, 1.0, smoothstep(0.7, 1.8, distance(CAMERA_POSITION_WORLD, wp)));
+		gn = putur(nn, gren > 1.5 ? 420.0 : 520.0, (gren > 1.5 ? 0.4 : 0.35) * yakin);
 		NORMAL = normalize(mat3(VIEW_MATRIX) * gn);
 		// Kabinde ışık camlardan girer: tabana indikçe söner, yukarı bakan yüz çok alır.
 		ort = gren > 1.5 ? (gren > 2.5 ? 2.2 : mix(0.3, 1.0, smoothstep(0.35, 1.05, op.y))) * (0.55 + 0.45 * nn.y + 0.45 * max(-nn.y, 0.0)) : 0.75 + 0.25 * nn.y + tavan * 0.2;

@@ -168,7 +168,11 @@ func _ready() -> void:
 	go("room")
 	if Game.autosave or OS.get_environment("BOOT") != "":
 		await _boot()
-	if Game.autosave:
+	if Lab.wanted():
+		var lab := Lab.new()
+		add_child(lab)
+		lab.run(self)
+	elif Game.autosave:
 		guide.boot()
 
 ## Açılış: bütün modeller arka planda yüklenir, her malzeme bir kere perde arkasında çizilir.

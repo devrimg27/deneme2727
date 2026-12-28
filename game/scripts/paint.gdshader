@@ -8,6 +8,13 @@ uniform float dirt : hint_range(0, 1) = 0.0;
 uniform float rust : hint_range(0, 1) = 0.0;
 uniform float matte = 0.0;
 uniform float inside = 0.0;
+// Kabinden bakınca: x aynaların en az yüksekliği, y en az ileri yeri; z > 0 ise bu yükseklikle altındaki eski konsol parçası silinir.
+uniform vec3 kabin = vec3(9.0, 9.0, 0.0);
+
+// Tavan, direk ve ayna gövdesinin bez kaplaması: ışık camlardan gelir, dokusu ancak yakında seçilir.
+vec3 kumas(vec3 at, vec3 n, float bez) {
+	return vec3(0.2, 0.192, 0.176) * (0.94 + 0.12 * bez) * (0.72 + 0.3 * max(-n.x, 0.0) + 0.22 * abs(n.z) + 0.25 * max(n.y, 0.0) + 0.45 * max(-n.y, 0.0)) * mix(0.8, 1.0, smoothstep(0.7, 1.3, at.y));
+}
 // Elle yıkama ve boyama: r temizlenen, g köpüklü, b yeni boya atılan yer.
 uniform sampler2D mask : filter_linear, repeat_disable, hint_default_black;
 uniform vec3 extent = vec3(2.45, 1.4, 0.8);
@@ -157,13 +164,18 @@ void fragment() {
 	METALLIC = 0.0;
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.0;
+	if (inside > 0.5 && p.y < kabin.z && p.y > kabin.z - 0.4 && p.x > kabin.y - 0.1 && p.x < kabin.y + 0.4 && abs(p.z) < 0.72 && (t.g < 0.5 || !FRONT_FACING)) discard;
 	if (inside > 0.5 && t.g < 0.5) {
 		ALBEDO = vec3(0.16);
-		EMISSION = vec3(0.17, 0.164, 0.15) * (0.75 + 0.5 * noise(p * 260.0));
+		EMISSION = kumas(p, pn, noise(p * 420.0));
+		if (pn.x < -0.6 && abs(p.z) < 0.25 && p.y > kabin.x && p.x > kabin.y - 0.7) { // ayna camı
+			ALBEDO = vec3(0.0);
+			EMISSION = env_lod(env_uv(reflect(normalize(wp - CAMERA_POSITION_WORLD), normalize(wn))), 1.0) * 0.7 + vec3(0.05, 0.06, 0.07);
+		}
 		gloss = 0.0;
 	} else if (!FRONT_FACING) {
 		ALBEDO = mix(vec3(0.02), vec3(0.2, 0.19, 0.18), inside);
-		EMISSION = vec3(0.17, 0.164, 0.15) * inside * (0.75 + 0.5 * noise(p * 260.0)); // tavan döşemesi
+		EMISSION = kumas(p, -pn, noise(p * 420.0)) * inside; // tavan döşemesi
 		gloss = 0.0;
 	} else {
 		vec3 nn = normalize(wn);

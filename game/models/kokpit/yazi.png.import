@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dqm02herjjbec"
-path.s3tc="res://.godot/imported/kokpit.png-2f153e58cbd7e08b90b0e1ea46ca9176.s3tc.ctex"
-path.etc2="res://.godot/imported/kokpit.png-2f153e58cbd7e08b90b0e1ea46ca9176.etc2.ctex"
+uid="uid://ds4il1cd02okj"
+path.s3tc="res://.godot/imported/yazi.png-2af689f489b98c4acaf81bee525061f5.s3tc.ctex"
+path.etc2="res://.godot/imported/yazi.png-2af689f489b98c4acaf81bee525061f5.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://models/kokpit.png"
-dest_files=["res://.godot/imported/kokpit.png-2f153e58cbd7e08b90b0e1ea46ca9176.s3tc.ctex", "res://.godot/imported/kokpit.png-2f153e58cbd7e08b90b0e1ea46ca9176.etc2.ctex"]
+source_file="res://models/kokpit/yazi.png"
+dest_files=["res://.godot/imported/yazi.png-2af689f489b98c4acaf81bee525061f5.s3tc.ctex", "res://.godot/imported/yazi.png-2af689f489b98c4acaf81bee525061f5.etc2.ctex"]
 
 [params]
 
