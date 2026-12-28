@@ -37,7 +37,7 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           base=https://github.com/godotengine/godot/releases/download/$GODOT_V
-          app=Godot_v${GODOT_V}_macos.universal.zip
+          app=Godot_v${GODOT_V}_macos.$(uname -m).zip # 4.8'den beri Intel ve Apple işlemci için ayrı
           tpz=Godot_v${GODOT_V}_export_templates.tpz
           curl -fsSL --retry 4 -O "$base/$app" -O "$base/$tpz" -O "$base/SHA512-SUMS.txt"
           grep -e " $app\$" -e " $tpz\$" SHA512-SUMS.txt | shasum -a 512 -c -
