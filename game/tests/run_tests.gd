@@ -32,6 +32,7 @@ func _ready() -> void:
 		_codes()
 		_packs()
 		_kits()
+		_crashes()
 	if not part in ["", "kurallar"]:
 		_end()
 		return
@@ -1634,3 +1635,43 @@ func _locks() -> void:
 		p._updated({"response_code": 0, "purchases": [q]})
 	check(seen.b == ["motor"] and seen.f == ["hata", "hata", "hata", "hata", "hata"] and gp.ok == ["t1"], "sahte satın alma paket açmaz: " + str(seen))
 	gp.free()
+
+## Kaza hasarı hıza göre artar; parça hurdadan ucuza, sıfırı ustada pahalıya gelir.
+func _crashes() -> void:
+	Game.new_game()
+	Game.s.cash = 900000
+	var c := Game.make_car()
+	c.merge({"model": "poyraz", "color": "Beyaz", "defects": [], "known": [], "dents": [], "parts": {}}, true)
+	Game.s.garage = [c]
+	check(Game.smash(c, 5.0) == [] and Game.smash(c, 7.0) == ["bumper"] and Game.smash(c, 7.0) == [], "yavaş vuran yalnız tamponu söker, bir kere")
+	check(Game.smash(c, 12.0) == ["bumper_off", "lamp"] and not "bumper" in c.defects, "hızlı vurunca tampon kopar")
+	check(Game.smash(c, 15.0) == ["cam", "radiator"] and Game.boils(c) and Game.smash(c, 20.0) == ["olu"], "daha hızlıda cam, radyatör, motor gider")
+	check(CarPhysics.new().setup(c).leaky and Game.race_block(c, "fun") != "", "delik radyatör hararet yapar, ölü motor yarışamaz")
+	var new_: int = Game.fix_cost(c, "bumper_off")
+	var used: int = Game.part_cost(c, "bumper_off", true) + Game.fit_cost(c, "bumper_off")
+	var fixed_: int = int(Game.clean_value(c) * Data.DEFECTS.bumper.fix)
+	check(used < new_ * 0.6 and new_ > fixed_ * 1.3, "çıkma ucuz (%d), sıfır pahalı (%d), sökük tamponun tamiri arada (%d)" % [used, new_, fixed_])
+	var days := 0
+	for i in 200:
+		Game.s.day = i
+		days += int(Game.yard_has("poyraz"))
+	check(days > 100 and days < 160, "hurdalıkta aynı model her gün bulunmaz: %d/200" % days)
+	Game.s.day = 1
+	while Game.donor(c).color == "Beyaz":
+		Game.s.day += 1
+	check(Game.donor(c).model == "poyraz" and Game.buy_part(c, "bumper_off", true) and Game.fit(c, "bumper_off") == "ok", "hurdadan alınan tampon takılır")
+	check("renk" in c.defects and c.tampon != "Beyaz" and not "bumper_off" in c.defects, "başka renk tampon sırıtır")
+	check(Game.repair(c, "renk") and not c.has("tampon") and not "renk" in c.defects, "boyanınca belli olmaz")
+	var r := Game.make_car()
+	r.merge({"model": "ruzgar", "defects": [], "known": []}, true)
+	check(Game.smash(r, 8.0).is_empty() and Game.smash(r, 15.0) == ["bumper_off", "cam", "radiator"], "tamponu gövdeyle bir olan modelde de hasar olur")
+	check(Game.repair(c, "olu") and Game.repair(c, "radiator") and not Game.boils(c), "motor ve radyatör tamir olur")
+	var clean := true
+	for i in 300:
+		clean = clean and Game.make_car().defects.all(func(d): return not d in ["bumper_off", "cam", "radiator", "olu", "renk"])
+	check(clean, "kaza hasarı kendiliğinden çıkmaz")
+	var p := CarPhysics.new().setup(c)
+	p.vx = 5.0; p.yaw = 2.0; p.daze = 0.5
+	for i in 60:
+		p.step(1.0 / 120, 1.0, 0.0, 0.0)
+	check(p.daze <= 0 and p.vx < 4.0 and absf(p.angle) > 0.5, "çarpınca araba savrulur, yavaşlar")

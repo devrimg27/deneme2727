@@ -8,13 +8,13 @@ const AMBER := Color("ffb020")
 ## Yanan lambalar: [simge, renk, yanıp sönsün mü]. Arıza giderilene kadar sönmez.
 static func of(c: Dictionary, p: CarPhysics) -> Array:
 	var out := []
-	if Game.sick(c, "gasket"):
+	if Game.boils(c):
 		out.append(["hararet", RED if p.hot > 0.7 else AMBER, p.hot > 0.7])
 	if Game.sick(c, "oil"):
 		out.append(["yag", RED, false])
 	if "brakes" in c.defects:
 		out.append(["fren", RED, p.braking])
-	if "electric" in c.defects or Game.sick(c, "gasket") or Game.sick(c, "oil"):
+	if "electric" in c.defects or "olu" in c.defects or Game.boils(c) or Game.sick(c, "oil"):
 		out.append(["motor", AMBER, p.cut])
 	if "gearbox" in c.defects:
 		out.append(["vites", AMBER, p.shift > 0.3])

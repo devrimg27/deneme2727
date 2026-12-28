@@ -79,6 +79,8 @@ var drive: CarPhysics
 var drive_cam := 0.0
 var drive_acc := 0.0
 var hit_wait := 0.0
+var kaza: Kaza
+var crash_fx := 0.0 # kazadan sonra motor uyarısına kalan süre
 var voice: Voice
 var room: Room
 var places: Places
@@ -129,7 +131,7 @@ func _ready() -> void:
 		get(k).m = self
 		add_child(get(k))
 	_layout()
-	for n in ["click", "good", "bad", "cash", "scrub", "engine", "door_open", "door_close", "ratchet", "clunk", "carpma", "korna", "tumsek", "mesaj", "hava", "disli"]:
+	for n in ["click", "good", "bad", "cash", "scrub", "engine", "door_open", "door_close", "ratchet", "clunk", "carpma", "kaza1", "kaza2", "kaza3", "korna", "tumsek", "mesaj", "hava", "disli"]:
 		var p := AudioStreamPlayer.new()
 		p.stream = load("res://audio/%s.wav" % n)
 		add_child(p)
@@ -328,6 +330,7 @@ func quality(n: int) -> void:
 	vp.scaling_3d_scale = clampf(LEVELS[level][0] / maxf(w, 1), 0.35, 1.0)
 	vp.msaa_3d = Kit.aa(LEVELS[level][1])
 	shade = LEVELS[level][2]
+	RenderingServer.global_shader_parameter_set("ince", 1.0 if level < 3 else 0.0)
 	sun.shadow_enabled = world_kind == "town" and shade > 0
 	if is_instance_valid(town):
 		town.detail(DETAIL[level])
@@ -354,7 +357,7 @@ func gfx_settings() -> void:
 		quality(n)
 		_keep_level()
 		toast("Görüntü ayarı değişti.")
-	ask("Görüntü", "Otomatik ayar, oyun yavaşlarsa kaliteyi kendisi düşürür.", [["Otomatik", pick.bind("oto", 2)], ["En güzel görüntü", pick.bind("guzel", 0)], ["Dengeli", pick.bind("orta", 2)], ["En akıcı", pick.bind("hizli", 3)]])
+	ask("Görüntü", "Otomatik ayar, oyun yavaşlarsa kaliteyi kendisi düşürür.", [["Otomatik", pick.bind("oto", 2)], ["En güzel görüntü", pick.bind("guzel", 0)], ["Dengeli", pick.bind("orta", 2)], ["En akıcı", pick.bind("hizli", 3)], ["Telefonumu ölç (40 saniye)", func(): Olcum.run(self)]])
 
 func _loop(n: String) -> AudioStreamPlayer:
 	var w: AudioStreamWAV = load("res://audio/loop_%s.wav" % n)
@@ -2589,6 +2592,9 @@ func _s_plate() -> void:
 
 # --- Sürüş ---
 func start_drive(c: Dictionary, from := [], why := "free") -> void:
+	if "olu" in c.defects and why == "free":
+		dead_car(c)
+		return
 	trip = why
 	trip_m = 0.0
 	if why == "test":
@@ -2610,6 +2616,12 @@ func start_drive(c: Dictionary, from := [], why := "free") -> void:
 	_shadow(70)
 	show_car(c)
 	drive = CarPhysics.new().setup(c, car_node.base)
+	drive.push = 1.2
+	crash_fx = 0.0
+	if kaza:
+		kaza.queue_free()
+	kaza = Kaza.new()
+	town.add_child(kaza)
 	told = {}
 	grinds = 0
 	steam = car_node.engine_smoke(c) if drive.leaky else null
@@ -2657,7 +2669,7 @@ func _drive_near() -> String:
 
 func _drive_step(dt: float) -> void:
 	var c := cur
-	dt = minf(dt, 0.05)
+	dt = kaza.pace(minf(dt, 0.05))
 	social.ride(dt)
 	drive_acc += dt
 	var gas := 0.0 if modal.visible or float(c.fuel) <= 0 else pad.gas
@@ -2705,6 +2717,9 @@ func _drive_step(dt: float) -> void:
 	car_node.position.x = drive.pos.x
 	car_node.position.z = drive.pos.y
 	var h: Vector2 = town.city.settle(car_node, drive.angle, dt)
+	kaza.step(dt, town)
+	kaza.pose(car_node)
+	_aftermath(dt, c)
 	# Bordüre çıkınca tok bir ses ve küçük bir yavaşlama; hasar yok.
 	if maxf(absf(h.x - last_h.x), absf(h.y - last_h.y)) > 0.07:
 		last_h = h
@@ -2746,15 +2761,22 @@ func _drive_step(dt: float) -> void:
 	drive_cam = lerp_angle(drive_cam, drive.angle + (PI if drive.gear < 0 and drive.vx < -1.5 else 0.0), 1.0 - exp(-dt * 3.2))
 	var f := Vector3(cos(drive_cam - pad.look.x * PI), 0, -sin(drive_cam - pad.look.x * PI))
 	var tall: float = maxf(0, car_node.top - 1.5)
-	cam.fov = lerpf(cam.fov, lerpf(50, 63, clampf(v / 110.0, 0, 1)), minf(1, dt * 3))
-	cam.h_offset = 0
-	cam.position = car_node.position - f * (car_node.half + 4.3 + v * 0.012 + tall * 2) + Vector3(0, 2.7 + tall * 1.4, 0)
+	# Hız hissi: hızlandıkça görüş açılır, kamera alçalır, gaza basınca geride kalır, yol titretir.
+	var fast := pow(clampf(v / 125.0, 0, 1), 0.8)
+	drive_lag = lerpf(drive_lag, clampf(drive.ax * 0.16, -0.5, 0.85), minf(1, dt * 3.5))
+	cam.fov = lerpf(cam.fov, lerpf(50, 78, fast) + maxf(0.0, drive_lag) * 3.0, minf(1, dt * 3))
+	var road := Vector2(sin(trip_m * 1.9) + sin(trip_m * 4.7), sin(trip_m * 2.3) + sin(trip_m * 5.9)) * 0.007 * fast * fast + kaza.rattle()
+	cam.h_offset = road.x
+	cam.v_offset = road.y
+	cam.position = car_node.position - f * (car_node.half + 4.3 - fast * 0.55 + drive_lag + tall * 2) + Vector3(0, 2.7 - fast * 0.85 + tall * 1.4, 0)
 	cam.look_at(car_node.position + f * 3.5 + Vector3(0, 0.9 + tall, 0))
 	car_node.cockpit(cabin)
 	if cabin:
 		# Sürücü koltuğu: baş viraja hafifçe döner.
 		var s := car_node.eye()
-		cam.fov = 56
+		cam.fov = 56 + 13.0 * fast
+		cam.h_offset *= 0.45
+		cam.v_offset *= 0.45
 		cam.global_transform = car_node.chassis.global_transform * Transform3D(Basis.IDENTITY, s).looking_at(s + Vector3(1, -0.2 - pad.look.y * 0.5, drive.steer * 0.35).rotated(Vector3.UP, -pad.look.x * 1.9))
 	car_node.cabin_light(cabin and ctl.dome)
 	ctl.step(dt, cabin)
@@ -2949,7 +2971,9 @@ func _collide(old: Vector2, turn: float) -> void:
 		var into := -drive.velocity().dot(n)
 		drive.pos = old + n * 0.025
 		drive.angle = turn
-		if into > 0:
+		if into > 5.0:
+			_thrown(q, n, into, f, r)
+		elif into > 0:
 			drive.set_velocity((drive.velocity() + n * into * 1.2) * 0.985)
 			drive.yaw = clampf(drive.yaw, -0.6, 0.6)
 			drive.angle += clampf(-f.cross(n), -1, 1) * 0.004 * signf(q.x) * signf(drive.vx + 0.01)
@@ -2958,6 +2982,46 @@ func _collide(old: Vector2, turn: float) -> void:
 			_crash(q, into, town.city.thing_at(Vector3(at.x, 0, at.y), 0.05))
 		return
 
+## Sert çarpma: araba geri teper, köşeden vurduysa kendi çevresinde savrulur.
+func _thrown(q: Vector2, n: Vector2, into: float, f: Vector2, r: Vector2) -> void:
+	var at := f * q.x + r * q.y
+	var spin := at.x * n.y - at.y * n.x
+	if _flat(q):
+		spin = randf_range(-0.25, 0.25)
+	drive.set_velocity((drive.velocity() + n * into * 1.24) * 0.82)
+	drive.yaw = clampf(spin * into * 0.13, -2.8, 2.8)
+	drive.daze = clampf(into * 0.055, 0.3, 1.1)
+
+## Burun ya da arka boydan boya mı vurdu, yoksa köşe mi?
+func _flat(q: Vector2) -> bool:
+	var n := Vector2(cos(drive.angle), -sin(drive.angle))
+	var ahead := drive.pos + n * signf(q.x) * (car_node.half + 0.3)
+	var over := n.orthogonal() * car_node.extent.z * 0.6
+	return absf(q.x) > 1 and _hit(ahead + over) and _hit(ahead - over)
+
+var drive_lag := 0.0
+
+## Kazadan sonra: araba durulunca motorun hâli söylenir.
+func _aftermath(dt: float, c: Dictionary) -> void:
+	if crash_fx <= 0:
+		return
+	crash_fx -= dt
+	if crash_fx <= 0 and "olu" in c.defects and not modal.visible and screen == "drive":
+		dead_car(c)
+
+## Motoru dağılmış araba sürülmez, çekiciyle tamire gider.
+func dead_car(c: Dictionary) -> void:
+	var here := screen == "drive"
+	ask("Motor çalışmıyor!", "Kaza motoru dağıttı, bu araba kendi yürümez. Çekici Necati Usta'ya götürsün mü?%s" % ("" if Game.open("mechanic") else "\n\nTamirci şu an kapalı: " + Game.hours("mechanic")),
+		([["Tamirciye çeksin: %s" % Data.money(Game.TOW), func():
+			Game.tow()
+			cur = c
+			tow_to_mech(c)]] if Game.open("mechanic") else []) + ([["Garaja çeksin: %s" % Data.money(Game.TOW), func():
+			Game.tow()
+			Game.tick(30)
+			c.erase("out")
+			go("garage", c)]] if here else []) + [["Kalsın", Callable()]])
+
 func _crash(q: Vector2, into: float, what: Dictionary) -> void:
 	if what.get("man") != null and (what.get("car") == null or not City.in_box(car_node.position, what.pos, what.angle, 6, 6)):
 		horn()
@@ -2965,18 +3029,25 @@ func _crash(q: Vector2, into: float, what: Dictionary) -> void:
 		return
 	if what.has("stop"):
 		what.stop = 3.0
-	sounds.carpma.volume_db = lerpf(-14, 2, clampf(into / 12, 0, 1))
-	play("carpma")
+	var snd := "carpma" if into < 6 else ("kaza1" if into < 10 else ("kaza2" if into < 15 else "kaza3"))
+	sounds[snd].volume_db = lerpf(-14, 2, clampf(into / 12, 0, 1)) if snd == "carpma" else lerpf(-5, 3, clampf((into - 6) / 10, 0, 1))
+	play(snd)
 	if into < 2.5:
 		return
-	var deep := clampf(into * 0.036, 0.11, 0.32)
+	Input.vibrate_handheld(int(clampf(into * 32, 80, 600)))
+	var f := Vector3(cos(drive.angle), 0, -sin(drive.angle))
+	var side := Vector3(-f.z, 0, f.x)
+	var spot := car_node.position + f * q.x + side * q.y + Vector3(0, 0.55, 0)
+	var back := -(f * signf(q.x) if absf(q.x) > 0.5 else side * signf(q.y))
+	kaza.burst(spot, back, into, q.x > 0 and into > 13)
+	kaza.kick(signf(q.x) if absf(q.x) > 0.5 else 0.0, signf(q.y), into)
+	if what.get("car") != null and into > 3.5:
+		town.city.shove(what, -back * clampf(into * 0.11, 0.2, 1.7), spot, into)
+	var deep := clampf(minf(into * 0.036, 0.2 + into * 0.014), 0.11, 0.46)
 	var high := clampf(0.42 + into * 0.02, 0.5, 0.72)
 	Game.add_dent(cur, Vector3(q.x, high, q.y), deep)
 	# Dümdüz vurunca bütün burun ezilir, köşeden vurunca yalnız köşe.
-	var n := Vector2(cos(drive.angle), -sin(drive.angle))
-	var ahead := Vector2(car_node.position.x, car_node.position.z) + n * signf(q.x) * (car_node.half + 0.25)
-	var over := n.orthogonal() * car_node.extent.z * 0.6
-	if absf(q.x) > 1 and _hit(ahead + over) and _hit(ahead - over):
+	if _flat(q):
 		for z in [-0.6, 0.0, 0.6]:
 			Game.add_dent(cur, Vector3(q.x, high + z * 0.15, z * car_node.extent.z), deep * (0.75 + absf(z) * 0.4))
 	forget(cur)
@@ -2984,17 +3055,27 @@ func _crash(q: Vector2, into: float, what: Dictionary) -> void:
 		toast("Güm! Satıcıya hasar parası verdin: " + Data.money(Game.test_crash(cur)), 3)
 	else:
 		Game.dent(cur)
-		var broke := []
-		# Önden sert vurunca far ve tampon da gider.
-		if q.x > 0 and into > 6 and car_node.parts.has("lampl"):
-			for d in (["bumper", "lamp"] if into > 9 else ["bumper"]):
-				if not d in cur.defects:
-					cur.defects.append(d)
-					cur.known.append(d)
-					broke.append(d)
+		# Önden vurdukça sırayla tampon, far, cam, radyatör ve motor gider.
+		var broke: Array = Game.smash(cur, into) if q.x > 0 else []
+		if "bumper_off" in broke:
+			var v := drive.velocity()
+			var fly := Vector3(v.x, 0, v.y) * 0.6 + back * into * 0.18 + Vector3(randf_range(-1.5, 1.5), 3.2, randf_range(-1.5, 1.5))
+			if car_node.parts.has("bumperf"):
+				kaza.tear(car_node.parts.bumperf, fly)
+			else:
+				kaza.peel(car_node, fly)
+		if into > 11:
+			ctl.on = false # motor stop eder
+			crash_fx = 2.6
+		if Game.boils(cur) and not drive.leaky:
+			drive.leaky = true
+			drive.hot = 0.66
+			steam = car_node.engine_smoke(cur)
 		Game.commit()
-		toast("Güm! Kaporta göçtü." if broke.is_empty() else "Güm! Kaporta göçtü: " + names(broke).to_lower(), 3)
+		toast("Güm! Kaporta göçtü." if broke.is_empty() else ("Güm! " + names(broke) + (". Motor stop etti, yeniden çalıştır." if into > 11 and not "olu" in broke else ".")), 4)
+	car_node.behind = true
 	car_node.refresh(cur)
+	car_node.behind = false
 
 func _drive_act() -> void:
 	var near := _drive_near()

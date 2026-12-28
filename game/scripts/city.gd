@@ -356,6 +356,7 @@ func step(dt: float, me: Vector3, cars_only := false) -> void:
 				w.man.position += w.get("vel", Vector3.ZERO) * dt
 				w.man.tick(dt, w.get("far", 0.0), _seen(w.man))
 	_accident(dt, me)
+	_shoves(dt)
 	serve += dt
 	if turn % 6 == 0:
 		_service(serve, me)
@@ -576,8 +577,8 @@ func _signals() -> void:
 	var ball := SphereMesh.new()
 	ball.radius = 0.095
 	ball.height = 0.1
-	ball.radial_segments = 10
-	ball.rings = 2
+	ball.radial_segments = 6
+	ball.rings = 1
 	var glow := StandardMaterial3D.new()
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glow.vertex_color_use_as_albedo = true
@@ -1049,6 +1050,50 @@ func _clear_side(a: Dictionary, i: int, f: Vector3, far := 45.0) -> bool:
 var next_crash := 25.0
 var wreck := {}
 signal banged(at: Vector3)
+
+## Oyuncunun vurduğu araba: savrulur, sacı göçer, dörtlüleri yakıp bir süre bekler, sonra yoluna döner.
+var shoved := []
+func shove(q: Dictionary, push: Vector3, hit: Vector3, into: float) -> void:
+	if q.get("car") == null or not q.has("c") or stands.values().has(q) or shoved.any(func(w): return w.q == q) or not wreck.is_empty() and (wreck.a == q or wreck.b == q):
+		return
+	var l: Vector3 = q.car.global_transform.affine_inverse() * hit
+	l = Vector3(clampf(l.x, -q.car.half, q.car.half), 0.6, clampf(l.z, -q.car.extent.z, q.car.extent.z))
+	Game.add_dent(q.c, l, clampf(into * 0.03, 0.1, 0.36))
+	q.car.behind = true
+	q.car.refresh(q.c)
+	q.car.behind = false
+	var moving := traffic.has(q)
+	if moving:
+		q.v = 0.0
+		q.crash = 1.0
+		for c in claims.values():
+			c.erase(q)
+	for k in [1.0, 0.6, 0.3]:
+		if not world.blocked(q.pos + push * k + push.normalized() * 1.2):
+			shoved.append({"q": q, "from": q.pos, "push": push * k, "t": 0.0, "moving": moving})
+			return
+	shoved.append({"q": q, "from": q.pos, "push": Vector3.ZERO, "t": 0.0, "moving": moving})
+
+func _shoves(dt: float) -> void:
+	for w in shoved.duplicate():
+		var q: Dictionary = w.q
+		w.t += dt
+		var k := 1.0 - pow(1.0 - clampf(w.t / 0.7, 0, 1), 3)
+		if w.moving:
+			k *= 1.0 - smoothstep(6.0, 8.0, w.t)
+		q.pos = w.from + w.push * k
+		if q.car:
+			q.car.position.x = q.pos.x
+			q.car.position.z = q.pos.z
+			if w.moving:
+				var on: bool = int(w.t * 2.6) % 2 == 0 and w.t < 8.0
+				q.car.lights(on, false)
+				q.car.headlights(on)
+		if w.t > (8.0 if w.moving else 0.7) or q.car == null:
+			if w.moving:
+				q.pos = w.from
+				q.crash = 0.0
+			shoved.erase(w)
 
 ## Arada bir dalgın bir sürücü öndekine çarpar; inip tartışırlar, sonra yol açılır.
 func _accident(dt: float, me: Vector3) -> void:

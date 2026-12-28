@@ -115,11 +115,15 @@ func _spares(used: bool) -> void:
 	var any := false
 	for c in Game.s.garage:
 		for d in c.known:
-			if not d in c.defects or not Data.DEFECTS[d].has("job") or c.get("parts", {}).has(d):
+			if not d in c.defects or not (Data.DEFECTS[d].has("job") or Data.DEFECTS[d].has("yard")) or c.get("parts", {}).has(d):
 				continue
 			if not any:
 				any = true
 				note("Arabalarına çıkma parça" if used else "Arabalarına sıfır parça", m.INK, 36)
+			# Kaporta parçası yalnız aynı modelden olur: hurdalıkta o araba varsa üstünden sökülür.
+			if used and Data.DEFECTS[d].has("yard"):
+				_strip(c, d)
+				continue
 			var b: Button = m.button(Data.money(Game.part_cost(c, d, used)), func():
 				if Game.buy_part(c, d, used):
 					m.play("cash")
@@ -243,7 +247,11 @@ func mechanic() -> void:
 		if not d in c.known or q.fix <= 0 or d == "lien":
 			continue
 		any = true
-		_row(q.name, "Değere etkisi: -%s   Süre: %s" % [Data.money(roundf(Game.clean_value(c) * Game.loss(c, d) / 1000) * 1000), _mins(Game.FIX_MINS.get(d, 60))], m.button(Data.money(Game.fix_cost(c, d)), func(): _fix(c, d), m.PETROL))
+		_row(q.name, "Değere etkisi: -%s   Süre: %s" % [Data.money(roundf(Game.clean_value(c) * Game.loss(c, d) / 1000) * 1000), _mins(Game.FIX_MINS.get(d, 60))], m.button(("Sıfır parçayla: " if q.has("yard") else "") + Data.money(Game.fix_cost(c, d)), func(): _fix(c, d), m.PETROL))
+		if c.get("parts", {}).has(d):
+			_row("Parçası elinde", "%s parçayı usta takar, yalnız işçilik alır." % ("Çıkma" if c.parts[d] == "used" else "Sıfır"), m.button("Taktır: " + Data.money(Game.fit_cost(c, d)), func(): _fit(c, d), m.GREEN))
+		elif q.has("yard"):
+			note("Ucuzu: Hurdacı Şeref'te aynı modelden çıkması %s, taktırması %s." % [Data.money(Game.part_cost(c, d, true)), Data.money(Game.fit_cost(c, d))], m.MUTED, 27)
 	if not any:
 		note("Bilinen bir arıza yok." if c.get("mastered", false) else "Gözle görünen bir arıza yok. Emin olmak için lifte aldır.")
 	m.body.add_child(m.button("Modifiye: motor, egzoz, boya", func(): m.go("work"), m.GREEN))
@@ -254,6 +262,23 @@ func mechanic() -> void:
 
 func _mins(n: int) -> String:
 	return "%d dk" % n if n < 60 else ("%d saat" % (n / 60) if n % 60 == 0 else "%d,5 saat" % (n / 60))
+
+func _fit(c: Dictionary, d: String) -> void:
+	match Game.fit(c, d):
+		"cash":
+			m.toast("Paran yetmiyor.")
+		"bad":
+			m.play("bad")
+			m.toast("Çıkma parça bozuk çıktı! Yenisini almak lazım.", 3)
+			m.draw_screen()
+		"ok":
+			m.play("ratchet")
+			m.forget(c)
+			work_time(Game.FIX_MINS.get(d, 60), "Usta parçayı takıyor", func():
+				m.play("good")
+				m.car_node.refresh(c)
+				m.draw_screen()
+				m.toast("Takıldı! Ama rengi tutmuyor, boyatırsan belli olmaz." if "renk" in c.defects and d in ["bumper", "bumper_off"] else Data.DEFECTS[d].name + ": halledildi.", 3))
 
 func _fix(c: Dictionary, d: String) -> void:
 	if not Game.repair(c, d):
@@ -287,7 +312,7 @@ func draw_report() -> void:
 	g.font = m.bold
 	m.body.add_child(g)
 	var rows := []
-	for q in [["Kaporta ve boya", ["hood", "door", "dent", "rust", "bumper", "lamp"]], ["Motor", ["oil", "gasket"]], ["Vites ve yürüyen", ["gearbox", "brakes", "tires"]], ["Şase", ["chassis"]], ["Elektronik", ["electric", "km"]]]:
+	for q in [["Kaporta ve boya", ["hood", "door", "dent", "rust", "bumper", "bumper_off", "renk", "lamp", "cam"]], ["Motor", ["oil", "gasket", "radiator", "olu"]], ["Vites ve yürüyen", ["gearbox", "brakes", "tires"]], ["Şase", ["chassis"]], ["Elektronik", ["electric", "km"]]]:
 		var bad: Array = q[1].filter(func(d): return d in g.bad)
 		rows.append(m.row([m.label(q[0], 32, m.INK, true), m._right(m.label("Sorunsuz" if bad.is_empty() else Game.names(bad), 30, m.GREEN if bad.is_empty() else m.RED, true))]))
 	m.body.add_child(m.card(rows))
@@ -312,9 +337,9 @@ class Scheme extends Control:
 			var q := Rect2(o + r.position * k, r.size * k)
 			draw_style_box(b, q)
 			draw_string(font, q.position + Vector2(0, q.size.y / 2 + 9), t, HORIZONTAL_ALIGNMENT_CENTER, q.size.x, 24, Color("17262b"))
-		part.call(Rect2(0, -100, 60, 200), red if "bumper" in bad else ok, "")
+		part.call(Rect2(0, -100, 60, 200), red if "bumper" in bad or "bumper_off" in bad else ok, "")
 		part.call(Rect2(66, -100, 190, 200), blue if "hood" in bad else ok, "Boyalı" if "hood" in bad else "Kaput")
-		part.call(Rect2(262, -88, 90, 176), Color("b9c9d2"), "Cam")
+		part.call(Rect2(262, -88, 90, 176), red if "cam" in bad else Color("b9c9d2"), "Cam")
 		part.call(Rect2(358, -80, 170, 160), ok, "Tavan")
 		part.call(Rect2(534, -88, 70, 176), Color("b9c9d2"), "")
 		part.call(Rect2(610, -100, 150, 200), ok, "Bagaj")
@@ -333,6 +358,30 @@ class Scheme extends Control:
 			draw_line(o + Vector2(80, 0) * k, o + Vector2(740, 0) * k, red, 10)
 
 # --- Hurdacı ---
+const PART_NAMES := {"bumper": "Ön tampon", "bumper_off": "Ön tampon", "lamp": "Far", "cam": "Ön cam", "radiator": "Radyatör", "olu": "Motor"}
+const STRIP_MINS := {"cam": 40, "radiator": 40, "olu": 90}
+
+## Hurdalıktaki aynı model arabadan parça sökme.
+func _strip(c: Dictionary, d: String) -> void:
+	var name_: String = Data.MODELS[c.model].name
+	if not Game.yard_has(c.model):
+		m.body.add_child(m.card([m.label("%s: %s" % [name_, PART_NAMES[d]], 36, m.INK, true),
+			m.label("Hurdalıkta bugün %s yok, parçası başka arabadan uymaz. Yarın yine bak ya da sıfırını Necati Usta'ya taktır." % name_, 29, m.RED)]))
+		return
+	var w := Game.donor(c)
+	var cost := Game.part_cost(c, d, true)
+	m.body.add_child(m.card([m.row([m.phone.photo(w, Vector2(300, 192)), m.phone._lines([m.label("Hurda %s" % name_, 38, m.INK, true),
+		m.label("%s sağlam, sökülür." % PART_NAMES[d] + (" Rengi %s, seninkine uymaz; sonra boyatırsın." % String(w.color).to_lower() if d in ["bumper", "bumper_off"] and w.color != c.color and c.model in Data.PAINTED_NOSE else ""), 28, m.MUTED)])], 22),
+		m.button("%s çıkart: %s" % [PART_NAMES[d], Data.money(cost)], func():
+			if not Game.buy_part(c, d, true):
+				m.toast("Paran yetmiyor.")
+				return
+			m.play("ratchet")
+			work_time(STRIP_MINS.get(d, 25), "%s hurdadan sökülüyor" % PART_NAMES[d], func():
+				m.play("clunk")
+				m.draw_screen()
+				m.toast("%s bagajında! Alet takımın varsa garajda kendin tak, yoksa Necati Usta takar." % PART_NAMES[d], 4)), m.PETROL)]))
+
 func scrap() -> void:
 	m.set_world("town")
 	head("Hurdacı Şeref", Data.money(Game.s.cash))

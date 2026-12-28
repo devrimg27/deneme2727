@@ -30,13 +30,23 @@ const MODELS := {
 
 ## loss: temiz değere göre değer kaybı. fix: tamir bedeli oranı (-1: tamir edilemez).
 ## spot: hangi kontrolde çıkar ("" = gözle görülür). game: elle yapılan iş.
+## Ön tamponu gövde renginde ayrı parça olan modeller: çıkma tampon başka renk gelebilir.
+const SOLID_NOSE := ["fistik", "ruzgar", "yayla", "karayel", "keci", "bozkir", "firtina", "atmaca", "kafile", "minibus", "doruk", "akbaba", "makam", "kasirga", "simsek"] # tamponu ve farı gövdeyle bir
+const PAINTED_NOSE := ["poyraz", "lodos"]
+
 const DEFECTS := {
 	"dirt": {"name": "Çok kirli", "loss": 0.03, "fix": 0.0, "spot": "", "p": 0.75, "game": "wash"},
 	"fog": {"name": "Farlar sararmış", "loss": 0.035, "fix": 0.018, "spot": "", "p": 0.55, "game": "polish"},
 	"rims": {"name": "Jantlar mat", "loss": 0.03, "fix": 0.015, "spot": "", "p": 0.4, "game": "rims"},
 	"dent": {"name": "Kaporta ezik", "loss": 0.06, "fix": 0.03, "spot": "", "p": 0.0},
-	"lamp": {"name": "Far kırık", "loss": 0.05, "fix": 0.035, "spot": "", "p": 0.2, "job": "lamp"},
-	"bumper": {"name": "Tampon sökük", "loss": 0.06, "fix": 0.04, "spot": "", "p": 0.2, "job": "bumper"},
+	"lamp": {"name": "Far kırık", "loss": 0.05, "fix": 0.035, "spot": "", "p": 0.2, "job": "lamp", "yard": true},
+	"bumper": {"name": "Tampon sökük", "loss": 0.06, "fix": 0.04, "spot": "", "p": 0.2, "job": "bumper", "yard": true},
+	# Kazada kopan, kırılan parçalar ("yard": aynı modelin hurdasından çıkarılabilir). Kendiliğinden hiçbir arabada çıkmaz.
+	"bumper_off": {"name": "Ön tampon koptu", "loss": 0.09, "fix": 0.065, "spot": "", "p": 0.0, "job": "bumper", "yard": true},
+	"cam": {"name": "Ön cam kırık", "loss": 0.05, "fix": 0.03, "spot": "", "p": 0.0, "yard": true},
+	"radiator": {"name": "Radyatör delik", "loss": 0.08, "fix": 0.045, "spot": "engine", "p": 0.0, "yard": true},
+	"olu": {"name": "Motor çalışmıyor", "loss": 0.16, "fix": 0.085, "spot": "engine", "p": 0.0, "yard": true},
+	"renk": {"name": "Tampon rengi tutmuyor", "loss": 0.02, "fix": 0.012, "spot": "", "p": 0.0},
 	"rust": {"name": "Marşpiyeller çürük", "loss": 0.09, "fix": 0.04, "spot": "", "p": 0.25},
 	"oil": {"name": "Motor yağ yakıyor", "loss": 0.18, "fix": 0.09, "spot": "exhaust", "p": 0.22, "job": "engine"},
 	"gasket": {"name": "Conta yanık", "loss": 0.20, "fix": 0.10, "spot": "engine", "p": 0.16, "job": "engine"},
@@ -136,7 +146,7 @@ const NEEDS := {"hood": "boyaolcer", "door": "boyaolcer", "obd": "obd"}
 
 ## Açılış saatleri (dakika). Yazmayan yer hep açıktır.
 const HOURS := {"parts": [510, 1140], "bank": [540, 1020], "mechanic": [480, 1080], "expert": [540, 1080], "scrap": [600, 960], "depot": [720, 1080], "race": [1200, 1500], "kuafor": [540, 1200], "kafe": [510, 1320], "seller": [480, 1320]}
-const PLACE_LEVEL := {"bank": 3, "expert": 5, "scrap": 6, "depot": 10, "race": 6, "gallery": 15}
+const PLACE_LEVEL := {"bank": 3, "expert": 5, "scrap": 2, "depot": 10, "race": 6, "gallery": 15}
 const PLACES := {"parts": "Oto Yedek Parça", "bank": "Banka", "mechanic": "Necati Usta Tamirhane", "expert": "Oto Ekspertiz", "scrap": "Hurdacı Şeref", "depot": "Depo Mezadı", "race": "Yarış", "gallery": "Usta Galeri", "cami": "Mahalle Camii", "kuafor": "Nazar Bayan Kuaförü", "kafe": "Züleyha Sare Kafe"}
 const DAYS := ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
 const RACE_DAYS := [2, 4, 6]
@@ -166,7 +176,7 @@ const RESPECT := [
 	[75, "Cami cemaati", "Herkes aynı şeyi söylüyor: ehli Müslüman, işinin ehli adam. Arabaya bakacak olanı sana yolluyoruz."]]
 ## Seviye yolunda arabalar ve aletler dışında açılanlar (arabalar, motorlar, egzozlar kendi listelerinden eklenir).
 const UNLOCKS := {
-	3: ["Banka: kredi çekebilirsin"], 4: ["Garajını genişletebilirsin"], 5: ["Oto ekspertiz"], 6: ["Hurdacı Şeref", "Modifiye parçaları", "Gece yarışları: eğlencesine"],
+	2: ["Hurdacı Şeref: çıkma parça"], 3: ["Banka: kredi çekebilirsin"], 4: ["Garajını genişletebilirsin"], 5: ["Oto ekspertiz"], 6: ["Hurdacıda pert arabalar", "Modifiye parçaları", "Gece yarışları: eğlencesine"],
 	7: ["Renkli plaka"], 8: ["Garajında tamir", "Sticker boyalar"], 9: ["Bahisli yarış"], 10: ["Amerikan depo mezadı"], 11: ["Yarış numarası"],
 	13: ["Kendi elinle boya", "İnci ve metalik boya"], 15: ["Ruhsatına yarış", "Kendi galerini aç"], 20: ["Krom boya"], 25: ["Özel yazılı plaka"], 26: ["Ejder ve kaplan sticker'ı"],
 	32: ["Galaksi boya"], 34: ["Altın krom boya"],
@@ -306,7 +316,7 @@ const LOOT := [
 ## GIZLILIK.md'nin kısası. Mağaza sayfasına uzun olanın adresi yazılır.
 const PRIVACY := "Oyun adını, telefon numaranı, rehberini ya da konumunu istemez. İnsanların konuşmasını telefonunun kendi seslendirmesi okur. Kaydın telefonunda durur; Android yedeğin açıksa Google hesabına da yedeklenir.\n\nReklamlı sürümde reklamı Google AdMob gösterir ve bunun için reklam kimliği gibi cihaz bilgilerini kullanır. Satın almaları Google Play ya da App Store yürütür, kart bilgilerin bize gelmez.\n\nArkadaşına gönderdiğin yarış kodunda yalnız yazdığın ad, rastgele bir oyuncu numarası, araban ve süren vardır.\n\n\"Bize yaz\" ile gönderdiğin maili kendi mail uygulamandan sen gönderirsin; altındaki telefon modeli ve sürüm bilgisini silebilirsin."
 
-const CREDITS := "Toras modeli: Renault 12 by malawicasa (sketchfab.com, CC-BY 4.0), değiştirildi. Çekirge, Poyraz, Yörük, Lodos ve Kervan modelleri: Daniel Zhabotinsky (sketchfab.com/DanielZhabotinsky). Fıstık, Rüzgâr, Yayla, Karayel, Bozkır, Atmaca, Kafile, Kasırga, Keçi, Doruk, Minibüs, Akbaba, Makam: \"Generic passenger car pack\", Comrade1280. Fırtına GT: \"130\", mononofu (sketchfab.com/guest248). Şimşek Konsept: \"Car Concept\", Eric Chadwick, (c) 2024 Darmstadt Graphics Group GmbH. Garaj eşyaları: \"Garage\", EugeneUA. Hepsi CC BY 4.0, değiştirilerek kullanıldı.\n\nSokak dokuları, eşyaları ve gökyüzü: Poly Haven (CC0).\nEzan: \"mardin_ezan\", emrahddd. Ayak sesleri: JohnsonBrandEditing, tonu.muzic (freesound.org) ve Kenney. Hepsi CC0.\nCamideki yazılar: Amiri yazı tipi, SIL OFL.\nİnsanlar ve hareketleri: Microsoft Rocketbox, Copyright (c) Microsoft Corporation, MIT lisansı.\nSürüş modeli: Marco Monster ve spacejack/carphysics2d çalışmaları temel alındı.\nYazı tipi: Baloo 2, SIL OFL.\nReklam eklentisi: Poing Studios, MIT. Satın alma eklentisi: Godot Foundation, MIT.\nMotor: Godot."
+const CREDITS := "Toras modeli: Renault 12 by malawicasa (sketchfab.com, CC-BY 4.0), değiştirildi. Çekirge, Poyraz, Yörük, Lodos ve Kervan modelleri: Daniel Zhabotinsky (sketchfab.com/DanielZhabotinsky). Fıstık, Rüzgâr, Yayla, Karayel, Bozkır, Atmaca, Kafile, Kasırga, Keçi, Doruk, Minibüs, Akbaba, Makam: \"Generic passenger car pack\", Comrade1280. Fırtına GT: \"130\", mononofu (sketchfab.com/guest248). Şimşek Konsept: \"Car Concept\", Eric Chadwick, (c) 2024 Darmstadt Graphics Group GmbH. Garaj eşyaları: \"Garage\", EugeneUA. Hepsi CC BY 4.0, değiştirilerek kullanıldı.\n\nSokak dokuları, eşyaları ve gökyüzü: Poly Haven (CC0).\nEzan: \"mardin_ezan\", emrahddd. Ayak sesleri: JohnsonBrandEditing, tonu.muzic (freesound.org) ve Kenney. Kaza sesleri: squareal, magnuswaker, craigsmith (freesound.org). Hepsi CC0.\nCamideki yazılar: Amiri yazı tipi, SIL OFL.\nİnsanlar ve hareketleri: Microsoft Rocketbox, Copyright (c) Microsoft Corporation, MIT lisansı.\nSürüş modeli: Marco Monster ve spacejack/carphysics2d çalışmaları temel alındı.\nYazı tipi: Baloo 2, SIL OFL.\nReklam eklentisi: Poing Studios, MIT. Satın alma eklentisi: Godot Foundation, MIT.\nMotor: Godot."
 
 const SPOTS := {
 	"engine": {"name": "Yağ çubuğu", "ok": "Yağ temiz, rengi yerinde.", "bad": "Yağ kapağında süt gibi köpük var!"},

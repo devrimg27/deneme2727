@@ -4,13 +4,13 @@ extends Node
 
 const SAY := {
 	"dirt": "Bir yıkasaydın bari, çamur içinde.", "fog": "Farları sararmış bunun.", "dent": "Burası göçük. Nereye vurdun?", "lamp": "Far kırık, gece nasıl gideceğim?",
-	"bumper": "Tampon sallanıyor yahu!", "rust": "Marşpiyeller çürümüş.", "oil": "Egzozdan mavi duman çıkıyor, yağ yakıyor bu.", "gasket": "Yağ kapağında köpük var. Conta gitmiş.",
+	"bumper": "Tampon sallanıyor yahu!", "bumper_off": "Ön tamponu yok bunun! Nereye vurdun böyle?", "cam": "Ön cam çatlak, bununla muayeneden geçmez.", "radiator": "Altına su akıtıyor, radyatör delik.", "olu": "Motoru çalışmıyor ki bunun!", "renk": "Tamponun rengi başka, çıkma takmışsın.", "rust": "Marşpiyeller çürümüş.", "oil": "Egzozdan mavi duman çıkıyor, yağ yakıyor bu.", "gasket": "Yağ kapağında köpük var. Conta gitmiş.",
 	"brakes": "Balatalar bitmiş, demir demire sürtüyor.", "tires": "Lastikler kabak, dişi kalmamış.", "gearbox": "Vites ikiye geçerken vuruyor.", "electric": "Gösterge ışığı yanıyor, beyinde arıza var.",
 	"km": "Direksiyon aşınmış ama kilometre az. Tuhaf.", "hood": "Kaput boyalı, tonu farklı.", "door": "Kapı değişmiş, cıvatalar oynamış.", "chassis": "Şasede kaynak izi görüyorum!",
 	"heavy": "Sorguladım, ağır hasar kaydı çıktı.", "taxi": "Bu eskiden taksiymiş, plakadan baktım.", "lien": "Üstünde haciz görünüyor.",
 }
 const FINE := ["Motor bölmesi düzenli, güzel.", "Bu yanı temiz.", "Arkası da düzgün.", "İçi bakımlıymış."]
-const STOPS := [["hood", "engine", "fog", "lamp", "bumper"], ["brakes", "tires", "rust", "dent", "door", "chassis"], ["oil", "dirt"], ["gearbox", "electric", "km", "heavy", "taxi", "lien"]]
+const STOPS := [["hood", "engine", "fog", "lamp", "bumper", "bumper_off", "cam", "renk"], ["brakes", "tires", "rust", "dent", "door", "chassis"], ["oil", "radiator", "olu", "dirt"], ["gearbox", "electric", "km", "heavy", "taxi", "lien"]]
 const POSES := ["dusun", "comel", "bekle", "bak"]
 
 var m: Node

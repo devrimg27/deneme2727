@@ -6,8 +6,32 @@ uniform vec4 tint : source_color = vec4(0.03, 0.045, 0.05, 0.42);
 uniform sampler2D col : source_color, hint_default_black;
 uniform float clear_ = 1.0;
 varying float a;
+// Kaza çatlağı: xyz arabanın içinde vurulan nokta, w açık mı.
+uniform vec4 crack = vec4(0.0);
+varying vec3 lp;
+varying float front; // yan camlar çatlamaz
 
-void vertex() { WORLD_VARYINGS }
+float shatter() {
+	vec2 p = vec2(lp.z - crack.z, (lp.y - crack.y) * 1.35);
+	float r = length(p);
+	float far = 1.0 - smoothstep(0.35, 0.95, r);
+	if (far <= 0.0) return 0.0;
+	float n = 15.0;
+	float spin = atan(p.y, p.x) / TAU * n + sin(r * 21.0) * 0.16 + sin(r * 47.0) * 0.06;
+	float id = floor(spin);
+	float h = fract(sin(mod(id, n) * 91.7) * 437.5);
+	float spoke = (0.5 - abs(fract(spin) - 0.5)) * r * TAU / n;
+	float ring = abs(fract(r * (7.0 + h * 2.0) + h) - 0.5) / 8.0;
+	float w = 0.0022 + fwidth(r) * 0.4;
+	float l = 1.0 - smoothstep(w * 0.5, w * 1.6, spoke);
+	l = max(l, (1.0 - smoothstep(w * 0.4, w * 1.4, ring)) * step(r, 0.2 + h * 0.4));
+	l = max(l, 0.85 * (1.0 - smoothstep(0.02, 0.07, r)));
+	return l * far;
+}
+
+void vertex() { WORLD_VARYINGS
+	lp = VERTEX;
+	front = abs(NORMAL.z); }
 
 void fragment() {
 	vec3 nn = normalize(wn);
@@ -27,6 +51,11 @@ void fragment() {
 		ROUGHNESS = 1.0;
 		EMISSION = e * f / max(a, 0.05);
 		ALPHA = a;
+	}
+	if (crack.w > 0.5 && front < 0.8 && lp.x > crack.x - 1.0) {
+		float s = shatter();
+		ALBEDO = mix(ALBEDO, vec3(0.86, 0.92, 0.94), s);
+		ALPHA = max(ALPHA, s * 0.9);
 	}
 }
 

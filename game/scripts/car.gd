@@ -539,9 +539,33 @@ static func _amp(v: Vector3, at: Vector3, r: float, depth: float) -> float:
 	return depth * k * k * (0.72 + 0.28 * sin(v.x * 17.0 + v.y * 23.0) * sin(v.z * 19.0 - v.y * 11.0))
 
 ## Çarpılan yerin sacını içeri göçertir. Büyük üçgenler önce bölünür ki ezik yuvarlak dursun.
-func dents(list: Array) -> void:
-	if list == dented:
+## behind: hesap arka planda yapılır, parçalar bittikçe yerine konur; kaza anında oyun takılmaz.
+var behind := false
+## Ön tamponun hâli: 0 yerinde, 1 kopmuş, 2 yeni takılmış (ezik burunda düz durur).
+var nosed := 0
+## Tamponu gövdeyle bir parça olan modellerde sökülen sac buradan çıkar: (ağ, malzeme).
+signal torn(mesh: ArrayMesh, mat: Material)
+
+## Tampon bölgesi: x en derin yeri, y altı, z üstü.
+func nose_box() -> Vector3:
+	if not has_meta("nose"):
+		var l: Array = lamp_spots()
+		set_meta("nose", Vector3(half - 0.24, 0.1, clampf((l[0].y + l[1].y) * 0.5 - 0.1, 0.4, 1.0)))
+	return get_meta("nose")
+
+static func _in_nose(p: Vector3, b: Vector3, side: float) -> bool:
+	return p.y > b.y and p.y < b.z and p.x > b.x - 0.2 * pow(absf(p.z) / side, 3)
+
+func dents(list: Array, nose := 0) -> void:
+	if list == dented and nose == nosed:
 		return
+	nosed = nose
+	var own: bool = parts.has("bumperf")
+	var cut := Vector4.ZERO
+	if nose > 0 and not own:
+		var b := nose_box()
+		cut = Vector4(b.x, b.y, b.z, extent.z)
+	var jobs := []
 	dented = list.duplicate(true)
 	var flat := PackedVector4Array()
 	for q in list:
@@ -555,6 +579,8 @@ func dents(list: Array) -> void:
 			m.mesh = m.get_meta("orig")
 		if not m.mesh is ArrayMesh or m.material_override == null:
 			continue
+		if nose == 2 and own and parts.bumperf.is_ancestor_of(m):
+			continue
 		var xf := Transform3D.IDENTITY
 		var q: Node = m
 		while q != chassis:
@@ -563,106 +589,189 @@ func dents(list: Array) -> void:
 			q = q.get_parent()
 		var box_ := xf * m.mesh.get_aabb()
 		var mine := list.filter(func(z): return box_.grow(0.75).has_point(Vector3(z[0], z[1], z[2])))
-		if not mine.is_empty():
+		if not mine.is_empty() or nose == 1 and cut.w > 0 and box_.end.x > cut.x and box_.position.y < cut.z:
 			if not m.has_meta("orig"):
 				m.set_meta("orig", m.mesh)
-			m.mesh = _crumple(m.mesh, xf, mine)
+			var surf := []
+			for s in m.mesh.get_surface_count():
+				surf.append(m.mesh.surface_get_arrays(s))
+			if behind:
+				jobs.append([m, m.mesh, surf, xf, mine, cut])
+			else:
+				_bent(m, m.mesh, surf.map(func(a): return _crumple(a, xf, mine, half, cut, nose)))
 			# Kırılan plastik ve ızgara ayna gibi parlamasın.
 			if not m.material_override in paints.values() and m.material_override != glass and not m.has_meta("dull"):
 				m.set_meta("dull", true)
 				m.material_override = m.material_override.duplicate()
 				m.material_override.set_shader_parameter("shine", 0.25)
 
-func _crumple(src: ArrayMesh, xf: Transform3D, list: Array) -> ArrayMesh:
+	if not jobs.is_empty():
+		_later(jobs, dented, half, get_instance_id(), nose)
+
+static func _later(jobs: Array, state: Array, wide: float, id: int, nose: int) -> void:
+	# İş bitince beklenip kapatılır, yoksa motor işin tuttuğu hafızayı bırakmaz.
+	var ticket := []
+	ticket.append(WorkerThreadPool.add_task(Car._work.bind(jobs, state, wide, id, ticket, nose)))
+
+static func _work(jobs: Array, state: Array, wide: float, id: int, ticket: Array, nose: int) -> void:
+	for j in jobs:
+		var done := []
+		for a in j[2]:
+			done.append(_crumple(a, j[3], j[4], wide, j[5], nose))
+		_arrive.call_deferred(id, state, j[0], j[1], done)
+	_shut.call_deferred(ticket)
+
+static func _shut(ticket: Array) -> void:
+	WorkerThreadPool.wait_for_task_completion(ticket[0])
+
+static func _arrive(id: int, state: Array, m, src: ArrayMesh, done: Array) -> void:
+	var car: Car = instance_from_id(id) if is_instance_id_valid(id) else null
+	if car and is_instance_valid(m) and is_same(car.dented, state):
+		car._bent(m, src, done)
+
+## Kopan sac parçaları yalnız kaza anında istenir; kayıttan açılan arabada gerekmez.
+var behind_cut := false
+
+func _bent(m: MeshInstance3D, src: ArrayMesh, done: Array) -> void:
 	var out := ArrayMesh.new()
+	for s in done.size():
+		if done[s].kept[Mesh.ARRAY_INDEX].size() > 0:
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, done[s].kept)
+			out.surface_set_material(out.get_surface_count() - 1, src.surface_get_material(s))
+		if behind_cut and done[s].has("off"):
+			var piece := ArrayMesh.new()
+			piece.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, done[s].off)
+			torn.emit(piece, m.material_override)
+	m.mesh = out
+
+static func _crumple(a: Array, xf: Transform3D, list: Array, half: float, cut := Vector4.ZERO, nose := 0) -> Dictionary:
 	var inv := xf.affine_inverse()
-	for s in src.get_surface_count():
-		var a := src.surface_get_arrays(s)
-		var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-		var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
-		var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV] if a[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
-		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(vs.size()))
-		if uv.is_empty():
-			uv.resize(vs.size())
-		var ps := xf * vs
-		var keep := PackedInt32Array()
-		var todo := []
-		for i in range(0, ix.size(), 3):
-			var p0 := ps[ix[i]]
-			var p1 := ps[ix[i + 1]]
-			var p2 := ps[ix[i + 2]]
-			var near := false
-			for z in list:
-				var c := Vector3(z[0], z[1], z[2])
-				var r: float = 0.55 + z[3]
-				var lo := p0.min(p1).min(p2)
-				var hi := p0.max(p1).max(p2)
-				if c.clamp(lo, hi).distance_squared_to(c) < r * r:
-					near = true
-					break
-			if near:
-				todo.append([ix[i], ix[i + 1], ix[i + 2], 0])
+	var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV] if a[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(vs.size()))
+	if uv.is_empty():
+		uv.resize(vs.size())
+	var ps := xf * vs
+	var keep := PackedInt32Array()
+	var gone := PackedInt32Array()
+	var straight := {}
+	var nb := Vector3(cut.x, cut.y, cut.z)
+	var todo := []
+	for i in range(0, ix.size(), 3):
+		var p0 := ps[ix[i]]
+		var p1 := ps[ix[i + 1]]
+		var p2 := ps[ix[i + 2]]
+		var near := false
+		for z in list:
+			var c := Vector3(z[0], z[1], z[2])
+			var r: float = 0.55 + z[3]
+			var lo := p0.min(p1).min(p2)
+			var hi := p0.max(p1).max(p2)
+			if c.clamp(lo, hi).distance_squared_to(c) < r * r:
+				near = true
+				break
+		if near or nose == 1 and cut.w > 0 and _in_nose((p0 + p1 + p2) / 3.0, nb, cut.w):
+			todo.append([ix[i], ix[i + 1], ix[i + 2], 0])
+		else:
+			keep.append(ix[i])
+			keep.append(ix[i + 1])
+			keep.append(ix[i + 2])
+	var mids := {}
+	var fine := PackedInt32Array()
+	while not todo.is_empty():
+		var t: Array = todo.pop_back()
+		var l := 0.0
+		for k in 3:
+			l = maxf(l, ps[t[k]].distance_to(ps[t[(k + 1) % 3]]))
+		if l < 0.13 or t[3] >= 4 or vs.size() > 60000:
+			fine.append_array(PackedInt32Array([t[0], t[1], t[2]]))
+			continue
+		var h := []
+		for k in 3:
+			var i0: int = t[k]
+			var i1: int = t[(k + 1) % 3]
+			var key := Vector2i(mini(i0, i1), maxi(i0, i1))
+			if not mids.has(key):
+				mids[key] = vs.size()
+				vs.append((vs[i0] + vs[i1]) / 2)
+				ps.append((ps[i0] + ps[i1]) / 2)
+				ns.append((ns[i0] + ns[i1]).normalized())
+				uv.append((uv[i0] + uv[i1]) / 2)
+			h.append(mids[key])
+		var lv: int = t[3] + 1
+		todo.append([t[0], h[0], h[2], lv])
+		todo.append([h[0], t[1], h[1], lv])
+		todo.append([h[2], h[1], t[2], lv])
+		todo.append([h[0], h[1], h[2], lv])
+	var src_ := PackedVector3Array()
+	if cut.w > 0:
+		src_ = ps.duplicate()
+		var left := PackedInt32Array()
+		for i in range(0, fine.size(), 3):
+			if not _in_nose((ps[fine[i]] + ps[fine[i + 1]] + ps[fine[i + 2]]) / 3.0, nb, cut.w):
+				left.append_array(fine.slice(i, i + 3))
+			elif nose == 1:
+				gone.append_array(fine.slice(i, i + 3))
 			else:
-				keep.append(ix[i])
-				keep.append(ix[i + 1])
-				keep.append(ix[i + 2])
-		var mids := {}
-		var fine := PackedInt32Array()
-		while not todo.is_empty():
-			var t: Array = todo.pop_back()
-			var l := 0.0
-			for k in 3:
-				l = maxf(l, ps[t[k]].distance_to(ps[t[(k + 1) % 3]]))
-			if l < 0.13 or t[3] >= 4 or vs.size() > 60000:
-				fine.append_array(PackedInt32Array([t[0], t[1], t[2]]))
+				left.append_array(fine.slice(i, i + 3))
+				for k in 3:
+					straight[fine[i + k]] = true
+		fine = left
+	var out := {}
+	if not gone.is_empty():
+		out["off"] = _piece(src_, ns, uv, gone, xf)
+	var seen := {}
+	for i in fine:
+		if seen.has(i) or straight.has(i):
+			continue
+		seen[i] = true
+		var p := ps[i]
+		var n := (xf.basis * ns[i]).normalized()
+		for z in list:
+			var c := Vector3(z[0], z[1], z[2])
+			var r: float = 0.5 + z[3]
+			var amp := _amp(p, c, r, z[3])
+			if amp <= 0:
 				continue
-			var h := []
-			for k in 3:
-				var i0: int = t[k]
-				var i1: int = t[(k + 1) % 3]
-				var key := Vector2i(mini(i0, i1), maxi(i0, i1))
-				if not mids.has(key):
-					mids[key] = vs.size()
-					vs.append((vs[i0] + vs[i1]) / 2)
-					ps.append((ps[i0] + ps[i1]) / 2)
-					ns.append((ns[i0] + ns[i1]).normalized())
-					uv.append((uv[i0] + uv[i1]) / 2)
-				h.append(mids[key])
-			var lv: int = t[3] + 1
-			todo.append([t[0], h[0], h[2], lv])
-			todo.append([h[0], t[1], h[1], lv])
-			todo.append([h[2], h[1], t[2], lv])
-			todo.append([h[0], h[1], h[2], lv])
-		var seen := {}
-		for i in fine:
-			if seen.has(i):
-				continue
-			seen[i] = true
-			var p := ps[i]
-			var n := (xf.basis * ns[i]).normalized()
-			for z in list:
-				var c := Vector3(z[0], z[1], z[2])
-				var r: float = 0.5 + z[3]
-				var amp := _amp(p, c, r, z[3])
-				if amp <= 0:
-					continue
-				# İçeri doğru: uçlarda boyuna, yanlarda enine.
-				var dir := Vector3(-signf(c.x), 0.12, 0) if absf(c.x) > half * 0.82 else Vector3(0, 0.05, -signf(c.z))
-				var g := Vector3(_amp(p + Vector3(0.01, 0, 0), c, r, z[3]) - amp, _amp(p + Vector3(0, 0.01, 0), c, r, z[3]) - amp, _amp(p + Vector3(0, 0, 0.01), c, r, z[3]) - amp) / 0.01
-				n = (n - g * dir.dot(n) / maxf(0.35, 1.0 + dir.dot(g))).normalized()
-				p += dir * amp
-			vs[i] = inv * p
-			ns[i] = (inv.basis * n).normalized()
-		keep.append_array(fine)
-		var b := []
-		b.resize(Mesh.ARRAY_MAX)
-		b[Mesh.ARRAY_VERTEX] = vs
-		b[Mesh.ARRAY_NORMAL] = ns
-		b[Mesh.ARRAY_TEX_UV] = uv
-		b[Mesh.ARRAY_INDEX] = keep
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b)
-		out.surface_set_material(s, src.surface_get_material(s))
+			# İçeri doğru: uçlarda boyuna, yanlarda enine.
+			var dir := Vector3(-signf(c.x), 0.12, 0) if absf(c.x) > half * 0.82 else Vector3(0, 0.05, -signf(c.z))
+			var g := Vector3(_amp(p + Vector3(0.01, 0, 0), c, r, z[3]) - amp, _amp(p + Vector3(0, 0.01, 0), c, r, z[3]) - amp, _amp(p + Vector3(0, 0, 0.01), c, r, z[3]) - amp) / 0.01
+			n = (n - g * dir.dot(n) / maxf(0.35, 1.0 + dir.dot(g))).normalized()
+			p += dir * amp
+		vs[i] = inv * p
+		ns[i] = (inv.basis * n).normalized()
+	keep.append_array(fine)
+	var b := []
+	b.resize(Mesh.ARRAY_MAX)
+	b[Mesh.ARRAY_VERTEX] = vs
+	b[Mesh.ARRAY_NORMAL] = ns
+	b[Mesh.ARRAY_TEX_UV] = uv
+	b[Mesh.ARRAY_INDEX] = keep
+	out["kept"] = b
 	return out
+
+## Kopan üçgenlerden küçük bir ağ, arabanın kendi ekseninde.
+static func _piece(ps: PackedVector3Array, ns: PackedVector3Array, uv: PackedVector2Array, ix: PackedInt32Array, xf: Transform3D) -> Array:
+	var at := {}
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var t := PackedVector2Array()
+	var k := PackedInt32Array()
+	for i in ix:
+		if not at.has(i):
+			at[i] = v.size()
+			v.append(ps[i])
+			n.append((xf.basis * ns[i]).normalized())
+			t.append(uv[i])
+		k.append(at[i])
+	var b := []
+	b.resize(Mesh.ARRAY_MAX)
+	b[Mesh.ARRAY_VERTEX] = v
+	b[Mesh.ARRAY_NORMAL] = n
+	b[Mesh.ARRAY_TEX_UV] = t
+	b[Mesh.ARRAY_INDEX] = k
+	return b
 
 ## Temas gölgesi: arabayı zemine oturtur.
 func _blob(side: float) -> void:
@@ -680,7 +789,7 @@ func _blob(side: float) -> void:
 
 ## Hasta motorun dumanı kaputun kenarından tüter: conta yanıksa beyaz buhar, yağ yakıyorsa mavi-gri.
 func engine_smoke(c: Dictionary) -> CPUParticles3D:
-	var steam: bool = Game.sick(c, "gasket")
+	var steam: bool = Game.boils(c)
 	if not steam and not Game.sick(c, "oil"):
 		return null
 	var old := smoke
@@ -801,6 +910,8 @@ func refresh(c: Dictionary, dirt := -1.0, fog := -1.0, fogs := []) -> void:
 		# Boyalı parça hafif ton farkı verir: dikkatli göz için ipucu.
 		if id == "hood" and "hood" in c.defects and not c.get("resprayed", false):
 			k = col.lightened(0.09) if col.get_luminance() < 0.6 else col.darkened(0.08)
+		if id == "bumperf" and c.has("tampon"):
+			k = Data.rgb(c.tampon) # hurdadan takılan tampon
 		paints[id].set_shader_parameter("base", k)
 		paints[id].set_shader_parameter("dirt", dirt if dirt >= 0 else float("dirt" in c.defects))
 		paints[id].set_shader_parameter("rust", float("rust" in c.defects))
@@ -820,10 +931,40 @@ func refresh(c: Dictionary, dirt := -1.0, fog := -1.0, fogs := []) -> void:
 		var low: bool = "bumper" in c.defects
 		parts.bumperf.rotation.x = 0.13 if low else 0.0
 		parts.bumperf.position = parts.bumperf.get_meta("home") + (Vector3(0.05, -0.05, 0) if low else Vector3.ZERO)
+	if not has_meta("busy") and (parts.has("bumperf") or "bumper_off" in c.defects or bar_):
+		_bare("bumper_off" in c.defects)
+	if glass and parts.has("steer"):
+		var e := eye()
+		glass.set_shader_parameter("crack", Vector4(e.x + 0.6, e.y - 0.03, (0.28 if int(c.id) % 2 else -0.22), float("cam" in c.defects)))
+	# Burnu ezilen arabanın kaputu tam kapanmaz.
+	if parts.has("hood") and bay == "hood" and not opened.get("hood", false) and not has_meta("busy"):
+		parts.hood.rotation[SWING.hood[0]] = 0.16 if "olu" in c.defects else (0.09 if "radiator" in c.defects else 0.0)
 	_rims(Game.rim(c))
 	dull(float("rims" in c.defects and Game.special(c, "rim") == ""))
 	var dl: Array = c.get("dents", [])
-	dents([[half, 0.55, extent.z * 0.55, 0.14]] if dl.is_empty() and "dent" in c.defects else dl)
+	dents([[half, 0.55, extent.z * 0.55, 0.14]] if dl.is_empty() and "dent" in c.defects else dl, 1 if "bumper_off" in c.defects else (2 if c.get("burun", false) else 0))
+
+## Tampon koptuysa arkasındaki çıplak sac ve demir görünür.
+var bar_: Node3D
+func _bare(on: bool) -> void:
+	var own: bool = parts.has("bumperf")
+	if own:
+		parts.bumperf.visible = not on
+	elif plate_n:
+		plate_n.visible = not on
+	if on and bar_ == null:
+		var nb := nose_box() if not own else Vector3.ZERO
+		var b: AABB = parts.bumperf.get_meta("box") if own else AABB(Vector3.ZERO, Vector3(0.2, nb.z - nb.y - 0.14, extent.z * 1.8))
+		var at: Vector3 = parts.bumperf.get_meta("home") + b.get_center() if own else Vector3(half - 0.12, (nb.y + nb.z) / 2 + 0.05, 0)
+		bar_ = Node3D.new()
+		chassis.add_child(bar_)
+		var x := at.x + b.size.x * 0.5 - 0.34
+		box(bar_, Vector3(0.07, 0.11, b.size.z * 0.74), Vector3(x, at.y, 0), mat(Color("5c6062"), 0.55, 0.6))
+		box(bar_, Vector3(0.05, b.size.y * 0.7, b.size.z * 0.8), Vector3(x - 0.12, at.y, 0), mat(Color("17191a"), 0.9))
+		for z in [-1, 1]:
+			box(bar_, Vector3(0.24, 0.07, 0.06), Vector3(x - 0.12, at.y, b.size.z * 0.26 * z), mat(Color("4a4d4f"), 0.6, 0.5))
+	if bar_:
+		bar_.visible = on
 
 static func lamp_side(c: Dictionary) -> String:
 	return "lampr" if int(c.id) % 2 else "lampl"

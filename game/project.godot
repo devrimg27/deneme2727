@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="Hurdadan Zirveye"
-config/version="0.22.1"
+config/version="0.23.0"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 config/icon="res://icon.png"
@@ -51,6 +51,7 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=0
+textures/default_filters/anisotropic_filtering_level.mobile=1
 occlusion_culling/use_occlusion_culling=true
 lights_and_shadows/directional_shadow/size=2048
 
@@ -79,4 +80,12 @@ lamp_map={
 car_env_gain={
 "type": "float",
 "value": 1.0
+}
+ince={
+"type": "float",
+"value": 1.0
+}
+desen={
+"type": "sampler2D",
+"value": "res://env/desen.png"
 }

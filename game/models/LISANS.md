@@ -47,4 +47,6 @@ Cami (`cami/`, dışı `sehir/mahalle.glb` içinde): yapı, çini, halı, kubbe 
 
 Ezan (`../audio/ezan.ogg`): "mardin_ezan" - emrahddd, CC0, https://freesound.org/s/168652/. Ayak sesleri (`../audio/adim/`): kaldırım "Walking on pavement" - JohnsonBrandEditing (https://freesound.org/s/244310/), garaj ve asfalt "Footsteps in a Garage", "Footsteps on Asphalt" - tonu.muzic (https://freesound.org/s/877221/, https://freesound.org/s/877223/), çim Kenney Impact Sounds (https://kenney.nl). Hepsi CC0; adımlar tek tek kesildi.
 
+Kaza sesleri (`../audio/kaza1..3.wav`): "Car Crash" - squareal (https://freesound.org/s/237375/), "Car Crash (with Glass)" - magnuswaker (https://freesound.org/s/592388/), "S37-34 Big auto car crash with glass" - craigsmith (https://freesound.org/s/675901/). Hepsi CC0; kısaltıldı.
+
 Trafikteki hafif arabalar (`*_s.glb`), hafif jantlar (`jant_*_s.glb`) ve bazı sokak eşyaları özgün modellerin üçgeni azaltılmış hâlidir (`tools/make_sade.py`); lisansları özgün modelle aynıdır. Kıyafet haritası (`insan/oyuncu_maske.png`, `tools/make_maske.py`), şapkalar, gözlükler ve neon bu proje için çizildi.

@@ -7,6 +7,8 @@ uniform sampler2DArray nor : repeat_enable, filter_linear_mipmap;
 uniform sampler2D glow : source_color, filter_linear;
 uniform sampler2D shade : filter_linear;
 uniform bool ground = false;
+// 1: taşın ve sıvanın kabartması çizilir, 0: zayıf telefon için sade yüzey.
+global uniform float ince;
 varying float gloss;
 const vec3 PAL[25] = {vec3(1.000, 1.000, 1.000), vec3(0.852, 0.755, 0.547), vec3(0.774, 0.646, 0.442), vec3(0.718, 0.547, 0.349), vec3(0.681, 0.442, 0.313), vec3(0.563, 0.325, 0.247), vec3(0.612, 0.681, 0.612), vec3(0.401, 0.516, 0.456), vec3(0.456, 0.579, 0.681), vec3(0.279, 0.375, 0.456), vec3(0.832, 0.793, 0.718), vec3(0.547, 0.516, 0.456), vec3(0.755, 0.579, 0.516), vec3(0.349, 0.302, 0.237), vec3(0.893, 0.832, 0.456), vec3(0.218, 0.237, 0.218), vec3(0.056, 0.061, 0.066), vec3(0.112, 0.119, 0.126), vec3(0.349, 0.029, 0.020), vec3(0.023, 0.119, 0.218), vec3(0.029, 0.119, 0.056), vec3(0.531, 0.237, 0.006), vec3(0.893, 0.893, 0.852), vec3(0.106, 0.036, 0.011), vec3(0.319, 0.349, 0.367)};
 varying flat vec2 k;
@@ -25,10 +27,15 @@ void fragment() {
 	float macro = texture(col, vec3(wp.xz / 41.0 + wp.y / 29.0, 4.0)).g;
 	c *= 0.72 + macro * 0.85;
 	vec3 n = normalize(wn);
-	vec3 m = texture(nor, uv).rgb * 2.0 - 1.0;
-	vec3 t = abs(n.y) > 0.7 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), n));
-	vec3 b = cross(n, t);
-	NORMAL = normalize((VIEW_MATRIX * vec4(t * m.x + b * m.y + n * max(m.z, 0.2), 0.0)).xyz);
+	vec3 m = vec3(0.0, 0.0, 1.0);
+	if (ince > 0.5) {
+		m = texture(nor, uv).rgb * 2.0 - 1.0;
+		vec3 t = abs(n.y) > 0.7 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), n));
+		vec3 b = cross(n, t);
+		NORMAL = normalize((VIEW_MATRIX * vec4(t * m.x + b * m.y + n * max(m.z, 0.2), 0.0)).xyz);
+	} else {
+		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	}
 	vec3 e;
 	vec3 shine = vec3(0.0);
 	gloss = 0.0;
@@ -44,7 +51,8 @@ void fragment() {
 			// Asfalt yandan bakınca göğü yansıtır; aşınmış yerler daha parlaktır.
 			vec3 eye = normalize(CAMERA_POSITION_WORLD - wp);
 			float f = pow(1.0 - clamp(eye.y, 0.0, 1.0), 5.0) * (0.3 + 0.7 * smoothstep(0.55, 0.15, p));
-			shine = mirror(CAMERA_POSITION_WORLD, normalize(vec3(m.x * 0.12, 1.0, m.y * 0.12)), 4.0) * f * (0.12 + 0.3 * sun);
+			vec3 up = ince > 0.5 ? mirror(CAMERA_POSITION_WORLD, normalize(vec3(m.x * 0.12, 1.0, m.y * 0.12)), 4.0) : mix(vec3(0.5, 0.58, 0.68), vec3(0.02, 0.03, 0.06), night);
+			shine = up * f * (0.12 + 0.3 * sun);
 			gloss = 2.2 * (1.0 - 0.75 * night);
 		} else if (k.x > 1.5 && k.x < 3.5) {
 			// Kaldırım taşı güneşte bembeyaz yanmasın.

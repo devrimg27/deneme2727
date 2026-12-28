@@ -189,6 +189,10 @@ func _ready() -> void:
 		await _part_faults()
 	if part in ["", "22"]:
 		await _part_mail()
+	if part in ["", "23"]:
+		await _part_crash()
+	if part in ["", "24"]:
+		await _part_crash2()
 	print("ARAYÜZ TURU TAMAM ", part)
 	get_tree().quit(0)
 
@@ -1121,8 +1125,12 @@ func _part_buy_drive() -> void:
 	var e2 := InputEventScreenTouch.new()
 	e2.index = 0; e2.pressed = true; e2.position = xf * m.pad.track().get_center()
 	Input.parse_input_event(e2)
-	await frames(150)
-	expect(m.drive.kmh() > 15 and m.drive.pos.distance_to(p0) > 8, "gaz parmağıyla araba gider (%.0f km/s, %.1f m, gaz %.1f, motor %s, el freni %s)" % [m.drive.kmh(), m.drive.pos.distance_to(p0), m.pad.gas, m.ctl.on, m.ctl.hand])
+	# Önüne trafik çıkarsa çarpıp durabilir: ulaştığı en yüksek hıza bakılır.
+	var quick := 0.0
+	for i in 150:
+		await frames(1)
+		quick = maxf(quick, m.drive.kmh())
+	expect(quick > 15 and m.drive.pos.distance_to(p0) > 8, "gaz parmağıyla araba gider (%.0f km/s, %.1f m, gaz %.1f, motor %s, el freni %s)" % [quick, m.drive.pos.distance_to(p0), m.pad.gas, m.ctl.on, m.ctl.hand])
 	var d2 := InputEventScreenDrag.new()
 	d2.index = 0; d2.position = xf * (m.pad.track().get_center() + Vector2(200, 0))
 	Input.parse_input_event(d2)
@@ -2354,6 +2362,219 @@ func _part_style() -> void:
 	await frames(40)
 	await snap("96_gece_neon")
 	Store.owned = owned
+
+## Kaza: hıza göre hasar, kopan tampon, hurdadan parça, ölen motor, telefon ölçümü.
+func _part_crash() -> void:
+	close()
+	lv(6, 660)
+	Game.s.yol.day = Game.s.day
+	Game.s.cash = 900000
+	Game.s.wrecks = []
+	var c := Game.make_car()
+	Game.s.garage = [c]
+	m.set_world("town")
+	var hit := _wall_spot()
+	var no := 0
+	for q in [[5.0, []], [8.0, ["bumper"]], [12.0, ["bumper_off", "lamp"]], [16.0, ["bumper_off", "lamp", "cam", "radiator"]], [22.0, ["bumper_off", "lamp", "cam", "radiator", "olu"]]]:
+		no += 1
+		c.merge({"id": 4, "model": "sahin", "color": "Beyaz", "defects": [], "known": [], "dents": [], "fuel": 90, "parts": {}}, true)
+		c.erase("tampon")
+		m.go("room")
+		close()
+		m.start_drive(c, [hit.x, hit.z, PI / 2])
+		await wait_veil()
+		close()
+		m.town.city.traffic.clear()
+		m.ctl.on = true
+		m.pad.set_process(false); m.pad.set_process_input(false)
+		m.pad.gas = 0.0; m.pad.brake = 0.0; m.pad.steer = 0.0
+		m.drive.pos = Vector2(hit.x, hit.z)
+		m.drive.angle = PI / 2
+		m.drive.set_velocity(Vector2(0, -q[0] * 1.02))
+		var worst := 0.0
+		for i in 200:
+			var t0 := Time.get_ticks_usec()
+			await frames(1)
+			worst = maxf(worst, (Time.get_ticks_usec() - t0) / 1000.0)
+			if not c.dents.is_empty():
+				break
+			m.drive.set_velocity(Vector2(0, -q[0] * 1.02))
+		expect(not c.dents.is_empty(), "%.0f m/sn duvara vurur" % q[0])
+		expect(c.defects.filter(func(d): return d != "dent") == q[1], "%.0f m/sn hasarı: %s" % [q[0], c.defects])
+		expect(m.car_node.parts.bumperf.visible != ("bumper_off" in q[1]) and m.kaza.loose.size() == int("bumper_off" in q[1]), "tampon kopar")
+		print("    en uzun kare %.0f ms, savrulma %.2f, hız %.1f" % [worst, m.drive.yaw, m.drive.vx])
+		await frames(3)
+		await snap("70_kaza_%d_an" % no)
+		await frames(75)
+		expect(m.ctl.on == (q[0] < 11.0), "motor %.0f m/sn'de %s" % [q[0], "çalışır" if q[0] < 11.0 else "stop eder"])
+		m.set_process(false)
+		var cf: Transform3D = m.car_node.global_transform
+		m.cam.h_offset = 0; m.cam.v_offset = 0
+		m.cam.fov = 45
+		m.cam.global_transform = Transform3D(Basis.IDENTITY, cf * Vector3(5.0, 1.6, -2.6)).looking_at(cf * Vector3(1.2, 0.6, 0))
+		await snap("71_kaza_%d_hasar" % no)
+		m.set_process(true)
+		if no == 4:
+			m.cabin = true
+			await frames(5)
+			await snap("72_kaza_kabin")
+			m.cabin = false
+	await frames(150)
+	expect(m.modal.visible and find_label("Motor çalışmıyor!"), "ölen motor çekici sorar")
+	await snap("73_motor_oldu")
+	close()
+	m.go("garage", c)
+	await frames(4)
+	m.start_drive(c)
+	expect(m.modal.visible and m.screen == "garage", "ölü motorla yola çıkılmaz")
+	await press("Tamirciye çeksin")
+	await wait_veil()
+	close()
+	await frames(6)
+	expect(m.screen == "mechanic" and find_button(m.ui, "Sıfır parçayla") != null, "çekici tamirciye götürür")
+	await snap("74_usta")
+	m.cur = c
+	# Hurdacı: aynı model varsa sökülür, yoksa yarına kalır.
+	while not Game.yard_has("sahin"):
+		Game.s.day += 1
+	m.cur = c
+	m.go("scrap")
+	await frames(8)
+	await snap("75_hurdaci")
+	await press("Ön tampon çıkart")
+	await wait_veil()
+	await frames(4)
+	expect(c.parts.get("bumper_off", "") == "used", "tampon bagajda")
+	m.go("garage", c)
+	m.go("mechanic", c)
+	await frames(6)
+	close()
+	await press("Taktır")
+	await wait_veil()
+	await frames(6)
+	expect(not "bumper_off" in c.defects and m.car_node.parts.bumperf.visible, "çıkma tampon takılır")
+	await snap("76_cikma_tampon")
+	# Alet varsa garajda kendin takarsın: kopmuş tamponda sökme adımı yoktur.
+	own_all()
+	c.defects.append("bumper_off"); c.known.append("bumper_off")
+	c["parts"] = {"bumper_off": "new"}
+	m.go("garage", c)
+	await frames(6)
+	m.work.unbolt("bumper", c)
+	await frames(4)
+	expect(m.work.phase == "choose" and not m.work.node.visible, "kopmuş tampon sökülmez")
+	await press("Bagajdaki sıfır")
+	await frames(6)
+	await press("Parçayı yerine tak")
+	await frames(60)
+	expect(m.work.phase == "tighten" and m.work.node.visible, "yeni tampon yerine oturur")
+	for q in m.work.nuts.duplicate():
+		m.work._tap_nut(m.screen_at(m.work.node.get_parent().to_global(q.at)))
+		await frames(4)
+	await frames(40)
+	expect(m.screen == "garage" and not "bumper_off" in c.defects and m.car_node.parts.bumperf.visible, "tampon elle takılır")
+	while Game.yard_has("sahin"):
+		Game.s.day += 1
+	m.go("scrap")
+	await frames(6)
+	expect(find_label("Hurdalıkta bugün Şahan"), "o model yoksa söylenir")
+
+func _part_crash2() -> void:
+	close()
+	lv(6, 660)
+	Game.s.yol.day = Game.s.day
+	m.set_world("town")
+	var hit := _wall_spot()
+	var e := Game.make_car()
+	e.merge({"id": 96, "model": "poyraz", "color": "Beyaz", "defects": [], "known": [], "dents": []}, true)
+	m.start_drive(e, [hit.x, hit.z, PI / 2])
+	await wait_veil()
+	close()
+	m.cabin = false
+	# Trafikteki arabaya vurunca o da savrulur, sonra yoluna döner. Ağır kaza sonrası motor hâli değişmez.
+	var city: City = m.town.city
+	var other := {}
+	m.pad.gas = 0.0
+	city.sync()
+	for i in 900:
+		await frames(1)
+		var l := city.traffic.filter(func(q): return q.car != null and not q.has("kind") and q.crash <= 0 and q.pos.distance_to(m.car_node.position) < 60)
+		if not l.is_empty():
+			other = l[0]
+			break
+	if not other.is_empty():
+		var p0: Vector3 = other.pos
+		m._crash(Vector2(m.car_node.half, 0.4), 12.0, other)
+		await frames(50)
+		expect(other.crash > 0 and other.pos.distance_to(p0) > 0.2 and not other.c.dents.is_empty(), "vurulan araba savrulur, sacı göçer")
+		for i in 900:
+			await frames(1)
+			if city.shoved.is_empty():
+				break
+		expect(other.crash <= 0 and city.shoved.is_empty(), "sonra yoluna döner")
+	else:
+		expect(false, "yakında trafik arabası yok")
+	# Tamponu gövdeyle bir olan modeller
+	for k in ["ruzgar", "doruk", "simsek", "keci"]:
+		var d := Game.make_car()
+		d.merge({"id": 60 + hash(k) % 30, "model": k, "color": "Hardal", "defects": [], "known": [], "dents": []}, true)
+		m.start_drive(d, [hit.x, hit.z, PI / 2])
+		await wait_veil()
+		close()
+		m.town.city.traffic.clear()
+		m.cabin = false
+		await frames(10)
+		m._crash(Vector2(m.car_node.half, 0), 16.0, {})
+		await frames(70)
+		await get_tree().create_timer(0.8, true, false, true).timeout # hesap arka planda, gerçek zaman ister
+		for w in 200:
+			if m.kaza.loose[0].n.get_child_count() > 0:
+				break
+			OS.delay_msec(10)
+			await frames(1)
+		expect("bumper_off" in d.defects and m.kaza.loose.size() == 1 and m.kaza.loose[0].n.get_child_count() > 0, k + ": tampon gövdeden ayrılır")
+		m.set_process(false)
+		var tf: Transform3D = m.car_node.global_transform
+		m.cam.fov = 45
+		m.cam.global_transform = Transform3D(Basis.IDENTITY, tf * Vector3(5.4, 1.7, -2.8)).looking_at(tf * Vector3(1.2, 0.6, 0))
+		await snap("77_" + k)
+		m.set_process(true)
+	# Hız hissi: dururken ve hızlıyken aynı yol
+	var d := Game.make_car()
+	d.merge({"id": 95, "model": "poyraz", "color": "Beyaz", "defects": [], "known": [], "dents": []}, true)
+	var road: Vector3 = World.new_pos(30, 19) + Vector3(0, 0, 1.75)
+	for v in [2.0, 14.0, 30.0]:
+		m.start_drive(d, [road.x, road.z, 0.0])
+		await wait_veil()
+		close()
+		m.cabin = false
+		m.ctl.on = true
+		m.pad.set_process(false); m.pad.set_process_input(false)
+		m.pad.gas = 0.6
+		for i in 90:
+			m.drive.set_velocity(Vector2(v, 0))
+			m.drive.pos = Vector2(road.x, road.z)
+			m.drive.angle = 0.0
+			m.town.city.traffic.clear()
+			await frames(1)
+		print("    %d km/sa: görüş %.0f, uzaklık %.1f, rüzgâr %s" % [v * 3.6, m.cam.fov, m.cam.position.distance_to(m.car_node.position), m.ctl.snd.loop_ruzgar.playing])
+		await snap("78_hiz_%d" % v)
+		if v == 30.0:
+			expect(m.cam.fov > 68 and m.ctl.snd.loop_ruzgar.playing, "hızda görüş açılır, rüzgâr duyulur")
+	# Telefon ölçümü
+	m.go("room")
+	close()
+	var o := Olcum.run(m)
+	o.quick = 0.02
+	for i in 900:
+		await frames(1)
+		if not is_instance_valid(o):
+			break
+	expect(m.modal.visible and find_label("Ölçüm bitti") and m.is_processing() and m.ui.visible and not get_viewport().disable_3d, "ölçüm biter, her şey geri gelir")
+	await press("Bize gönder")
+	expect(Bildir.draft.begins_with("Ölçüm") and Bildir.draft.split("\n").size() == 12, "ölçüm maile yazılır: " + Bildir.draft)
+	Bildir.draft = ""
+	close()
 
 ## Bize yaz: mail hazırlanır, oyuncu kendi uygulamasından gönderir.
 func _part_mail() -> void:

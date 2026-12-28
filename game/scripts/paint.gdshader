@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "araba.gdshaderinc"
+global uniform sampler2D desen : filter_linear, repeat_enable;
 // Araba boyası: kir, çürük ve parlaklık tek yerde.
 uniform vec3 base : source_color = vec3(0.7, 0.2, 0.15);
 uniform float dirt : hint_range(0, 1) = 0.0;
@@ -42,10 +43,11 @@ vec2 cell(vec3 q, vec3 n) {
 }
 
 float hash(vec3 q) { q = fract(q * 0.3183099 + 0.1); q *= 17.0; return fract(q.x * q.y * q.z * (q.x + q.y + q.z)); }
+// Üç boyutlu desen tek okumada: env/desen.png'nin yeşili, kırmızısının bir üst katıdır (tools/make_desen.py).
 float noise(vec3 x) {
 	vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
-		mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
+	vec2 rg = textureLod(desen, (i.xy + vec2(37.0, 17.0) * i.z + f.xy + 0.5) / 256.0, 0.0).rg;
+	return mix(rg.x, rg.y, f.z);
 }
 
 vec3 wrap(vec3 c, vec3 n) {
@@ -89,7 +91,8 @@ void fragment() {
 	float n = noise(p * 4.0) * 0.6 + noise(p * 13.0) * 0.4;
 	vec3 mk = texture(mask, cell(p, pn)).rgb;
 	float d = dirt * smoothstep(0.25, 0.75, n + 0.45 - p.y * 0.35) * (1.0 - smoothstep(0.25, 0.6, mk.r + n * 0.1));
-	float r = rust * smoothstep(0.62, 0.72, noise(p * 7.0) * 0.5 + (0.75 - p.y) * 0.9);
+	float r = 0.0;
+	if (rust > 0.0) r = rust * smoothstep(0.62, 0.72, noise(p * 7.0) * 0.5 + (0.75 - p.y) * 0.9);
 	vec3 t = texture(tex, UV).rgb;
 	vec3 body = base;
 	if (finish == 5) {
@@ -110,7 +113,8 @@ void fragment() {
 	if (num > 0) body = number(body, pn);
 	vec3 k = mix(vec3(t.b * t.b), mix(body, coat, smoothstep(0.15, 0.55, mk.b + (n - 0.5) * 0.15)) * t.r, t.g);
 	vec3 c = mix(k, vec3(0.42, 0.33, 0.22), d * 0.8);
-	ALBEDO = mix(c, mix(vec3(0.32, 0.13, 0.05), vec3(0.5, 0.25, 0.1), noise(p * 30.0)), r);
+	ALBEDO = c;
+	if (r > 0.0) ALBEDO = mix(c, mix(vec3(0.32, 0.13, 0.05), vec3(0.5, 0.25, 0.1), noise(p * 30.0)), r);
 	float sc = 0.0;
 	for (int i = 0; i < dent_n; i++) {
 		float q = distance(p, dents[i].xyz) / dents[i].w;
@@ -120,8 +124,11 @@ void fragment() {
 	ALBEDO = mix(ALBEDO, mix(vec3(0.5), vec3(0.16, 0.15, 0.15), smoothstep(0.5, 0.62, sc)), worn * 0.9);
 	r = max(r, worn * 0.8);
 	float clean = (1.0 - d) * (1.0 - r) * t.g;
-	float fm = smoothstep(0.3, 0.7, mk.g + (noise(p * 9.0) - 0.5) * 0.5);
-	ALBEDO = mix(ALBEDO, vec3(0.86, 0.9, 0.93) * (0.8 + 0.2 * noise(p * 60.0)), fm * 0.94);
+	float fm = 0.0;
+	if (mk.g > 0.02) {
+		fm = smoothstep(0.3, 0.7, mk.g + (noise(p * 9.0) - 0.5) * 0.5);
+		ALBEDO = mix(ALBEDO, vec3(0.86, 0.9, 0.93) * (0.8 + 0.2 * noise(p * 60.0)), fm * 0.94);
+	}
 	clean *= 1.0 - fm;
 	// Boyasız siyah plastik de hafif parlar.
 	gloss = max(clean, 0.25 * (1.0 - t.g) * (1.0 - d) * (1.0 - fm));
@@ -140,8 +147,9 @@ void fragment() {
 		vec3 nn = normalize(wn);
 		float nv = dot(nn, normalize(CAMERA_POSITION_WORLD - wp));
 		// Alttaki metalik kat rengi taşır, üstteki vernik çevreyi ayna gibi gösterir.
-		vec3 deep = env_ref(CAMERA_POSITION_WORLD, nn, 0.55) * ALBEDO * 0.75;
-		vec3 coat_ = env_ref(CAMERA_POSITION_WORLD, nn, mix(0.0, 0.5, matte)) * schlick(nv, 0.05) * mix(1.0, 0.45, matte);
+		vec2 eq = env_uv(reflect(normalize(wp - CAMERA_POSITION_WORLD), nn));
+		vec3 deep = env_lod(eq, 3.85) * ALBEDO * 0.75;
+		vec3 coat_ = env_lod(eq, 3.5 * matte) * schlick(nv, 0.05) * mix(1.0, 0.45, matte);
 		float ao = clamp(t.r * 1.15, 0.0, 1.0);
 		if (finish == 2) {
 			ALBEDO *= 1.0 + 0.45 * (hash(floor(p * 240.0)) - 0.35) * clean * clamp(1.0 - length(fwidth(p)) * 110.0, 0.12, 1.0);
@@ -165,7 +173,7 @@ void fragment() {
 		} else if (finish == 4 || finish == 6) {
 			vec3 metal = finish == 6 ? vec3(1.0, 0.72, 0.28) : vec3(1.0);
 			metal = mix(metal, metal * (ALBEDO + 0.25), finish == 6 ? 0.25 : 0.7);
-			coat_ = mix(coat_, env_ref(CAMERA_POSITION_WORLD, nn, 0.06) * metal * 1.15, clean);
+			coat_ = mix(coat_, env_lod(eq, 0.42) * metal * 1.15, clean);
 			ALBEDO *= mix(1.0, 0.25, clean);
 			deep *= 0.2;
 		}

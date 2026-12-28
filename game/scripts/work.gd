@@ -175,6 +175,13 @@ func unbolt(job: String, car: Dictionary, which := "") -> void:
 		g.quaternion = Quaternion(Vector3.UP, out)
 		nuts.append({"n": g, "at": home + p, "in": true})
 	set_meta("job", job)
+	if job == "bumper" and "bumper_off" in car.defects:
+		# Tampon zaten kopmuş: sökecek bir şey yok, yenisi takılır.
+		for q in nuts:
+			q.in = false
+			q.n.visible = false
+		node.visible = false
+		phase = "choose"
 	m.go("job")
 
 func _lift(n: Car) -> void:
@@ -478,7 +485,10 @@ func _shop(job: String) -> void:
 					_push()
 				else:
 					m.toast("Paran yetmiyor."), Color("e6d9b8")))
-	m.foot.add_child(m.button("Parçayı yerine tak", _push, m.YELLOW))
+	if "bumper_off" in c.defects and job == "bumper":
+		m.foot.add_child(m.button("Vazgeç", quit, m.PETROL))
+	else:
+		m.foot.add_child(m.button("Parçayı yerine tak", _push, m.YELLOW))
 
 func _use(d: String) -> void:
 	match Game.hand_fix(c, d):

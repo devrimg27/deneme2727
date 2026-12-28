@@ -246,7 +246,7 @@ func _crank() -> void:
 		m.toast("Depo boş, motor almıyor.")
 		say("mars_yok")
 		return
-	fail = "electric" in c.defects and randf() < 0.35 or Game.sick(c, "gasket") and randf() < 0.2
+	fail = "olu" in c.defects or "electric" in c.defects and randf() < 0.35 or Game.sick(c, "gasket") and randf() < 0.2
 	var sick := false
 	for d in ["oil", "gasket", "electric"]:
 		sick = sick or (d in c.defects if d == "electric" else Game.sick(c, d))
@@ -276,7 +276,7 @@ func step(dt: float, inside: bool) -> void:
 		crank -= dt
 		if crank <= 0:
 			if fail:
-				m.toast("Motor almadı, bir daha dene!")
+				m.toast("Motor hiç almıyor, kazada dağılmış. Çekici çağır." if "olu" in c.defects else "Motor almadı, bir daha dene!")
 			else:
 				on = true
 				Input.vibrate_handheld(60)
@@ -303,7 +303,7 @@ func step(dt: float, inside: bool) -> void:
 		flash[k].visible = blink and (sig == 2 or sig == side)
 	# Hararet: conta yanıksa ibre kırmızıya gider.
 	var hot := 0.5
-	if Game.sick(c, "gasket"):
+	if Game.boils(c):
 		hot = 0.62 + 0.38 * p.hot
 	elif Game.sick(c, "oil"):
 		hot = 0.66
@@ -326,7 +326,9 @@ func step(dt: float, inside: bool) -> void:
 		if not a.has_meta("rest"):
 			a.set_meta("rest", a.basis)
 		a.basis = a.get_meta("rest") * Basis(Vector3.BACK, -1.48 + y)
-	var wind := clampf(p.kmh() / 90.0, 0, 1) * (1.0 if window else 0.22)
+	# Rüzgâr hızla büyür: cam kapalıyken de uğultusu duyulur.
+	var wind := pow(clampf((p.kmh() - 18.0) / 95.0, 0, 1), 1.25) * (1.0 if window else (0.42 if inside else 0.6))
+	snd.loop_ruzgar.pitch_scale = 0.85 + 0.35 * clampf(p.kmh() / 130.0, 0, 1)
 	m._level(snd.loop_ruzgar, wind if wind > 0.05 else 0.0)
 	if radio > 0:
 		snd["radyo%d" % radio].volume_db = (-9 if inside else -20) - (22 if m.ezan.playing() else 0)

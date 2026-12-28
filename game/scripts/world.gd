@@ -325,8 +325,16 @@ func detail(k: float) -> void:
 			q[0].visibility_range_begin = _far_from(q[0], k)
 		else:
 			q[0].visibility_range_end = DETAIL * k
+	# Ağacın ayrıntılı hâli zayıf telefonda daha erken sadeleşir; ikisi hep aynı uzaklıkta yer değiştirir.
+	var near := clampf(k + 0.2, 0.6, 1.0)
+	for q in trees_near:
+		q[0].visibility_range_end = q[1] * near
+	for q in trees_mid:
+		q[0].visibility_range_begin = q[1] * near
 	for t in trees_far:
 		t.visibility_range_end = 0.0 if k >= 1.0 else 520.0 * k
+var trees_near := []
+var trees_mid := []
 var trees_far := []
 const SKIN := "res://models/sehir/"
 
@@ -505,6 +513,7 @@ func _props() -> void:
 		var tree: bool = k[0] in TREES
 		if tree:
 			_crowd(_model(k[0], meshes, leaf, bark), groups[k], 0, TREES[k[0]][1], false, _cell(k[1], k[2], 56))
+			trees_near.append([get_child(-1), TREES[k[0]][1]])
 			far.get_or_add([TREES[k[0]][0], k[1], k[2], TREES[k[0]][1]], []).append_array(groups[k])
 		else:
 			_crowd(_model(k[0], meshes, leaf, bark), groups[k], 0, {"lamba": 125, "cali": 90, "klima": 70}.get(k[0], 78), not k[0] in ["klima", "cali"], _cell(k[1], k[2], _tile(k[0])))
@@ -515,9 +524,10 @@ func _props() -> void:
 	var wide := {}
 	for k in far:
 		_crowd(_model(k[0], meshes, leaf, bark), far[k], k[3], 200, false, _cell(k[1], k[2], 56))
+		trees_mid.append([get_child(-1), k[3]])
 		wide.get_or_add([k[0], floori(k[1] / 3.0), floori(k[2] / 3.0)], []).append_array(far[k])
 	for k in wide:
-		_crowd(_model(k[0], meshes, leaf, bark), wide[k], 120, 0, false, _cell(k[1], k[2], 168))
+		_crowd(_thin(k[0], _model(k[0], meshes, leaf, bark), meshes), wide[k], 120, 0, false, _cell(k[1], k[2], 168))
 		trees_far.append(get_child(-1))
 
 ## Ağaç -> uzaktan görünen hafif hâli ve ona geçilen uzaklık.
@@ -534,8 +544,51 @@ func _model(id: String, meshes: Dictionary, leaf: Material, bark: Material) -> M
 				me.surface_set_material(s, leaf)
 			elif m.resource_name.get_slice(".", 0) == "kabuk":
 				me.surface_set_material(s, bark)
+		me.resource_name = id
 		meshes[id] = me
 	return meshes[id]
+
+## Çok uzaktaki ağaç: yaprak kartlarının üçte biri, aynı alanı kaplasın diye büyütülmüş.
+func _thin(id: String, src: Mesh, meshes: Dictionary) -> Mesh:
+	if meshes.has(id + "_i"):
+		return meshes[id + "_i"]
+	var out := ArrayMesh.new()
+	for s in src.get_surface_count():
+		var a := src.surface_get_arrays(s)
+		if src.surface_get_material(s) is ShaderMaterial:
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX].duplicate()
+			var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+			# Kartlar: köşesi ortak üçgen kümeleri.
+			var card := {}
+			var cards := []
+			for i in range(0, idx.size(), 3):
+				var c = null
+				for j in 3:
+					c = card.get(idx[i + j], c)
+				if c == null:
+					c = cards.size()
+					cards.append([])
+				for j in 3:
+					card[idx[i + j]] = c
+					cards[c].append(idx[i + j])
+			var keep := PackedInt32Array()
+			for c in range(0, cards.size(), 3):
+				var mid := Vector3.ZERO
+				var seen := {}
+				for i in cards[c]:
+					seen[i] = true
+				for i in seen:
+					mid += v[i] / seen.size()
+				for i in seen:
+					v[i] = mid + (v[i] - mid) * 1.55
+				keep.append_array(PackedInt32Array(cards[c]))
+			a[Mesh.ARRAY_VERTEX] = v
+			a[Mesh.ARRAY_INDEX] = keep
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		out.surface_set_material(out.get_surface_count() - 1, src.surface_get_material(s))
+	out.resource_name = id + "_i"
+	meshes[id + "_i"] = out
+	return out
 
 static func _tile(id: String) -> float:
 	return 112.0 if id == "lamba" else 80.0

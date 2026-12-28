@@ -56,6 +56,10 @@ var hot := 0.0
 var sparks := false
 var cut := false
 var braking := false
+## Kaza sersemliği: bu süre boyunca araba sürücüyü dinlemez, savrulup kayar.
+var daze := 0.0
+## Sokakta kalkışı biraz canlandırır; yarış ve ölçümler gerçek değerle yapılır.
+var push := 1.0
 var clock := 0.0
 var grind := 0 # vitesin geçmeyip hırladığı sayısı
 var _grind_at := -9.0
@@ -82,7 +86,7 @@ func setup(c: Dictionary, wheelbase := 2.5) -> CarPhysics:
 	cap = 1 + id / 2 % 2 if "gearbox" in c.defects else 4
 	pull = side * ((0.07 if "tires" in c.defects else 0.0) + (0.06 if "chassis" in c.defects else 0.0) + (0.04 if "heavy" in c.defects else 0.0))
 	bias = side * 0.2 if "brakes" in c.defects else 0.0
-	leaky = Game.sick(c, "gasket")
+	leaky = Game.boils(c)
 	sparks = "electric" in c.defects
 	if Game.sick(c, "oil") or Game.sick(c, "gasket"):
 		hp *= 0.85
@@ -118,6 +122,9 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 	clock += dt
 	mu = dry * (1.0 - soft * lerpf(0.36, 0.12, lug))
 	braking = brake > 0.3 and vx > 2.0
+	if daze > 0.0:
+		_spin(dt)
+		return
 	# Kabak lastik ve eğri şase hep bir yana çeker; balata bitikse frende de savurur.
 	var drag := (edge * 0.12 * (1.0 - lug) + pull * (1.0 + 0.45 * sin(clock * 0.8)) + bias * brake * float(gear >= 0)) * clampf((vx - 2.0) / 9.0, 0, 1)
 	var want := clampf(wheel + drag, -1.0, 1.0) * max_steer()
@@ -162,7 +169,7 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 	var nr := n * 0.46 + move
 	var drive := 0.0
 	if shift <= 0.0:
-		drive = torque(maxf(rpm, 1000.0)) * ratio * final * 0.85 / R * pedal
+		drive = torque(maxf(rpm, 1000.0)) * ratio * final * 0.85 / R * pedal * push
 	# Denge kontrolü: arka kayınca gazı kısar.
 	drive *= clampf(1.0 - (slide - 0.09) * 7.0, 0.1, 1.0)
 	if back:
@@ -230,6 +237,22 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 	ax = lerpf(ax, (vx - old) / dt, minf(1.0, dt * 10.0))
 	angle -= yaw * dt
 	pos += velocity() * dt
+
+func _spin(dt: float) -> void:
+	daze -= dt
+	var v := velocity()
+	v = v.move_toward(Vector2.ZERO, 6.5 * dt)
+	yaw *= 1.0 - 1.3 * dt
+	angle -= yaw * dt
+	set_velocity(v)
+	pos += v * dt
+	steer = move_toward(steer, clampf(-yaw * 0.15, -0.4, 0.4), dt * 2.0)
+	rpm = lerpf(rpm, 900.0 * float(on), minf(1.0, dt * 6.0))
+	ax = lerpf(ax, 0.0, minf(1.0, dt * 6.0))
+	ay = 0.0
+	slide = 0.0
+	scrub_f = clampf(v.length() / 6.0, 0.0, 0.9)
+	scrub_r = scrub_f
 
 func velocity() -> Vector2:
 	return Vector2(cos(angle) * vx + sin(angle) * vy, -sin(angle) * vx + cos(angle) * vy)

@@ -583,6 +583,10 @@ func rim(c: Dictionary) -> String:
 func sick(c: Dictionary, d: String) -> bool:
 	return d in c.defects and special(c, "engine") == ""
 
+## Suyunu kaçıran motor: conta yanık ya da kazada radyatör delinmiş.
+func boils(c: Dictionary) -> bool:
+	return sick(c, "gasket") or "radiator" in c.defects
+
 ## Çalışan kademe: özel parça üçüncü kademe sayılır.
 func mod(c: Dictionary, id: String) -> int:
 	return 3 if special(c, id) != "" else own_mod(c, id)
@@ -1130,7 +1134,7 @@ func clean(c: Dictionary, d: String) -> void:
 	s.xp += 5
 	commit()
 
-const FIX_MINS := {"brakes": 60, "tires": 45, "dent": 120, "lamp": 45, "bumper": 60, "rust": 150, "oil": 240, "gasket": 210, "gearbox": 240, "electric": 90, "fog": 30, "rims": 40, "lien": 30}
+const FIX_MINS := {"bumper_off": 90, "cam": 60, "radiator": 120, "olu": 300, "renk": 60, "brakes": 60, "tires": 45, "dent": 120, "lamp": 45, "bumper": 60, "rust": 150, "oil": 240, "gasket": 210, "gearbox": 240, "electric": 90, "fog": 30, "rims": 40, "lien": 30}
 
 func repair(c: Dictionary, d: String) -> bool:
 	var cost := fix_cost(c, d)
@@ -1146,6 +1150,11 @@ func repair(c: Dictionary, d: String) -> bool:
 	c.known.erase(d)
 	if d == "dent":
 		c["dents"] = []
+		c.erase("burun")
+	if d in ["renk", "bumper_off"]:
+		c.erase("tampon")
+	if d in ["bumper", "bumper_off"] and "dent" in c.defects:
+		c["burun"] = true
 	s.xp += 5
 	commit()
 	return true
@@ -1166,6 +1175,8 @@ func buy_part(c: Dictionary, d: String, used: bool) -> bool:
 	s.cash -= cost
 	_log("tamir")
 	c.spent += cost
+	if used and d in ["bumper", "bumper_off"]:
+		c["tampon_yeni"] = donor(c).color
 	c.get_or_add("parts", {})[d] = "used" if used else "new"
 	commit()
 	return true
@@ -1175,15 +1186,94 @@ func hand_fix(c: Dictionary, d: String) -> String:
 		return "part"
 	if missing(Data.DEFECTS[d].get("job", "")) != "":
 		return "tool"
+	return "ok" if _put(c, d) else "bad"
+
+## Parçayı takar; çıkma mekanik parça bozuk çıkabilir, kaporta parçası gözle görülür, bozuk çıkmaz.
+func _put(c: Dictionary, d: String) -> bool:
 	var used: bool = c.parts[d] == "used"
 	c.parts.erase(d)
 	s.xp += 10
-	var ok := not used or rng.randf() >= USED_RISK
+	var ok: bool = not used or Data.DEFECTS[d].has("yard") or rng.randf() >= USED_RISK
 	if ok:
 		c.defects.erase(d)
 		c.known.erase(d)
+		if d in ["bumper", "bumper_off"]:
+			_tone(c, String(c.get("tampon_yeni", c.color)) if used else "")
+			if "dent" in c.defects:
+				c["burun"] = true
 	commit()
-	return "ok" if ok else "bad"
+	return ok
+
+## Çıkma tampon başka renkse boyanana kadar sırıtır.
+func _tone(c: Dictionary, color: String) -> void:
+	c.erase("tampon_yeni")
+	for l in [c.defects, c.known]:
+		l.erase("renk")
+	c.erase("tampon")
+	if color != "" and color != c.color and c.model in Data.PAINTED_NOSE:
+		c["tampon"] = color
+		c.defects.append("renk")
+		c.known.append("renk")
+
+## Alet yoksa bagajdaki parçayı Necati Usta takar, yalnız işçilik alır.
+const FIT := 0.2
+
+func fit_cost(c: Dictionary, d: String) -> int:
+	return maxi(100, _round(fix_cost(c, d) * FIT, 100))
+
+func fit(c: Dictionary, d: String) -> String:
+	if not d in c.defects or not c.get("parts", {}).has(d):
+		return "part"
+	if s.cash < fit_cost(c, d):
+		return "cash"
+	s.cash -= fit_cost(c, d)
+	_log("tamir")
+	c.spent += fit_cost(c, d)
+	return "ok" if _put(c, d) else "bad"
+
+## Hurdalıkta bugün bu modelden sökülecek araba var mı? Her gün başka arabalar gelir; vitrindeki pertler de sayılır.
+func yard_has(model: String) -> bool:
+	return s.wrecks.any(func(w): return w.model == model) or posmod(hash([model, int(s.day), "hurda"]), 100) < 65
+
+## Parçanın söküleceği hurda: aynı model, rengi çoğunlukla başka.
+func donor(c: Dictionary) -> Dictionary:
+	for w in s.wrecks:
+		if w.model == c.model:
+			return w
+	var names_: Array = Data.COLORS.keys()
+	var k := posmod(hash([c.model, int(s.day)]), 100000)
+	return {"id": -70000 - k, "model": c.model, "color": names_[k % names_.size()], "year": c.year, "km": 310000, "defects": ["dent", "dirt", "bumper_off" if k % 2 else "lamp"], "known": [], "dents": [[-1.9, 0.6, 0.4, 0.4], [0.6, 0.7, 0.8, 0.3]], "mods": {}}
+
+## Bu hızın üstünde duvara dik vuran motor bir daha çalışmaz (m/sn, yaklaşık 70 km/sa).
+const DEAD_AT := 19.0
+
+## Önden çarpmanın kırdıkları. into: duvara dik hız (m/sn). Yeni kırılanların adını döndürür.
+func smash(c: Dictionary, into: float) -> Array:
+	var out := []
+	var add := func(d: String) -> void:
+		if not d in c.defects:
+			c.defects.append(d)
+			c.known.append(d)
+			out.append(d)
+	# Kimi modelde tampon ve far ayrı parça değildir: sallanmaz, kırılmaz ama sert vurunca tampon kopar.
+	var apart: bool = not c.model in Data.SOLID_NOSE
+	if into > 11:
+		for d in ["bumper", "renk"]:
+			c.defects.erase(d)
+			c.known.erase(d)
+			c.get("parts", {}).erase(d)
+		add.call("bumper_off")
+	elif into > 6 and apart and not "bumper_off" in c.defects:
+		add.call("bumper")
+	if into > 9 and apart:
+		add.call("lamp")
+	if into > 13:
+		add.call("cam")
+	if into > 14.5:
+		add.call("radiator")
+	if into > DEAD_AT:
+		add.call("olu")
+	return out
 
 func rim_cost(c: Dictionary, id: String) -> int:
 	return int(round(Data.MODELS[c.model].base * Data.RIMS[id].cost / 500.0) * 500)
@@ -1424,6 +1514,7 @@ func set_look(c: Dictionary, look: Dictionary, home := false) -> bool:
 	if look.color != c.color or look.finish != look_of(c).finish:
 		c["resprayed"] = true
 	c.merge(look, true)
+	_tone(c, "")
 	c.erase("matte")
 	s.xp += 8
 	commit()
@@ -1682,9 +1773,11 @@ func test_crash(c: Dictionary) -> int:
 ## Çarpma izi: arabanın kendi ekseninde yer ve derinlik. Aynı yere vurunca derinleşir.
 func add_dent(c: Dictionary, at: Vector3, depth: float) -> void:
 	var l: Array = c.get_or_add("dents", [])
+	if at.x > 1.0:
+		c.erase("burun")
 	for q in l:
 		if Vector3(q[0], q[1], q[2]).distance_to(at) < 0.35:
-			q[3] = minf(0.3, maxf(q[3], depth) + 0.03)
+			q[3] = minf(0.46, maxf(q[3], depth) + 0.03)
 			return
 	if l.size() >= 8:
 		l.pop_front()
@@ -2374,9 +2467,11 @@ func next_day() -> Array:
 
 # --- Hurdacı ---
 ## Hurdacının kapısındaki iki pert araba: ucuz ama işi çok, kaydı ağır hasarlı.
+const WRECK_LEVEL := 6
+
 func _make_wrecks() -> void:
 	s.wrecks = []
-	if not unlocked("scrap"):
+	if level() < WRECK_LEVEL:
 		return
 	for i in 2:
 		var c := make_car()
@@ -2427,6 +2522,8 @@ func race_block(c: Dictionary, kind: String) -> String:
 		return "Seviye %d olunca açılır." % Data.RACES[kind].level
 	if s.raced >= RACES_A_NIGHT:
 		return "Bu gecelik bu kadar, polis geliyor!"
+	if "olu" in c.defects:
+		return "Bu arabanın motoru çalışmıyor. Önce tamir ettir."
 	if kind == "pink" and gifted(c):
 		return "Paketle gelen arabanın ruhsatı devredilmez, o hep senin."
 	if kind == "pink" and is_wreck(c):
