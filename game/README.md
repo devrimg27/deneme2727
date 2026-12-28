@@ -23,7 +23,8 @@ Telefon için ikinci el araba alıp satma oyunu (Godot 4.5.1). İsimler ve metin
 - `scripts/human.gd`: insanların yürüme ve konuşma hareketi (modeller `tools/make_people.py` ile üretilir)
 - `scripts/visit.gd`: alıcının gelip arabaya bakması, yüz yüze satış
 - `scripts/room.gd`: garajın içi (yatak, araba yerleri, alet dolabı)
-- `scripts/decor.gd`: garajın büyütme basamağına göre içi, dışı, tabelası ve kapısı (kapı resimleri `tools/kapi.gd`)
+- `scripts/decor.gd`: garajın büyütme basamağına göre içi, dışı ve tabelası
+- `scripts/salon.gd`: garajın binası, açılıp kapanan kepenkler; ışığı `tools/make_garaj.py` ile Blender'da pişirilir (kullanımı dosyanın başında)
 - `scripts/cami.gd`: şadırvan, cami içi, abdest ve namaz
 - `scripts/venue.gd`: Nazar Bayan Kuaförü ve Züleyha Sare Kafe, dışı ve içi
 - `scripts/bonds.gd`: sevgili ve Züleyha Sare ile yakınlık, konuşmalar, lüks araba fırsatları (kurallar)

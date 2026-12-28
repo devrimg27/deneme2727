@@ -521,7 +521,7 @@ func _part_life() -> void:
 		expect(m.world.get_meta("stage") == p, "garajın %d. hâli" % p)
 		# Yatak, alet dolabı ve kapı her hâlde ulaşılır, araba yerleri duvarın içindedir.
 		var r: Room = m.room
-		for q in [[Room.BED + Vector3(1.2, 0, -0.6), "Yat"], [Room.tools() + Vector3(-0.3, 0, 0), "Alet"], [Room.door(), "Dışarı"]]:
+		for q in [[Room.bed(), "Yat"], [Room.tools() + Vector3(-0.3, 0, 0), "Alet"], [Room.door(), "Dışarı"]]:
 			r.pos = q[0]
 			await frames(3)
 			expect(r.clear(r.pos) and m.outside.act.visible and m.outside.act.text.begins_with(q[1]), "%d: %s" % [p, q[1]])
@@ -1302,7 +1302,7 @@ func _part_garage() -> void:
 	expect(m.screen == "buyers" and c.listed > 0, "ilana çıkar")
 	m.go("room")
 	await frames(10)
-	m.room.pos = Room.BED + Vector3(0.6, 0, 0)
+	m.room.pos = Room.bed()
 	await frames(6)
 	await press("Yat, günü bitir")
 	find_button(m.modal, "Yat, günü bitir").pressed.emit()
@@ -1742,7 +1742,7 @@ func _part_places() -> void:
 	var z0: Vector3 = m.room.pos
 	await hold(m.outside.stick.center(), m.outside.stick.center() + Vector2(0, -130), 60)
 	expect(m.room.pos.distance_to(z0) > 2 and m.room.clear(m.room.pos), "garajda yürünür, arabanın içinden geçilmez")
-	m.room.pos = Room.tools() + Vector3(-1.6, 0, 0)
+	m.room.pos = Room.tools() + Vector3(-1.2, 0, 0)
 	m.room.cyaw = PI / 2 - 0.4
 	await frames(40)
 	await snap("71_garaj_alet")

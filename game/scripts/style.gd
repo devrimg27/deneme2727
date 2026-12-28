@@ -357,8 +357,17 @@ func sign_() -> void:
 	if not is_instance_valid(shop):
 		shop = World.new()
 		vp.add_child(shop)
-		Car.box(shop, Vector3(40, 0.1, 30), Vector3(0, -0.05, 10), Car.mat(Color("55585a"), 0.9))
-		Car.box(shop, Vector3(14, 6.8 if Game.stage() > 2 else 5.4, 0.2), Vector3(0, 3.4 if Game.stage() > 2 else 2.7, -0.14), Car.mat(Color("b8ada0"), 0.95))
+		Car.box(shop, Vector3(40, 0.1, 30), Vector3(0, -0.05, 10), Decor.clad("zemin", Color("c9c6bf"), 3.0))
+		var tall: float = [5.4, 5.4, 5.4, 5.1, 6.1, 6.7][Game.stage()]
+		var brick := Decor.clad("tugla", Color("e8d6c8"), 2.0)
+		for q in [[-7.0, -6.0, 0.0, 3.4], [-2.0, -1.0, 0.0, 3.4], [3.0, 4.2, 0.0, 3.4], [5.4, 7.0, 0.0, 3.4], [4.2, 5.4, 2.3, 3.4], [-7.0, 7.0, 3.4, tall]]:
+			Car.box(shop, Vector3(q[1] - q[0], q[3] - q[2], 0.2), Vector3((q[0] + q[1]) / 2, (q[2] + q[3]) / 2, -0.14), brick)
+		Car.box(shop, Vector3(1.2, 2.3, 0.06), Vector3(4.8, 1.15, -0.2), Car.mat(Color("3b4247"), 0.5, 0.4))
+		var gates := Node3D.new()
+		gates.position = Vector3(5, 0, -Salon.FRONT - 0.3)
+		shop.add_child(gates)
+		for x in Salon.LANES:
+			Salon._blind(gates, Game.stage(), x, false)
 	var key := str(draft) + Game.place_name()
 	if key != face_key:
 		face_key = key

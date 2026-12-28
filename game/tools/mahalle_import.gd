@@ -7,11 +7,47 @@ extends EditorScenePostImport
 func _post_import(all: Node) -> Object:
 	_join(all)
 	_shops(all)
+	_garage(all)
 	_middle(all)
 	_coarse(all)
 	_split(all, "p_uzak", 460.0)
 	_split(all, "p_tepe", 900.0)
 	return all
+
+## Garajın iki kepenk ağzı gerçekten açılır: girintinin arka duvarı kalkar, yerine salon.gd'nin kepengi gelir.
+func _garage(all: Node) -> void:
+	var m: MeshInstance3D = all.get_node("p_5_4")
+	var me := ArrayMesh.new()
+	var back := ArrayMesh.new() # arka duvar ayrı durur: kepenk açıkken gizlenir, garaj ondan derindir
+	var gone := 0
+	for i in m.mesh.get_surface_count():
+		var a := m.mesh.surface_get_arrays(i)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var keep := []
+		var rear := []
+		for t in range(0, ix.size(), 3):
+			var b := AABB(m.position + v[ix[t]], Vector3.ZERO).expand(m.position + v[ix[t + 1]]).expand(m.position + v[ix[t + 2]])
+			if b.position.z > -39.15 and b.end.z < -38.98 and b.end.y < 3.5 and b.size.x > 3.5 and b.position.x > -6.1 and b.end.x < 3.1:
+				gone += 1
+			elif b.end.z < -47.35 and b.position.z > -47.45 and b.size.x > 13 and b.end.y < 5:
+				rear.append_array([ix[t], ix[t + 1], ix[t + 2]])
+			else:
+				keep.append_array([ix[t], ix[t + 1], ix[t + 2]])
+		me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _cut(a, keep))
+		me.surface_set_material(i, m.mesh.surface_get_material(i))
+		if not rear.is_empty():
+			back.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _cut(a, rear))
+			back.surface_set_material(back.get_surface_count() - 1, m.mesh.surface_get_material(i))
+	m.mesh = me
+	var r := MeshInstance3D.new()
+	r.name = "garaj_arka"
+	r.mesh = back
+	r.position = m.position
+	r.visibility_range_end = 60
+	all.add_child(r)
+	r.owner = m.owner
+	print("garaj ağzı açıldı ", gone)
 
 ## Dükkânın arka duvarına, tabelasına göre kendi içinin resmi gelir (dukkan.jpg, tools/make_dukkan.py: 6x4 oda, altta eski 8 raf).
 ## Yan duvarlar resmin kenar rengini alır, oda derinleşerek sürüyor gibi görünür.

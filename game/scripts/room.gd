@@ -2,22 +2,24 @@ class_name Room
 extends Node
 ## Garajın içi: yürünür, arabaların yanına gidilir, yatakta gün biter.
 
-const BED := Vector3(-8.9, 0, 4.6)
+static func bed() -> Vector3:
+	return Vector3(Decor.WIDE[Game.stage()] - 1.1, 0, 4.6)
 
 static func door() -> Vector3:
-	return Vector3(Decor.door_x(Game.stage()), 0, 6.3)
+	return Vector3(Decor.DOOR, 0, 6.3)
 
 static func tools() -> Vector3:
-	return Vector3(Decor.WIDE[Game.stage()] - 1.2, 0, 2.6)
+	return Vector3(Decor.WIDE[Game.stage()] - 1.2, 0, 2.4)
 
 var m: Node
-var pos := BED + Vector3(1.2, 0, -0.6)
-var face := 2.6
-var cyaw := 2.6
+var pos := Vector3(-1.6, 0, 3.8)
+var face := -2.5
+var cyaw := -2.5
 var cpitch := 0.2
 var walk_v := 0.0
 var step_t := 0.0
 var cars := {}
+var came := {} # sokaktan yürüyerek girildiyse: yer, yön, kepenklerin hâli
 var sig := ""
 
 func at(c: Dictionary) -> Vector3:
@@ -52,7 +54,9 @@ func enter(near := {}) -> void:
 		m.world.set_meta("stage", Game.stage())
 		m.world.set_meta("sign", [Game.place_name(), Game.shut(), Game.s.sign.yazi])
 		m.world.set_meta("tools", Game.s.tools.size())
-	cars = {}
+	cars = m.world.salon.cars
+	if m.town and m.town.gate:
+		m.world.salon.take(m.town.gate)
 	_seat()
 	var o: Outside = m.outside
 	if o.me == null:
@@ -63,6 +67,13 @@ func enter(near := {}) -> void:
 		pos = at(near) + Vector3(0.4, 0, 4.6)
 		face = PI
 		cyaw = PI
+	if not came.is_empty():
+		pos = came.pos
+		face = came.face
+		cyaw = came.cyaw
+		cpitch = came.cpitch
+		m.cam.global_position -= Salon.AT
+		came = {}
 	sig = ""
 	m.world.board.text = "BUGÜN: %s\nYarış: %s\nMezat: %s\nKredi: %s\nKira: %s" % [Data.DAYS[Game.weekday()].to_upper(),
 		"bu akşam 20:00" if Game.weekday() in Data.RACE_DAYS and Game.unlocked("race") else ("yok" if Game.unlocked("race") else "seviye 6"),
@@ -87,16 +98,7 @@ func clear(p: Vector3) -> bool:
 func step(dt: float) -> void:
 	dt = minf(dt, 0.05)
 	var o: Outside = m.outside
-	# Karede bir araba kurulur, giriş takılmaz.
-	for c in Game.s.garage:
-		if not c.has("out") and not cars.has(int(c.id)):
-			var n := Car.new().build(c, Game.s.garage.size() > 2)
-			n.refresh(c)
-			m.world.add_child(n)
-			n.position = at(c)
-			n.rotation.y = -PI / 2
-			cars[int(c.id)] = n
-			break
+	m.world.salon.fill()
 	o.me.visible = true
 	o.stick.visible = true
 	var on: bool = not m.modal.visible
@@ -114,6 +116,10 @@ func step(dt: float) -> void:
 		for q in [Vector3(go.x, 0, 0), Vector3(0, 0, go.z)]:
 			if (stuck and not m.world.hits(pos + q, 0.1)) or clear(pos + q):
 				pos += q
+	# Kepengin önüne gelince sokağa geçilir (aynı yer, aynı bakış); kepenk orada, gerçek sokağa açılır.
+	if pos.z > 5.0 and Salon.near(pos) >= 0 and on:
+		o.walk_out(pos, face, cyaw, cpitch)
+		return
 	o.me.position = pos
 	o.me.rotation.y = face
 	o.me.speed = walk_v
@@ -125,7 +131,7 @@ func step(dt: float) -> void:
 	var back := Vector3(-sin(cyaw) * cos(cpitch), sin(cpitch), -cos(cyaw) * cos(cpitch))
 	var far := 4.2
 	var a: Vector3 = m.world.lo + Vector3(0.35, 0, 0.35)
-	var z: Vector3 = m.world.hi - Vector3(0.35, 0.5, 0.35)
+	var z: Vector3 = m.world.hi - Vector3(0.35, 0.75, 0.35)
 	while far > 0.8 and (h.x + back.x * far < a.x or h.x + back.x * far > z.x or h.z + back.z * far < a.z or h.z + back.z * far > z.z or h.y + back.y * far > z.y):
 		far -= 0.1
 	var to := Transform3D(Basis.IDENTITY, h + back * far + back.cross(Vector3.UP).normalized() * -0.5).looking_at(h + Vector3(0, 0.05, 0) - back * 2)
@@ -152,13 +158,13 @@ func _near() -> void:
 	var t := ""
 	var cb := Callable()
 	var c := nearest()
-	if pos.distance_to(BED) < 1.9:
+	if pos.distance_to(bed()) < 1.35:
 		t = "Yat, günü bitir"
 		cb = m.sleep
-	elif pos.distance_to(door()) < 1.8:
+	elif pos.distance_to(door()) < 1.3:
 		t = "Dışarı çık"
 		cb = o.at_door
-	elif pos.distance_to(tools()) < 2.2:
+	elif pos.distance_to(tools()) < 1.9:
 		t = "Alet dolabı"
 		cb = func(): m.go("tools")
 	elif not c.is_empty():
@@ -175,7 +181,7 @@ func _near() -> void:
 	if sig == "":
 		sig = "x"
 		m.pin_clear()
-		for q in [["Yatak", BED + Vector3(-1.2, 1.3, 0.6)], ["Aletler", tools() + Vector3(0.6, 2.0, 0)], ["Çıkış", door() + Vector3(0, 2.2, 0.5)]]:
+		for q in [["Yatak", bed() + Vector3(0, 1.3, 1.1)], ["Aletler", tools() + Vector3(0.6, 2.0, 0)], ["Çıkış", door() + Vector3(0, 2.2, 0.5)]]:
 			m._pin(q[0], q[1], Color("e6d9b8"), Callable())
 		for x in Game.s.garage:
 			if not x.has("out"):

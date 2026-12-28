@@ -131,7 +131,7 @@ func _ready() -> void:
 		get(k).m = self
 		add_child(get(k))
 	_layout()
-	for n in ["click", "good", "bad", "cash", "scrub", "engine", "door_open", "door_close", "ratchet", "clunk", "carpma", "kaza1", "kaza2", "kaza3", "korna", "tumsek", "mesaj", "hava", "disli"]:
+	for n in ["click", "good", "bad", "cash", "scrub", "engine", "door_open", "door_close", "ratchet", "clunk", "carpma", "kaza1", "kaza2", "kaza3", "korna", "tumsek", "mesaj", "hava", "disli", "kepenk"]:
 		var p := AudioStreamPlayer.new()
 		p.stream = load("res://audio/%s.wav" % n)
 		add_child(p)
@@ -455,6 +455,8 @@ func set_world(kind: String) -> void:
 		town.visible = false
 		town.city.sleep()
 	elif is_instance_valid(world):
+		if world.salon and kind == "town" and town and town.gate:
+			town.gate.take(world.salon)
 		world.queue_free()
 	if kind == "town":
 		# Mahalle bir kere kurulur, sonra yalnızca gizlenip gösterilir.
@@ -463,6 +465,7 @@ func set_world(kind: String) -> void:
 			add_child(town)
 			town.town()
 			town.detail(DETAIL[level])
+			town.gate.moved.connect(blind_sound)
 			town.city.honked.connect(func(at: Vector3, model: String):
 				var d := at.distance_to(cam.global_position)
 				if d < 45 and screen in ["drive", "walk"]:
@@ -490,9 +493,11 @@ func set_world(kind: String) -> void:
 			world.depot(Game.s.lots)
 		else:
 			world.call(kind)
+		if kind == "garage" and town and town.gate:
+			world.salon.take(town.gate)
 	sun.shadow_enabled = kind == "town" and shade > 0
-	RenderingServer.global_shader_parameter_set("car_env", load("res://env/yansima_%s.jpg" % {"town": "sokak", "strip": "sokak", "garage": world.photo, "room": Decor.PHOTO[Game.stage()]}.get(kind, "depo")))
-	RenderingServer.global_shader_parameter_set("car_env_gain", {"town": 1.0, "strip": 0.3, "garage": 2.6}.get(kind, 1.8))
+	RenderingServer.global_shader_parameter_set("car_env", load("res://env/yansima_%s.jpg" % {"town": "sokak", "strip": "sokak", "garage": world.photo, "room": world.photo}.get(kind, "depo")))
+	RenderingServer.global_shader_parameter_set("car_env_gain", {"town": 1.0, "strip": 0.3, "garage": 1.0, "room": 1.0}.get(kind, 1.8))
 	if kind == "town":
 		night_at = Game.night()
 		World.daylight(env, sun, night_at)
@@ -514,10 +519,13 @@ func set_world(kind: String) -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_white = 1.0
 	env.tonemap_exposure = 1.0
+	if world.salon: # pişmiş ışık fotoğraf gibi geniş aralıklıdır; yumuşak ton ister
+		env.tonemap_mode = Environment.TONE_MAPPER_AGX
+		env.tonemap_exposure = 1.15
 	env.background_energy_multiplier = 1.0
 	env.ambient_light_energy = world.glow
 	sun.rotation = Vector3(-0.95, 0.6, 0)
-	sun.light_energy = {"garage": 0.9, "depot": 0.75}.get(kind, 0.3)
+	sun.light_energy = {"garage": 0.45, "room": 0.35, "depot": 0.75}.get(kind, 0.3)
 
 ## Sokaktaki bir arabayı devralır (binince).
 func adopt(n: Car, c: Dictionary) -> void:
@@ -652,6 +660,10 @@ func _process(dt: float) -> void:
 	elif auto_turn:
 		yaw += dt * 0.16
 	_place(ui.size)
+	var hall: Salon = world.salon if world_kind in ["garage", "usta"] else null
+	if hall:
+		cam.fov = 48.0
+		hall.step(dt)
 	var need := (maxf(car_node.half, 2.2) + 0.3 if car_node else 2.45) / _half_width()
 	dist = maxf(3.4, clampf(need + 0.9, 7.0, 13.5) * pinch)
 	if screen == "depot":
@@ -671,8 +683,75 @@ func _process(dt: float) -> void:
 		cam.position.y = maxf(cam.position.y, 0.25 + o.y)
 		cam.look_at(cam_to + o)
 	frame(dist)
+	if hall:
+		_indoors(hall)
+		if world_kind == "garage":
+			hall.fill(car_id)
 	world.cull(cam.position)
 	_pins()
+
+## Bakım kamerası garajın duvarından dışarı çıkmaz: duvara dayanınca yaklaşır, görüş genişler.
+func _indoors(hall: Salon) -> void:
+	var want := dist
+	for i in 3:
+		var eye := cam.global_position + cam.global_basis.x * cam.h_offset
+		var q := Salon.SPOT * eye
+		var k := q.clamp(hall.lo + Vector3(0.7, 0.2, 0.9), hall.hi - Vector3(0.5 if hall.stage > 1 else 0.9, 0.9, 0.45))
+		if k.distance_to(q) < 0.02:
+			break
+		var p: Vector3 = Salon.SPOT.affine_inverse() * k - cam.global_basis.x * cam.h_offset
+		var d := maxf(1.2, p.distance_to(cam_to))
+		cam.position = p
+		cam.look_at(cam_to)
+		cam.fov = clampf(rad_to_deg(2 * atan(tan(deg_to_rad(24)) * want / d)), 48.0, 66.0)
+		frame(d)
+	# Bakışın önüne giren park etmiş araba o an çizilmez.
+	var a := cam.global_position
+	for id in hall.cars:
+		var q: Vector3 = hall.cars[id].global_position + Vector3(0, 0.7, 0)
+		hall.cars[id].visible = q.distance_to(Geometry3D.get_closest_point_to_segment(q, a, cam_to)) > 2.5 and q.distance_to(a) > 4.4
+
+## Sürerek girince araba bakım yerine kendi yanaşır, kepenk arkasından iner; sonra bakım ekranı açılır.
+var roll := {}
+func _roll_in() -> void:
+	drive.set_velocity(Vector2.ZERO)
+	pad.visible = false
+	act.visible = false
+	sounds.engine.stop()
+	roll = {"t": 0.0, "from": drive.pos, "angle": drive.angle}
+
+func _roll_step(dt: float) -> void:
+	roll.t += dt
+	var gate := town.gate
+	var a := 1.0 - pow(1.0 - clampf(roll.t / 1.4, 0, 1), 2.0)
+	var to: Transform3D = Transform3D(Basis.IDENTITY, Salon.AT) * Salon.SPOT
+	drive.pos = (roll.from as Vector2).lerp(Vector2(to.origin.x, to.origin.z), a)
+	drive.angle = lerp_angle(roll.angle, PI / 2, a)
+	car_node.position = Vector3(drive.pos.x, Salon.AT.y, drive.pos.y)
+	car_node.rotation = Vector3(0, drive.angle, 0)
+	if roll.t > 0.5:
+		gate.want = [false, false]
+	gate.step(dt)
+	# İçeriden, kapanan kepenge doğru bakış.
+	cam.h_offset = 0
+	cam.v_offset = 0
+	cam.near = 0.05
+	cam.fov = 62
+	var b := smoothstep(0.0, 2.6, roll.t)
+	cam.look_at_from_position(to * Vector3(4.4, 1.55, lerpf(2.6, 3.0, b)), to * Vector3(-0.6, 0.75, 0))
+	if roll.t > 1.0 and gate.lift == [0.0, 0.0]:
+		roll = {}
+		pad.visible = true
+		cur.erase("gal")
+		cur["nose"] = true
+		play("good")
+		Game.commit()
+		go("garage", cur)
+
+## Kepenk motorunun sesi.
+func blind_sound(up: bool) -> void:
+	sounds.kepenk.pitch_scale = 1.04 if up else 0.94
+	play("kepenk")
 
 func _pins() -> void:
 	var vs := ui.size
@@ -2660,8 +2739,17 @@ func start_drive(c: Dictionary, from := [], why := "free") -> void:
 	told = {}
 	grinds = 0
 	steam = car_node.engine_smoke(c) if drive.leaky else null
-	var p := world.town_pos(World.GARAGE.x, World.GARAGE.y + 1) + Vector3(-9, 0, 1.75)
-	if not from.is_empty():
+	# Garajdan çıkış: araba kepengin içinde, burnu sokağa dönük bekler; kepenk açılır, sürüp çıkarsın.
+	var p := Salon.AT + Vector3(Salon.LANES[1], 0, 2.6)
+	drive.angle = -PI / 2
+	gate_ready = false
+	c.erase("nose")
+	town.gate.put([0.0, 0.0])
+	town.gate.busy = from.is_empty()
+	roll = {}
+	if from.is_empty():
+		town.gate.want = [false, true]
+	else:
 		p = Vector3(from[0], 0, from[1])
 		drive.angle = from[2]
 	drive.pos = Vector2(p.x, p.z)
@@ -2697,10 +2785,42 @@ func _drive_near() -> String:
 		if p.distance_to(world.town_pos(k[1].x, k[1].y)) < {"wash": 8.2, "fuel": 11.5, "mechanic": 8.6, "expert": 7.6, "scrap": 9.5, "depot": 9.0, "gallery": 21.0}.get(k[0], 15.5):
 			if k[0] == "depot" and Game.s.lots.is_empty() or k[0] == "wash" and not "dirt" in cur.defects or not Game.unlocked(k[0]) or k[0] == "gallery" and Game.s.gal == 0 or k[0] == "expert" and cur.get("expert", false):
 				continue
+			if k[0] == "garage" and not gate_ready:
+				continue
 			return k[0]
 	if trip != "test" and Game.unlocked("race") and Game.weekday() in Data.RACE_DAYS and Game.s.time > 1140 and p.distance_to(outside.place_at("race")) < 16:
 		return "race"
 	return ""
+
+## Garajın kepengi arabaya açılır; içeri giren araba yerine yanaşır. Garaj doluysa açılmaz.
+var gate_ready := false
+func _gate_step(dt: float) -> bool:
+	if not roll.is_empty():
+		_roll_step(dt)
+		return true
+	var gate := town.gate
+	var q := car_node.position - Salon.AT
+	gate.tone(env)
+	if q.length() < 26:
+		gate.fill(int(cur.id))
+	var inside := q.z < Salon.FRONT + 0.4 and q.z > gate.lo.z and absf(car_node.position.x) < 7
+	if q.z > Salon.FRONT + 2.0:
+		gate_ready = trip != "test"
+	gate.busy = inside
+	var room_for := trip != "test" and (inside or not _garage_full())
+	if gate_ready and not room_for and q.distance_to(Vector3(-6.5, 0, Salon.FRONT)) < 9 and not told.has("full"):
+		told["full"] = true
+		toast("Garajda yer yok! Bir araba sat ya da garajını genişlet.", 3)
+	gate.watch(q, 11.0, room_for)
+	gate.step(dt)
+	if gate_ready and inside and q.z < 4.6 and not modal.visible:
+		gate_ready = false
+		_roll_in()
+		return true
+	return false
+
+func _garage_full() -> bool:
+	return cur in Game.s.garage and Game.housed().filter(func(x): return x != cur).size() >= Game.slots()
 
 func _drive_step(dt: float) -> void:
 	var c := cur
@@ -2762,6 +2882,8 @@ func _drive_step(dt: float) -> void:
 			sounds.tumsek.volume_db = lerpf(-12, 0, clampf(v / 50, 0, 1))
 			play("tumsek")
 			drive.vx *= 0.97
+	if _gate_step(dt):
+		return
 	town.city.hazards = City.body_of(car_node.position, drive.angle)
 	town.city.hazard_car = true
 	town.city.step(dt, car_node.position)
@@ -3132,7 +3254,7 @@ func _drive_act() -> void:
 			if outside.show_off(cur):
 				toast("Araba galeride. İlan fiyatını ver, Selim satsın.", 3)
 		"garage":
-			if cur in Game.s.garage and Game.housed().filter(func(x): return x != cur).size() >= Game.slots():
+			if _garage_full():
 				toast("Garajda yer yok! Bir araba sat ya da garajını genişlet.", 3)
 				return
 			cur.erase("gal")
@@ -3512,7 +3634,7 @@ func end_day() -> void:
 	curtain("%s\n%d. gün" % [Data.DAYS[Game.weekday()], Game.s.day], func():
 		cur = {}
 		outside.reset()
-		room.pos = Room.BED + Vector3(1.2, 0, -0.6)
+		room.pos = Room.bed() + Vector3(-0.2, 0, -0.2)
 		go("room")
 		# Gün bitti, yeni gün başlamadı: araya giren reklamın en rahat yeri.
 		Store.rest(func():

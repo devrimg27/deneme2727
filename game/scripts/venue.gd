@@ -73,7 +73,9 @@ static func street(w: World) -> void:
 			for x in range(int((r.position.x / World.T + World.ORIGIN.x + 0.5) * N), int((r.end.x / World.T + World.ORIGIN.x + 0.5) * N) + 1):
 				w._grid[z * World.COLS * N + x] = 2
 	_pack(_cafe_out(w))
-	_pack(_salon_out(w))
+	var back := _salon_out(w)
+	_pack(back)
+	back.add_to_group("garaj_arkasi")
 
 ## Aynı malzemeli bütün parçaları tek çizime toplar. Düz boyalı parçaların rengi köşelere yazılır, hepsi birkaç çizime iner. Yazılar ve saydamlar olduğu gibi kalır.
 static func _pack(n: Node3D) -> void:

@@ -117,6 +117,21 @@ func _visit_place(id: String) -> void:
 				m.places.back_to = Callable()
 				m.go(id)
 
+var indoors := false # sokaktaki garajın içinde
+## Garajın kepenginden yürüyerek çıkış: yer, yön ve kamera aynen sürer.
+func walk_out(p: Vector3, f: float, yaw: float, pitch: float) -> void:
+	var at: Transform3D = m.cam.global_transform
+	var hall: Salon = m.world.salon
+	m.set_world("town")
+	indoors = true
+	m.world.gate.put([0.0, 0.0])
+	m.world.gate.take(hall)
+	m.world.gate.busy = true
+	enter(p + Salon.AT, f)
+	cyaw = yaw
+	cpitch = pitch
+	m.cam.global_transform = at.translated(Salon.AT)
+
 func at_door() -> void:
 	m.set_world("town")
 	door()
@@ -193,6 +208,24 @@ func step(dt: float) -> void:
 		if not m.world.inside(pos):
 			pos -= go
 	pos.y = lerpf(pos.y, m.world.ground(pos), minf(1, dt * 15))
+	# Garajın kepengi: yaklaşınca açılır, altından yürüyünce içeride olursun.
+	var gate: Salon = m.world.gate
+	if gate:
+		var q := pos - Salon.AT
+		indoors = q.z < Salon.FRONT and q.z > (-8.0 if indoors else 4.0) and absf(pos.x) < 7
+		gate.busy = indoors
+		gate.watch(q, 2.4 if indoors else 6.5)
+		gate.step(dt)
+		gate.tone(m.env)
+		if q.length() < 24:
+			gate.fill()
+		# İçeri girip kepenk arkandan kapanınca garajdasın.
+		if walking and indoors and q.z < 4.8 and (gate.lift == [0.0, 0.0] or q.z < -0.7):
+			m.room.came = {"pos": Vector3(q.x, 0, q.z), "face": face, "cyaw": cyaw, "cpitch": cpitch}
+			gate.put([0.0, 0.0])
+			m.prev = ""
+			m.go("room")
+			return
 	me.position = pos
 	me.rotation.y = face
 	me.speed = walk_v

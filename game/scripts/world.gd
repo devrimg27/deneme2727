@@ -26,30 +26,11 @@ func _photo(id: String, height := 1.6, radius := 30.0, gain := 1.0) -> void:
 	i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(i)
 
+## Bakım ekranı: gezilen garajın kendisi; dünya, araba sıfır noktasında duracak kadar kaydırılır.
+var salon: Salon
 func garage(p := Game.stage()) -> World:
-	_photo(Decor.PHOTO[p], 1.7, [15.0, 15.0, 20.0, 22.0, 22.0, 22.0][p], [0.78, 0.86, 0.9, 1.0, 1.0, 1.0][p])
-	var by := {}
-	for w in [["back", Vector3(0, 0, -5.5), Vector3(0, 0, 1)], ["left", Vector3(-5.5, 0, 0), Vector3(1, 0, 0)],
-			["right", Vector3(5.5, 0, 0), Vector3(-1, 0, 0)], ["corner", Vector3(5, 0, -5), Vector3(-1, 0, 1).normalized()]]:
-		var n := Node3D.new()
-		n.position = w[1]
-		add_child(n)
-		by[w[0]] = n
-		walls.append([n, w[2]])
-	var props: Node3D = load("res://models/garaj.glb").instantiate()
-	add_child(props)
-	for m in props.get_children():
-		# Duvara asılı olanlar fotoğrafın önünde havada kalıyordu.
-		if String(m.name) in ["back_5", "back_7", "left_11", "left_12", "right_9", "right_10"]:
-			m.queue_free()
-			continue
-		for k in m.mesh.get_surface_count():
-			var mt: Material = m.mesh.surface_get_material(k)
-			if mt is BaseMaterial3D:
-				mt.metallic = minf(mt.metallic, 0.3)
-				# Malzeme önbellekte paylaşılır: çarpmak yerine hep aynı değer yazılır.
-				mt.albedo_color = Color(1.7, 1.7, 1.7)
-		m.reparent(by[String(m.name).get_slice("_", 0)])
+	Decor.room(self, p)
+	transform = Salon.SPOT.affine_inverse()
 	return self
 
 const T := 14.0
@@ -141,6 +122,8 @@ func inside(p: Vector3) -> bool:
 
 ## Izgaradaki değer: 0 asfalt, 1 kaldırım ya da çim, 2 engel, 3 yol kenarı toprağı.
 func _val(p: Vector3) -> int:
+	if gate and p.z < -38.6 and p.z > (-53.6 if gate.busy else -47.4) and absf(p.x) < 7.0:
+		return gate.cell(p - Salon.AT)
 	const N := TownData.N
 	var x := int((p.x / T + ORIGIN.x + 0.5) * N)
 	var z := int((p.z / T + ORIGIN.y + 0.5) * N)
@@ -466,7 +449,7 @@ func _hide_behind() -> void:
 	for b in TownData.BLOCKS:
 		var a := Vector3(b[0] + IN, b[4], b[1] + IN)
 		var z := Vector3(b[2] - IN, b[5] - 0.4, b[3] - IN)
-		if z.x - a.x < 1.5 or z.z - a.z < 1.5 or z.y - a.y < 2.5:
+		if z.x - a.x < 1.5 or z.z - a.z < 1.5 or z.y - a.y < 2.5 or (b[0] > -7.5 and b[2] < 7.5 and b[1] > -48.0 and b[3] < -38.0): # garajın içi kepenkten görünür
 			continue
 		var o := v.size()
 		for i in 8:
@@ -500,7 +483,17 @@ func set_clock(mins: float) -> void:
 
 ## Garajın dış yüzü: tabela ve cephe büyütme basamağına göre değişir.
 var face: Node3D
+var gate: Salon # sokaktaki salon: kepenkleri yaklaşınca açılır
 func front() -> void:
+	if gate == null or gate.stage != Game.stage():
+		if gate:
+			gate.queue_free()
+		gate = Salon.new().setup(Game.stage(), true)
+		gate.position = Salon.AT
+		add_child(gate)
+		var rear := find_child("garaj_arka", true, false)
+		if rear:
+			rear.add_to_group("garaj_arkasi")
 	var key := [Game.stage(), Game.place_name(), Game.shut(), Game.s.sign.duplicate()]
 	if face and face.get_meta("p") == key:
 		return
@@ -719,10 +712,15 @@ func _text(p: Node3D, t: String, pos: Vector3, px: float, c := Color.WHITE) -> L
 	p.add_child(l)
 	return l
 
-func _shutter(p: Node3D, pos: Vector3, w: float, h: float) -> MeshInstance3D:
-	var d := Car.box(p, Vector3(w, h, 0.08), pos, Car.mat(Color("b5531f"), 0.5, 0.35))
-	for i in int(h / 0.28):
-		Car.box(d, Vector3(w, 0.05, 0.04), Vector3(0, -h / 2 + 0.2 + i * 0.28, 0.05), Car.mat(Color("8f3f16"), 0.5, 0.35))
+## Deponun sarmal kepengi; garajınkiyle aynı.
+func _shutter(p: Node3D, _pos: Vector3, _w: float, _h: float) -> ShaderMaterial:
+	var n := Node3D.new()
+	n.position = Vector3(0, 0, -Salon.FRONT - 0.15)
+	n.scale.x = 4.5 / (Salon.HALF * 2)
+	p.add_child(n)
+	var d := Salon._blind(n, 1, 0, false)
+	d.set_shader_parameter("boya", Color("b0644e"))
+	d.set_shader_parameter("kuvvet", 0.95)
 	return d
 
 var units := []
@@ -791,6 +789,8 @@ func cami() -> World:
 	return self
 
 func hits(p: Vector3, rad: float) -> bool:
+	if salon and p.z > hi.z - rad - 0.1 and salon.is_open(salon.lane(p.x, rad)):
+		return false
 	if p.x < lo.x + rad or p.x > hi.x - rad or p.z < lo.z + rad or p.z > hi.z - rad:
 		return true
 	for q in solid:
@@ -957,26 +957,34 @@ func strip() -> World:
 ## Mezat günü içerisi: yan yana depolar, her birinin kepengi ayrı açılır.
 func depot(lots: Array) -> World:
 	_photo("depo", 1.7, 34.0)
-	var floor_m := Car.mat(Color("d8d4cc"), 0.8)
-	floor_m.albedo_texture = load("res://models/doku/beton.jpg")
-	floor_m.uv1_triplanar = true
-	floor_m.uv1_scale = Vector3.ONE * 0.3
-	Car.box(self, Vector3(70, 0.1, 30), Vector3(12, -0.06, 3), floor_m)
-	var wall := Car.mat(Color("c2bbab"), 0.95)
-	wall.albedo_texture = load("res://models/doku/siva.jpg")
-	wall.uv1_triplanar = true
-	wall.uv1_scale = Vector3.ONE * 0.4
-	var dark := Car.mat(Color("8d877c"), 1.0)
+	Car.box(self, Vector3(70, 0.1, 30), Vector3(12, -0.06, 3), Decor.clad("zemin_eski", Color("b8b4ac"), 3.6))
+	var wall := Decor.clad("siva_yikik", Color("d9d2c4"), 3.0)
+	var brick := Decor.clad("tugla", Color("cfc0b2"), 2.6)
+	var dark := Decor.clad("beton", Color("8d877c"), 3.2)
+	var things: Node3D = load("res://models/garaj/parca.glb").instantiate()
+	var goods := StandardMaterial3D.new()
+	goods.albedo_texture = load("res://models/garaj/esya.jpg")
+	goods.roughness = 0.85
 	for i in lots.size():
 		var l: Dictionary = lots[i]
 		var u := Node3D.new()
 		u.position.x = i * 5.0
 		add_child(u)
 		Car.box(u, Vector3(0.5, 4.2, 7), Vector3(-2.5, 2.1, -3.5), wall)
-		Car.box(u, Vector3(5, 4.2, 0.2), Vector3(0, 2.1, -7), dark)
+		Car.box(u, Vector3(5, 4.2, 0.2), Vector3(0, 2.1, -7), brick)
 		Car.box(u, Vector3(5, 0.2, 7), Vector3(0, 4.1, -3.5), dark)
 		Car.box(u, Vector3(5, 1.0, 0.3), Vector3(0, 3.7, 0.05), wall)
-		_text(u, str(l.n), Vector3(0, 3.65, 0.22), 0.007, Color("17262b"))
+		# Kepengin çelik çerçevesi, dipteki ve köşelerdeki gölge
+		var steel := Car.mat(Color("2b2f31"), 0.6, 0.4)
+		Car.box(u, Vector3(4.6, 0.12, 0.36), Vector3(0, 3.2, 0.06), steel)
+		for x in [-2.26, 2.26]:
+			Car.box(u, Vector3(0.1, 3.26, 0.36), Vector3(x, 1.6, 0.06), steel)
+			Decor.spot(u, Vector2(2.2, 8), Vector3(x, 0.012, -3.5), Vector3(-PI / 2, 0, 0), Color(0, 0, 0, 0.75))
+		Decor.spot(u, Vector2(6.5, 2.0), Vector3(0, 0.014, 0.2), Vector3(-PI / 2, 0, 0), Color(0, 0, 0, 0.6))
+		Decor.spot(u, Vector2(6, 3.0), Vector3(0, 0.0, -6.88), Vector3.ZERO, Color(0, 0, 0, 0.7))
+		Decor.spot(u, Vector2(6, 3.4), Vector3(0, 0.016, -6.6), Vector3(-PI / 2, 0, 0), Color(0, 0, 0, 0.7))
+		Car.box(u, Vector3(1.0, 0.56, 0.03), Vector3(0, 3.68, 0.215), Car.mat(Color("e9e2cf"), 0.6))
+		_text(u, str(l.n), Vector3(0, 3.68, 0.24), 0.007, Color("17262b"))
 		var inside := Node3D.new()
 		u.add_child(inside)
 		# Depo lambası: içerisi kepenk açılınca seçilsin.
@@ -993,14 +1001,19 @@ func depot(lots: Array) -> World:
 			c.rotation.y = -PI / 2
 			c.position = Vector3(0.1, 0, -3.3)
 			inside.add_child(c)
-		var brown := [Color("9b7447"), Color("86613a"), Color("ab8656")]
 		for k in l.loot.size() * 3:
-			var sz := r.randf_range(0.4, 0.75)
-			var x: float = r.randf_range(-1.9, 1.9) if l.car.is_empty() else (-1.85 if k % 2 else 1.85)
-			Car.box(inside, Vector3(sz, sz * 0.8, sz), Vector3(x, sz * 0.4, r.randf_range(-6.3, -0.9 if l.car.is_empty() else -4.0)), Car.mat(brown[k % 3], 1.0)).rotation.y = r.randf_range(-0.3, 0.3)
+			var kinds := ["cardboard_box_01", "cardboard_box_01", "wooden_crate_01", "old_tyre", "cardboard_box_01", "metal_toolbox", "plastic_crate_01", "metal_jerrycan_green", "cement_bag", "boombox", "wooden_stool_01"]
+			var g: MeshInstance3D = things.get_node(kinds[r.randi() % kinds.size()]).duplicate()
+			g.material_override = goods
+			g.transform = Transform3D(Basis(Vector3.UP, r.randf_range(-0.5, 0.5)), Vector3.ZERO)
+			var x: float = r.randf_range(-1.8, 1.8) if l.car.is_empty() else (-1.75 if k % 2 else 1.75) + r.randf_range(-0.1, 0.1)
+			g.position = Vector3(x, 0, r.randf_range(-6.3, -0.9 if l.car.is_empty() else -4.0))
+			inside.add_child(g)
+			Decor.spot(inside, Vector2(1.1, 1.1), g.position + Vector3(0, 0.02 + k * 0.001, 0), Vector3(-PI / 2, 0, 0), Color(0, 0, 0, 0.6))
 		var d := _shutter(u, Vector3(0, 1.6, -0.1), 4.5, 3.2)
 		units.append({"door": d, "inside": inside})
 		inside.visible = false
+	things.free()
 	Car.box(self, Vector3(0.5, 4.2, 7), Vector3(lots.size() * 5.0 - 2.5, 2.1, -3.5), wall)
 	return self
 
@@ -1008,7 +1021,10 @@ func open_unit(i: int, open := true) -> void:
 	var u: Dictionary = units[i]
 	u.inside.visible = true
 	var t := create_tween()
-	t.tween_property(u.door, "position:y", 4.75 if open else 1.6, 1.1).set_trans(Tween.TRANS_CUBIC)
+	var d: ShaderMaterial = u.door
+	t.tween_method(func(a: float):
+		d.set_shader_parameter("acik", a)
+		(d.get_meta("bar") as Node3D).position.y = a + 0.045, 0.0 if open else 3.1, 3.1 if open else 0.0, 1.6).set_trans(Tween.TRANS_SINE)
 	if not open:
 		t.tween_callback(func(): u.inside.visible = false)
 
