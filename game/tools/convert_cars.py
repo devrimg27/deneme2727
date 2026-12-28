@@ -322,7 +322,7 @@ def firtina():
     m4['v']=np.r_[m4['v'],q]; m4['n']=np.r_[m4['n'],np.array([[-1.,0,0]]*4)]; m4['uv']=np.r_[m4['uv'],np.zeros((4,2))]; m4['i']=np.r_[m4['i'],np.array([0,1,2,0,2,3],np.uint32)+o].astype(np.uint32)
     P=dict(paint=([smooth(K['body'],2)],white,pbr(.3)),hood=([smooth(K['body2'],2)],white,pbr(.3)),glass=([smooth(K['window'],1)],None,glassy(.4)),lamp=t('lens',512,(.1,)),
         a_trim=f('material',(.5,),(.02,.02,.022)),b_trim=f('material_4',(.9,),(.008,.008,.008)),c_trim=f('chrome',(.1,1),(.75,.75,.77)),d_trim=f('line',(.8,),(.01,.01,.01)),e_trim=t('duct',256,(.4,)),f_trim=t('doorknob',256,(.2,.6)),wheel=(wh,None,pbr(.5)),**seat[0])
-    d=meta('firtina',P); d['steer']=seat[1]; d['plates']=[[2.02,.56,1],[-2.1,.66,-1]]; print(d); W=P.pop('wheel'); h=P.pop('hood'); P['hood_paint']=h; both('firtina',P)
+    d=meta('firtina',P); d['steer']=seat[1]; d['plates']=[[2.235,.46,1],[-2.1,.66,-1]]; print(d); W=P.pop('wheel'); h=P.pop('hood'); P['hood_paint']=h; both('firtina',P)
 
 def concept():
     """Şimşek: tools/car_concept.py çıktısından."""
