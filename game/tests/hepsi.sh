@@ -25,7 +25,7 @@ one() {
 	fi
 }
 export -f one
-printf '%s\n' ${TESTS:-bina dikkatli kurallar traffic sollama ambulans dikkatsiz mezat para kural fren} | xargs -P "${JOBS:-3}" -I{} bash -c 'one {}'
+printf '%s\n' ${TESTS:-bina kapak dikkatli kurallar traffic sollama ambulans dikkatsiz mezat para kural fren} | xargs -P "${JOBS:-3}" -I{} bash -c 'one {}'
 if [ -e "$OUT/kirik" ]; then
 	echo "SONUÇ: bozulan bir şey var. Ayrıntı: $OUT"
 	exit 1

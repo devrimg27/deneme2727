@@ -46,7 +46,7 @@ static func can(car: Car, job: String) -> bool:
 		"bumper":
 			return car.parts.has("bumperf")
 		"engine":
-			return car.parts.has("hood")
+			return car.can_open(car.bay)
 	return false
 
 func surface(k: String, car: Dictionary) -> void:

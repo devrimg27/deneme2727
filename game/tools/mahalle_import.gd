@@ -6,11 +6,105 @@ extends EditorScenePostImport
 
 func _post_import(all: Node) -> Object:
 	_join(all)
+	_shops(all)
 	_middle(all)
 	_coarse(all)
 	_split(all, "p_uzak", 460.0)
 	_split(all, "p_tepe", 900.0)
 	return all
+
+## Dükkânın arka duvarına, tabelasına göre kendi içinin resmi gelir (dukkan.jpg, tools/make_dukkan.py: 6x4 oda, altta eski 8 raf).
+## Yan duvarlar resmin kenar rengini alır, oda derinleşerek sürüyor gibi görünür.
+const ATLAS := Vector2(3072, 2432)
+func _shops(all: Node) -> void:
+	var done := 0
+	for m: MeshInstance3D in _parts(all, "p_*"):
+		var raf := -1
+		var signs := []
+		for i in m.mesh.get_surface_count():
+			var id := m.mesh.surface_get_material(i).resource_name
+			if id == "raf":
+				raf = i
+			elif id == "tabela":
+				signs = _quads(m.mesh.surface_get_arrays(i))
+		if raf < 0:
+			continue
+		var a: Array = m.mesh.surface_get_arrays(raf)
+		var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		var quads := _quads(a)
+		for q in quads:
+			q["cell"] = -1
+			if q.size.x < 2.0 or q.size.y < 2.0 or q.low > 0.3:
+				continue
+			for t in signs:
+				var d: Vector3 = t.mid - q.mid
+				var out: float = d.dot(q.n)
+				if t.n.dot(q.n) > 0.95 and out > 1.4 and out < 2.4 and d.y > 0.8 and d.y < 2.6 and absf(d.dot(q.u)) < 0.6:
+					var c := int(t.uv.x * 2) + 2 * int(t.uv.y * 16)
+					q.cell = c if c < 24 else (0 if c == 28 else -1)
+					done += int(q.cell >= 0)
+		for q in quads:
+			var room := -1
+			var edge := 0.0
+			if q.cell < 0 and q.size.x > 1.5 and q.size.x < 1.9 and q.size.y > 2.0:
+				# Yan duvar: hangi odanın kenarına değiyor?
+				for w in quads:
+					if w.cell >= 0 and absf(w.n.dot(q.n)) < 0.1 and absf((q.mid - w.mid).dot(w.n) - q.size.x / 2) < 0.15 and absf(absf((q.mid - w.mid).dot(w.u)) - w.size.x / 2) < 0.15:
+						room = w.cell
+						edge = 0.985 if (q.mid - w.mid).dot(w.u) > 0 else 0.003
+			for i in q.ids:
+				var c: int = q.cell if q.cell >= 0 else room
+				if c >= 0:
+					var f: Vector2 = uv[i] - q.corner # hücrenin içindeki yeri
+					f = Vector2(f.x * 4, f.y * 2).clamp(Vector2.ZERO, Vector2.ONE)
+					f = f * 0.992 + Vector2(0.004, 0.004)
+					if room >= 0:
+						f.x = edge + f.x * 0.012
+					uv[i] = (Vector2(c % 6, c / 6) + f) * 512.0 / ATLAS
+				else:
+					var f: Vector2 = (uv[i] - q.corner) * Vector2(4, 2)
+					var k := int(q.corner.x * 4 + 0.5) + 4 * int(q.corner.y * 2 + 0.5)
+					uv[i] = (Vector2(k, 0) * 384.0 + Vector2(0, 2048) + (f * 0.99 + Vector2(0.005, 0.005)) * 384.0) / ATLAS
+		a[Mesh.ARRAY_TEX_UV] = uv
+		var me := ArrayMesh.new()
+		for i in m.mesh.get_surface_count():
+			me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a if i == raf else m.mesh.surface_get_arrays(i))
+			me.surface_set_material(i, m.mesh.surface_get_material(i))
+		m.mesh = me
+	print("içi yapılan dükkân ", done)
+
+## Yüzeyi dörtgenlerine ayırır: köşeler, orta, yön, boy, resimdeki göz.
+func _quads(a: Array) -> Array:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var at := {}
+	var out := []
+	for t in range(0, ix.size(), 3):
+		var g = null
+		for k in 3:
+			if at.has(ix[t + k]):
+				g = at[ix[t + k]]
+		if g == null:
+			g = {}
+			out.append(g)
+		for k in 3:
+			g[ix[t + k]] = true
+			at[ix[t + k]] = g
+	return out.map(func(g):
+		var ids: Array = g.keys()
+		var mid := Vector3.ZERO
+		var c := Vector2.ZERO
+		var lo := v[ids[0]]
+		var hi := lo
+		for i in ids:
+			mid += v[i] / ids.size()
+			c += uv[i] / ids.size()
+			lo = lo.min(v[i])
+			hi = hi.max(v[i])
+		var side: Vector3 = Vector3.UP.cross(n[ids[0]]).normalized()
+		return {"ids": ids, "mid": mid, "n": n[ids[0]], "u": side, "uv": c, "corner": Vector2(floorf(c.x * 4) / 4, floorf(c.y * 2) / 2), "low": lo.y, "size": Vector2(Vector2(hi.x - lo.x, hi.z - lo.z).length(), hi.y - lo.y)})
 
 func _parts(all: Node, pat: String) -> Array:
 	return all.find_children(pat, "MeshInstance3D", true, false)

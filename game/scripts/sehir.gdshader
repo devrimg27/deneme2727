@@ -20,6 +20,15 @@ void vertex() {
 	sis = fog_at(wp, CAMERA_POSITION_WORLD);
 	k = floor(UV2 + 0.5);
 	pal = PAL[int(k.y)];
+	if (!ground && abs(wn.y) < 0.5) {
+		// Yıllanmış boya: renk güneşte solar, beyaz sararıp grileşir.
+		float l = dot(pal, vec3(0.3, 0.59, 0.11));
+		float m = max(pal.r, max(pal.g, pal.b));
+		float sat = (m - min(pal.r, min(pal.g, pal.b))) / max(m, 0.01);
+		pal = mix(vec3(l), pal, 1.0 - 0.45 * smoothstep(0.35, 0.8, sat) * step(0.12, m));
+		pal *= mix(vec3(1.0), vec3(0.62, 0.6, 0.565), smoothstep(0.55, 0.85, l) * step(3.5, k.x) * step(k.x, 5.5)); // yalnız sıva ve beton: taşın, tuğlanın rengi fotoğrafındadır
+		pal = max(pal, vec3(0.135, 0.13, 0.125) * (abs(k.x - 5.0) > 0.5 ? 2.4 : 1.0)); // güneşte kara taş bile bozarır; ince doğramalar koyu kalır
+	}
 }
 
 void fragment() {
@@ -30,9 +39,16 @@ void fragment() {
 	// Duvarda leke yukarıdan aşağı akar, yağmur izi gibi; dibi topraktan kirlenir.
 	bool upright = abs(n.y) < 0.5;
 	float macro = texture(col, vec3(upright ? vec2((wp.x + wp.z) / 9.0, wp.y / 47.0) : wp.xz / 41.0 + wp.y / 29.0, 4.0)).g;
+	if (!ground && abs(k.x - 10.0) < 0.5) {
+		c = c * 1.5 + 0.035; // cilalı granit kapkara kalmaz, göğü biraz tutar
+	}
 	c *= 0.72 + macro * 0.85;
 	if (upright) {
 		c *= mix(vec3(0.62, 0.58, 0.53), vec3(1.0), smoothstep(0.0, 1.5, wp.y + macro * 0.7));
+		// Yağmurun duvardan indirdiği is: ince uzun akıntılar, yer yer koyulaşır.
+		float run = texture(col, vec3((wp.x + wp.z) / 2.3, wp.y / 21.0, 4.0)).g;
+		float wet = smoothstep(0.5, 0.18, run) * smoothstep(0.62, 0.3, macro);
+		c *= mix(vec3(1.0), vec3(0.6, 0.575, 0.54), wet * 0.8);
 	}
 	vec3 m = vec3(0.0, 0.0, 1.0);
 	if (ince > 0.5) {

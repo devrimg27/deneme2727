@@ -402,7 +402,7 @@ func town() -> World:
 			_near.get_or_add(k, []).append(posts[-1])
 	var top := {"col": "yuzey.jpg", "nor": "yuzey_n.jpg", "glow": "isik.jpg", "shade": "golge.jpg"}
 	var skins := {"yuzey": _skin("sehir", top), "zemin": _skin("sehir", top), "pencere": _skin("resim", {"tex": "pencere.png", "home": 1.0}), "tabela": _skin("resim", {"tex": "tabela.jpg", "lit": 0.12, "lit_night": 0.75}), "levha": _skin("resim", {"tex": "levha.jpg", "lit": 0.1, "lit_night": 0.7}), "kule": _skin("kule"),
-		"raf": _skin("resim", {"tex": "raf.jpg", "dim": 0.42, "lit": 0.05, "lit_night": 0.6}), "vitrin": _skin("cam"), "demir": _skin("demir"), "boya": _skin("boya", top), "isik": Car.mat(Color("d8c49a"), 1.0),
+		"raf": _skin("resim", {"tex": "dukkan.jpg", "inside": 0.62}), "vitrin": _skin("cam"), "demir": _skin("demir"), "boya": _skin("boya", top), "isik": Car.mat(Color("d8c49a"), 1.0),
 		"cami": _skin("resim", {"tex": "../cami/dis.jpg", "lit_night": 0.1}), "camicam": _skin("resim", {"tex": "../cami/dis.jpg", "lit": 0.05, "lit_night": 0.75})}
 	skins.zemin.set_shader_parameter("ground", true)
 	skins.isik.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

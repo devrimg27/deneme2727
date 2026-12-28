@@ -142,6 +142,8 @@ func build(c: Dictionary, simple := false) -> Car:
 	lite = simple
 	set_meta("model", c.model)
 	var d: Dictionary = CarMeta.M[c.model]
+	if c.has("body") or c.has("service"):
+		set_meta("service", true)
 	if c.has("body"):
 		# Ambulans: yüksek tavanlı ayrı kasa, tekerleri minibüsünki.
 		d = d.merged({"top": 2.55}, true)
@@ -190,6 +192,9 @@ func build(c: Dictionary, simple := false) -> Car:
 		"engine": Vector3(lerpf(a, d.front, 0.6), y, w * 0.45), "hood": Vector3(lerpf(a, d.front, 0.35), y + 0.02, -w * 0.5),
 		"door": Vector3(mid + 0.25, 0.65, w), "wheels": Vector3(d.axle_r, d.wheel, w), "under": Vector3(mid - 0.45, 0.18, w),
 		"vin": Vector3(a - 0.05, y + 0.12, -w * 0.15), "exhaust": Vector3(d.back, 0.3, w * 0.45), "obd": Vector3(mid + 0.35, d.top - 0.02, -0.3), "seat": Vector3(mid - 0.3, d.top * 0.78, w * 0.8)}
+	if c.model == "kasirga":
+		bay = "trunk"
+		spots.engine = Vector3(-1.1, top - 0.25, w * 0.4)
 	if c.model == "cekirge":
 		# Motoru arkada: bagaj öndeki kaputun altındadır.
 		bay = "trunk"
@@ -323,17 +328,136 @@ func _cargo(d: Dictionary) -> void:
 
 const SWING := {"hood": [2, 0.85], "trunk": [2, -1.0], "doorl": [1, -1.05], "doorr": [1, 1.05], "rearl": [1, -1.8], "rearr": [1, 1.8]}
 
+## Tek parça gövdeli modellerin kesilmiş hâli (tools/make_kapak.py). Kapaklar kapalıyken bütün gövde çizilir, fazladan yük yoktur.
+var whole := [] # kapaklar kapalıyken görünen bütün ağlar
+var pieces := [] # bir kapak açılınca onların yerine geçen parçalar
+var bays := {} # motor ve bagajın içi: yalnız kendi kapağı açıkken çizilir
+var apart := false
+var _stale := false
+
 func can_open(part: String) -> bool:
-	return parts.has(part) and SWING.has(part)
+	return SWING.has(part) and (parts.has(part) or not lite and not has_meta("service") and KapakMeta.M.get(get_meta("model", ""), {}).has(part))
+
+## Açılacak kapakları hazırlar; oyuncu arabanın başına gelince bir kere yapılır.
+func split() -> void:
+	var id: String = get_meta("model", "")
+	if has_meta("split") or lite or not KapakMeta.M.has(id):
+		return
+	set_meta("split", true)
+	var n: Node3D = Kit.scene("res://models/acik/%s.glb" % id).instantiate()
+	var at: Dictionary = KapakMeta.M[id]
+	var by := {}
+	for m: MeshInstance3D in n.get_children():
+		var q := String(m.name).split("__")
+		m.owner = null
+		m.visible = false
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if q.size() == 1:
+			m.material_override = _vcol()
+			m.reparent(chassis, false)
+			# Motor, altında durduğu kapakla görünür.
+			bays[("hood" if bay == "trunk" else "trunk") if q[0] == "bagaj" else bay] = m
+			continue
+		var src: MeshInstance3D = chassis.find_child(q[1], true, false)
+		if src == null:
+			for w: MeshInstance3D in whole:
+				if String(w.name) == q[1]:
+					src = w
+		m.material_override = src.material_override
+		m.cast_shadow = src.cast_shadow
+		m.set_meta("from", src)
+		if not src in whole:
+			whole.append(src)
+		pieces.append(m)
+		by.get_or_add(q[0], []).append(m)
+	for part in by:
+		if part == "body":
+			for m in by[part]:
+				m.reparent(chassis, false)
+			continue
+		if parts.has(part):
+			# Eski kapağın yerine yenisi geçer.
+			for m in parts[part].find_children("*", "MeshInstance3D", true, false):
+				if not String(m.name).begins_with("kit"):
+					whole.append(m)
+		var h: Array = at[part].slice(-3)
+		var p := Node3D.new()
+		p.set_meta("old", [parts[part]] if parts.has(part) else [])
+		p.position = Vector3(h[0], h[1], h[2])
+		p.set_meta("home", p.position)
+		var b: AABB = by[part][0].get_aabb()
+		for m in by[part]:
+			b = b.merge(m.get_aabb())
+			m.reparent(p, false)
+			m.position = -p.position
+		p.set_meta("box", AABB(b.position - p.position, b.size))
+		chassis.add_child(p)
+		parts[part] = p
+	n.queue_free()
+	# Arka plaka bagaj kapağının üstündeyse onunla kalkar; kaput ve bagaj süsleri de öyle.
+	if by.has("trunk"):
+		var b: AABB = parts.trunk.get_meta("box")
+		b.position += parts.trunk.position
+		for q in plates:
+			var pl: Node3D = q[0].get_parent()
+			if pl.get_parent() == chassis and pl.position.x < 0 and b.grow(0.06).has_point(pl.position):
+				pl.reparent(parts.trunk)
+	var hung := {}
+	for k in kits:
+		for m: MeshInstance3D in kits[k]:
+			if m.get_parent().get_parent() == chassis or m.get_parent() == chassis:
+				hung.get_or_add("kit" + k, []).append(m)
+	_hang(hung)
+	_stale = not dented.is_empty()
+
+## Bütün gövde ile parçaların yerini değiştirir.
+func _apart(on: bool) -> void:
+	if apart == on:
+		return
+	apart = on
+	for m in whole:
+		m.visible = not on
+	for m in pieces:
+		m.visible = on
+	if on and _stale:
+		_stale = false
+		_dent(pieces, dented, nosed)
 
 func open_part(part: String, on: bool, secs := 0.45) -> void:
 	if not can_open(part) or opened.get(part, false) == on:
 		return
+	split()
 	opened[part] = on
-	var r := Vector3.ZERO
+	var sw: Array = KapakMeta.M.get(get_meta("model"), {}).get(part, SWING[part])
+	var rot := Vector3.ZERO
+	var slide := Vector3.ZERO
 	if on:
-		r[SWING[part][0]] = SWING[part][1] * (0.58 if part in ["rearl", "rearr"] and get_meta("model") != "kervan" else 1.0)
-	create_tween().tween_property(parts[part], "rotation", r, secs).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT if on else Tween.EASE_IN)
+		_apart(true)
+		if bays.has(part):
+			bays[part].visible = true
+		if sw[0] == 3:
+			slide = Vector3(sw[1], 0, sw[2])
+		else:
+			rot[sw[0]] = sw[1] * (0.58 if sw.size() == 2 and part in ["rearl", "rearr"] and get_meta("model") != "kervan" else 1.0)
+	var t := create_tween().set_parallel()
+	t.tween_property(parts[part], "rotation", rot, secs).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT if on else Tween.EASE_IN)
+	if sw[0] == 3:
+		# Sürgü önce dışarı çıkar, sonra geriye kayar.
+		var home: Vector3 = parts[part].get_meta("home")
+		t.tween_property(parts[part], "position:z", home.z + slide.z, secs * 0.35).set_delay(0.0 if on else secs * 0.9)
+		t.tween_property(parts[part], "position:x", home.x + slide.x, secs * 1.1).set_delay(secs * 0.2 if on else 0.0).set_trans(Tween.TRANS_SINE)
+	if not on:
+		t.chain().tween_callback(_closed.bind(part))
+
+func _closed(part: String) -> void:
+	if opened.get(part, false):
+		return
+	if bays.has(part):
+		bays[part].visible = false
+	for p in opened:
+		if opened[p] or parts[p].position != parts[p].get_meta("home") or parts[p].rotation != Vector3.ZERO:
+			return
+	_apart(false)
 
 func close_all() -> void:
 	for p in opened:
@@ -344,6 +468,7 @@ func solid() -> void:
 	if has_meta("solid"):
 		return
 	set_meta("solid", true)
+	split()
 	var groups := {"body": chassis}
 	groups.merge(parts)
 	for i in wheels.size():
@@ -363,7 +488,7 @@ func solid() -> void:
 					break
 				xf = q.transform * xf
 				q = q.get_parent()
-			if mine and not m.mesh is BoxMesh:
+			if mine and not m.mesh is BoxMesh and not m in whole and not m in bays.values():
 				faces.append_array((xf if not root in wheels else Transform3D(Basis.from_scale(root.get_meta("sz")))) * m.mesh.get_faces())
 		if faces.is_empty():
 			continue
@@ -447,6 +572,8 @@ func needed() -> Array:
 	var seen := {}
 	for m: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		if not m.material_override is ShaderMaterial or not m.material_override in paints.values():
+			continue
+		if m in pieces:
 			continue
 		var xf: Transform3D = Transform3D(m.material_override.get_shader_parameter("to_car")) if m.material_override.get_shader_parameter("to_car") != null else Transform3D.IDENTITY
 		var fs := m.mesh.get_faces()
@@ -585,12 +712,6 @@ func dents(list: Array, nose := 0) -> void:
 	if list == dented and nose == nosed:
 		return
 	nosed = nose
-	var own: bool = parts.has("bumperf")
-	var cut := Vector4.ZERO
-	if nose > 0 and not own:
-		var b := nose_box()
-		cut = Vector4(b.x, b.y, b.z, extent.z)
-	var jobs := []
 	dented = list.duplicate(true)
 	var flat := PackedVector4Array()
 	for q in list:
@@ -599,7 +720,18 @@ func dents(list: Array, nose := 0) -> void:
 	for id in paints:
 		paints[id].set_shader_parameter("dents", flat)
 		paints[id].set_shader_parameter("dent_n", mini(8, list.size()))
-	for m: MeshInstance3D in chassis.find_children("*", "MeshInstance3D", true, false):
+	if not apart:
+		_stale = true
+	_dent(chassis.find_children("*", "MeshInstance3D", true, false).filter(func(m): return not m in bays.values() and (apart or not m in pieces)), list, nose)
+
+func _dent(ms: Array, list: Array, nose: int) -> void:
+	var own: bool = parts.has("bumperf")
+	var cut := Vector4.ZERO
+	if nose > 0 and not own:
+		var nb := nose_box()
+		cut = Vector4(nb.x, nb.y, nb.z, extent.z)
+	var jobs := []
+	for m: MeshInstance3D in ms:
 		if m.has_meta("orig"):
 			m.mesh = m.get_meta("orig")
 		if not m.mesh is ArrayMesh or m.material_override == null:
@@ -629,7 +761,6 @@ func dents(list: Array, nose := 0) -> void:
 				m.set_meta("dull", true)
 				m.material_override = m.material_override.duplicate()
 				m.material_override.set_shader_parameter("shine", 0.25)
-
 	if not jobs.is_empty():
 		_later(jobs, dented, half, get_instance_id(), nose)
 
@@ -1322,7 +1453,7 @@ func _to_chassis(n: Node3D) -> Transform3D:
 func _glass_tris(side: int) -> Array:
 	var out := []
 	for m: MeshInstance3D in chassis.find_children("*", "MeshInstance3D", true, false):
-		if m.material_override != glass or glass == null:
+		if m.material_override != glass or glass == null or m in pieces:
 			continue
 		var t := _to_chassis(m)
 		for s in m.mesh.get_surface_count():

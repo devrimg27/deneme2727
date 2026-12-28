@@ -19,7 +19,7 @@ void vertex() {
 	tone = mix(vec3(0.42, 0.49, 0.42), vec3(0.55, 0.52, 0.41), k.y) * mix(vec3(0.62, 0.74, 0.78), vec3(1.0), smoothstep(0.55, 0.85, k.y)) * mix(vec3(1.0), vec3(1.12, 1.0, 0.8), clamp((k.y - 0.88) * 3.0, -0.3, 1.0)) * (0.6 + 0.4 * k.x);
 	self = vec3(0.72, 0.85, 1.0) * amb * mix(0.55, 1.0, k.x) * (0.62 + 0.3 * wn.y) * mix(1.0, 0.1, night);
 	if (night > 0.01) {
-		self += lamps(wp) * 0.8 * night;
+		self += lamps(wp) * vec3(0.3, 0.22, 0.2) * night;
 	}
 	// Kameranın dibindeki yaprak seyrelip kaybolur: ağacın altında yürürken ekran kapanmaz.
 	float d = length(CAMERA_POSITION_WORLD - wp);
@@ -29,7 +29,7 @@ void vertex() {
 void fragment() {
 	vec4 c = texture(tex, UV);
 	FOG = sis;
-	ALBEDO = vivid(c.rgb * tone);
+	ALBEDO = vivid(c.rgb * tone * vec3(0.8, 0.72, 0.78));
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	EMISSION = ALBEDO * self;
 	ALPHA = c.a * fade;

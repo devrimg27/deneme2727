@@ -161,7 +161,9 @@ func _fit() -> void:
 			arms.append(a)
 	glass_l = []
 	if car.parts.has("doorl"):
-		for x in car.parts.doorl.get_children():
+		# Sürerken bütün gövde görünür: kesilmiş kapının değil, onun camı iner.
+		var door: Array = car.parts.doorl.get_meta("old", [car.parts.doorl])
+		for x in door[0].get_children() if not door.is_empty() else []:
 			if x is MeshInstance3D and x.material_override == car.glass:
 				glass_l.append([x, x.position.y])
 	# Sinyal ışıkları: her köşede küçük, parlayan bir nokta.

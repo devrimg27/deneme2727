@@ -945,6 +945,8 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 			a.tight = true
 		if hot and ahead > -5.4 and ahead < 10 and _way(o).dot(f) > 0.5 and d.dot(Vector3(-f.z, 0, f.x)) > 0 and (d - f * ahead).length() < 4.0:
 			a.hold = true # sağında araba varken sağa kırmaz
+		if hot and ahead > -5.4 and ahead < 12 and o.side < -1.0 and _way(o).dot(f) > 0.7 and d.dot(Vector3(-f.z, 0, f.x)) < 0 and (d - f * ahead).length() < 5.0:
+			a.tight = true # solundan geçmekte olan varken ortaya çıkmaz
 		if a.curve and o.curve and a.run < 6 and o.run < 6 and o.end == a.end and not hot:
 			# Şeritler birleşirken fermuar gibi sıraya girilir: önde olan geçer, arkadaki bekler.
 			var gap2: float = (a.run - o.run) * 14.0 + rest - (1.0 - o.t) * o.len
@@ -1085,7 +1087,7 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 	elif yields and a.has("angle"):
 		a.angle = rotate_toward(a.angle, atan2(-f.z, f.x), dt * 0.25) # yan dönük kalmaz, düzelir
 	# Adımı atınca ambulansla iç içe girecekse (iki taraf için de) adımı geri alır, durup bekler.
-	if rushing() and a.cell == was and (hot and a.jam < 9 or not hot and a.pos.distance_squared_to(siren.pos) < 49 and ((old - siren.pos).dot(_way(siren)) < 1.0 or a.dir != a.out or f.dot(_way(siren)) < 0.9)) and _bumps(a, i, old, h0):
+	if rushing() and a.cell == was and (hot and a.jam < 12 or not hot and a.pos.distance_squared_to(siren.pos) < 49 and ((old - siren.pos).dot(_way(siren)) < 1.0 or a.dir != a.out or f.dot(_way(siren)) < 0.9)) and _bumps(a, i, old, h0, 0.1 if hot and a.jam > 9 else 0.0): # çok sıkışınca sürtünecek kadar yaklaşabilir
 		a.pos = old
 		a.t = t0
 		a.side = side0
@@ -1094,6 +1096,12 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 		a["bumped"] = 0.0
 		a.wait = maxf(a.wait, was_wait + dt)
 		mv = Vector3.ZERO
+	elif not siren.is_empty() and not hot and a.cell == was and a.side != side0 and a.pos.distance_squared_to(siren.pos) < 49 and _bumps(a, i, old, h0):
+		# Yanından geçerken yol verecek diye ambulansın üstüne kaymaz: şeridini tutar, yalnız ileri gider.
+		a.side = side0
+		a.pos = old + f * maxf(go, 0.0)
+		a["angle"] = h0
+		mv = a.pos - old
 	a["vel"] = mv / dt
 	var far := a.pos.distance_to(me) as float
 	if a.has("kind"):
@@ -1151,7 +1159,7 @@ func _lane(a: Dictionary, hot: bool, yields: bool) -> float:
 		return 0.8 if a.get("pull", 99.0) < 99.0 and _kerb(a) else (RIGHT if a.get("right", false) else MID)
 	return ASIDE if yields else 0.0
 ## Bu adımla ambulansla bir arabanın iç içeliği arttı mı?
-func _bumps(a: Dictionary, i: int, old: Vector3, h0: float) -> bool:
+func _bumps(a: Dictionary, i: int, old: Vector3, h0: float, slack := 0.0) -> bool:
 	var me := _size(a)
 	for j in traffic.size():
 		var o: Dictionary = traffic[j]
@@ -1162,7 +1170,7 @@ func _bumps(a: Dictionary, i: int, old: Vector3, h0: float) -> bool:
 		if is_same(a, siren) and (o.pos - old).dot(Vector3(cos(h0), 0, -sin(h0))) < -4.4:
 			continue # tam arkasındaki: ileri giderken ona girilmez
 		var now := _deep(a.pos, a.get("angle", h0), me, o.pos, g, it)
-		if now > 0 and now > _deep(old, h0, me, o.pos, g, it):
+		if now > slack and now > _deep(old, h0, me, o.pos, g, it):
 			return true
 	return false
 

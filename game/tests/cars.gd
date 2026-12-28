@@ -1,7 +1,8 @@
 extends Node3D
 ## Her modeli mahallenin ışığında yakından çeker: SHOTS=klasör ONLY=ad,ad VIEW=on,arka,yakin,teker,ic
 const VIEWS := {"on": [Vector3(4.3, 1.5, 3.2), Vector3(0.3, 0.55, 0)], "arka": [Vector3(-4.6, 1.6, 3.0), Vector3(-0.3, 0.6, 0)],
-	"yakin": [Vector3(3.1, 0.95, 1.5), Vector3(1.4, 0.6, 0.3)], "yan": [Vector3(0.0, 1.5, 7.0), Vector3(0, 0.9, 0)], "sol": [Vector3(0.0, 1.5, -7.0), Vector3(0, 0.9, 0)], "teker": [Vector3(1.9, 0.6, 2.4), Vector3(1.0, 0.45, 0.8)]}
+	"yakin": [Vector3(3.1, 0.95, 1.5), Vector3(1.4, 0.6, 0.3)], "yan": [Vector3(0.0, 1.5, 7.0), Vector3(0, 0.9, 0)], "sol": [Vector3(0.0, 1.5, -7.0), Vector3(0, 0.9, 0)], "kaput": [Vector3(3.0, 1.9, 1.5), Vector3(1.3, 0.75, 0)], "bagaj": [Vector3(-3.3, 1.9, 1.3), Vector3(-1.5, 0.75, 0)], "motor": [Vector3(-3.4, 2.6, 0.7), Vector3(-1.0, 0.7, 0)], "kamyon": [Vector3(7.5, 2.2, 3.4), Vector3(1.0, 1.4, 0)], "kasa": [Vector3(-7.5, 2.4, 3.4), Vector3(-1.0, 1.5, 0)], "kapi": [Vector3(0.9, 1.5, 3.4), Vector3(0.0, 0.75, 0.4)],
+	"teker": [Vector3(1.9, 0.6, 2.4), Vector3(1.0, 0.45, 0.8)]}
 func _ready() -> void:
 	Game.autosave = false
 	Game.new_game()
@@ -46,6 +47,9 @@ func _ready() -> void:
 		n.position = at
 		n.rotation.y = 0.35
 		add_child(n)
+		# AC: açık çizilecek parçalar (hepsi: ne açılıyorsa)
+		for p in (Car.SWING.keys() if OS.get_environment("AC") == "hepsi" else Array(OS.get_environment("AC").split(",", false))):
+			n.open_part(p, true, 0.01)
 		for v in views:
 			var q: Array = VIEWS.get(v, VIEWS.on)
 			if v == "ust":

@@ -38,8 +38,8 @@ void fragment() {
 	ALBEDO = mix(base, frame, bar);
 	vec3 c = mix(base * e, mirror(CAMERA_POSITION_WORLD, tilt, 1.0) * mix(vec3(1.0), GLASS[int(tint)] * 5.0, 0.35), fr);
 	c = mix(c, frame * e, bar);
-	float on = step(0.66, fract(r * 13.7)) * (1.0 - slab) * (1.0 - bar);
-	c += mix(vec3(1.0, 0.8, 0.52), vec3(0.8, 0.9, 1.0), step(0.5, fract(r * 5.1))) * on * night * (0.35 + 0.5 * r);
+	float on = step(0.8, fract(r * 13.7)) * (1.0 - slab) * (1.0 - bar);
+	c += mix(vec3(1.0, 0.8, 0.52), vec3(0.8, 0.9, 1.0), step(0.5, fract(r * 5.1))) * on * night * (0.12 + 0.3 * r);
 	EMISSION = vivid(c);
 }
 

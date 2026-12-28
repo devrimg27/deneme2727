@@ -50,3 +50,5 @@ Ezan (`../audio/ezan.ogg`): "mardin_ezan" - emrahddd, CC0, https://freesound.org
 Kaza sesleri (`../audio/kaza1..3.wav`): "Car Crash" - squareal (https://freesound.org/s/237375/), "Car Crash (with Glass)" - magnuswaker (https://freesound.org/s/592388/), "S37-34 Big auto car crash with glass" - craigsmith (https://freesound.org/s/675901/). Hepsi CC0; kısaltıldı.
 
 Trafikteki hafif arabalar (`*_s.glb`), hafif jantlar (`jant_*_s.glb`) ve bazı sokak eşyaları özgün modellerin üçgeni azaltılmış hâlidir (`tools/make_sade.py`); lisansları özgün modelle aynıdır. Kıyafet haritası (`insan/oyuncu_maske.png`, `tools/make_maske.py`), şapkalar, gözlükler ve neon bu proje için çizildi.
+
+Dükkân içleri (`sehir/dukkan.jpg`, `tools/make_dukkan.py`) bu proje için çizildi; içindeki eşyaların bir kısmı Poly Haven modelleridir (CC0). Açılan kapı, kaput, bagaj ve motorlar (`acik/`, `tools/make_kapak.py`) yukarıdaki araba modellerinin kesilmiş hâlidir, lisansları özgün modelle aynıdır; motor ve bagaj içleri bu proje için çizildi.
