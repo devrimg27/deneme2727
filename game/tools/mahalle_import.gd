@@ -11,12 +11,17 @@ func _post_import(all: Node) -> Object:
 	_rooms(all)
 	_floors(all)
 	_sheds(all)
+	_drip(all)
+	_posters(all)
 	_middle(all)
 	_coarse(all)
 	_thin(all, "p_uzak")
 	_thin(all, "p_tepe")
 	_split(all, "p_uzak", 460.0)
 	_split(all, "p_tepe", 900.0)
+	# Yol çizgisi incedir ama beyazı uzaktan seçilir: iki buçuk kat geç kaybolur.
+	for m: MeshInstance3D in all.find_children("p_*", "MeshInstance3D", true, false):
+		m.mesh = Seyrek.thin(m.mesh, {"boya": 2.5})
 	return all
 
 ## Garajın iki kepenk ağzı gerçekten açılır: girintinin arka duvarı kalkar, yerine salon.gd'nin kepengi gelir.
@@ -87,6 +92,123 @@ func _rooms(all: Node) -> void:
 			me.surface_set_material(me.get_surface_count() - 1, mt)
 		m.mesh = me
 		print("içi boşaltıldı ", id, " ", gone)
+
+## Zemin katın boş duvarlarına afiş ve sprey yazı (afis.png: 4x3 göz; ilk sekizi afiş, son dördü yazı).
+func _posters(all: Node) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var skin := StandardMaterial3D.new()
+	skin.resource_name = "afis"
+	var done := [0, 0]
+	for m: MeshInstance3D in _parts(all, "p_*"):
+		if not String(m.name).get_slice("_", 1).is_valid_int():
+			continue
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var any := false
+		for s in m.mesh.get_surface_count():
+			if m.mesh.surface_get_material(s).resource_name.get_slice(".", 0) != "yuzey":
+				continue
+			var a := m.mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+			for t in range(0, ix.size() - 5, 6):
+				var n: Vector3 = a[Mesh.ARRAY_NORMAL][ix[t]]
+				var lay := roundi(a[Mesh.ARRAY_TEX_UV2][ix[t]].x)
+				if absf(n.y) > 0.1 or lay < 4 or lay > 7:
+					continue
+				var b := AABB(v[ix[t]] + m.position, Vector3.ZERO)
+				var tone := Color(0, 0, 0, 0)
+				for j in 6:
+					b = b.expand(v[ix[t + j]] + m.position)
+					tone += a[Mesh.ARRAY_COLOR][ix[t + j]] / 6.0
+				var wide := maxf(b.size.x, b.size.z)
+				if b.position.y > 0.95 or b.end.y < 3.0 or b.end.y > 6.0 or wide < 1.05 or b.position.y < 0.6 and wide < 3.0:
+					continue
+				var out := b.get_center() + n * 0.9
+				if TownData.BLOCKS.any(func(q): return out.x > q[0] and out.x < q[2] and out.z > q[1] and out.z < q[3]):
+					continue # bitişik bina: önü kapalı
+				if rng.randf() > (0.3 if wide < 3.0 else 0.6):
+					continue
+				var side := Vector3.UP.cross(n)
+				var spray := rng.randf() < (0.1 if wide < 1.9 else 0.4)
+				var tall := rng.randf_range(1.5, 1.9) if spray else rng.randf_range(0.72, 0.98)
+				var w := tall * 0.75
+				var count := 1 if spray or wide < 2.0 else rng.randi_range(1, 4)
+				var at := rng.randf_range(w / 2 + 0.08, maxf(w / 2 + 0.08, wide - 0.08 - w / 2 - (count - 1) * (w + 0.06)))
+				var pick := rng.randi_range(0, 7)
+				var same := rng.randf() < 0.55 # aynı afiş yan yana asılır
+				for c in count:
+					var one := rng.randi_range(8, 11) if spray else (pick if same else (pick + c * 3) % 8)
+					var mid := b.get_center() - side * wide / 2 + side * (at + c * (w + 0.06)) + n * 0.025
+					mid.y = maxf(b.position.y + tall / 2 + 0.06, 1.62 + rng.randf_range(-0.12, 0.12))
+					var tilt := rng.randf_range(-0.045, 0.045)
+					var x := side.rotated(n, tilt) * w / 2
+					var y := Vector3.UP.rotated(n, tilt) * tall / 2
+					var g := Vector2(one % 4, one / 4)
+					for q in [[-1, 1], [1, 1], [1, -1], [-1, 1], [1, -1], [-1, -1]]:
+						st.set_normal(n)
+						st.set_color(tone)
+						st.set_uv((g + Vector2(0.504 + q[0] * 0.492, 0.5 - q[1] * 0.492)) / Vector2(4, 3))
+						st.set_uv2(Vector2(0.8 if spray else 1.0, 0))
+						st.add_vertex(mid + x * q[0] + y * q[1] - m.position)
+					any = true
+					done[int(spray)] += 1
+		if any:
+			st.index()
+			st.set_material(skin)
+			var me: ArrayMesh = ArrayMesh.new()
+			for s in m.mesh.get_surface_count():
+				me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, m.mesh.surface_get_arrays(s))
+				me.surface_set_material(s, m.mesh.surface_get_material(s))
+			m.mesh = st.commit(me)
+	print("afiş, yazı ", done)
+
+## Kirin nereden akacağı: UV2.y'nin küsuratı saçağa (0,45: saçak, 0: otuz metre altı), UV2.x'inki pencere denizliğine yakınlıktır.
+func _drip(all: Node) -> void:
+	var done := [0, 0]
+	for m: MeshInstance3D in _parts(all, "p_*"):
+		if m.name in ["p_uzak", "p_tepe"] or String(m.name).begins_with("p_z"):
+			continue
+		var me := ArrayMesh.new()
+		var box := m.mesh.get_aabb()
+		box.position += m.position
+		var near := TownData.BLOCKS.filter(func(b): return b[0] < box.end.x + 1 and b[2] > box.position.x - 1 and b[1] < box.end.z + 1 and b[3] > box.position.z - 1)
+		for s in m.mesh.get_surface_count():
+			var a := m.mesh.surface_get_arrays(s)
+			if m.mesh.surface_get_material(s).resource_name.get_slice(".", 0) == "yuzey":
+				var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+				var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+				var k: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+				var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+				for i in k.size():
+					k[i] = k[i].round()
+				for t in range(0, ix.size() - 5, 6):
+					if absf(n[ix[t]].y) > 0.5:
+						continue
+					var b := AABB(v[ix[t]] + m.position, Vector3.ZERO)
+					for j in 6:
+						b = b.expand(v[ix[t + j]] + m.position)
+					var mid := b.get_center()
+					var wide := maxf(b.size.x, b.size.z)
+					var sill := absf(b.size.y - 0.92) < 0.02 and wide > 1.1 and wide < 1.7
+					var top := -1.0
+					for q in near:
+						if mid.x > q[0] - 1.1 and mid.x < q[2] + 1.1 and mid.z > q[1] - 1.1 and mid.z < q[3] + 1.1 and q[5] > mid.y:
+							top = maxf(top, q[5])
+					for i in {ix[t]: 0, ix[t + 1]: 0, ix[t + 2]: 0, ix[t + 3]: 0, ix[t + 4]: 0, ix[t + 5]: 0}:
+						var y := v[i].y + m.position.y
+						if top > 0.0 and k[i].y - roundf(k[i].y) < 0.001:
+							k[i].y += clampf(0.45 * (1.0 - (top - y) / 30.0), 0.0, 0.45)
+						if sill:
+							k[i].x += 0.4 * clampf((y - b.position.y) / b.size.y, 0.0, 1.0)
+					done[0] += int(top > 0.0)
+					done[1] += int(sill)
+				a[Mesh.ARRAY_TEX_UV2] = k
+			me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			me.surface_set_material(s, m.mesh.surface_get_material(s))
+		m.mesh = me
+	print("kir akıntısı ", done)
 
 ## Sanayi depolarının düz duvarı oluklu sac (17), mezat deposununki beton panel (18), kepenkleri lata (19) olur; hepsini sehir.gdshader çizer.
 func _sheds(all: Node) -> void:
@@ -307,7 +429,7 @@ func _middle(all: Node) -> void:
 		var me := ArrayMesh.new()
 		for i in near.mesh.get_surface_count():
 			var mt := near.mesh.surface_get_material(i)
-			if mt.resource_name in ["vitrin", "demir"]:
+			if mt.resource_name in ["vitrin", "demir", "afis"]:
 				continue
 			var a := near.mesh.surface_get_arrays(i)
 			if mt.resource_name == "yuzey":

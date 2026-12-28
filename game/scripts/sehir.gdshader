@@ -7,11 +7,14 @@ uniform sampler2DArray nor : repeat_enable, filter_linear_mipmap;
 uniform sampler2D glow : source_color, filter_linear;
 uniform sampler2D shade : filter_linear;
 uniform bool ground = false;
+// Kir: kırmızı saçaktan inen, yeşil duvar dibinden çıkan, mavi pencere denizliğinden süzülen (tools/mahalle_import.gd _drip).
+uniform sampler2D leke : repeat_enable, filter_linear_mipmap;
 // 1: taşın ve sıvanın kabartması çizilir, 0: zayıf telefon için sade yüzey.
 global uniform float ince;
 varying float gloss;
 const vec3 PAL[30] = {vec3(1.000, 1.000, 1.000), vec3(0.852, 0.755, 0.547), vec3(0.774, 0.646, 0.442), vec3(0.718, 0.547, 0.349), vec3(0.681, 0.442, 0.313), vec3(0.563, 0.325, 0.247), vec3(0.612, 0.681, 0.612), vec3(0.401, 0.516, 0.456), vec3(0.500, 0.560, 0.610), vec3(0.279, 0.375, 0.456), vec3(0.832, 0.793, 0.718), vec3(0.547, 0.516, 0.456), vec3(0.755, 0.579, 0.516), vec3(0.349, 0.302, 0.237), vec3(0.893, 0.832, 0.456), vec3(0.218, 0.237, 0.218), vec3(0.056, 0.061, 0.066), vec3(0.112, 0.119, 0.126), vec3(0.349, 0.029, 0.020), vec3(0.023, 0.119, 0.218), vec3(0.029, 0.119, 0.056), vec3(0.531, 0.237, 0.006), vec3(0.893, 0.893, 0.852), vec3(0.106, 0.036, 0.011), vec3(0.319, 0.349, 0.367), vec3(0.130, 0.290, 0.310), vec3(0.560, 0.320, 0.150), vec3(0.560, 0.360, 0.330), vec3(0.680, 0.520, 0.270), vec3(0.230, 0.370, 0.480)};
 varying flat vec2 k;
+varying vec2 akar;
 varying flat vec3 pal;
 
 void vertex() {
@@ -19,6 +22,7 @@ void vertex() {
 	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	sis = fog_at(wp, CAMERA_POSITION_WORLD);
 	k = floor(UV2 + 0.5);
+	akar = UV2 - k;
 	pal = PAL[int(k.y)];
 	if (!ground && abs(wn.y) < 0.5) {
 		// Yıllanmış boya: renk güneşte solar, beyaz sararıp grileşir.
@@ -50,8 +54,25 @@ void fragment() {
 		c *= mix(vec3(0.62, 0.58, 0.53), vec3(1.0), smoothstep(0.0, 1.5, wp.y + macro * 0.7));
 		// Yağmurun duvardan indirdiği is: ince uzun akıntılar, yer yer koyulaşır.
 		float run = texture(col, vec3((wp.x + wp.z) / 2.3, wp.y / 21.0, 4.0)).g;
-		float wet = smoothstep(0.5, 0.18, run) * smoothstep(0.62, 0.3, macro);
-		c *= mix(vec3(1.0), vec3(0.6, 0.575, 0.54), wet * 0.8);
+		if (!ground) {
+			float s = wp.x + wp.z;
+			float bina = 0.35 + 0.65 * smoothstep(0.25, 0.6, macro);
+			float in_ = (1.0 - akar.y / 0.45) * 30.0; // saçağın kaç metre altında
+			// Bir noktaya en çok iki okuma: saçak akıntısı ile dip çamuru ya da denizlik akıntısı.
+			vec2 ds = vec2(dFdx(s), dFdy(s));
+			vec2 dy = vec2(dFdx(wp.y), dFdy(wp.y));
+			if (akar.y > 0.001 && in_ < 4.6) {
+				float kir = textureGrad(leke, vec2(s / 5.3, clamp(in_ / 4.6, 0.01, 0.99)), vec2(ds.x / 5.3, dy.x / 4.6), vec2(ds.y / 5.3, dy.y / 4.6)).r * bina;
+				c *= mix(vec3(1.0), vec3(0.34, 0.325, 0.29), kir * 0.85);
+			}
+			if (wp.y < 1.7) {
+				float dip = textureGrad(leke, vec2(s / 4.1, clamp(1.0 - wp.y / 1.7, 0.01, 0.99)), vec2(ds.x / 4.1, dy.x / 1.7), vec2(ds.y / 4.1, dy.y / 1.7)).g;
+				c = mix(c, c * vec3(0.45, 0.42, 0.36) + vec3(0.012, 0.011, 0.007), dip * 1.1);
+			} else if (akar.x > 0.001) {
+				float alt = textureGrad(leke, vec2(s / 6.1, clamp(1.0 - akar.x / 0.4, 0.01, 0.99)), vec2(ds.x / 6.1, dy.x / 0.92), vec2(ds.y / 6.1, dy.y / 0.92)).b;
+				c *= mix(vec3(1.0), vec3(0.36, 0.34, 0.3), alt * 0.9);
+			}
+		}
 		if (!ground && k.x > 3.5 && k.x < 5.5) {
 			// Sıva yaması: sonradan sürülmüş, tonu tutmayan parçalar; altından gri sıva çıkan dökükler.
 			float yama = smoothstep(0.03, 0.05, macro - run * 0.62);

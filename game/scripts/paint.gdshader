@@ -159,11 +159,11 @@ void fragment() {
 	SPECULAR = 0.0;
 	if (inside > 0.5 && t.g < 0.5) {
 		ALBEDO = vec3(0.16);
-		EMISSION = vec3(0.12, 0.118, 0.112) * (0.75 + 0.5 * noise(p * 260.0));
+		EMISSION = vec3(0.17, 0.164, 0.15) * (0.75 + 0.5 * noise(p * 260.0));
 		gloss = 0.0;
 	} else if (!FRONT_FACING) {
 		ALBEDO = mix(vec3(0.02), vec3(0.2, 0.19, 0.18), inside);
-		EMISSION = vec3(0.10, 0.098, 0.092) * inside * (0.75 + 0.5 * noise(p * 260.0)); // tavan döşemesi
+		EMISSION = vec3(0.17, 0.164, 0.15) * inside * (0.75 + 0.5 * noise(p * 260.0)); // tavan döşemesi
 		gloss = 0.0;
 	} else {
 		vec3 nn = normalize(wn);

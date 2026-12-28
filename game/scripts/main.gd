@@ -331,6 +331,7 @@ func quality(n: int) -> void:
 	var w := float(mini(win.x, win.y))
 	vp.scaling_3d_scale = clampf(LEVELS[level][0] / maxf(w, 1), 0.35, 1.0)
 	vp.msaa_3d = Kit.aa(LEVELS[level][1])
+	vp.mesh_lod_threshold = [1.0, 1.0, 1.0, 1.25, 1.5][level]
 	shade = LEVELS[level][2]
 	RenderingServer.global_shader_parameter_set("ince", 1.0 if level < 3 else 0.0)
 	sun.shadow_enabled = world_kind == "town" and shade > 0

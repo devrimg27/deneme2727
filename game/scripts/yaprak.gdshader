@@ -22,7 +22,7 @@ void vertex() {
 	tone *= mix(vec3(0.78, 0.84, 0.88), vec3(1.1, 1.05, 0.88), dal);
 	self = vec3(0.72, 0.85, 1.0) * amb * mix(0.62, 1.0, k.x) * (0.74 + 0.3 * wn.y) * mix(1.0, 0.17, night);
 	if (night > 0.01) {
-		self += lamps(wp) * vec3(0.19, 0.21, 0.2) * night;
+		self += lamps(wp) * vec3(0.62, 0.66, 0.6) * mix(0.55, 1.0, k.x) * night;
 	}
 	// Kameranın dibindeki yaprak seyrelip kaybolur: ağacın altında yürürken ekran kapanmaz.
 	float d = length(CAMERA_POSITION_WORLD - wp);

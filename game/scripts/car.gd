@@ -660,6 +660,11 @@ func dash_at() -> Array:
 	var d := (parts.steer.get_meta("home") + Vector3(0, q.up, 0) - e as Vector3).normalized()
 	return [e + d * q.far, d, q.far]
 
+## Kabin döşemesi: eskilerin kahvesi, bej, gri; yazılmayan siyahtır.
+const DOSEME := {"cekirge": Color(1.5, 1.05, 0.72), "yoruk": Color(1.45, 0.98, 0.66), "serce": Color(1.35, 1.0, 0.74), "toros": Color(1.3, 1.22, 1.08), "sahin": Color(1.12, 1.1, 1.05),
+	"poyraz": Color(1.2, 1.18, 1.12), "fistik": Color(1.45, 1.35, 1.18), "yayla": Color(1.6, 1.42, 1.15), "karayel": Color(1.5, 1.4, 1.22), "kafile": Color(1.4, 1.36, 1.28), "minibus": Color(1.35, 1.32, 1.26),
+	"kervan": Color(1.3, 1.27, 1.2), "keci": Color(1.25, 1.12, 0.92), "makam": Color(1.7, 1.12, 0.68), "doruk": Color(1.6, 1.38, 1.05), "firtina": Color(1.2, 0.62, 0.5)}
+
 ## Sürerken eski kaba konsol ve direksiyon yerine ayrıntılı takım görünür (tools/make_kokpit.py).
 func _konsol(on: bool) -> void:
 	if not has_meta("konsol"):
@@ -668,6 +673,10 @@ func _konsol(on: bool) -> void:
 		var q := dash_at()
 		var p: Vector3 = q[0]
 		var g: Array = DashMeta.M[get_meta("model")].glass
+		var tone := Vector3.ONE
+		if DOSEME.has(get_meta("model")):
+			var t: Color = DOSEME[get_meta("model")]
+			tone = Vector3(t.r, t.g, t.b)
 		var take := {"new": [], "old": [], "skin": []}
 		var room := 0.0
 		for m: MeshInstance3D in find_children("*interior*", "MeshInstance3D", true, false):
@@ -675,6 +684,7 @@ func _konsol(on: bool) -> void:
 				take.old.append(m)
 				continue
 			var s := (m.material_override as ShaderMaterial).duplicate()
+			s.set_shader_parameter("doseme", tone)
 			take.skin.append([m, m.material_override, s])
 			room = maxf(room, maxf(absf(m.get_aabb().position.z), absf(m.get_aabb().end.z)))
 		room = clampf(room, 0.55, 0.95)
@@ -704,6 +714,7 @@ func _konsol(on: bool) -> void:
 				s.set_shader_parameter("lift", 4.2)
 				s.set_shader_parameter("shine", 0.6)
 				s.set_shader_parameter("gren", 3.0)
+				s.set_shader_parameter("doseme", tone if up else Vector3.ONE)
 				if up and g[1] > 0:
 					s.set_shader_parameter("uzat", Vector2(clampf(((g[0] + 0.05 - p.x) / far - 0.09) / 0.27, 0.15, 6.0) + 0.0001, clampf((g[1] - 0.03 - p.y) / far - 0.012, -0.25, 0.06)))
 				m.material_override = s

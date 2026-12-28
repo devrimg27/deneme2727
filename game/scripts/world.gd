@@ -381,9 +381,9 @@ func town() -> World:
 		if Venue.clears(p[0], p[1]) or absf(p[0] + 6.0) < 0.5 and absf(p[1] + 38.05) < 0.1: # garajın önündeki eski lastikler kalktı
 			continue
 		_post(Vector3(p[0], p[1], p[2]))
-	var top := {"col": "yuzey.jpg", "nor": "yuzey_n.jpg", "glow": "isik.jpg", "shade": "golge.jpg"}
+	var top := {"col": "yuzey.jpg", "nor": "yuzey_n.jpg", "glow": "isik.jpg", "shade": "golge.jpg", "leke": "leke.jpg"}
 	var skins := {"yuzey": _skin("sehir", top), "zemin": _skin("sehir", top), "pencere": _skin("resim", {"tex": "pencere.png", "home": 1.0}), "tabela": _skin("resim", {"tex": "tabela.jpg", "lit": 0.12, "lit_night": 0.75}), "levha": _skin("resim", {"tex": "levha.jpg", "lit": 0.1, "lit_night": 0.7}), "kule": _skin("kule"),
-		"raf": _skin("resim", {"tex": "dukkan.jpg", "inside": 0.62}), "vitrin": _skin("cam"), "demir": _skin("demir"), "boya": _skin("boya", top), "isik": Car.mat(Color("d8c49a"), 1.0),
+		"raf": _skin("resim", {"tex": "dukkan.jpg", "inside": 0.62}), "vitrin": _skin("cam"), "demir": _skin("demir"), "boya": _skin("boya", top), "isik": Car.mat(Color("d8c49a"), 1.0), "afis": _skin("afis", {"tex": "afis.png"}),
 		"cami": _skin("resim", {"tex": "../cami/dis.jpg", "lit_night": 0.1}), "camicam": _skin("resim", {"tex": "../cami/dis.jpg", "lit": 0.05, "lit_night": 0.75})}
 	skins.zemin.set_shader_parameter("ground", true)
 	skins.isik.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -566,7 +566,7 @@ func _props() -> void:
 			trees_near.append([get_child(-1), TREES[k[0]][1]])
 			far.get_or_add([TREES[k[0]][0], k[1], k[2], TREES[k[0]][1]], []).append_array(groups[k])
 		else:
-			_crowd(_model(k[0], meshes, needle if k[0].get_slice("_", 0) in ["cam", "selvi"] else leaf, bark), groups[k], 0, {"lamba": 125, "cali": 90, "klima": 70}.get(k[0], 78), not k[0] in ["klima", "cali"], _cell(k[1], k[2], _tile(k[0])))
+			_crowd(_model(k[0], meshes, needle if k[0].get_slice("_", 0) in ["cam", "selvi"] else leaf, bark), groups[k], 0, {"lamba": 125, "cali": 90, "klima": 70, "masa": 62, "bank": 70}.get(k[0], 78), not k[0] in ["klima", "cali"], _cell(k[1], k[2], _tile(k[0])))
 			if k[0] in Esya.KINDS:
 				_loosen(k[0], groups[k], get_child(-1))
 	for k in shades:
@@ -786,7 +786,8 @@ func _thin(id: String, src: Mesh, meshes: Dictionary) -> Mesh:
 	return out
 
 static func _tile(id: String) -> float:
-	return 112.0 if id == "lamba" else 80.0
+	# Masa takımı ağırdır: küçük bölgelerde durur, uzaktaki bölge kendiliğinden sadeleşir.
+	return {"lamba": 112.0, "masa": 28.0, "bank": 40.0}.get(id, 80.0)
 
 static func _cell(x: int, z: int, size: float) -> Vector3:
 	return Vector3((x + 0.5) * size, 0, (z + 0.5) * size)

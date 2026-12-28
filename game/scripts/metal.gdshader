@@ -23,6 +23,8 @@ varying float cov;
 uniform float neon = 0.0;
 // Yakından bakınca deri ve plastik grenajı; kapalı: 0, dış plastik: 1, kabin: 2.
 uniform float gren = 0.0;
+// Kabin döşemesinin rengi (Car.DOSEME).
+uniform vec3 doseme = vec3(1.0);
 global uniform sampler2D desen : filter_linear, repeat_enable;
 // Kabine ayrıntılı konsol takılınca eskisi bu kutudan silinir: x, y en az; z yarı en. w: açık.
 uniform vec4 kes = vec4(0.0);
@@ -44,7 +46,7 @@ void vertex() {
 vec3 putur(vec3 n, float sik, float guc) {
 	vec3 a = abs(on);
 	vec2 q = (a.y > a.x && a.y > a.z ? op.xz : (a.x > a.z ? op.zy : op.xy)) * sik;
-	float gor = clamp(1.6 - length(fwidth(q)) * 1.1, 0.0, 1.0);
+	float gor = clamp(1.35 - length(fwidth(q)) * 1.35, 0.0, 1.0);
 	if (gor <= 0.0) return n;
 	float h = textureLod(desen, q / 256.0, 0.0).r;
 	float hx = textureLod(desen, (q + vec2(0.6, 0.0)) / 256.0, 0.0).r;
@@ -85,12 +87,16 @@ void fragment() {
 		m = smoothstep(0.35, 0.75, lum) * (1.0 - smoothstep(0.12, 0.3, max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)))) * 0.85 * cov;
 		c *= mix(1.0, 0.45 + 0.7 * lum, cov);
 	}
+	if (gren > 1.5 && m < 0.5) c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, gren > 2.5 ? 0.8 : 0.3) * doseme;
+	// Tavan döşemesi: kabinin üstünde aşağı bakan yüzler açık bez rengidir.
+	float tavan = gren > 0.5 && gren < 2.5 ? (1.0 - smoothstep(-0.75, -0.35, on.y)) * smoothstep(0.98, 1.08, op.y) : 0.0;
+	c = max(c, vec3(0.2, 0.193, 0.178) * tavan);
 	float ort = 0.0; // çevreden yumuşak ışık
 	if (gren > 0.0 && m < 0.5) {
-		gn = putur(nn, gren > 1.5 ? 420.0 : 520.0, gren > 1.5 ? 0.55 : 0.35);
+		gn = putur(nn, gren > 1.5 ? 420.0 : 520.0, gren > 1.5 ? 0.4 : 0.35);
 		NORMAL = normalize(mat3(VIEW_MATRIX) * gn);
 		// Kabinde ışık camlardan girer: tabana indikçe söner, yukarı bakan yüz çok alır.
-		ort = gren > 1.5 ? (gren > 2.5 ? 2.2 : mix(0.12, 1.0, smoothstep(0.35, 1.15, op.y))) * (0.55 + 0.45 * nn.y) : 0.75 + 0.25 * nn.y;
+		ort = gren > 1.5 ? (gren > 2.5 ? 2.2 : mix(0.3, 1.0, smoothstep(0.35, 1.05, op.y))) * (0.55 + 0.45 * nn.y + 0.45 * max(-nn.y, 0.0)) : 0.75 + 0.25 * nn.y + tavan * 0.2;
 	}
 	f0 = mix(vec3(0.04), max(c, vec3(0.35)), m);
 	float nv = clamp(dot(nn, normalize(CAMERA_POSITION_WORLD - wp)), 0.0, 1.0);
@@ -100,7 +106,10 @@ void fragment() {
 	METALLIC = 0.0;
 	SPECULAR = 0.0;
 	ROUGHNESS = 1.0;
-	EMISSION = env_ref(CAMERA_POSITION_WORLD, gn, max(ro * 0.8, 0.35 * cov)) * f * shine * mix(1.0, 0.35, ro * (1.0 - m)) + (gren > 0.0 ? c * env_at(normalize(gn + vec3(0.0, 0.35, 0.0)), 6.3) * ort * (gren > 1.5 ? 1.3 : 0.55) + c * fill * 0.25 : c * fill * (0.7 + 0.3 * nn.y)) + c * (ox > 0.0 || glow.r > 0.0 && glow_back.r == 0.0 ? glow : glow_back) + c * neon * step(0.3, c.b - c.r);
+	vec3 ic = env_at(tavan > 0.5 ? normalize(vec3(gn.x, 0.8, gn.z)) : normalize(gn + vec3(0.0, 0.35, 0.0)), 6.3);
+	// Kabine giren gök ışığı döşemeden, camdan, yoldan seke seke ısınır: masmavi kalmaz.
+	if (gren > 1.5 || tavan > 0.5) ic = mix(ic, vec3(dot(ic, vec3(0.3, 0.55, 0.15))) * vec3(1.09, 1.0, 0.9), 0.72) * 1.55 + 0.02 * ic;
+	EMISSION = env_ref(CAMERA_POSITION_WORLD, gn, max(ro * 0.8, 0.35 * cov)) * f * shine * mix(1.0, 0.35, ro * (1.0 - m)) + (gren > 0.0 ? c * ic * ort * (gren > 1.5 ? 1.3 : 0.55) + c * fill * 0.25 : c * fill * (0.7 + 0.3 * nn.y)) + c * (ox > 0.0 || glow.r > 0.0 && glow_back.r == 0.0 ? glow : glow_back) + c * neon * step(0.3, c.b - c.r);
 	EMISSION += ALBEDO * lam * 0.7;
 	if (cov > 0.0) EMISSION += env_ref(CAMERA_POSITION_WORLD, nn, 0.0) * schlick(nv, 0.06) * cov;
 }
