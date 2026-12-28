@@ -40,7 +40,7 @@ func _studio() -> void:
 	_screen()
 	vp = SubViewport.new()
 	vp.own_world_3d = true
-	vp.msaa_3d = Viewport.MSAA_4X
+	vp.msaa_3d = Kit.aa(Viewport.MSAA_4X)
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(vp)
 	cam = Camera3D.new()
@@ -51,6 +51,7 @@ func _studio() -> void:
 	e.ambient_light_color = Color("dfe6ea")
 	e.ambient_light_energy = 0.5
 	e.glow_enabled = false
+	e.adjustment_enabled = false
 	e.fog_enabled = false
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	cam.environment = e
@@ -130,7 +131,7 @@ func step(dt: float) -> void:
 		if is_instance_valid(car):
 			car.rotation.y = -0.62 + (turn - 0.45)
 	else:
-		vp.size = Vector2i((Vector2(w, m.ui.size.y) * minf(1.0, 900.0 / m.ui.size.y)).round())
+		vp.size = Vector2i((Vector2(w, m.ui.size.y) * minf(1.0, (900.0 if m.level > 2 else 1080.0) / m.ui.size.y)).round())
 		if kind == "insan":
 			cam.fov = 32
 			cam.look_at_from_position(Vector3(0, 1.25, 3.9), Vector3(0, 0.98, 0))

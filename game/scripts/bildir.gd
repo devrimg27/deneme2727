@@ -19,11 +19,12 @@ static func subject() -> String:
 
 ## Hatayı bulmaya yarayan bilgiler. Kişiye ait bir şey yoktur: ad, numara, konum, oyuncu kimliği yazılmaz.
 static func about(m: Node) -> String:
-	var mem := OS.get_memory_info()
+	var mem := Kit.memory()
 	var win := DisplayServer.window_get_size()
 	var l := ["Sürüm: " + str(ProjectSettings.get_setting("application/config/version")),
 		"Telefon: %s, %s %s" % [OS.get_model_name(), OS.get_name(), OS.get_version()],
-		"Hafıza: %.1f GB, ekran: %d x %d" % [mem.physical / 1e9, win.x, win.y],
+		"Hafıza: %.1f GB, boşta %.1f, oyun %.2f, açık kaldığı süre %d dk" % (mem + [Time.get_ticks_msec() / 60000]),
+		"Ekran: %d x %d, %s" % [win.x, win.y, RenderingServer.get_video_adapter_name()],
 		"Görüntü: kademe %d (%s), %d kare" % [m.level + 1, Game.s.get("gfx", "oto"), int(Engine.get_frames_per_second())],
 		"Oyunda: %d. gün, seviye %d, ekran %s" % [int(Game.s.day), Game.level(), m.screen]]
 	if m.crashed:

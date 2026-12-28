@@ -158,7 +158,7 @@ func _ready() -> void:
 			draw_screen())
 	Engine.max_fps = 60
 	crashed = OS.has_feature("mobile") and FileAccess.file_exists(MARK)
-	var at := first_level(Game.s.get("gfx_at"), OS.get_memory_info().physical / 1e9 if OS.has_feature("mobile") else 16.0, crashed)
+	var at := first_level(Game.s.get("gfx_kademe"), Kit.memory()[0] if OS.has_feature("mobile") else 16.0, crashed)
 	best = at[1]
 	quality({"guzel": 0, "orta": 2, "hizli": 3}.get(Game.s.get("gfx", "oto"), at[0]))
 	_mark(true)
@@ -281,15 +281,16 @@ func judge(fps: float) -> void:
 			_keep_level()
 
 func _keep_level() -> void:
-	Game.s["gfx_at"] = [level, best]
+	Game.s["gfx_kademe"] = [level, best]
 
 var crashed := false # geçen sefer düzgün kapanmadı
-var MARK := Kilit.at("acik")
+var MARK := Kilit.at("acik2")
 ## Açılışta hangi kademe? Oyun geçen sefer düzgün kapanmadıysa (telefon dondu, sistem kapattı) bir kademe hafif açılır.
 static func first_level(kept, ram_gb: float, crashed: bool) -> Array:
 	var most := LEVELS.size() - 1
-	var at := 2 if ram_gb <= 0 or ram_gb > 4.6 else 3
-	var top := 1 if ram_gb <= 0 or ram_gb > 4.6 else 2
+	# Hafızası okunamayan telefon zayıf sayılır.
+	var at := 2 if ram_gb > 4.6 else 3
+	var top := 1 if ram_gb > 4.6 else 2
 	if kept is Array and kept.size() == 2:
 		at = clampi(int(kept[0]), 0, most)
 		top = clampi(int(kept[1]), 0, most)
@@ -325,7 +326,7 @@ func quality(n: int) -> void:
 	var win := DisplayServer.window_get_size()
 	var w := float(mini(win.x, win.y))
 	vp.scaling_3d_scale = clampf(LEVELS[level][0] / maxf(w, 1), 0.35, 1.0)
-	vp.msaa_3d = LEVELS[level][1]
+	vp.msaa_3d = Kit.aa(LEVELS[level][1])
 	shade = LEVELS[level][2]
 	sun.shadow_enabled = world_kind == "town" and shade > 0
 	if is_instance_valid(town):
@@ -422,11 +423,13 @@ func _scene() -> void:
 	thumb_vp.size = Vector2i(360, 230)
 	thumb_vp.own_world_3d = true
 	thumb_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	thumb_vp.msaa_3d = Viewport.MSAA_4X
+	thumb_vp.msaa_3d = Viewport.MSAA_4X # tek karelik, tam boy ve ayarsız: hafıza kaçırmaz (bkz. Kit.aa)
 	var tc := Camera3D.new()
 	tc.fov = 24
 	var te := env.duplicate()
 	te.background_mode = Environment.BG_COLOR
+	te.adjustment_enabled = false
+	te.glow_enabled = false
 	te.background_color = Color("bcd0cd")
 	tc.environment = te
 	thumb_vp.add_child(tc)

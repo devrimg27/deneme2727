@@ -7,6 +7,7 @@ Telefon için ikinci el araba alıp satma oyunu (Godot 4.5.1). İsimler ve metin
 - `scripts/main.gd`: ekranlar ve dokunma
 - `scripts/loading.gd`: açılış ve yüklenme perdesi, ipuçları (görseller `kapak/`, `tools/make_cover.py`; logo, simge ve mağaza kapağı `tools/make_marka.py`, kaynağı `tools/logo_kaynak.png`)
 - `scripts/bildir.gd`: "Bize yaz" (hata, öneri, soru): mail oyuncunun kendi uygulamasında hazır açılır, adres `Bildir.MAIL`
+- Telefonda MSAA açma (`Kit.aa`): Mali çiplerde hafıza kaçırır, telefonu kilitler. Hafıza ölçümü: `BOOT=1 ... tests/hafiza.tscn`
 - `scripts/car.gd`, `scripts/car_meta.gd`: arabaların kurulması (modeller `tools/convert_cars.py` ile hazırlanır)
 - `scripts/car_physics.gd`, `scripts/pad.gd`, `scripts/tus.gd`: sürüş fiziği; elle çevrilen direksiyon, kademeli pedallar, P-R-N-D kolu ve yuvarlak düğmeler (resimler `tools/make_kumanda.py` ile çizilir)
 - `scripts/cabin.gd`, `scripts/gauge.gd`, `scripts/dash_meta.gd`: kontak, sinyal, silecek, radyo... ve çalışan gösterge paneli (yerini `tools/fit_dash.tscn` hesaplar)
