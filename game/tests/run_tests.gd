@@ -1615,7 +1615,7 @@ func _style() -> void:
 func _smooth() -> void:
 	Game.new_game()
 	var M = load("res://scripts/main.gd")
-	check(M.first_level(null, 3.7, false) == [3, 2] and M.first_level(null, 7.5, false) == [2, 1], "ilk açılış ortadan başlar")
+	check(M.first_level(null, 3.7, false) == [3, 2] and M.first_level(null, 5.6, false) == [2, 1] and M.first_level(null, 7.5, false) == [1, 1], "ilk açılış telefona göre başlar")
 	check(M.first_level([1, 1], 7.5, true)[0] == 3 and M.first_level([4, 4], 7.5, true)[0] == 4, "donup kapanınca hafif açılır")
 	check(M.first_level(null, 0.0, false) == [3, 2], "hafızası okunamayan telefon zayıf sayılır")
 	check(Kit.aa(Viewport.MSAA_4X, true) == Viewport.MSAA_DISABLED and Kit.aa(Viewport.MSAA_2X, false) == Viewport.MSAA_2X, "telefonda kenar yumuşatma kapalı")
@@ -1624,7 +1624,7 @@ func _smooth() -> void:
 		if f.ends_with(".gd"):
 			for l in FileAccess.get_file_as_string("res://scripts/" + f).split("\n"):
 				check(not "msaa_3d =" in l or "Kit.aa(" in l or "thumb_vp" in l, "kenar yumuşatma Kit.aa'dan geçer: " + f)
-	check(M.first_level("bozuk", 7.5, false) == [2, 1] and M.first_level([99, -5], 7.5, false) == [4, 0], "bozuk kademe kaydı zarar vermez")
+	check(M.first_level("bozuk", 7.5, false) == [1, 1] and M.first_level([99, -5], 7.5, false) == [4, 0], "bozuk kademe kaydı zarar vermez")
 	Engine.max_fps = 0
 
 ## Kayıt kilidi ve Google imzası.

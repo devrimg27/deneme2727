@@ -11,6 +11,8 @@ uniform vec3 orta = vec3(-5.0, 1.5, 0.8); // yansıma resminin çekildiği yer
 uniform float gun = 0.0;
 uniform float kuvvet = 1.0;
 uniform bool esya = false; // eşya: ışığı köşe renginde
+uniform sampler2D canli_ayna : filter_linear, repeat_disable, hint_default_black; // güçlü telefonda gerçek yansıma (scripts/mercek.gd)
+uniform bool canli_var = false;
 uniform float sinir = 100.0; // sokaktan bakınca sağ duvar binanın içinde kalır
 varying vec3 p;
 varying vec3 goz;
@@ -27,10 +29,18 @@ void fragment() {
 	vec3 c = texture(tex, UV).rgb;
 	vec4 l = esya ? COLOR : texture(isik, UV2);
 	l *= l * 4.0;
+	if (p.y < 0.02 && p.z > 7.2) l = vec4(vec3(0.16), 0.5); // kepenk eşiği: pişirilirken kepengin altında karanlık kalmıştı
 	if (!esya) {
 		c *= COLOR.rgb;
 	}
 	vec3 e = l.rgb + l.a * gun * vec3(0.96, 1.0, 1.08);
+	if (!esya && p.y > 0.003 && p.y < 0.005 && p.z > 6.3 && p.z < 6.6) {
+		// Su giderinin döküm ızgarası: çubuklar, aralarında karanlık oluk.
+		float w = fwidth(p.x) * 30.0;
+		float bar = mix(smoothstep(0.42, 0.42 + max(w, 0.05), abs(fract(p.x * 30.0) - 0.5) * 2.0), 0.55, clamp(w * 1.4 - 0.3, 0.0, 1.0));
+		bar = max(bar, smoothstep(0.07, 0.085, abs(p.z - 6.45)));
+		c = mix(vec3(0.012), vec3(0.17, 0.165, 0.16), bar);
+	}
 	vec3 o = c * e;
 	float cila = esya ? 0.0 : COLOR.a;
 	if (cila > 0.02 && p.y < 0.05) {
@@ -44,7 +54,26 @@ void fragment() {
 		vec3 q = textureLod(ayna, vec2(atan(d.x, -d.z) / TAU + 0.5, acos(clamp(d.y, -1.0, 1.0)) / PI), max(lod, 0.0)).rgb;
 		q = pow(q, vec3(2.2)) * 4.0;
 		float f = 0.035 + 0.75 * pow(1.0 - clamp(-v.y, 0.0, 1.0), 4.0);
-		o = mix(o, q, f * cila);
+		if (canli_var) {
+			// Zeminin dalgası yansımayı titretir; mat yerde dağıtır, uzadıkça yayılır.
+			vec2 u = vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y);
+			float rough = mix(0.022, 0.0035, cila) * (1.3 - g);
+			vec3 s = vec3(0.0);
+			vec2 dort = mod(floor(FRAGCOORD.xy), 2.0);
+			float turn = (dort.x * 2.0 + dort.y) * 0.6;
+			for (int i = 0; i < 8; i++) {
+				float a = turn + float(i) * 2.4;
+				float r2 = sqrt((float(i) + 0.5) / 8.0);
+				s += textureLod(canli_ayna, u + vec2(cos(a) * 0.6, sin(a) * 1.9) * r2 * rough, 0.0).rgb;
+			}
+			s /= 8.0;
+			s += dFdx(s) * (0.5 - dort.x);
+			s += dFdy(s) * (0.5 - dort.y);
+			q = pow(max(s, 0.0), vec3(2.2)) * 2.5 / kuvvet;
+			f = 0.12 + 0.88 * pow(1.0 - clamp(-v.y, 0.0, 1.0), 2.1);
+			f *= 0.8 + 0.4 * g;
+		}
+		o = mix(o, q, clamp(f * cila, 0.0, 1.0));
 	}
 	ALBEDO = o * kuvvet;
 }

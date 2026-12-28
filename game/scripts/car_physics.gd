@@ -46,6 +46,7 @@ var hand := false
 ## Yarışta vitesi oyuncu atar.
 var manual := false
 var worn := false
+var tired := false # amortisör bitik: gövde sallanır durur
 ## Arızalar. cap: şanzımanın geçebildiği son vites (4: sağlam), pull: direksiyonun çektiği yan ve ağırlığı,
 ## leaky: conta yanık, hot: hararet 0..1, sparks: beyin arızası motoru tekletir, cut: şu an tekliyor.
 var cap := 4
@@ -77,6 +78,7 @@ func setup(c: Dictionary, wheelbase := 2.5) -> CarPhysics:
 	dry = mu
 	lug = (0.6 if c.get("tread", "stok") == "arazi" else 0.0) + (0.2 if c.get("ride", "stok") == "yuksek" else 0.0)
 	stop = 1.0 + 0.1 * Game.mod(c, "brakes") - (0.55 if "brakes" in c.defects else 0.0)
+	tired = "chassis" in c.defects or "heavy" in c.defects
 	worn = "tires" in c.defects or "brakes" in c.defects
 	stiff = 1.0 + 0.35 * Game.mod(c, "susp") + Game.ride_stiff(c)
 	cda = 1.0 if m.kg < 3000 and m.kg > 1700 else (3.2 if m.kg >= 3000 else 0.66)

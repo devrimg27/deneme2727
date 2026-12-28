@@ -20,9 +20,11 @@ void fragment() {
 	vec2 g = mapuv(wp.xz);
 	sun = textureLod(shade, g, 0.0).r;
 	float w = texture(col, vec3(wp.xz / 3.1, 1.0)).g + texture(col, vec3(wp.xz / 13.0, 4.0)).g * 0.5;
-	ALBEDO = mix(vec3(0.56, 0.55, 0.51), vec3(0.62, 0.38, 0.05), tone);
+	// Üstünden geçile geçile kararmış, yer yer dökülmüş boya.
+	float kir = texture(col, vec3(wp.xz / 5.3 + 0.21, 4.0)).g;
+	ALBEDO = mix(vec3(0.47, 0.46, 0.43), vec3(0.5, 0.31, 0.05), tone) * mix(0.55, 1.0, smoothstep(0.12, 0.6, kir));
 	EMISSION = ALBEDO * baked(textureLod(glow, g, 0.0).rgb);
-	ALPHA = smoothstep(0.05, 0.26, w) * 0.85;
+	ALPHA = smoothstep(0.12, 0.42, w) * mix(0.5, 0.88, smoothstep(0.15, 0.5, kir));
 }
 
 void light() {

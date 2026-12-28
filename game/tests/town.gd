@@ -18,11 +18,32 @@ func _ready() -> void:
 	l.directional_shadow_max_distance = 70
 	l.shadow_enabled = true
 	add_child(l)
+	if OS.has_environment("GERCEK"): # oyundaki göğün ve parlamanın aynısı
+		var g := ShaderMaterial.new()
+		g.shader = load("res://scripts/gok.gdshader")
+		g.set_shader_parameter("day", load("res://env/gok.hdr"))
+		g.set_shader_parameter("stars", load("res://env/gece.jpg"))
+		e.sky.sky_material = g
+		e.glow_enabled = true
+		e.glow_intensity = 0.55
+		e.glow_bloom = 0.04
+		e.glow_hdr_threshold = 0.95
+		e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	World.lite = OS.has_environment("SADE")
 	World.daylight(e, l, float(OS.get_environment("GECE")))
 	var cam := Camera3D.new()
 	cam.fov = float(OS.get_environment("FOV")) if OS.has_environment("FOV") else 60.0
 	cam.far = 900
 	add_child(cam)
+	if OS.has_environment("SADE"):
+		e.glow_enabled = false
+	elif OS.has_environment("GERCEK"):
+		var mk := Mercek.new()
+		add_child(mk)
+		mk.setup(cam)
+		mk.set_level(0)
+		if OS.has_environment("YOK"):
+			mk.kose.visible = false
 	var w := World.new()
 	add_child(w)
 	var t0 := Time.get_ticks_msec()

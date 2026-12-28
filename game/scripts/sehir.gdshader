@@ -25,7 +25,7 @@ void vertex() {
 		float l = dot(pal, vec3(0.3, 0.59, 0.11));
 		float m = max(pal.r, max(pal.g, pal.b));
 		float sat = (m - min(pal.r, min(pal.g, pal.b))) / max(m, 0.01);
-		pal = mix(vec3(l), pal, 1.0 - 0.45 * smoothstep(0.35, 0.8, sat) * step(0.12, m));
+		pal = mix(vec3(l), pal, 1.0 - 0.58 * smoothstep(0.22, 0.6, sat) * step(0.12, m));
 		pal *= mix(vec3(1.0), vec3(0.62, 0.6, 0.565), smoothstep(0.55, 0.85, l) * step(3.5, k.x) * step(k.x, 5.5)); // yalnız sıva ve beton: taşın, tuğlanın rengi fotoğrafındadır
 		pal = max(pal, vec3(0.135, 0.13, 0.125) * (abs(k.x - 5.0) > 0.5 ? 2.4 : 1.0)); // güneşte kara taş bile bozarır; ince doğramalar koyu kalır
 	}
@@ -70,7 +70,10 @@ void fragment() {
 		if (k.x < 0.5 || k.x > 15.5) {
 			// Asfalt: yamalar, lekeler, tekerlek izi
 			float p = texture(col, vec3(wp.xz / 17.0, 1.0)).g;
-			c = mix(c, vec3(0.19, 0.19, 0.2), 0.45) * mix(0.36, 0.58, smoothstep(0.1, 0.5, p));
+			c = mix(c, vec3(0.19, 0.187, 0.182), 0.3) * mix(0.3, 0.56, smoothstep(0.1, 0.5, p));
+			// Yağ damlaları ve eski su izleri: gelişigüzel, koyu ve yumuşak.
+			float o = texture(col, vec3(wp.zx / 6.3 + 0.37, 4.0)).g * texture(col, vec3(wp.xz / 2.7, 4.0)).g;
+			c *= mix(0.62, 1.0, smoothstep(0.06, 0.24, o));
 			// Asfalt yandan bakınca göğü yansıtır; aşınmış yerler daha parlaktır.
 			vec3 eye = normalize(CAMERA_POSITION_WORLD - wp);
 			float f = pow(1.0 - clamp(eye.y, 0.0, 1.0), 5.0) * (0.3 + 0.7 * smoothstep(0.55, 0.15, p));

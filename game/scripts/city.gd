@@ -36,8 +36,11 @@ func setup(w: World) -> City:
 	_signals()
 	return self
 
+## Yoldaki arabaların rengi: gerçek sokaktaki gibi çoğu beyaz, gri, siyah.
+const SOKAK := ["Beyaz", "Füme", "Gümüş", "Siyah", "Beyaz", "Gece mavisi", "Gümüş", "Bordo", "Beyaz", "Füme", "Kum", "Gümüş", "Kiremit", "Siyah", "Beyaz", "Çam yeşili"]
+
 func _car(id: int, model: String, i: int) -> Dictionary:
-	return {"id": id, "model": model, "color": Data.COLORS.keys()[(i * 5 + 1) % Data.COLORS.size()], "defects": ["dirt"] if i % 4 == 0 else [], "plate": "34 %s%s %d" % [char(65 + i * 7 % 26), char(65 + i * 11 % 26), 210 + i * 37]}
+	return {"id": id, "model": model, "color": SOKAK[(i * 5 + 1) % SOKAK.size()], "defects": ["dirt"] if i % 4 == 0 else [], "plate": "34 %s%s %d" % [char(65 + i * 7 % 26), char(65 + i * 11 % 26), 210 + i * 37]}
 
 ## Kaldırım kenarına bırakılmış arabalar.
 var parked := []

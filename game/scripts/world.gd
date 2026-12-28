@@ -269,8 +269,8 @@ func route(a: Vector3, b: Vector3) -> Array:
 ## Zayıf telefon: renk tonu tam ekran ikinci bir geçiş yerine çizerken uygulanır. Sayılar sinema tonuna
 ## (AgX + doygunluk 1.22 + kontrast 1.06) kare kare eşlendi: gündüzden geceye beş nokta.
 static var lite := false
-const LITE_LIGHT := [1.21, 1.94, 2.23, 2.41, 2.47]
-const LITE_VIVID := [1.16, 1.21, 1.26, 1.3, 1.36]
+const LITE_LIGHT := [1.18, 1.94, 2.23, 2.41, 2.47]
+const LITE_VIVID := [0.93, 1.21, 1.26, 1.3, 1.36]
 static func _along(l: Array, k: float) -> float:
 	var i := mini(int(k * 4), 3)
 	return lerpf(l[i], l[i + 1], clampf(k * 4 - i, 0, 1))
@@ -285,7 +285,7 @@ static func daylight(env: Environment, sun: DirectionalLight3D, night := 0.0) ->
 	RenderingServer.global_shader_parameter_set("night", night)
 	RenderingServer.global_shader_parameter_set("car_env_gain", lerpf(1.0, 0.3, night))
 	sun.basis = Basis.looking_at(Vector3(0.52, -0.72, -0.46))
-	sun.light_energy = lerpf(1.75, 0.42, night)
+	sun.light_energy = lerpf(2.3, 0.42, smoothstep(0.0, 1.0, night))
 	# Akşamüstü güneş kızarır, gece ay ışığı mavidir.
 	sun.light_color = Color("ffe9c8").lerp(Color("ff9a55"), sin(night * PI)).lerp(Color("8fb0ff"), smoothstep(0.6, 1.0, night))
 	env.sky_rotation = Vector3(0, 2.894, 0)
@@ -293,14 +293,15 @@ static func daylight(env: Environment, sun: DirectionalLight3D, night := 0.0) ->
 	env.ambient_light_energy = lerpf(0.95, 1.15, night)
 	# Canlı renk: sinema tonu, az doygunluk ve kontrast. Parlamayı main.quality() telefona göre açar.
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = lerpf(1.35, 2.9, sqrt(night))
+	env.tonemap_exposure = lerpf(1.34, 2.9, sqrt(night))
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.22
-	env.adjustment_contrast = 1.06
+	# Gündüz renkler fotoğraftaki gibi ölçülüdür; gece ışıklar canlı kalır.
+	env.adjustment_saturation = lerpf(1.04, 1.22, night)
+	env.adjustment_contrast = lerpf(1.1, 1.06, night)
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_depth_begin = 70
-	env.fog_depth_end = 900
+	env.fog_depth_begin = 35
+	env.fog_depth_end = 800
 	env.fog_depth_curve = 1.0
 	env.fog_density = 0.62
 	env.fog_sky_affect = 0.0
@@ -374,15 +375,9 @@ func read_grid() -> void:
 func town() -> World:
 	read_grid()
 	for p in TownData.POSTS:
-		if Venue.clears(p[0], p[1]):
+		if Venue.clears(p[0], p[1]) or absf(p[0] + 6.0) < 0.5 and absf(p[1] + 38.05) < 0.1: # garajın önündeki eski lastikler kalktı
 			continue
-		posts.append(Vector3(p[0], p[1], p[2]))
-		var seen := {}
-		for dx: float in [-1.5, 0.0, 1.5]:
-			for dz: float in [-1.5, 0.0, 1.5]:
-				seen[Vector2i(floori((p[0] + dx * (1 + p[2])) / 6), floori((p[1] + dz * (1 + p[2])) / 6))] = true
-		for k in seen:
-			_near.get_or_add(k, []).append(posts[-1])
+		_post(Vector3(p[0], p[1], p[2]))
 	var top := {"col": "yuzey.jpg", "nor": "yuzey_n.jpg", "glow": "isik.jpg", "shade": "golge.jpg"}
 	var skins := {"yuzey": _skin("sehir", top), "zemin": _skin("sehir", top), "pencere": _skin("resim", {"tex": "pencere.png", "home": 1.0}), "tabela": _skin("resim", {"tex": "tabela.jpg", "lit": 0.12, "lit_night": 0.75}), "levha": _skin("resim", {"tex": "levha.jpg", "lit": 0.1, "lit_night": 0.7}), "kule": _skin("kule"),
 		"raf": _skin("resim", {"tex": "dukkan.jpg", "inside": 0.62}), "vitrin": _skin("cam"), "demir": _skin("demir"), "boya": _skin("boya", top), "isik": Car.mat(Color("d8c49a"), 1.0),
@@ -419,7 +414,10 @@ func town() -> World:
 	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	add_child(sh)
 	_hide_behind()
+	loose = Esya.new().setup(self)
+	add_child(loose)
 	_props()
+	_yard()
 	Car.box(self, Vector3(2900, 0.1, 1000), Vector3(329, -0.2, -395), Car.mat(Color("5b6644"), 1.0))
 	var sea := MeshInstance3D.new()
 	sea.mesh = PlaneMesh.new()
@@ -505,6 +503,7 @@ func front() -> void:
 	face.position = town_pos(GARAGE.x, GARAGE.y) + Vector3(0, 0, 3.2)
 	Decor.front(self, face, Game.stage())
 	Venue._pack(face)
+	face.add_child(_apron(Game.stage()))
 
 ## Ağaçlar ve sokak eşyaları: 56 metrelik bölgelere ayrılır, uzaktaki küçükler çizilmez.
 func _props() -> void:
@@ -526,7 +525,7 @@ func _props() -> void:
 		var i := 0
 		for p in TownData.PLACES[kind]:
 			i += 1
-			if Venue.clears(p[0], p[2]):
+			if Venue.clears(p[0], p[2]) or kind == "lastik" and absf(p[0]) < 7 and p[2] < -36 and p[2] > -39:
 				continue
 			var id: String = kind + ("2" if kind == "agac" and i % 3 == 0 else "")
 			var size := 56.0 if id in TREES else _tile(id)
@@ -545,6 +544,8 @@ func _props() -> void:
 			far.get_or_add([TREES[k[0]][0], k[1], k[2], TREES[k[0]][1]], []).append_array(groups[k])
 		else:
 			_crowd(_model(k[0], meshes, leaf, bark), groups[k], 0, {"lamba": 125, "cali": 90, "klima": 70}.get(k[0], 78), not k[0] in ["klima", "cali"], _cell(k[1], k[2], _tile(k[0])))
+			if k[0] in Esya.KINDS:
+				_loosen(k[0], groups[k], get_child(-1))
 	for k in shades:
 		_crowd(_model(k[0], meshes, leaf, bark), shades[k], 0, 90, true, _cell(k[1], k[2], 112), true)
 	# Uzak ağaçlar: 200 metreye kadar bölge bölge, sonrası dokuz bölgelik kümeler hâlinde çizilir.
@@ -558,10 +559,153 @@ func _props() -> void:
 		_crowd(_thin(k[0], _model(k[0], meshes, leaf, bark), meshes), wide[k], 120, 0, false, _cell(k[1], k[2], 168))
 		trees_far.append(get_child(-1))
 
+var loose: Esya # çarpınca devrilen eşyalar
+func _loosen(kind: String, at: Array, n: MultiMeshInstance3D) -> void:
+	for i in at.size():
+		loose.add(kind, at[i], n.multimesh, i, at[i].translated(-n.position))
+
+## Garajın önü: varil, lastik, koli, sandalye, duba ve top. Hepsi itilir, tekmelenir, arabayla devrilir.
+const YARD := 0.024 # beton sahanın yüksekliği
+var _bits := {}
+## Yürüyenin ve arabanın takıldığı engel: x, z, yarıçap.
+func _post(p: Vector3) -> void:
+	posts.append(p)
+	var seen := {}
+	for dx: float in [-1.5, 0.0, 1.5]:
+		for dz: float in [-1.5, 0.0, 1.5]:
+			seen[Vector2i(floori((p.x + dx * (1 + p.z)) / 6), floori((p.y + dz * (1 + p.z)) / 6))] = true
+	for k in seen:
+		_near.get_or_add(k, []).append(p)
+
+func _bit(id: String) -> Mesh:
+	if _bits.is_empty():
+		var things: Node3D = load("res://models/garaj/parca.glb").instantiate()
+		var goods := StandardMaterial3D.new()
+		goods.albedo_texture = load("res://models/garaj/esya.jpg")
+		goods.roughness = 0.85
+		for m: MeshInstance3D in things.find_children("*", "MeshInstance3D", true, false):
+			var k: Mesh = m.mesh.duplicate()
+			if m.name == "old_tyre": # tarama ayakta duruyor; yere yatırılır
+				var st := SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				var b := k.get_aabb()
+				var lay := Basis(Vector3.RIGHT, PI / 2) if b.size.z < b.size.x else Basis(Vector3.BACK, PI / 2)
+				st.append_from(k, 0, Transform3D(lay, -(lay * b.get_center()) + Vector3(0, minf(b.size.x, b.size.z) / 2, 0)))
+				k = st.commit()
+			k.surface_set_material(0, goods)
+			_bits[String(m.name)] = k
+		things.free()
+	return _bits[id]
+
+func _yard() -> void:
+	var at := func(x: float, z: float, y := 0.0, turn := 0.0): return Transform3D(Basis(Vector3.UP, turn), Vector3(x, YARD + y, z))
+	for q in [["koli", _bit("cardboard_box_01"), [at.call(-6.62, -37.55), at.call(-6.12, -37.5, 0.0, 0.4), at.call(-6.5, -37.52, 0.34, 0.2)]],
+		["varil", _bit("Barrel_01"), [at.call(-1.7, -38.2, 0.0, 0.6)]], ["varil", _bit("barrel_03"), [at.call(-6.55, -38.2, 0.0, 2.0)]],
+		["lastik", _bit("old_tyre"), [at.call(-1.2, -38.15), at.call(-1.22, -38.13, 0.19, 1.0), at.call(-1.18, -38.16, 0.38, 2.2)]],
+		["sandalye", _bit("plastic_monobloc_chair_01"), [at.call(3.6, -38.05, 0.0, 0.25)]],
+		["tabure", _bit("wooden_stool_01"), [at.call(4.2, -37.6, 0.0, 0.5)]],
+		["duba", _cone(), [at.call(-6.8, -34.2), at.call(6.8, -34.2)]],
+		["top", _ball(), [at.call(5.9, -36.6)]]]:
+		_crowd(q[1], q[2], 0, 60, true, Vector3(0, 0, -37))
+		if q[0] in ["varil", "lastik"]:
+			_post(Vector3(q[2][0].origin.x, q[2][0].origin.z, 0.3))
+		_loosen(q[0], q[2], get_child(-1))
+
+## Garajın önündeki beton saha ve cephenin eskilikleri (tools/make_cephe.py).
+func _apron(p: int) -> Node3D:
+	var v: int = [0, 0, 1, 2, 2, 2][p]
+	var n: Node3D = load("res://models/garaj/cephe_%d.glb" % v).instantiate()
+	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.visibility_range_end = 220.0 if m.name == "saha" else 90.0
+		if m.name == "tahta":
+			m.visible = Game.s.sign.zemin == "stok"
+		for i in m.mesh.get_surface_count():
+			var id := m.mesh.surface_get_material(i).resource_name.get_slice(".", 0)
+			var s := _skin("cephe", {"glow": "isik.jpg", "shade": "golge.jpg"})
+			s.set_shader_parameter("isik", load("res://models/garaj/cephe_%d.png" % v))
+			s.set_shader_parameter("esya", id == "esya")
+			if id == "esya":
+				s.set_shader_parameter("tex", load("res://models/garaj/esya.jpg"))
+			elif id != "duz":
+				s.set_shader_parameter("tex", load("res://models/garaj/kap_%s.jpg" % id))
+			m.set_surface_override_material(i, s)
+	return n
+
+func _cone() -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for q in [[0.17, 0.115, 0.03, 0.24, "d8431a"], [0.115, 0.075, 0.24, 0.40, "ece9e2"], [0.075, 0.03, 0.40, 0.66, "d8431a"]]:
+		var c := CylinderMesh.new()
+		c.bottom_radius = q[0]
+		c.top_radius = q[1]
+		c.height = q[3] - q[2]
+		c.radial_segments = 20
+		c.rings = 1
+		_tint(st, c, Color(q[4]), Vector3(0, (q[2] + q[3]) / 2, 0))
+	_tint(st, _bx(Vector3(0.4, 0.035, 0.4)), Color("23211f"), Vector3(0, 0.018, 0))
+	var m := Car.mat(Color.WHITE, 0.65)
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	var out := st.commit()
+	out.surface_set_material(0, m)
+	return out
+
+func _tint(st: SurfaceTool, p: PrimitiveMesh, c: Color, pos: Vector3) -> void:
+	var a := p.get_mesh_arrays()
+	var k := PackedColorArray()
+	k.resize(a[Mesh.ARRAY_VERTEX].size())
+	k.fill(c)
+	a[Mesh.ARRAY_COLOR] = k
+	var one := ArrayMesh.new()
+	one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	st.append_from(one, 0, Transform3D(Basis(), pos))
+
+## Futbol topu: on iki kara beşgen.
+func _ball() -> Mesh:
+	var s := SphereMesh.new()
+	s.radius = 0.11
+	s.height = 0.22
+	s.radial_segments = 24
+	s.rings = 12
+	var a := s.get_mesh_arrays()
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	for i in v.size():
+		v[i].y += 0.11
+	a[Mesh.ARRAY_VERTEX] = v
+	var m := ShaderMaterial.new()
+	m.shader = Shader.new()
+	m.shader.code = "shader_type spatial;
+varying vec3 q;
+void vertex() { q = NORMAL; }
+void fragment() {
+	vec3 n = normalize(q);
+	const float g = 1.618034;
+	float a = 0.0; float b = 0.0;
+	vec3 s = abs(n);
+	float d[3] = {(s.y + s.z * g) / 1.902, (s.x + s.y * g) / 1.902, (s.z + s.x * g) / 1.902};
+	for (int i = 0; i < 3; i++) { if (d[i] > a) { b = a; a = d[i]; } else if (d[i] > b) { b = d[i]; } }
+	float seam = smoothstep(0.004, 0.02, a - b);
+	ALBEDO = mix(mix(vec3(0.42), vec3(0.8, 0.79, 0.76), seam), vec3(0.03), smoothstep(0.925, 0.932, a));
+	ROUGHNESS = 0.45;
+}"
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	out.surface_set_material(0, m)
+	return out
+
 ## Ağaç -> uzaktan görünen hafif hâli ve ona geçilen uzaklık.
 const TREES := {"agac": ["agac_u", 75.0], "agac2": ["agac_u", 75.0], "cam": ["cam_u", 75.0], "selvi": ["selvi_u", 60.0]}
 
 func _model(id: String, meshes: Dictionary, leaf: Material, bark: Material) -> Mesh:
+	if id == "lastik" and not meshes.has(id):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for q in [Vector3(-0.36, 0, 0), Vector3(-0.34, 0.19, 0.02), Vector3(-0.37, 0.38, -0.01), Vector3(0.36, 0, 0.03), Vector3(0.35, 0.19, 0)]:
+			st.append_from(_bit("old_tyre"), 0, Transform3D(Basis(Vector3.UP, q.x * 9 + q.y * 7), q))
+		var pile := st.commit()
+		pile.surface_set_material(0, _bit("old_tyre").surface_get_material(0))
+		meshes[id] = pile
 	if not meshes.has(id):
 		var src: Node = load(SKIN + id + ".glb").instantiate()
 		var me: Mesh = src.find_children("*", "MeshInstance3D", true, false)[0].mesh

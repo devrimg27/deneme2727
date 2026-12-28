@@ -6,9 +6,6 @@ const G := 9.8
 var loose := [] # savrulan parçalar: {n, v, w, t}
 var shake := 0.0 # kamera sarsıntısı 0..1
 var slow := 0.0 # ağır çekimin kalan süresi
-var jolt := 0.0 # gövdenin zıplaması, kalan 1..0
-var tip := Vector2.ZERO # zıplarken yatış: x burun, y yan
-var hop := 0.0
 
 ## Zamanın akışı: sert kazada bir an ağırlaşır.
 func pace(dt: float) -> float:
@@ -142,14 +139,8 @@ func _fly(n: Node3D, v: Vector3) -> void:
 	if loose.size() > 3:
 		loose.pop_front().n.queue_free()
 
-func kick(front: float, side: float, into: float) -> void:
-	jolt = 1.0
-	hop = clampf(into * 0.011, 0.02, 0.24)
-	tip = Vector2(front, side * 0.5) * clampf(into * 0.011, 0.02, 0.2)
-
 func step(dt: float, world: World) -> void:
 	shake = maxf(0.0, shake - dt * 1.5)
-	jolt = maxf(0.0, jolt - dt * 1.9)
 	for q in loose:
 		q.t += dt
 		if q.t > 40 and q.t - dt <= 40:
@@ -168,14 +159,6 @@ func step(dt: float, world: World) -> void:
 			q.w *= 0.45
 			if q.v.length() < 0.7:
 				q.v = Vector3.ZERO
-
-## Arabanın zıplaması: önden vurunca arkası havalanır, sonra yere oturur.
-func pose(car: Node3D) -> void:
-	if jolt <= 0:
-		return
-	var k := sin((1.0 - jolt) * PI) * jolt * 1.5
-	car.position.y += hop * k
-	car.basis = car.basis * Basis(Vector3.BACK, -tip.x * k) * Basis(Vector3.RIGHT, tip.y * k)
 
 func rattle() -> Vector2:
 	var k := shake * shake

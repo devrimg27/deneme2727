@@ -131,7 +131,7 @@ func _ready() -> void:
 		get(k).m = self
 		add_child(get(k))
 	_layout()
-	for n in ["click", "good", "bad", "cash", "scrub", "engine", "door_open", "door_close", "ratchet", "clunk", "carpma", "kaza1", "kaza2", "kaza3", "korna", "tumsek", "mesaj", "hava", "disli", "kepenk"]:
+	for n in ["click", "good", "bad", "cash", "scrub", "engine", "door_open", "door_close", "ratchet", "clunk", "carpma", "kaza1", "kaza2", "kaza3", "korna", "tumsek", "mesaj", "hava", "disli", "kepenk", "tak"]:
 		var p := AudioStreamPlayer.new()
 		p.stream = load("res://audio/%s.wav" % n)
 		add_child(p)
@@ -236,6 +236,7 @@ var booting := false
 var slow_t := 0.0
 var slow_n := 0
 var level := 0
+var lens: Mercek
 var calm := 0
 
 ## Görüntü kendini telefona göre ayarlar. Orta kademeden başlar; telefon rahatsa yavaşça güzelleşir, zorlanırsa hemen hafifler.
@@ -291,7 +292,8 @@ var MARK := Kilit.at("acik2")
 static func first_level(kept, ram_gb: float, crashed: bool) -> Array:
 	var most := LEVELS.size() - 1
 	# Hafızası okunamayan telefon zayıf sayılır.
-	var at := 2 if ram_gb > 4.6 else 3
+	# Yeni telefon (8 GB ve üstü) gerçekçi görüntüyle başlar; zorlanırsa kendiliğinden iner.
+	var at := 1 if ram_gb > 6.8 else (2 if ram_gb > 4.6 else 3)
 	var top := 1 if ram_gb > 4.6 else 2
 	if kept is Array and kept.size() == 2:
 		at = clampi(int(kept[0]), 0, most)
@@ -339,6 +341,7 @@ func quality(n: int) -> void:
 	if world_kind in ["town", "strip"]:
 		World.daylight(env, sun, 1.0 if world_kind == "strip" else night_at)
 	env.glow_enabled = level < 2
+	lens.set_level(level)
 	town_sky.set_shader_parameter("sade", level > 2)
 	env.glow_intensity = 0.55
 	env.glow_bloom = 0.04
@@ -426,6 +429,9 @@ func _scene() -> void:
 	cam = Camera3D.new()
 	cam.fov = 48
 	add_child(cam)
+	lens = Mercek.new()
+	add_child(lens)
+	lens.setup(cam)
 	thumb_vp = SubViewport.new()
 	thumb_vp.size = Vector2i(360, 230)
 	thumb_vp.own_world_3d = true
@@ -482,6 +488,7 @@ func set_world(kind: String) -> void:
 					play("carpma"))
 		town.visible = true
 		town.front()
+		town.loose.heard = thud
 		world = town
 	else:
 		world = World.new()
@@ -581,6 +588,10 @@ func show_car(c: Dictionary) -> void:
 func _process(dt: float) -> void:
 	if booting:
 		return
+	_frame(dt)
+	lens.mirror(world.salon if is_instance_valid(world) and world_kind in ["garage", "usta", "room"] else null)
+
+func _frame(dt: float) -> void:
 	if Game.autosave:
 		_adapt(dt)
 	_clock(dt)
@@ -1099,6 +1110,7 @@ func card(items: Array, c := Color("fffdf7")) -> PanelContainer:
 
 func _layout() -> void:
 	var cl := CanvasLayer.new()
+	cl.layer = 1
 	add_child(cl)
 	ui = Control.new()
 	ui.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -2845,6 +2857,7 @@ func _drive_step(dt: float) -> void:
 	if drive_acc > 1.0 / 120 and (bumps_in <= 0 or dt > 0.03):
 		bumps_in = 5
 		bumps = town.city.around(Vector3(drive.pos.x, 0, drive.pos.y), 17.0)
+	_ram(dt)
 	while drive_acc > 1.0 / 120:
 		drive_acc -= 1.0 / 120
 		var old := drive.pos
@@ -2871,9 +2884,8 @@ func _drive_step(dt: float) -> void:
 	var v := drive.kmh()
 	car_node.position.x = drive.pos.x
 	car_node.position.z = drive.pos.y
-	var h: Vector2 = town.city.settle(car_node, drive.angle, dt)
+	var h: Vector2 = town.city.settle(car_node, drive.angle, dt * 3) # teker zemini hemen izler, gövdeyi yaylar yumuşatır
 	kaza.step(dt, town)
-	kaza.pose(car_node)
 	_aftermath(dt, c)
 	# Bordüre çıkınca tok bir ses ve küçük bir yavaşlama; hasar yok.
 	if maxf(absf(h.x - last_h.x), absf(h.y - last_h.y)) > 0.07:
@@ -3158,6 +3170,24 @@ func _flat(q: Vector2) -> bool:
 
 var drive_lag := 0.0
 
+## Önüne çıkan kova, masa, duba devrilir; araba ağırlığı oranında yavaşlar.
+func _ram(dt: float) -> void:
+	var v := drive.velocity()
+	var lost: float = town.loose.ram(car_node.position, drive.angle, car_node.half, car_node.extent.z, Vector3(v.x, 0, v.y), drive.mass, maxf(dt, 1.0 / 60) * 1.5)
+	town.loose.step(car_node.position, bumps)
+	if lost > 0:
+		var k := drive.kmh() * lost
+		drive.set_velocity(v * maxf(0.3, 1.0 - lost))
+		car_node.yay.knock(signf(drive.vx), 0.0, k * 0.5)
+		kaza.shake = maxf(kaza.shake, clampf(k * 0.05, 0.05, 0.4))
+
+## Devrilen eşyanın sesi: hafif olan tıkırdar, ağır olan gümler.
+func thud(kind: String, speed: float) -> void:
+	var snd: String = {"poset": "adim", "koli": "adim", "top": "adim", "duba": "tak", "lastik": "tumsek", "cop": "clunk", "varil": "clunk"}.get(kind, "carpma")
+	if sounds.has(snd):
+		sounds[snd].volume_db = lerpf(-14, 1, clampf(speed / 12, 0, 1))
+		play(snd)
+
 ## Kazadan sonra: araba durulunca motorun hâli söylenir.
 func _aftermath(dt: float, c: Dictionary) -> void:
 	if crash_fx <= 0:
@@ -3197,7 +3227,7 @@ func _crash(q: Vector2, into: float, what: Dictionary) -> void:
 	var spot := car_node.position + f * q.x + side * q.y + Vector3(0, 0.55, 0)
 	var back := -(f * signf(q.x) if absf(q.x) > 0.5 else side * signf(q.y))
 	kaza.burst(spot, back, into, q.x > 0 and into > 13)
-	kaza.kick(signf(q.x) if absf(q.x) > 0.5 else 0.0, signf(q.y), into)
+	car_node.yay.knock(signf(q.x) if absf(q.x) > 0.5 else 0.0, signf(q.y), into)
 	if what.get("car") != null and into > 3.5:
 		town.city.shove(what, -back * clampf(into * 0.11, 0.2, 1.7), spot, into)
 	var deep := clampf(minf(into * 0.036, 0.2 + into * 0.014), 0.11, 0.46)

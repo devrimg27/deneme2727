@@ -78,6 +78,14 @@ func setup(p: int, street := false) -> Salon:
 			l.light_specular = 0.4
 			park.add_child(l)
 			lamps.append(l)
+		for x: float in [-7.6, -2.6]: # tabelanın üstündeki lambalar kapının önünü aydınlatır
+			var l := OmniLight3D.new()
+			l.position = Vector3(x, 4.7, FRONT + 1.5)
+			l.omni_range = 8.5
+			l.light_color = Color("ffd9a0")
+			l.light_specular = 0.4
+			add_child(l)
+			lamps.append(l)
 	for x in LANES:
 		blinds.append(_blind(self, p, x, street))
 	for s in skins + blinds:

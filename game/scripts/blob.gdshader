@@ -1,12 +1,11 @@
 shader_type spatial;
-render_mode unshaded, shadows_disabled, cull_disabled;
-// Arabanın altındaki yumuşak temas gölgesi.
-uniform vec2 half_size = vec2(2.1, 0.8);
-varying vec2 p;
-void vertex() { p = VERTEX.xz; }
+render_mode unshaded, shadows_disabled, cull_back;
+// Arabanın altındaki temas gölgesi: her modelin kendi altı pişirilmiştir (tools/make_golge.py), resim karekökle saklanır.
+uniform sampler2D golge : filter_linear, repeat_disable;
+uniform vec2 at = vec2(0.0); // atlastaki göz
+uniform vec2 pay = vec2(0.25, 0.142857);
 void fragment() {
-	vec2 q = abs(p) - half_size + 0.35;
-	float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.35;
+	float v = textureLod(golge, (at + clamp(vec2(UV.x, UV.y), 0.004, 0.996)) * pay, 0.0).r;
 	ALBEDO = vec3(0.0);
-	ALPHA = 0.9 * pow(1.0 - smoothstep(-0.45, 0.75, d), 1.6);
+	ALPHA = 1.0 - v * v;
 }

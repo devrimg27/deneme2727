@@ -208,6 +208,8 @@ func step(dt: float) -> void:
 		if not m.world.inside(pos):
 			pos -= go
 	pos.y = lerpf(pos.y, m.world.ground(pos), minf(1, dt * 15))
+	m.world.loose.nudge(pos, Vector3(sin(face), 0, cos(face)) * walk_v)
+	m.world.loose.step(pos, city().around(pos, 12.0) if not m.world.loose.free_.is_empty() else [])
 	# Garajın kepengi: yaklaşınca açılır, altından yürüyünce içeride olursun.
 	var gate: Salon = m.world.gate
 	if gate:

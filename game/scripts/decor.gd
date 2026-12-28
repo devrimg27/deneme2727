@@ -159,9 +159,9 @@ static func front(w: World, n: Node3D, p: int, look := {}) -> void:
 		s.position = Vector3(-0.1, 4.26, 0.3)
 		s.rotation.z = 0.03 if p == 0 else 0.0
 		n.add_child(s)
-		for i in 4:
+		for i in 4 if look.zemin != "stok" else 0:
 			Car.box(s, Vector3(9.3 - (i % 2) * 0.12 * (1 - p), 0.27, 0.05), Vector3((i % 2) * 0.05, -0.42 + i * 0.28, 0), _flat([Color("5f4a34"), Color("6b543b"), Color("57432f"), Color("66503a")][i].lightened(0.12 * p) if look.zemin == "stok" else board.call(Color.WHITE).darkened([0.1, 0.0, 0.16, 0.05][i])))
-		write.call(s, Game.place_name() if p == 0 else title(), Vector3(0, 0, 0.04), 0.0085 * fit(), ink.call(Color("d9cbaa") if p == 0 else Color("fff0c9")), Vector2(9, 1.7))
+		write.call(s, Game.place_name() if p == 0 else title(), Vector3(0, 0, 0.05), 0.0095 * fit(), ink.call(Color("d9cbaa") if p == 0 else Color("fff0c9")), Vector2(9, 1.7))
 		return
 	if p == 2:
 		Car.box(n, Vector3(9.2, 1.0, 0.06), Vector3(0, 4.25, 0.24), _flat(board.call(Color("12343b")), 0.4))

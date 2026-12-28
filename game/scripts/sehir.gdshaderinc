@@ -23,7 +23,7 @@ vec4 fog_at(vec3 p, vec3 eye) {
 	float s = max(dot(d / max(l, 0.01), vec3(-0.5199, 0.7198, 0.4599)), 0.0);
 	s *= s;
 	s *= s;
-	return vec4(sis_renk.rgb + sis_gunes.rgb * s * s, smoothstep(70.0, 900.0, l) * sis_renk.a);
+	return vec4(sis_renk.rgb + sis_gunes.rgb * s * s, smoothstep(35.0, 800.0, l) * sis_renk.a);
 }
 
 vec3 vivid(vec3 c) {
@@ -46,8 +46,9 @@ vec3 lamps(vec3 p) {
 
 vec3 baked(vec3 c) {
 	// Gölge gök mavisine çalar, simsiyah kalmaz.
-	vec3 day = (c * c / 0.72 + vec3(0.15, 0.165, 0.19)) * amb;
-	return night < 0.01 ? day : mix(day, day * vec3(0.25, 0.29, 0.41) + lamps(wp), night);
+	// Güneş alan yerle gölge arasındaki fark gerçek öğlen gibi: gök ışığı güneşin yanında zayıftır.
+	vec3 day = (c * c / 0.72 + vec3(0.115, 0.125, 0.142)) * amb * 0.9;
+	return night < 0.01 ? day : mix(day, day * vec3(0.29, 0.335, 0.47) + lamps(wp), night);
 }
 
 vec3 mirror(vec3 eye, vec3 n, float lod) {

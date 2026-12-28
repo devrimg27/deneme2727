@@ -21,6 +21,8 @@ func snap(n: String) -> void:
 	await frames(3)
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out + "/" + n + ".png")
+	if m.lens.ayna and OS.has_environment("AYNA"):
+		m.lens.ayna.get_texture().get_image().save_png(out + "/" + n + "_ayna.png")
 	print("KARE ", n, " çizim ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " üçgen ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 	RenderingServer.render_loop_enabled = false
 

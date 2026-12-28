@@ -3,6 +3,7 @@ extends Node3D
 ## Hazır 3D modelden araba kurar. x: ön, y: yukarı, z: sağ.
 
 var paints := {}
+var yay := Yay.new()
 ## Oynayan parçalar: ad -> menteşe düğümü (hood, trunk, doorl, doorr, bumperf, lampl, steer...).
 var parts := {}
 var opened := {}
@@ -947,9 +948,14 @@ func _blob(side: float) -> void:
 	var i := MeshInstance3D.new()
 	i.mesh = q
 	i.position.y = 0.012
+	i.layers = 1 << 18 # zemin yansımasında görünmez
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://scripts/blob.gdshader")
-	m.set_shader_parameter("half_size", Vector2(half - 0.05, side))
+	m.set_shader_parameter("golge", preload("res://models/golge.png"))
+	var n := CarMeta.M.keys()
+	n.sort()
+	var k := n.size() if has_meta("service") and get_meta("service") and top > 2.5 else n.find(get_meta("model"))
+	m.set_shader_parameter("at", Vector2(k % 4, k / 4))
 	i.material_override = m
 	i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(i)
@@ -1490,10 +1496,15 @@ func _lift(y: float) -> void:
 	if lift_t:
 		lift_t.kill()
 	if first:
-		chassis.position.y = y
+		_seat(y)
 		return
 	lift_t = create_tween()
-	lift_t.tween_property(chassis, "position:y", y, 0.35 + absf(y - was) * 4.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	lift_t.tween_method(_seat, ride, y, 0.35 + absf(y - was) * 4.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+var ride := 0.0 # takılan süspansiyonun yüksekliği
+func _seat(v: float) -> void:
+	ride = v
+	chassis.position.y = v + yay.y
 
 ## Kapağa takılan parçalar kapakla birlikte açılır.
 func _hang(by: Dictionary) -> void:
@@ -1544,9 +1555,9 @@ func _mods(c: Dictionary) -> void:
 
 ## Sürüşte ağırlık aktarımı ve tekerlek dönüşü. roll: yol, steer: ön teker açısı.
 func pose(p: CarPhysics, dt: float) -> void:
-	var soft := 1.0 / p.stiff
-	var want := Vector3(clampf(p.ay * 0.0075, -0.08, 0.08) * -soft, 0, clampf(p.ax * 0.0065, -0.055, 0.04) * soft)
-	chassis.rotation = chassis.rotation.lerp(want, minf(1.0, dt * 6.0))
+	yay.step(dt, get_meta("tilt", Vector3.ZERO), p.ax, p.ay, p.vx, p.stiff, p.tired, p.soft)
+	_seat(ride)
+	chassis.rotation = Vector3(yay.roll, 0, yay.pitch)
 	roll(p.vx * dt, p.steer)
 	parts.steer.basis = Basis(steer_axis, p.steer * 5.0)
 
