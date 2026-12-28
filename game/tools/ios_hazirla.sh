@@ -12,6 +12,7 @@ if [ ! -f $D/package.gd ]; then
 fi
 cp export_presets.cfg /tmp/presets.$$
 trap 'cp /tmp/presets.$$ export_presets.cfg; rm -f /tmp/presets.$$' EXIT
-sed -i "s/app_store_team_id=\"\"/app_store_team_id=\"${TEAM:?Apple takım kimliği gerekli}\"/" export_presets.cfg
+sed -i.bak "s/app_store_team_id=\"\"/app_store_team_id=\"${TEAM:?Apple takım kimliği gerekli}\"/" export_presets.cfg
+rm -f export_presets.cfg.bak
 mkdir -p build/ios
 godot --headless --path . --export-release iOS build/ios/al-sat-usta.ipa
