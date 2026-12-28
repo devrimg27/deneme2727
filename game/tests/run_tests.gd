@@ -95,6 +95,53 @@ func _ready() -> void:
 	var o: int = b.offer
 	Game.sell(c, b)
 	check(Game.s.cash == cash + o + b.get("tip", 0) and Game.s.garage.is_empty() and Game.s.complaints.is_empty(), "dürüst satış")
+	# Dürüst satana dava açılmaz: ilandan sonra çıkan kusur da, ustanın sonradan bulduğu da söylenmiş sayılır.
+	for told in [true, false]:
+		var h := Game.make_car()
+		h.defects = ["brakes", "oil"]; h.known = ["brakes"]
+		Game.s.garage.append(h)
+		Game.list_car(h, 50000, told)
+		h.known.append("oil")
+		Game.sell(h, {"name": "Alıcı", "offer": 40000, "seen": [], "max": 45000})
+		check(Game.s.complaints.is_empty() if told else Game.s.complaints[0].lied, "dürüst ilana dava yok" if told else "saklayana dava var")
+	Game.s.complaints = []
+	var u := Game.make_car()
+	u.defects = ["oil"]; u.known = []
+	Game.s.garage.append(u)
+	Game.list_car(u, 50000, true)
+	Game.sell(u, {"name": "Alıcı", "offer": 40000, "seen": [], "max": 45000})
+	Game.s.complaints[0].day = 0
+	var fee: int = Game.rent()
+	for i in 30:
+		if not Game.s.complaints.is_empty():
+			var purse: int = Game.s.cash
+			Game.s.complaints[0]["day"] = 0
+			Game.next_day()
+			check(Game.s.cases.is_empty() and Game.s.cash >= purse - fee * 2 - 1, "bilmediği kusur için dürüst satıcı para ödemez")
+	Game.s.day = 1
+	# Yeni parça eskisinin derdini bitirir.
+	Game.s.cash = 9000000
+	var xp0: int = Game.s.xp
+	Game.s.xp = Game.xp_for(35)
+	var n := Game.make_car("sahin")
+	n.defects = ["oil", "gasket", "olu", "radiator", "bumper", "tires", "brakes", "dent", "gearbox"]
+	n.known = n.defects.duplicate()
+	n["dents"] = [[1.9, 0.5, 0.2, 0.15], [1.9, 0.6, 0.0, 0.4]]
+	check(Game.set_engine(n, Game.engines_for(n)[0]) == "ok" and Game.cured.size() == 4 and not "olu" in n.defects, "yeni motor motorun bütün derdini bitirir")
+	Store.owned = ["govde", "motor"]
+	check(Game.set_kit(n, "on", true) and not "bumper" in n.defects and "dent" in n.defects and n.dents.size() == 1, "yeni tampon tamponu düzeltir, kaputtaki derin göçük kalır")
+	n.dents = [[1.9, 0.5, 0.2, 0.15]]
+	Game.set_kit(n, "on", false)
+	check("bumper" in n.defects, "eski tampon geri takılırsa derdi de gelir")
+	check(Game.set_kit(n, "on", true) and not "dent" in n.defects, "yalnız tampon ezikse kaporta da düzelir")
+	n.defects.append("oil"); n.known.append("oil")
+	check(Game.set_special(n, "engine", "anka") and not "oil" in n.defects, "paketten motor da arızayı bitirir")
+	check(Game.tune(n, "tires") == "ok" and Game.tune(n, "brakes") == "ok" and n.defects == ["gearbox"], "yeni lastik ve fren de; şanzıman kalır")
+	Game.set_special(n, "engine", "")
+	check("oil" in n.defects, "paket motoru sökülünce eski motor derdiyle döner")
+	Store.owned = []
+	Game.s.garage = []
+	Game.s.xp = xp0
 	# Elle yapılan işler
 	c = Game.make_car()
 	c.defects = ["brakes", "lamp", "oil"]; c.known = ["brakes"]; c.patience = 3
@@ -527,6 +574,7 @@ func _packs() -> void:
 	check(Game.engine(c) == "stok" and Game.mod(c, "turbo") == 3, "iade edilen paketin motoru gider, öteki kalır")
 	b.account = []
 	b.restore()
+	Game.check_gifts()
 	check(Game.real_value(c) == v, "iade edilince değer de eski hâline döner")
 	check(absf(Game.power(c) - hp) < 0.01, "hepsi iade edilince araba eski hâline döner")
 	Store.buy("hepsi")

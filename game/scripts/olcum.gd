@@ -8,11 +8,12 @@ const LONG := 2.3 # ölçme süresi
 
 var m: Node
 var steps := [] # [ad, kapat, aç]
-var got := [] # [ad, ms, ekran kartı ms]
+var got := [] # [ad, ms, ekran kartı ms, işlemci ms, çizim, üçgen]
 var i := -1
 var t := 0.0
 var sum := 0.0
 var card := 0.0
+var cpu := 0.0
 var n := 0
 var note: Label
 var quick := 1.0 # testlerde kısaltılır
@@ -62,6 +63,11 @@ func _start() -> void:
 		["Uzak ayrıntı kapalı", func(): m.town.detail(0.2), func(): m.town.detail(m.DETAIL[m.level])],
 		["Gölge ters", func(): m.sun.shadow_enabled = not m.sun.shadow_enabled, func(): m.quality(m.level)],
 		["Işık ve gökyüzü sade", func(): _plain(true), func(): _plain(false)],
+		["Yalnız gökyüzü kapalı", func(): m.env.background_mode = Environment.BG_COLOR, func(): m.env.background_mode = Environment.BG_SKY],
+		["Yalnız sis kapalı", func(): m.env.fog_enabled = false, func(): m.env.fog_enabled = true],
+		["Renk ayarı kapalı", func(): m.env.adjustment_enabled = false, func(): m.env.adjustment_enabled = true],
+		["Renk tonu sade", func(): _tone(true), func(): _tone(false)],
+		["Şehrin yapıları kapalı"] + kind.call(func(q): return q is GeometryInstance3D and q.get_parent() == m.town and not q in trees),
 		["Arayüz kapalı", func(): m.ui.visible = false, func(): m.ui.visible = true],
 		["3 boyut kapalı", func(): vp.disable_3d = true, func(): vp.disable_3d = false],
 		["Şehir hareketli", func(): moving = true, func(): moving = false]]
@@ -90,11 +96,17 @@ func _plain(on: bool) -> void:
 		e.ambient_light_source = sky[1]
 		e.fog_enabled = sky[2]
 
+var tone := 0
+func _tone(on: bool) -> void:
+	if on:
+		tone = m.env.tonemap_mode
+	m.env.tonemap_mode = Environment.TONE_MAPPER_LINEAR if on else tone
+
 var moving := false
 
 func _next() -> void:
 	if i >= 0:
-		got.append([steps[i][0], sum * 1000.0 / maxi(1, n), card / maxi(1, n)])
+		got.append([steps[i][0], sum * 1000.0 / maxi(1, n), card / maxi(1, n), cpu / maxi(1, n), load_of(Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME), load_of(Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000])
 		if steps[i][2].is_valid():
 			steps[i][2].call()
 	i += 1
@@ -107,6 +119,7 @@ func _next() -> void:
 	t = 0.0
 	sum = 0.0
 	card = 0.0
+	cpu = 0.0
 	n = 0
 
 func _process(dt: float) -> void:
@@ -118,14 +131,18 @@ func _process(dt: float) -> void:
 	if t > WAIT * quick:
 		sum += dt
 		n += 1
+		cpu += RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu()
 		card += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
 	if t > (WAIT + LONG) * quick and n >= 3:
 		_next()
 
+func load_of(what: int) -> int:
+	return get_viewport().get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, what)
+
 func text() -> String:
 	var l := ["Ölçüm (kademe %d):" % [m.level + 1]]
 	for q in got:
-		l.append("%s: %.1f ms%s" % [q[0], q[1], ", kart %.1f" % q[2] if q[2] > 0 else ""])
+		l.append("%s: %.1f ms (işlemci %.1f, %d çizim, %d bin üçgen%s)" % [q[0], q[1], q[3], q[4], q[5], ", kart %.1f" % q[2] if q[2] > 0 else ""])
 	return "\n".join(l)
 
 func _finish() -> void:

@@ -26,8 +26,7 @@ func _photo(id: String, height := 1.6, radius := 30.0, gain := 1.0) -> void:
 	i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(i)
 
-func garage() -> World:
-	var p := Game.stage()
+func garage(p := Game.stage()) -> World:
 	_photo(Decor.PHOTO[p], 1.7, [15.0, 15.0, 20.0, 22.0, 22.0, 22.0][p], [0.78, 0.86, 0.9, 1.0, 1.0, 1.0][p])
 	var by := {}
 	for w in [["back", Vector3(0, 0, -5.5), Vector3(0, 0, 1)], ["left", Vector3(-5.5, 0, 0), Vector3(1, 0, 0)],
@@ -326,7 +325,7 @@ func detail(k: float) -> void:
 		else:
 			q[0].visibility_range_end = DETAIL * k
 	# Ağacın ayrıntılı hâli zayıf telefonda daha erken sadeleşir; ikisi hep aynı uzaklıkta yer değiştirir.
-	var near := clampf(k + 0.2, 0.6, 1.0)
+	var near := clampf(k + 0.2, 0.5, 1.0)
 	for q in trees_near:
 		q[0].visibility_range_end = q[1] * near
 	for q in trees_mid:

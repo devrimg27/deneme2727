@@ -29,7 +29,7 @@ const FRESH := {"time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat"
 
 func new_game() -> void:
 	s = {"cash": START_CASH, "day": 1, "xp": 0, "rep": 50, "next_id": 1, "debt": 0, "sold": 0,
-		"profit": 0, "market": [], "garage": [], "lots": [], "complaints": [], "tips": [], "sound": true, "ver": 8}
+		"profit": 0, "market": [], "garage": [], "lots": [], "complaints": [], "tips": [], "sound": true, "ver": 9}
 	s.merge(FRESH.duplicate(true))
 	s.park = 0
 	for i in 12:
@@ -551,15 +551,57 @@ static func special_pack(key: String) -> String:
 
 ## Özel parçayı takar; id "" ise söker. Bedavadır, alet ve seviye istemez, arabanın değerini artırır (special_worth).
 func set_special(c: Dictionary, key: String, id: String) -> bool:
+	cured = []
 	if id != "" and not Store.has(special_pack(key)):
 		return false
 	var q: Dictionary = c.get_or_add("ozel", {})
 	if id == "":
 		q.erase(key)
+		relapse(c, key)
 	else:
 		q[key] = id
+		renew(c, key)
 	commit()
 	return true
+
+## Yeni takılan parçanın yerine geçtiği eski parçanın derdi biter: motor değişince motor arızası, tampon değişince tampon.
+const RENEWS := {"engine": ["oil", "gasket", "olu", "radiator"], "on": ["bumper", "bumper_off", "renk"], "tires": ["tires"], "tread": ["tires"], "brakes": ["brakes"], "rim": ["rims"], "ecu": ["electric"]}
+## Son takılan parçayla biten dertler (ekranda söylenir).
+var cured := []
+
+func renew(c: Dictionary, what: String) -> Array:
+	cured = []
+	for d in RENEWS.get(what, []):
+		if d in c.defects:
+			cured.append(d)
+		c.defects.erase(d)
+		c.known.erase(d)
+		c.get("parts", {}).erase(d)
+	# Sökülebilen parça (paket, tampon): eskisi geri takılırsa derdi de geri gelir.
+	c.get("dert", {}).erase(what)
+	if not cured.is_empty() and (what in ["on", "arka"] or special(c, what) != ""):
+		c.get_or_add("dert", {})[what] = cured.filter(func(d): return d != "renk")
+	if what == "on":
+		c.erase("tampon")
+		c.erase("tampon_yeni")
+	if what in ["on", "arka"] and "dent" in c.defects:
+		# Tamponun kendi ezikleri eskisiyle gider; kaput ve çamurluğa işlemiş derin göçük kaportacının işidir.
+		var side := 1.0 if what == "on" else -1.0
+		c["dents"] = c.get("dents", []).filter(func(q): return q[0] * side < 1.0 or q[3] > 0.2)
+		if c.dents.is_empty():
+			c.defects.erase("dent")
+			c.known.erase("dent")
+			cured.append("dent")
+		elif what == "on":
+			c["burun"] = true
+	return cured
+
+func relapse(c: Dictionary, what: String) -> void:
+	for d in c.get("dert", {}).get(what, []):
+		if not d in c.defects:
+			c.defects.append(d)
+			c.known.append(d)
+	c.get("dert", {}).erase(what)
 
 ## Denemek için kopya: arabaya bu özel parça takılsa nasıl olur?
 func with_special(c: Dictionary, key: String, id: String) -> Dictionary:
@@ -579,7 +621,7 @@ func rim(c: Dictionary) -> String:
 	var q := special(c, "rim")
 	return q if Data.RIMS.has(q) else String(c.get("rim", "stok"))
 
-## Özel motor takılıyken eski motorun yağ ve conta derdi yolda hissedilmez (araba satılırken durur).
+## Özel motor takılıyken eski motorun yağ ve conta derdi yolda hissedilmez.
 func sick(c: Dictionary, d: String) -> bool:
 	return d in c.defects and special(c, "engine") == ""
 
@@ -1286,6 +1328,7 @@ func set_rim(c: Dictionary, id: String) -> bool:
 	c.spent += rim_cost(c, id)
 	c["rim"] = id
 	c.get("ozel", {}).erase("rim")
+	renew(c, "rim" if id != "stok" else "")
 	commit()
 	return true
 
@@ -1306,6 +1349,7 @@ func set_stance(c: Dictionary, key: String, id: String) -> bool:
 		_log("modif")
 	c.spent += k
 	c[key] = id
+	renew(c, key if id != "stok" else "")
 	commit()
 	return true
 
@@ -1358,8 +1402,11 @@ func set_kit(c: Dictionary, id: String, fit: bool) -> bool:
 			_log("modif")
 		c.spent += k
 		c["kit"] = with_kit(on, id)
+		renew(c, id)
 	else:
 		c["kit"] = on.filter(func(k): return k != id)
+		relapse(c, id)
+		cured = []
 	commit()
 	return true
 
@@ -1426,9 +1473,15 @@ func check_gifts() -> bool:
 	for c in gone:
 		put_away(c)
 	for c in s.garage:
+		for k in c.get("dert", {}).keys():
+			if RENEWS.has(k) and not k in ["on", "arka"] and special(c, k) == "":
+				relapse(c, k)
 		if body_pack(c):
 			continue
 		if c.has("kit"):
+			for k in c.kit:
+				if not Data.KITS[k].has("cash"):
+					relapse(c, k)
 			c.kit = c.kit.filter(func(k): return Data.KITS[k].has("cash"))
 		if Data.RIDES[c.get("ride", "stok")].has("pack"):
 			c["ride"] = "stok"
@@ -1670,6 +1723,7 @@ func tune(c: Dictionary, id: String, home := false) -> String:
 	if r == "ok":
 		c.get_or_add("mods", {})[id] = step + 1
 		c.get("ozel", {}).erase(id)
+		renew(c, id)
 		commit()
 	return r
 
@@ -1680,10 +1734,7 @@ func set_engine(c: Dictionary, id: String, home := false) -> String:
 	if r == "ok":
 		c["engine"] = id
 		c.get("ozel", {}).erase("engine")
-		# Yeni motorun yağı da contası da sağlam.
-		for d in ["oil", "gasket"]:
-			c.defects.erase(d)
-			c.known.erase(d)
+		renew(c, "engine")
 		commit()
 	return r
 
@@ -1694,6 +1745,7 @@ func set_exhaust(c: Dictionary, id: String, home := false) -> String:
 	if r == "ok":
 		c["exhaust"] = id
 		c.get("ozel", {}).erase("exhaust")
+		cured = []
 		commit()
 	return r
 
@@ -2262,6 +2314,7 @@ func reply(q: Dictionary, id: String) -> void:
 				if not d in b.seen:
 					b.seen.append(d)
 					b.max -= clean_value(c) * loss(c, d) * 0.7
+			b["told"] = true
 			b.mood += 1
 			b.offer = mini(b.offer, _round(b.max * 0.93, 1000))
 			if b.max < c.listed * 0.62:
@@ -2357,11 +2410,21 @@ func reassure(c: Dictionary, b: Dictionary, d: String) -> Dictionary:
 func profit_at(c: Dictionary, price: int) -> int:
 	return price - int(c.paid) - int(c.spent)
 
+## Alıcı neyi biliyor? İlana ya da mesaja dürüstçe yazdığın her kusuru, bir de gözle görüleni; ilandan sonra çıkanlar dahil.
+func heard(c: Dictionary, b: Dictionary) -> Array:
+	var fresh := []
+	for d in c.defects:
+		if not d in b.seen and (Data.DEFECTS[d].spot == "" or d in c.known and (c.get("disclosed", false) or b.get("told", false))):
+			b.seen.append(d)
+			fresh.append(d)
+	return fresh
+
 func sell(c: Dictionary, b: Dictionary) -> int:
 	# Aynı arabanın parası iki kere alınmaz.
 	if b.offer <= 0 or gifted(c) or find(int(c.id), "garage").is_empty():
 		return 0
 	var p := profit_at(c, b.offer)
+	c.erase("dert")
 	c.erase("ozel") # parça arabayla gider, paket oyuncuda kalır
 	s.cash += b.offer
 	_log("satis")
@@ -2369,6 +2432,7 @@ func sell(c: Dictionary, b: Dictionary) -> int:
 	s.sold += 1
 	_deal(c, b.offer, "satış")
 	s.xp += 25 + clampi(p / 1500, 0, 90)
+	heard(c, b)
 	var hidden: Array = c.defects.filter(func(d): return not d in b.seen)
 	if hidden.is_empty():
 		s.rep = mini(100, s.rep + 4)
@@ -2377,7 +2441,7 @@ func sell(c: Dictionary, b: Dictionary) -> int:
 	else:
 		# Bilerek sakladığın kusur tam, haberin olmayan yarım tazminat.
 		var guilt := loss_of(c, hidden.filter(func(d): return d in c.known)) + 0.4 * loss_of(c, hidden.filter(func(d): return not d in c.known))
-		s.complaints.append({"id": int(c.id), "day": s.day + 2, "who": b.name, "car": Data.MODELS[c.model].name, "price": b.offer, "found": hidden.slice(0, 3), "cost": int(clean_value(c) * guilt * 0.8), "lied": hidden.any(func(d): return d in c.known)})
+		s.complaints.append({"id": int(c.id), "day": s.day + 2, "who": b.name, "car": Data.MODELS[c.model].name, "price": b.offer, "found": hidden.slice(0, 3), "cost": int(clean_value(c) * guilt * 0.8), "lied": hidden.any(func(d): return d in c.known), "open": c.get("disclosed", false) or b.get("told", false)})
 	s.garage.erase(c)
 	for q in s.chats:
 		if q.car == c.id and not q.done:
@@ -2409,6 +2473,10 @@ func next_day() -> Array:
 			elif bad and k.cost > 0:
 				var q := sue(k)
 				news.append("%s sattığın %s için dava açtı! Duruşma %d. günde. Telefondaki Mahkeme sayfasına bak." % [q.who, q.car, q.day])
+			elif not bad and k.get("open", false):
+				# Bildiğini söylemişsin, gerisinden senin de haberin yokmuş: ne dava ne tazminat.
+				_review(k.who, k.car, 3)
+				news.append("%s, %s arabasında senin de bilmediğin bir kusur buldu: %s. Bildiğini dürüstçe yazdığın için dava açmadı. Satmadan önce ekspertize sokarsan bu da olmaz." % [k.who, k.car, names(k.get("found", []))])
 			else:
 				_review(k.who, k.car, 1 if bad else 2, bad)
 				s.cash -= k.cost
@@ -2648,6 +2716,8 @@ func _open(d: Dictionary) -> void:
 	s = _ints(d)
 	if int(s.get("ver", 0)) < 8:
 		_upgrade()
+	if int(s.ver) < 9:
+		_upgrade9()
 	var i := 0
 	for c in s.garage + s.market + s.get("lots", []).map(func(l): return l.car).filter(func(x): return not x.is_empty()):
 		c.merge({"mods": {}, "fuel": 40, "argued": [], "chat": [], "loc": false, "vin": _vin(), "vin_known": false, "q": {}, "dents": [], "told": c.known.duplicate(), "spot": i % World.PARK.size()})
@@ -2664,6 +2734,9 @@ func _open(d: Dictionary) -> void:
 				c.buyers[k] = q.b
 	s.merge({"lots": []})
 	_fill(s, FRESH.duplicate(true))
+	if s.has("inbox9"):
+		s.erase("inbox9")
+		post("Mahkeme", "Açık davan düştü. Kusurunu yazan satıcıya yanlışlıkla dava açılıyordu, düzeltildi. Artık dürüst satana dava yok.")
 	if s.park < 0:
 		s.park = _old_park()
 	if s.gal > 0 and s.staff.is_empty():
@@ -2676,6 +2749,28 @@ static func _fill(d: Dictionary, fresh: Dictionary) -> void:
 			d[k] = fresh[k]
 		elif d[k] is Dictionary and fresh[k] is Dictionary:
 			_fill(d[k], fresh[k])
+
+## 0.23 ve öncesi: dürüst satana da dava açılabiliyordu, yeni takılan parça eski arızayı silmiyordu.
+func _upgrade9() -> void:
+	s["ver"] = 9
+	for k in s.get("complaints", []):
+		k["lied"] = false
+		k["open"] = true
+	var old: int = s.get("cases", []).size()
+	if old > 0:
+		s.cases = s.cases.filter(func(k): return k.stage != "dava")
+		if s.cases.size() < old:
+			s.get_or_add("inbox9", true)
+	for c in s.garage:
+		var o: Dictionary = c.get("ozel", {})
+		if o.has("engine") or c.get("engine", "stok") != "stok":
+			renew(c, "engine")
+		for k in ["tires", "brakes", "ecu"]:
+			if o.has(k):
+				renew(c, k)
+		for k in c.get("kit", []):
+			renew(c, k)
+	cured = []
 
 ## 0.7 ve öncesi: seviye yolu uzadı, motor ve egzoz artık isimli.
 func _upgrade() -> void:

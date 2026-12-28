@@ -177,6 +177,9 @@ func _drop(q: Dictionary) -> void:
 		q[k] = null
 
 func sleep() -> void:
+	if not rescue.is_empty():
+		rescue.t = PICKUP
+		_rescue(0.1)
 	for q in stands.values() + traffic + walkers + parked + folk:
 		_drop(q)
 	_clear()
@@ -357,6 +360,7 @@ func step(dt: float, me: Vector3, cars_only := false) -> void:
 				w.man.tick(dt, w.get("far", 0.0), _seen(w.man))
 	_accident(dt, me)
 	_shoves(dt)
+	_rescue(dt)
 	serve += dt
 	if turn % 6 == 0:
 		_service(serve, me)
@@ -453,11 +457,21 @@ func _service(dt: float, me: Vector3) -> void:
 		if next_ambulance <= 0:
 			next_ambulance = rng.randf_range(130, 260)
 			call_out("ambulans", me, rng.randf() < 0.75)
-	if siren.is_empty():
+	if siren.is_empty() or not rescue.is_empty():
 		return
 	var a := siren
 	a.age += dt
-	if a.leg == 0 and a.pos.distance_to(me) < 24 or a.leg == 0 and a.age > 45:
+	if a.leg == 0 and not a.has("pull") and a.car and a.pos.distance_to(me) < 34:
+		a["pull"] = 0.0 # hastanın yanına geldi: sağa yanaşıyor
+	if a.has("pull") and a.pull < 99.0:
+		a.pull += dt
+		if a.car and a.side > 0.6 and a.t > 0.45 and a.dir == a.out and not a.curve and _arms(a.cell) < 3 and a.crash <= 0:
+			a.pull = 99.0
+			_pick_up(a)
+			return
+		if a.pull > 12.0:
+			a.pull = 99.0
+	if a.leg == 0 and a.get("pull", 99.0) >= 99.0 and (a.has("pull") or a.age > 45):
 		# Yanından geçti: hastaneye döner. Hastane yanındaysa eski mahalleye çağrılmıştır.
 		a.leg = 1
 		var h := Vector2i(55, 11)
@@ -484,6 +498,71 @@ func _service(dt: float, me: Vector3) -> void:
 		a["speaker"] = s
 		if Game.s.get("sound", true):
 			s.play()
+
+## Ambulans kenara çekince: görevli iner, hastayı kaldırımdan alıp arkadan bindirir, sonra hastaneye yola çıkar.
+var rescue := {}
+const PICKUP := 15.0
+
+func _pick_up(a: Dictionary) -> void:
+	a.v = 0.0
+	a.crash = 1.0 # duran engel sayılır: arkadakiler yanından geçer
+	for c in claims.values():
+		c.erase(a)
+	rescue = {"a": a, "t": 0.0, "men": [], "done": []}
+	if a.get("speaker"):
+		a.speaker.stream_paused = true
+
+func _rescue(dt: float) -> void:
+	if rescue.is_empty():
+		return
+	var a: Dictionary = rescue.a
+	rescue.t += dt
+	if a.car == null or rescue.t > PICKUP:
+		for h in rescue.men:
+			h.queue_free()
+		rescue = {}
+		a.crash = 0.0
+		if a.get("speaker"):
+			a.speaker.stream_paused = false
+		return
+	a.crash = 1.0
+	_flash(a.car, true)
+	var f := Vector3(cos(a.angle), 0, -sin(a.angle))
+	var side := Vector3(-f.z, 0, f.x) # kaldırım yanı
+	var back: Vector3 = a.pos - f * (a.car.half + 0.7)
+	var bed: Vector3 = back + side * 2.6 - f * 0.6
+	if rescue.men.is_empty():
+		for k in 2:
+			var h := Human.new().build(["y6", "y3"][k])
+			add_child(h)
+			h.position = bed if k else a.pos + side * (a.car.extent.z + 0.5) + f * 1.2
+			rescue.men.append(h)
+			rescue.done.append(false)
+	for k in 2:
+		var h: Human = rescue.men[k]
+		if not h.visible:
+			continue
+		# Görevli önce hastaya gider, sonra birlikte arka kapıya yürürler.
+		var to: Vector3 = back + side * (0.5 if k else 0.0) if rescue.t > 8.0 else (bed if k else bed + f * 0.8 - side * 0.3)
+		var d: Vector3 = to - h.position
+		d.y = 0
+		if d.length() > 0.12:
+			h.speed = 0.8 if k else 1.4
+			h.position += d.normalized() * minf(d.length(), h.speed * dt)
+			h.rotation.y = lerp_angle(h.rotation.y, atan2(d.x, d.z), minf(1, dt * 7))
+		else:
+			h.speed = 0.0
+			var look: Vector3 = rescue.men[1 - k].position - h.position
+			h.rotation.y = lerp_angle(h.rotation.y, atan2(look.x, look.z), minf(1, dt * 6))
+			h.talking = 0.0 if k else 1.0
+			if rescue.t > 9.0 and k == 1 or rescue.t > 12.5:
+				h.visible = false
+		h.position.y = world.ground(h.position)
+		h.step(dt)
+
+## Sirenle gelen ambulans var mı? Hastayı alırken yol normal akar.
+func rushing() -> bool:
+	return not siren.is_empty() and rescue.is_empty()
 
 ## Tepe lambası: iki yanı sırayla yanan çubuk.
 static var _bar_mats := []
@@ -797,7 +876,7 @@ func _may_enter(a: Dictionary, c: Vector2i) -> bool:
 		a["go"] = a.out
 		return true
 	# Sirenli ambulans yaklaşırken kimse kavşağa dalmaz.
-	if not siren.is_empty() and siren.pos.distance_to(world.town_pos(c.x, c.y)) < 42 and siren.pos.distance_to(a.pos) > 9:
+	if rushing() and siren.pos.distance_to(world.town_pos(c.x, c.y)) < 42 and siren.pos.distance_to(a.pos) > 9:
 		return false
 	if has_light(c) and (light(c, a.out) != 2 or (a.v < 2 and left(c, a.out) < 2)):
 		return false
@@ -828,7 +907,7 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 	var ahead_car := {}
 	var hot: bool = a.get("siren", false)
 	var yields := false
-	if not hot and not siren.is_empty():
+	if not hot and rushing():
 		var s: Vector3 = siren.pos - a.pos
 		yields = s.length() < 48 and absf(s.dot(Vector3(-f.z, 0, f.x))) < 7 and _way(siren).dot(s) < 4
 	var next: Vector2i = a.cell + DIRS[a.out]
@@ -883,9 +962,13 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 				claims[next].erase(a)
 		elif _reach(a, close, 0.0, 16.0) >= 16.0:
 			a.pass = false
+	a["slip"] = 4.0 if a.wait > 3.0 else maxf(0.0, a.get("slip", 0.0) - dt)
+	if a.slip > 0:
+		# Yanına ya da arkasına yaslanmış araba yolunu kapatmaz: çarpışmadan sonra sıkışıp kalmaz, çeker gider.
+		close = close.filter(func(q): return (q - a.pos).dot(f) > 1.9 or q.distance_to(a.pos) > 3.6)
 	var back := false
 	if not close.is_empty():
-		var gap := _reach(a, close, -PASS if a.pass else (-1.75 if hot else 0.0), 16.0)
+		var gap := _reach(a, close, -PASS if a.pass else ((0.8 if a.get("pull", 99.0) < 99.0 else -1.75) if hot else 0.0), 16.0)
 		if gap < 16:
 			free = minf(free, gap - (0.8 if a.pass else 4.4))
 			# Dibine girmişse önce biraz geri alır.
@@ -912,6 +995,8 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 			top = minf(top, 7.5)
 		if a.pass:
 			top = 5.0
+		if a.get("pull", 99.0) < 99.0:
+			top = minf(top, 5.0)
 	elif yields and siren.pos.distance_to(a.pos) < 30 and _arms(a.cell) < 3: # kavşağın içindeki durmaz, çıkar gider
 		top = 0.0 if a.side > 0.4 else 3.0
 	var want := 0.0 if a.stop > 0 else clampf(free * 1.1, 0, top)
@@ -924,7 +1009,7 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 	# Yana ancak ilerlerken kayar: direksiyon kırar gibi.
 	var go: float = -0.9 * dt if back else a.v * dt
 	# Ambulans yolun ortasından gider, önündekiler sağa yanaşıp yol verir.
-	a.side = _shift(a.side, -PASS if a.pass else (-1.75 if hot else (0.5 if yields else 0.0)), absf(go) if not yields else maxf(absf(go), dt * 0.7))
+	a.side = _shift(a.side, -PASS if a.pass else ((0.8 if a.get("pull", 99.0) < 99.0 else -1.75) if hot else (0.5 if yields else 0.0)), absf(go) if not yields else maxf(absf(go), dt * 0.7))
 	var old: Vector3 = a.pos
 	var was: Vector2i = a.cell
 	_advance(a, go)
@@ -990,6 +1075,8 @@ func _blocks(dt: float) -> void:
 	for q in stands.values():
 		if q.mine:
 			blocks.append_array(body_of(q.pos, q.angle))
+	if not rescue.is_empty():
+		blocks.append_array(body_of(rescue.a.pos, rescue.a.get("angle", 0.0)))
 	if not wreck.is_empty():
 		for q in [wreck.a, wreck.b]:
 			blocks.append_array(body_of(q.pos, q.get("angle", 0.0)))
@@ -1105,7 +1192,7 @@ func _accident(dt: float, me: Vector3) -> void:
 		return
 	for a in traffic:
 		a.blind = false
-		if a.car == null or a.v < 4.5 or a.pos.distance_to(me) > 55 or a.pos.distance_to(me) < 9:
+		if a.car == null or a.has("kind") or a.v < 4.5 or a.pos.distance_to(me) > 55 or a.pos.distance_to(me) < 9:
 			continue
 		var f := _way(a)
 		for o in traffic:

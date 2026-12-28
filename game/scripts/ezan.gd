@@ -5,6 +5,8 @@ extends Node
 ## Kısa: cümle bitince susar (saniye). Tam: kaydın hepsi.
 const SHORT := 74.6
 const FULL := 353.0
+## Oyunda bir gün on beş dakika sürer; her vakit okunsa ezan hiç susmaz. İki sesli ezan arasında en az bu kadar gerçek saniye geçer.
+const REST := 900.0
 ## Ezan okunurken oyunda geçen dakika.
 const SPAN := 22.0
 var m: Node
@@ -14,6 +16,7 @@ var which := -1
 var day := -1
 var seen := -1.0
 var fade := 0.0
+var quiet := 0.0 # sıradaki sesli ezana kalan saniye
 
 static func mode() -> String:
 	return Game.s.get("ezan", "kisa")
@@ -30,13 +33,17 @@ func pace() -> float:
 
 func step(dt: float) -> void:
 	var now: float = Game.s.time
+	quiet = maxf(0.0, quiet - dt)
 	# Yeni kayıt, yeni gün ya da zaman atlaması: geçmiş vakitler okunmaz.
 	if day != Game.s.day or now < seen or now - seen > 12.0:
 		day = Game.s.day
 		seen = now
 	for i in Game.VAKIT.size():
 		if seen < Game.VAKIT[i][1] and now >= Game.VAKIT[i][1] and mode() != "kapali" and not playing():
-			call_out(i)
+			if quiet > 0:
+				m.toast("%s vakti girdi." % Game.vakit_name(i), 2.5)
+			else:
+				call_out(i)
 	seen = now
 	if not playing():
 		return
@@ -62,6 +69,7 @@ func call_out(i: int) -> void:
 		p.volume_db = -80
 		add_child(p)
 	which = i
+	quiet = REST
 	t = 0.0
 	fade = 0.0
 	p.play()

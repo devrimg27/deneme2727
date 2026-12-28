@@ -65,6 +65,10 @@ func _ok(p: Vector3) -> bool:
 func begin(car_: Dictionary, buyer: Dictionary) -> void:
 	c = car_
 	b = buyer
+	# İlandan sonra çıkan kusuru da yüzüne söylersin: teklifi ona göre olur.
+	for d in Game.heard(c, b):
+		b.max -= Game.clean_value(c) * Game.loss(c, d) * 0.7
+		b.offer = mini(b.offer, maxi(1000, Game._round(b.max * 0.93, 1000)))
 	home = not c.has("out")
 	m.set_world("town")
 	if home:

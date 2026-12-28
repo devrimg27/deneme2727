@@ -73,6 +73,44 @@ func _ready() -> void:
 	check(clash < 60, "ambulans kimsenin içinden geçmez (%d kare)" % clash)
 	check(crossed > 3, "ambulans kırmızıda durmaz (%d)" % crossed)
 	check(red == 0, "ötekiler kırmızıda durur")
+	# Ambulansa çarpıp yanında durunca da takılmaz; hastayı alıp gider.
+	var picked := 0
+	var freed := 0
+	var stuck := 0.0
+	for n in 6:
+		c.next_ambulance = 1e9
+		var a := c.call_out("ambulans", me)
+		var t := 0.0
+		var hit := false
+		var mine := Vector3.ZERO
+		var took := false
+		while not a.is_empty() and a in c.traffic and t < 100 and not a.get("done", false):
+			c.step(0.05, me)
+			t += 0.05
+			if not hit and a.car and a.crash <= 0 and a.pos.distance_to(me) < (60 if n % 2 else 40):
+				hit = true
+				var f := Vector3(cos(a.angle), 0, -sin(a.angle))
+				# Araba ambulansın tam arkasına dayanmış ya da yanına sürtmüş kalır.
+				mine = a.pos - f * 3.0 if n < 3 else a.pos + Vector3(-f.z, 0, f.x) * 1.9
+				c.shove(a, f * 1.2, a.pos - f * 2.0, 9.0)
+				c.hazard_car = true
+				c.hazards = City.body_of(mine, a.angle)
+			took = took or not c.rescue.is_empty()
+			if a.crash <= 0:
+				stuck = maxf(stuck, a.wait)
+		picked += int(took)
+		freed += int(hit and a.pos.distance_to(mine) > 25)
+		print("  çarpılan ambulans ", n, " vuruldu ", hit, " hasta ", took, " uzaklaştı ", snappedf(a.pos.distance_to(mine), 1), " süre ", snappedf(t, 1), " bekleme ", snappedf(stuck, 0.1))
+		c.hazards = []
+		c.hazard_car = false
+		if a in c.traffic:
+			c.leaving.append(a)
+		c.siren = {}
+		for k in 12:
+			c.step(0.05, me)
+	check(freed == 6, "çarpılan ambulans yoluna devam eder (%d/6)" % freed)
+	check(picked >= 5, "ambulans hastayı alır (%d/6)" % picked)
+	check(stuck < 15, "çarpışmadan sonra takılmaz (%.1f sn)" % stuck)
 	# Devriye gelir gider
 	c.next_patrol = 0
 	c.step(0.05, me)

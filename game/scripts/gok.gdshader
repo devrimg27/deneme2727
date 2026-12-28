@@ -2,6 +2,7 @@ shader_type sky;
 // Gündüz göğü akşam olunca yıldızlı göğe döner.
 global uniform float night;
 uniform sampler2D day : filter_linear, repeat_enable;
+uniform bool sade = false; // zayıf telefon: yıldız fotoğrafı yalnız gece okunur
 uniform sampler2D stars : source_color, filter_linear, repeat_enable;
 
 void sky() {
@@ -12,7 +13,7 @@ void sky() {
 		float k = smoothstep(0.35, 0.95, night);
 		// Akşamüstü ufuk kızarır.
 		float dusk = sin(clamp(night, 0.0, 1.0) * PI) * exp(-abs(EYEDIR.y) * 5.0);
-		vec3 s = texture(stars, SKY_COORDS).rgb;
+		vec3 s = sade && k < 0.01 ? vec3(0.0) : texture(stars, SKY_COORDS).rgb;
 		// Yaz göğü: koyu lacivert yerine açık, ufka doğru puslu.
 		float haze = exp(-max(EYEDIR.y, 0.0) * 4.5);
 		d = mix(d, vec3(dot(d, vec3(0.25, 0.6, 0.15))) * vec3(0.8, 0.97, 1.16), 0.45) + vec3(0.05, 0.09, 0.14);

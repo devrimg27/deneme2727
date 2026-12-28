@@ -319,7 +319,7 @@ var best := 1
 ## Kademe: [en çok kaç piksel yükseklik, kenar yumuşatma, gölge uzaklığı]
 const LEVELS := [[1080, Viewport.MSAA_4X, 1.0], [900, Viewport.MSAA_2X, 0.75], [760, Viewport.MSAA_2X, 0.5], [640, Viewport.MSAA_2X, 0.35], [540, Viewport.MSAA_DISABLED, 0.0]]
 ## Binaların ayrıntısı kademeye göre ne kadar uzağa çizilsin (World.DETAIL çarpanı).
-const DETAIL := [1.0, 0.85, 0.7, 0.55, 0.45]
+const DETAIL := [1.0, 0.85, 0.7, 0.55, 0.36]
 var shade := 1.0
 
 func quality(n: int) -> void:
@@ -336,6 +336,7 @@ func quality(n: int) -> void:
 		town.detail(DETAIL[level])
 	# Parlama yalnız güçlü telefonda.
 	env.glow_enabled = level < 2
+	town_sky.set_shader_parameter("sade", level > 2)
 	env.glow_intensity = 0.55
 	env.glow_bloom = 0.04
 	env.glow_hdr_threshold = 0.95
@@ -357,7 +358,7 @@ func gfx_settings() -> void:
 		quality(n)
 		_keep_level()
 		toast("Görüntü ayarı değişti.")
-	ask("Görüntü", "Otomatik ayar, oyun yavaşlarsa kaliteyi kendisi düşürür.", [["Otomatik", pick.bind("oto", 2)], ["En güzel görüntü", pick.bind("guzel", 0)], ["Dengeli", pick.bind("orta", 2)], ["En akıcı", pick.bind("hizli", 3)], ["Telefonumu ölç (40 saniye)", func(): Olcum.run(self)]])
+	ask("Görüntü", "Otomatik ayar, oyun yavaşlarsa kaliteyi kendisi düşürür.", [["Otomatik", pick.bind("oto", 2)], ["En güzel görüntü", pick.bind("guzel", 0)], ["Dengeli", pick.bind("orta", 2)], ["En akıcı", pick.bind("hizli", 3)], ["Telefonumu ölç (50 saniye)", func(): Olcum.run(self)]])
 
 func _loop(n: String) -> AudioStreamPlayer:
 	var w: AudioStreamWAV = load("res://audio/loop_%s.wav" % n)
@@ -479,12 +480,15 @@ func set_world(kind: String) -> void:
 	else:
 		world = World.new()
 		add_child(world)
-		if kind == "depot":
+		if kind == "usta":
+			kind = "garage" # ışığı ve yansıması garajla aynı
+			world.garage(3)
+		elif kind == "depot":
 			world.depot(Game.s.lots)
 		else:
 			world.call(kind)
 	sun.shadow_enabled = kind == "town" and shade > 0
-	RenderingServer.global_shader_parameter_set("car_env", load("res://env/yansima_%s.jpg" % {"town": "sokak", "strip": "sokak", "garage": Decor.PHOTO[Game.stage()], "room": Decor.PHOTO[Game.stage()]}.get(kind, "depo")))
+	RenderingServer.global_shader_parameter_set("car_env", load("res://env/yansima_%s.jpg" % {"town": "sokak", "strip": "sokak", "garage": world.photo, "room": Decor.PHOTO[Game.stage()]}.get(kind, "depo")))
 	RenderingServer.global_shader_parameter_set("car_env_gain", {"town": 1.0, "strip": 0.3, "garage": 2.6}.get(kind, 1.8))
 	if kind == "town":
 		night_at = Game.night()
@@ -626,11 +630,20 @@ func _process(dt: float) -> void:
 		if stage != Vector3.ZERO:
 			_wash_view(dt)
 			return
-	elif where == "mech":
-		yaw = clampf(yaw, 0.95, 2.2)
+	elif where == "mech" and world_kind == "town":
+		# Kamera dükkânın kapısından bakar: yana kaçarsa duvarın içine girer.
+		yaw = clampf(yaw, 1.46, 1.95)
+		pitch = clampf(pitch, 0.1, 0.32)
+		pinch = clampf(pinch, 0.42, 1.0)
 		town.city.step(dt, bay)
 		if is_instance_valid(places.folk):
 			places.folk.step(dt)
+	elif yaw_to < 99.0:
+		# Denenen parça hangi yandaysa araba o yanından gösterilir.
+		yaw = lerp_angle(yaw, yaw_to, minf(1, dt * 5))
+		pitch = lerpf(pitch, 0.22, minf(1, dt * 5))
+		if absf(angle_difference(yaw, yaw_to)) < 0.01:
+			yaw_to = 99.0
 	elif auto_turn:
 		yaw += dt * 0.16
 	_place(ui.size)
@@ -648,7 +661,7 @@ func _process(dt: float) -> void:
 		cam_to = cam_to.lerp(to, minf(1, dt * 5))
 		dist = zoom
 		var p := Vector3(cos(yaw) * cos(pitch), sin(pitch), sin(yaw) * cos(pitch)) * dist
-		var o := bay if where == "mech" else Vector3.ZERO
+		var o := bay if where == "mech" and world_kind == "town" else Vector3.ZERO
 		cam.position = p + cam_to + o
 		cam.position.y = maxf(cam.position.y, 0.25 + o.y)
 		cam.look_at(cam_to + o)
@@ -741,6 +754,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			pass
 		else:
 			auto_turn = false
+			yaw_to = 99.0
 			yaw += e.relative.x * 0.006
 			pitch = clampf(pitch + e.relative.y * 0.004, 0.08, 0.95)
 
@@ -1223,7 +1237,7 @@ func _sued(q: Dictionary) -> void:
 	q.told = true
 	Game.commit()
 	play("bad")
-	ask("Mahkeme kâğıdı geldi!", "%s, sattığın %s arabasını ekspertize sokmuş%s.\n\n“Kusuru bile bile sakladı” diye dava açtı. İstediği tazminat %s. Duruşma %d gün sonra." % [q.who, q.car, ". Raporda yazan: " + names(q.found) if not q.found.is_empty() else "", Data.money(q.claim), q.day - Game.s.day],
+	ask("Mahkeme kâğıdı geldi!", "%s, sattığın %s arabasını ekspertize sokmuş%s.\n\n“Biliyordu, ne ilanda yazdı ne bana söyledi” diye dava açtı. İstediği tazminat %s. Duruşma %d gün sonra." % [q.who, q.car, ". Raporda yazan: " + names(q.found) if not q.found.is_empty() else "", Data.money(q.claim), q.day - Game.s.day],
 		[["Dosyaya bak", func(): go("dava")], ["Sonra bakarım", Callable()]])
 
 ## Büyük hikâye: önce haber gelir, yer haritada işaretlenir.
@@ -1449,6 +1463,7 @@ func go(name: String, c := {}) -> void:
 	scroll.scroll_vertical = 0
 
 func draw_screen() -> void:
+	get_viewport().use_occlusion_culling = true
 	for n in body.get_children() + foot.get_children() + pins.get_children():
 		n.get_parent().remove_child(n)
 		n.queue_free()
@@ -1923,6 +1938,7 @@ func drive_to_mech() -> void:
 func in_bay(c: Dictionary) -> void:
 	set_world("town")
 	where = "mech"
+	get_viewport().use_occlusion_culling = false # dükkânın duvarı içerideki arabanın kapılarını gizlemesin
 	town.city.skip = int(c.id)
 	town.city.sync()
 	_shadow(70)
@@ -2035,11 +2051,17 @@ func leave_wash() -> void:
 # --- Özelleştirme ---
 ## Garajda kendi aletinle ya da tamircide işçilikle.
 func _stage() -> void:
-	if where == "mech":
-		in_bay(cur)
-	else:
-		set_world("garage")
-		show_car(cur)
+	# Lift dar, çevresi duvar: ustada modifiye, arabanın her yanından görüldüğü geniş atölyede yapılır.
+	set_world("usta" if where == "mech" else "garage")
+	show_car(cur)
+	car_node.position = Vector3.ZERO
+
+const SIDES := {"on": 0.6, "dudak": 0.6, "sis": 0.6, "kas": 0.6, "koruma": 0.6, "hava": 0.7, "arka": 2.55, "difuzor": 2.55, "kanat": 2.45, "panjur": 2.45, "kapak": 2.45, "yan": 1.35, "paca": 1.2, "snorkel": 0.9, "isik": 0.8, "teker": 1.2}
+var yaw_to := 99.0
+## Arabayı, takılan parçanın olduğu yandan gösterir.
+func look_at_part(id: String) -> void:
+	auto_turn = false
+	yaw_to = SIDES.get(id, 0.9)
 
 func _home() -> bool:
 	return where == "in"
@@ -2224,6 +2246,9 @@ func _tune(id: String) -> void:
 
 ## Parça takıldı: zaman geçer, araba yenilenir, istersek sesi duyulur.
 func _fitted(text: String, mins: int, done: String, loud: bool) -> void:
+	if not Game.cured.is_empty():
+		done += " Biten arıza: %s." % names(Game.cured)
+		Game.cured = []
 	play("ratchet")
 	forget(cur)
 	var at := scroll.scroll_vertical
@@ -2258,6 +2283,7 @@ func _stance(title: String, key: String, list: Dictionary) -> void:
 		var see := button("Üstünde gör", func():
 			var x := c.duplicate(true)
 			x[key] = id
+			look_at_part("teker")
 			car_node.refresh(x), Color("e6d9b8"))
 		body.add_child(card([label(list[id].name, 36, INK, true), label(list[id].about, 29, MUTED), row([see, b])], Color("e3f0de") if mine else Color("fffdf7")))
 
@@ -2292,6 +2318,7 @@ func _kit_b(c: Dictionary, id: String) -> Button:
 	var q: Dictionary = Data.KITS[id]
 	var fit := func():
 		if Game.set_kit(c, id, true):
+			look_at_part(id)
 			_fitted("%s takılıyor" % q.name, 40, "%s takıldı." % q.name, false)
 		else:
 			toast("Paran yetmiyor.")
@@ -2317,6 +2344,7 @@ func _s_kits() -> void:
 		var see := button("Onsuz gör" if mine else "Üstünde gör", func():
 			var x := c.duplicate(true)
 			x["kit"] = on.filter(func(k): return k != id) if mine else Game.with_kit(on, id)
+			look_at_part(id)
 			car_node.refresh(x), Color("e6d9b8"))
 		body.add_child(card([label(q.name if q.has("cash") else "★ " + q.name, 36, INK if q.has("cash") else Color("9a6a0c"), true), label(q.about, 29, MUTED), row([see, b])], Color("e3f0de") if mine else (Color("fffdf7") if q.has("cash") else GOLD_CARD)))
 	foot.add_child(button("Geri", func():
@@ -2334,7 +2362,9 @@ func _s_rimshop() -> void:
 	for id in Data.RIMS:
 		if not Data.RIMS[id].has("pack"):
 			continue
-		body.add_child(card([label("★ " + Data.RIMS[id].name, 36, Color("9a6a0c"), true)] + _worth_row(Game.clean_value(Game.with_special(c, "rim", id)) - Game.clean_value(c)) + [row([button("Üstünde gör", func(): car_node.refresh(Game.with_special(c, "rim", id)), Color("e6d9b8")), special_b(c, "rim", id)])], Color("e3f0de") if id == Game.rim(c) else GOLD_CARD))
+		body.add_child(card([label("★ " + Data.RIMS[id].name, 36, Color("9a6a0c"), true)] + _worth_row(Game.clean_value(Game.with_special(c, "rim", id)) - Game.clean_value(c)) + [row([button("Üstünde gör", func():
+			look_at_part("teker")
+			car_node.refresh(Game.with_special(c, "rim", id)), Color("e6d9b8")), special_b(c, "rim", id)])], Color("e3f0de") if id == Game.rim(c) else GOLD_CARD))
 	body.add_child(label("Parçacı jantları", 38, INK, true))
 	for id in Data.RIMS:
 		if Data.RIMS[id].has("pack"):
@@ -3392,7 +3422,7 @@ func sound_settings() -> void:
 		sound_settings.call_deferred()
 	var talk: bool = Game.s.get("speech", true)
 	var e := Ezan.mode()
-	var text := "İnsanlar senin telefonunun Türkçe sesiyle konuşur. Vakit girince mahalleye ezan okunur; ezan okunurken oyunun saati yavaşlar."
+	var text := "İnsanlar senin telefonunun Türkçe sesiyle konuşur. Mahallede arada bir ezan okunur (en çok 15 dakikada bir); öteki vakitler yazıyla haber verilir."
 	if not Konus.ready():
 		text += "\n\nTelefonunda Türkçe konuşma sesi bulunamadı. Telefonun Ayarlar bölümünde \"Metin okuma\" yaz, Türkçe sesi indir."
 	ask("Ses, konuşma ve ezan", text, [["Tamam", Callable()],
