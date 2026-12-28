@@ -33,7 +33,10 @@ void vertex() {
 
 void fragment() {
 	FOG = ground ? fog_at(wp, CAMERA_POSITION_WORLD) : sis; // zeminin üçgenleri büyük: köşeden hesap tutmaz
-	vec3 uv = vec3(UV, k.x);
+	bool sac = k.x > 16.5 && k.x < 17.5;
+	bool panel = k.x > 17.5 && k.x < 18.5;
+	bool lata = k.x > 18.5;
+	vec3 uv = vec3(UV, sac || lata ? 5.0 : panel ? 4.0 : k.x);
 	vec3 c = texture(col, uv).rgb * pal;
 	vec3 n = normalize(wn);
 	// Duvarda leke yukarıdan aşağı akar, yağmur izi gibi; dibi topraktan kirlenir.
@@ -57,9 +60,52 @@ void fragment() {
 			c = mix(c, vec3(0.3, 0.285, 0.265) * (0.6 + run), dok * 0.75);
 		}
 	}
+	float oluk = 0.0;
+	if (sac || panel) {
+		float s = dot(wp, cross(vec3(0.0, 1.0, 0.0), n));
+		if (sac) {
+			// Oluklu sac: yirmi beş santimde bir sırt; levhaların tonu tutmaz, ek yerleri ve ayağı paslanır.
+			float x = fract(s * 4.0);
+			float yakin = 1.0 - smoothstep(0.15, 0.6, fwidth(s) * 4.0);
+			float yan = smoothstep(0.0, 0.12, x) * (1.0 - smoothstep(0.12, 0.26, x)) - smoothstep(0.5, 0.64, x) * (1.0 - smoothstep(0.64, 0.78, x));
+			oluk = yan * 0.75 * yakin;
+			float lev = fract(sin(floor(s) * 12.99 + floor(wp.y / 2.9) * 78.2) * 43758.5);
+			vec2 bina = floor(wp.xz / 42.0);
+			c = mix(vec3(0.33, 0.35, 0.36), mix(vec3(0.2, 0.29, 0.36), vec3(0.42, 0.38, 0.3), fract(sin(dot(bina, vec2(3.1, 7.7))) * 91.3)), 0.75) * (0.55 + macro * 1.1) * mix(0.86, 1.06, lev);
+			c *= 1.0 - 0.35 * yakin * step(x, 0.14) - 0.12 * yakin * smoothstep(0.5, 0.78, x);
+			float ek = abs(fract(wp.y / 2.9 + 0.02) - 0.02) * 2.9;
+			c *= mix(0.62, 1.0, smoothstep(0.0, 0.05, ek));
+			float pas = texture(col, vec3(s / 3.1, wp.y / 7.0, 4.0)).g;
+			pas = smoothstep(0.42, 0.2, pas) * (smoothstep(1.6, 0.1, wp.y) + smoothstep(0.9, 0.0, ek) * 0.75);
+			c = mix(c, vec3(0.2, 0.075, 0.03) * (0.6 + macro), clamp(pas, 0.0, 0.85));
+			// Tepedeki ışıklık şeridi: her altı metrede üç levha süttür.
+			float isiklik = step(5.85, wp.y) * step(wp.y, 7.2) * step(fract(s / 6.0), 0.5);
+			c = mix(c, vec3(0.42, 0.5, 0.52) * (0.7 + macro * 0.6), isiklik * 0.85);
+		} else {
+			// Beton panel: derzler, kalıp delikleri, paneller arası ton farkı.
+			vec2 q = vec2(s / 2.3, wp.y / 1.47);
+			vec2 f = fract(q);
+			vec2 e2 = min(f, 1.0 - f) * vec2(2.3, 1.47);
+			float d = min(e2.x, e2.y);
+			c *= 0.62 * mix(0.86, 1.12, fract(sin(dot(floor(q), vec2(12.99, 78.2))) * 43758.5));
+			c *= mix(0.38, 1.0, smoothstep(0.008, 0.022 + fwidth(s), d));
+			c *= mix(0.5, 1.0, smoothstep(0.022, 0.032 + fwidth(s), length(e2 - vec2(0.42, 0.36))));
+		}
+	}
+	float kat = 0.0;
+	if (lata) {
+		// Sarmal kepenk: on santimlik latalar, altta lastik, kenarda yağ kiri.
+		float x = fract(wp.y * 10.0);
+		float yakin = 1.0 - smoothstep(0.2, 0.7, fwidth(wp.y) * 10.0);
+		kat = (0.5 - x) * 0.9 * yakin;
+		c = vec3(0.36, 0.38, 0.39) * (0.5 + macro * 1.1) * mix(1.0, mix(0.4, 1.0, smoothstep(0.0, 0.16, x)), yakin);
+		c = mix(c, vec3(0.03), step(wp.y, 0.09));
+	}
 	vec3 m = vec3(0.0, 0.0, 1.0);
 	if (ince > 0.5) {
 		m = texture(nor, uv).rgb * 2.0 - 1.0;
+		m.x += oluk;
+		m.y += kat;
 		vec3 t = abs(n.y) > 0.7 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), n));
 		vec3 b = cross(n, t);
 		NORMAL = normalize((VIEW_MATRIX * vec4(t * m.x + b * m.y + n * max(m.z, 0.2), 0.0)).xyz);

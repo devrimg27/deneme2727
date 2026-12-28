@@ -519,7 +519,8 @@ func front() -> void:
 ## Ağaçlar ve sokak eşyaları: 56 metrelik bölgelere ayrılır, uzaktaki küçükler çizilmez.
 func _props() -> void:
 	var leaf := _skin("yaprak", {"tex": "yaprak.png"})
-	var bark := Car.mat(Color("8d8274"), 1.0)
+	var needle := _skin("yaprak", {"tex": "igne.png"})
+	var bark := Car.mat(Color("b3a896"), 1.0)
 	bark.albedo_texture = load(SKIN + "kabuk.jpg")
 	bark.vertex_color_use_as_albedo = true
 	bark.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
@@ -550,24 +551,24 @@ func _props() -> void:
 	for k in groups:
 		var tree: bool = k[0] in TREES
 		if tree:
-			_crowd(_model(k[0], meshes, leaf, bark), groups[k], 0, TREES[k[0]][1], false, _cell(k[1], k[2], 56))
+			_crowd(_model(k[0], meshes, needle if k[0].get_slice("_", 0) in ["cam", "selvi"] else leaf, bark), groups[k], 0, TREES[k[0]][1], false, _cell(k[1], k[2], 56))
 			trees_near.append([get_child(-1), TREES[k[0]][1]])
 			far.get_or_add([TREES[k[0]][0], k[1], k[2], TREES[k[0]][1]], []).append_array(groups[k])
 		else:
-			_crowd(_model(k[0], meshes, leaf, bark), groups[k], 0, {"lamba": 125, "cali": 90, "klima": 70}.get(k[0], 78), not k[0] in ["klima", "cali"], _cell(k[1], k[2], _tile(k[0])))
+			_crowd(_model(k[0], meshes, needle if k[0].get_slice("_", 0) in ["cam", "selvi"] else leaf, bark), groups[k], 0, {"lamba": 125, "cali": 90, "klima": 70}.get(k[0], 78), not k[0] in ["klima", "cali"], _cell(k[1], k[2], _tile(k[0])))
 			if k[0] in Esya.KINDS:
 				_loosen(k[0], groups[k], get_child(-1))
 	for k in shades:
-		_crowd(_model(k[0], meshes, leaf, bark), shades[k], 0, 90, true, _cell(k[1], k[2], 112), true)
+		_crowd(_model(k[0], meshes, needle if k[0].get_slice("_", 0) in ["cam", "selvi"] else leaf, bark), shades[k], 0, 90, true, _cell(k[1], k[2], 112), true)
 	# Uzak ağaçlar: 200 metreye kadar bölge bölge, sonrası dokuz bölgelik kümeler hâlinde çizilir.
 	# Küme 200 - 79 metrede başlar (bölge ile küme ortasının en çok farkı): arada boşluk kalmaz, üst üste binen yer aynı görünür.
 	var wide := {}
 	for k in far:
-		_crowd(_model(k[0], meshes, leaf, bark), far[k], k[3], 200, false, _cell(k[1], k[2], 56))
+		_crowd(_model(k[0], meshes, needle if k[0].get_slice("_", 0) in ["cam", "selvi"] else leaf, bark), far[k], k[3], 200, false, _cell(k[1], k[2], 56))
 		trees_mid.append([get_child(-1), k[3]])
 		wide.get_or_add([k[0], floori(k[1] / 3.0), floori(k[2] / 3.0)], []).append_array(far[k])
 	for k in wide:
-		_crowd(_thin(k[0], _model(k[0], meshes, leaf, bark), meshes), wide[k], 120, 0, false, _cell(k[1], k[2], 168))
+		_crowd(_thin(k[0], _model(k[0], meshes, needle if k[0].get_slice("_", 0) in ["cam", "selvi"] else leaf, bark), meshes), wide[k], 120, 0, false, _cell(k[1], k[2], 168))
 		trees_far.append(get_child(-1))
 
 var loose: Esya # çarpınca devrilen eşyalar

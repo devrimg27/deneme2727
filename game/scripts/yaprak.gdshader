@@ -19,8 +19,8 @@ void vertex() {
 	tone = mix(vec3(0.42, 0.49, 0.42), vec3(0.55, 0.52, 0.41), k.y) * mix(vec3(0.62, 0.74, 0.78), vec3(1.0), smoothstep(0.55, 0.85, k.y)) * mix(vec3(1.0), vec3(1.12, 1.0, 0.8), clamp((k.y - 0.88) * 3.0, -0.3, 1.0)) * (0.6 + 0.4 * k.x);
 	// Dal dal ton farkı: kimi öbek taze, kimi yaşlı; tepedekiler güneşten açılır.
 	float dal = 0.5 + 0.5 * sin(wp.x * 2.3 + sin(wp.z * 1.7) * 2.0) * sin(wp.y * 2.9 + wp.z * 1.3);
-	tone *= mix(vec3(0.72, 0.8, 0.86), vec3(1.14, 1.07, 0.84), dal);
-	self = vec3(0.72, 0.85, 1.0) * amb * mix(0.55, 1.0, k.x) * (0.62 + 0.3 * wn.y) * mix(1.0, 0.1, night);
+	tone *= mix(vec3(0.78, 0.84, 0.88), vec3(1.1, 1.05, 0.88), dal);
+	self = vec3(0.72, 0.85, 1.0) * amb * mix(0.62, 1.0, k.x) * (0.74 + 0.3 * wn.y) * mix(1.0, 0.1, night);
 	if (night > 0.01) {
 		self += lamps(wp) * vec3(0.3, 0.22, 0.2) * night;
 	}
@@ -30,12 +30,15 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 c = texture(tex, UV);
+	vec4 c = texture(tex, UV, -0.6);
+	// Yandan görünen dal kartı çizgi çizgi uzar: seyreltilir, yerini arkasındakiler doldurur.
+	vec3 yuz = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	float yan = smoothstep(0.1, 0.46, abs(dot(yuz, VIEW)));
 	FOG = sis;
-	ALBEDO = vivid(c.rgb * tone * vec3(0.7, 0.71, 0.74));
+	ALBEDO = vivid(mix(vec3(dot(c.rgb, vec3(0.3, 0.6, 0.1))), c.rgb, 0.8) * tone * vec3(0.72, 0.7, 0.78));
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	EMISSION = ALBEDO * self;
-	ALPHA = c.a * fade;
+	ALPHA = c.a * fade * mix(0.2, 1.0, yan);
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }
 

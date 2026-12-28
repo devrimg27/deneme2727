@@ -1,4 +1,4 @@
-"""Kır ve bahçe ağaçları: fıstık çamı, selvi ve uzaktan görünen hafif hâller (_u). Yaprak ve kabuk dokusu make_props.py ile ortaktır.
+"""Bütün ağaçlar ve çalı, uzaktan görünen hafif hâlleriyle (_u). Yaprak kartları make_yaprak.py, kabuk make_props.py ile hazırlanır.
 python -I tools/make_trees.py <hedef>"""
 import bpy, sys, math, random
 from mathutils import Vector
@@ -33,6 +33,7 @@ def tree(name, h, crown, n, size, squash, tint, taper=0.0, lean=.2, limbs=5, sid
     me.materials.append(bpy.data.materials.new("kabuk")); me.materials.append(bpy.data.materials.new("yaprak")); me.polygons.foreach_set("material_index", M); me.polygons.foreach_set("use_smooth", [True] * len(F)); me.normals_split_custom_set([tuple(v) for v in N])
     o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o)
     bpy.ops.export_scene.gltf(filepath=f"{OUT}/{name}.glb", export_yup=True, export_vertex_color="ACTIVE", export_animations=False); print("AĞAÇ", name, len(F) * 2, flush=True)
+tree("agac", 2.7, 2.5, 210, 1.42, .8, 1.0); tree("agac2", 3.1, 2.1, 190, 1.32, 1.2, .97); tree("cali", .3, .75, 46, .72, .7, .98, limbs=0, sides=3)
 tree("cam", 5.6, 3.2, 110, 1.6, .42, .6); tree("cam_u", 5.6, 3.2, 26, 3.2, .42, .6, limbs=0, sides=3)
 tree("selvi", .55, .8, 230, .95, 5.6, .5, taper=.85, lean=0, limbs=0, sides=5); tree("selvi_u", .55, .8, 34, 1.7, 5.6, .5, taper=.8, lean=0, limbs=0, sides=3)
 tree("agac_u", 2.7, 2.5, 30, 3.1, .8, 1.0, limbs=0, sides=3)

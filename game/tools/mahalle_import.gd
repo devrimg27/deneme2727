@@ -9,6 +9,8 @@ func _post_import(all: Node) -> Object:
 	_shops(all)
 	_garage(all)
 	_rooms(all)
+	_floors(all)
+	_sheds(all)
 	_middle(all)
 	_coarse(all)
 	_split(all, "p_uzak", 460.0)
@@ -83,6 +85,81 @@ func _rooms(all: Node) -> void:
 			me.surface_set_material(me.get_surface_count() - 1, mt)
 		m.mesh = me
 		print("içi boşaltıldı ", id, " ", gone)
+
+## Sanayi depolarının düz duvarı oluklu sac (17), mezat deposununki beton panel (18), kepenkleri lata (19) olur; hepsini sehir.gdshader çizer.
+func _sheds(all: Node) -> void:
+	var done := [0, 0]
+	for m: MeshInstance3D in _parts(all, "p_*"):
+		for i in m.mesh.get_surface_count():
+			if m.mesh.surface_get_material(i).resource_name != "yuzey":
+				continue
+			var a := m.mesh.surface_get_arrays(i)
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+			var k: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+			var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+			var hit := false
+			for t in range(0, ix.size(), 3):
+				var b := AABB(m.position + v[ix[t]], Vector3.ZERO).expand(m.position + v[ix[t + 1]]).expand(m.position + v[ix[t + 2]])
+				if absf(n[ix[t]].y) > 0.5:
+					continue
+				var lay := int(k[ix[t]].x + 0.5)
+				var tint := int(k[ix[t]].y + 0.5)
+				var to := Vector2(-1, 0)
+				if lay == 5 and tint == 10 and absf(b.size.y - 8.6) < 0.05 and b.position.y < 0.1:
+					to = Vector2(17, 10)
+					done[0] += 1
+				elif lay == 5 and tint == 17 and b.size.x > 30 and absf(b.end.y - 5.2) < 0.05:
+					to = Vector2(18, 11) # galerilerin sokağa bakan arkası
+					done[1] += 1
+				elif DEPOT.encloses(b):
+					if lay == 4 and tint == 0:
+						to = Vector2(18, 0)
+						done[1] += 1
+					elif lay == 5 and tint == 21:
+						to = Vector2(19, 24)
+				if to.x > 0:
+					hit = true
+					for j in 3:
+						if tint == 21 and int(k[ix[t + j]].y + 0.5) == 21:
+							# Kepenk lataları birbirine değsin: aradan arkası görünmesin.
+							var y := v[ix[t + j]].y + m.position.y
+							v[ix[t + j]].y += 0.012 * signf(y - (floorf(y / 0.25) + 0.5) * 0.25)
+						k[ix[t + j]] = to
+			if hit:
+				a[Mesh.ARRAY_TEX_UV2] = k
+				a[Mesh.ARRAY_VERTEX] = v
+				var me := ArrayMesh.new()
+				for s in m.mesh.get_surface_count():
+					me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a if s == i else m.mesh.surface_get_arrays(s))
+					me.surface_set_material(s, m.mesh.surface_get_material(s))
+				m.mesh = me
+	print("depo duvarı ", done)
+const DEPOT := AABB(Vector3(12.9, -0.1, 34.9), Vector3(8.2, 5.0, 14.2))
+
+## Vitrinin ardındaki zemin güneş almış gibi parlamasın: içerisi loştur.
+func _floors(all: Node) -> void:
+	var done := 0
+	for m: MeshInstance3D in _parts(all, "p_*"):
+		var me := ArrayMesh.new()
+		for i in m.mesh.get_surface_count():
+			var a := m.mesh.surface_get_arrays(i)
+			var mt := m.mesh.surface_get_material(i)
+			if mt.resource_name == "yuzey" and a[Mesh.ARRAY_COLOR] != null:
+				var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+				var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+				var k: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+				var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
+				for j in v.size():
+					var y := v[j].y + m.position.y
+					if n[j].y > 0.9 and int(k[j].x + 0.5) == 12 and int(k[j].y + 0.5) == 0 and (absf(y - 0.02) < 0.006 or absf(y - 0.17) < 0.006):
+						c[j] = Color(c[j].r * 0.3, c[j].g * 0.28, c[j].b * 0.26, 0.0)
+						done += 1
+				a[Mesh.ARRAY_COLOR] = c
+			me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			me.surface_set_material(i, mt)
+		m.mesh = me
+	print("loş zemin ", done)
 
 ## Dükkânın arka duvarına, tabelasına göre kendi içinin resmi gelir (dukkan.jpg, tools/make_dukkan.py: 6x4 oda, altta eski 8 raf).
 ## Yan duvarlar resmin kenar rengini alır, oda derinleşerek sürüyor gibi görünür.

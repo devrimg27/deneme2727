@@ -47,8 +47,8 @@ vec3 lamps(vec3 p) {
 vec3 baked(vec3 c) {
 	// Gölge gök mavisine çalar, simsiyah kalmaz.
 	// Güneş alan yerle gölge arasındaki fark gerçek öğlen gibi: gök ışığı güneşin yanında zayıftır.
-	vec3 day = (c * c / 0.72 + vec3(0.115, 0.125, 0.142)) * amb * 0.9;
-	return night < 0.01 ? day : mix(day, day * vec3(0.29, 0.335, 0.47) + lamps(wp), night);
+	vec3 day = (c * (0.4 + c * 0.9) + vec3(0.158, 0.174, 0.2)) * amb * 0.9;
+	return night < 0.01 ? day : mix(day, day * vec3(0.21, 0.24, 0.33) + lamps(wp), night);
 }
 
 vec3 mirror(vec3 eye, vec3 n, float lod) {
