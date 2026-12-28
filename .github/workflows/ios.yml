@@ -18,7 +18,7 @@ concurrency:
 jobs:
   iphone:
     name: ${{ matrix.ad }}
-    # Godot 4.5'in sanal iPhone dosyası yalnız Intel içindir, o yüzden ikinci iş Intel'li Mac'te döner.
+    # Reklam eklentisinin sanal iPhone dosyası Intel içindir, o yüzden ikinci iş Intel'li Mac'te döner.
     strategy:
       fail-fast: false
       matrix:
@@ -28,7 +28,7 @@ jobs:
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 60
     env:
-      GODOT_V: 4.5.1-stable
+      GODOT_V: 4.8-stable
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,7 +42,7 @@ jobs:
           curl -fsSL --retry 4 -O "$base/$app" -O "$base/$tpz" -O "$base/SHA512-SUMS.txt"
           grep -e " $app\$" -e " $tpz\$" SHA512-SUMS.txt | shasum -a 512 -c -
           unzip -q "$app"
-          t="$HOME/Library/Application Support/Godot/export_templates/4.5.1.stable"
+          t="$HOME/Library/Application Support/Godot/export_templates/4.8.stable"
           mkdir -p "$t" bin
           unzip -qj "$tpz" templates/ios.zip templates/version.txt -d "$t"
           ln -s "$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" bin/godot

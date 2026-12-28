@@ -127,9 +127,15 @@ func _street() -> void:
 		var n := 0
 		var lo := 9.0
 		var hi := 0.0
+		var hits := [0] # gövdenin sacı kaç kere vurdu; tam tekerine inen ezilmez
+		var seen: Takla = null
 		while (m.takla != null or n < 40) and not m.modal.visible and n < 900:
 			await get_tree().process_frame
 			n += 1
+			if m.takla and seen == null:
+				seen = m.takla
+				seen.bumped.connect(func(at, _n, _v): hits[0] += int(at.y > 0.3))
+				seen.crushed.connect(func(_at, _d): hits[0] += 1)
 			if m.takla:
 				lo = minf(lo, m.takla.global_position.y)
 				hi = maxf(hi, m.takla.global_position.y)
@@ -141,7 +147,7 @@ func _street() -> void:
 		await snap("%d_son" % no)
 		print("  %s: %.1f sn, %s, gövde %.1f..%.1f m, duruş %.2f" % [q[0], n / 60.0, "ters" if upside else "teker üstünde", lo, hi, m.car_node.global_basis.y.y])
 		expect(n < 900 and lo > -0.6 and hi < 6.0 and hi > 0.3, "yuvarlanır, yere batmaz, durur")
-		expect("dent" in c.defects and (c.has("tavan") or not c.dents.is_empty()), "gövde ezilir: tavan %s" % [c.get("tavan", [])])
+		expect("dent" in c.defects and (c.has("tavan") or not c.dents.is_empty()) or not upside and hits[0] == 0, "gövde ezilir: tavan %s" % [c.get("tavan", [])])
 		if upside:
 			expect(m.modal.visible and c.get("ters", false), "ters kalınca çekici sorulur")
 			var cash: int = Game.s.cash
@@ -176,9 +182,12 @@ func _tested(tip: float) -> void:
 	m.drive.vx = 12.0
 	m.drive.tipv = tip
 	var n := 0
+	var fast := 0.0
 	while not m.modal.visible and n < 900 and (m.takla or n < 60):
 		await get_tree().process_frame
 		n += 1
+		if m.takla:
+			fast = maxf(fast, m.takla.linear_velocity.length())
 	if m.takla == null:
 		m._roll_over()
 		m.takla.global_transform = Transform3D(Basis(Vector3.RIGHT, PI), m.takla.global_position + Vector3(0, 1.5, 0))
@@ -188,6 +197,7 @@ func _tested(tip: float) -> void:
 		while not m.modal.visible and n < 900:
 			await get_tree().process_frame
 			n += 1
+	expect(fast < 25.0, "devrilen arabayı hiçbir şey fırlatmaz: en çok %.0f km/s" % (fast * 3.6))
 	expect(m.modal.visible, "ters kalan deneme arabasında ödeme sorulur (%s)" % c.model)
 	var cash: int = Game.s.cash
 	var due: int = Game.tow_cost(c) + Game.crane_cost(c)

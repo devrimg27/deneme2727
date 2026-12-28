@@ -159,7 +159,7 @@ func step(p: Vector3, cars: Array) -> void:
 	if rolling:
 		_land(p)
 		if me:
-			me.position.y = -60
+			_put(me, Transform3D(Basis(), Vector3(0, -60, 0)))
 	elif free_.is_empty():
 		if ground:
 			ground.queue_free()
@@ -171,7 +171,12 @@ func step(p: Vector3, cars: Array) -> void:
 		if others.size() <= i:
 			others.append(_mover(Vector3(4.2, 1.2, 1.7)))
 		var q = cars[i] if i < cars.size() and cars[i].get("car") else null
-		others[i].transform = Transform3D(Basis(Vector3.UP, q.get("angle", 0.0)), q.pos + Vector3(0, 0.75, 0)) if q else Transform3D(Basis(), Vector3(0, -50 - i * 5, 0))
+		_put(others[i], Transform3D(Basis(Vector3.UP, q.get("angle", 0.0)), q.pos + Vector3(0, 0.75, 0)) if q else Transform3D(Basis(), Vector3(0, -50 - i * 5, 0)))
+
+## Bir arabadan ötekine geçen gövde o an kimseye değmez; yoksa sıçrayışı hız sanılır ve değdiğini fırlatır.
+func _put(b: AnimatableBody3D, at: Transform3D) -> void:
+	(b.get_child(0) as CollisionShape3D).disabled = at.origin.y < -10 or b.position.distance_to(at.origin) > 1.5
+	b.transform = at
 
 func _mover(size: Vector3) -> AnimatableBody3D:
 	var b := AnimatableBody3D.new()
@@ -192,7 +197,7 @@ func _follow(p: Vector3, angle: float, half: float, wide: float) -> void:
 		me = _mover(Vector3.ONE)
 	var walk := half < 0.5
 	(me.get_child(0) as CollisionShape3D).shape.size = Vector3(half * 2, 1.5 if walk else 1.0, wide * 2)
-	me.transform = Transform3D(Basis(Vector3.UP, angle), p + Vector3(0, 0.8 if walk else 0.68, 0))
+	_put(me, Transform3D(Basis(Vector3.UP, angle), p + Vector3(0, 0.8 if walk else 0.68, 0)))
 
 ## Yerin ve duvarların fizik hâli: yalnız eşya devrilen yerin çevresinde kurulur.
 func _land(p: Vector3) -> void:

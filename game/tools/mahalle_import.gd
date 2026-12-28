@@ -13,6 +13,8 @@ func _post_import(all: Node) -> Object:
 	_sheds(all)
 	_middle(all)
 	_coarse(all)
+	_thin(all, "p_uzak")
+	_thin(all, "p_tepe")
 	_split(all, "p_uzak", 460.0)
 	_split(all, "p_tepe", 900.0)
 	return all
@@ -392,6 +394,27 @@ func _split(all: Node, name: String, size: float) -> void:
 			_add(all, "%s_%d" % [name, 10 + n], cells[k]).transform = m.transform
 			n += 1
 		_drop(m)
+
+## Ufuktaki binaların üç metreden küçük çıkıntıları (denizlik, saçak ağzı) bir noktadan küçük görünür: hiç çizilmez.
+func _thin(all: Node, name: String) -> void:
+	for m: MeshInstance3D in _parts(all, name + "*"):
+		var me := ArrayMesh.new()
+		var gone := 0
+		for s in m.mesh.get_surface_count():
+			var a := m.mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+			var keep := []
+			for t in range(0, ix.size(), 3):
+				var b := AABB(v[ix[t]], Vector3.ZERO).expand(v[ix[t + 1]]).expand(v[ix[t + 2]])
+				if m.mesh.surface_get_material(s).resource_name == "yuzey" and b.get_longest_axis_size() < 3.0:
+					gone += 1
+				else:
+					keep.append_array([ix[t], ix[t + 1], ix[t + 2]])
+			me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _cut(a, keep))
+			me.surface_set_material(s, m.mesh.surface_get_material(s))
+		m.mesh = me
+		print(name, " sadeleşti ", gone)
 
 ## Yalnız kullanılan köşeleri taşır.
 func _cut(a: Array, ix: Array) -> Array:

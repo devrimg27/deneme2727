@@ -1,6 +1,6 @@
 # Hurdadan Zirveye
 
-Telefon için ikinci el araba alıp satma oyunu (Godot 4.5.1). İsimler ve metinler özgündür; arabaların kaynakları `models/LISANS.md` dosyasında.
+Telefon için ikinci el araba alıp satma oyunu (Godot 4.8). İsimler ve metinler özgündür; arabaların kaynakları `models/LISANS.md` dosyasında.
 
 - `scripts/game.gd`: kurallar ve kayıt
 - `scripts/data.gd`: arabalar, kusurlar, karakterler, metinler

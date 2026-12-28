@@ -1,17 +1,15 @@
 #!/bin/sh
 # Google Play paketi (AAB). Kullanım: sh tools/yayin.sh [test]
 #   test: aynı eklentilerle telefona kurulabilen deneme APK'sı, Google'ın deneme reklamlarıyla.
-# Gerekenler: Godot 4.5.1 ve dışa aktarma kalıpları, Android SDK (platform 36), internet (dl.google.com).
+# Gerekenler: Godot 4.8 ve dışa aktarma kalıpları, Android SDK (platform 36), internet (dl.google.com).
 # Yayın için gizli anahtar: GODOT_ANDROID_KEYSTORE_RELEASE_PATH, _USER, _PASSWORD. Anahtar depoya girmez.
 set -e
 cd "$(dirname "$0")/.."
-T="${TEMPLATES:-$HOME/.local/share/godot/export_templates/4.5.1.stable}"
+T="${TEMPLATES:-$HOME/.local/share/godot/export_templates/4.8.stable}"
 rm -rf android/build && mkdir -p android/build build
 unzip -qo "$T/android_source.zip" -d android/build
-printf '4.5.1.stable' > android/.build_version
+printf '4.8.stable' > android/.build_version
 touch android/build/.gdignore
-# Play, Android 16'yı (36) hedeflemeyi şart koşuyor; Godot 4.5.1 kalıbı 35 ile geliyor.
-sed -i "s/compileSdk         : 35/compileSdk         : 36/; s/targetSdk          : 35/targetSdk          : 36/; s/androidGradlePlugin: '8.6.1'/androidGradlePlugin: '8.9.1'/; s/buildTools         : '35.0.0'/buildTools         : '36.0.0'/" android/build/config.gradle
 # İnsanların konuşması: oyun telefonun seslendirme hizmetini görebilsin.
 sed -i '0,/<application/s##<queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>\n\n    <application#' android/build/AndroidManifest.xml
 grep -q TTS_SERVICE android/build/AndroidManifest.xml

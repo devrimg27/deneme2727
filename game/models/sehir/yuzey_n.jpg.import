@@ -19,6 +19,7 @@ dest_files=["res://.godot/imported/yuzey_n.jpg-217484e1f0ca5018147f7d9730464d10.
 
 compress/mode=2
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -386,6 +386,9 @@ func town() -> World:
 		"cami": _skin("resim", {"tex": "../cami/dis.jpg", "lit_night": 0.1}), "camicam": _skin("resim", {"tex": "../cami/dis.jpg", "lit": 0.05, "lit_night": 0.75})}
 	skins.zemin.set_shader_parameter("ground", true)
 	skins.isik.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# Önce yakındakiler, sonra yer, en son ufuk çizilir: arkada kalan nokta boşuna boyanmaz, görüntü aynıdır.
+	skins.zemin.render_priority = 1
+	var rear := {}
 	var all: Node3D = load(SKIN + "mahalle.glb").instantiate()
 	add_child(all)
 	Ic.street(self)
@@ -410,7 +413,14 @@ func town() -> World:
 		elif part.begins_with("z"):
 			m.visibility_range_end = 720.0
 		for i in m.mesh.get_surface_count():
-			m.set_surface_override_material(i, skins[m.mesh.surface_get_material(i).resource_name.get_slice(".", 0)])
+			var id := m.mesh.surface_get_material(i).resource_name.get_slice(".", 0)
+			if part in ["uzak", "tepe"]:
+				if not rear.has(id):
+					rear[id] = skins[id].duplicate()
+					rear[id].render_priority = 2
+				m.set_surface_override_material(i, rear[id])
+			else:
+				m.set_surface_override_material(i, skins[id])
 	for q in blocks_far:
 		set_range(q[0], q[1], 1.0)
 	# Canlı gölge: arabalar ve insanlar binanın gölgesine girince kararsın diye kaba kutular.
@@ -629,7 +639,7 @@ func _apron(p: int) -> Node3D:
 	var n: Node3D = load("res://models/garaj/cephe_%d.glb" % v).instantiate()
 	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		m.visibility_range_end = 220.0 if m.name == "saha" else 90.0
+		m.visibility_range_end = 220.0 if m.name == "saha" else (50.0 if m.name == "esya" else 90.0) # raftaki kutu elli metreden seçilmez
 		if m.name == "tahta":
 			m.visible = Game.s.sign.zemin == "stok"
 		for i in m.mesh.get_surface_count():

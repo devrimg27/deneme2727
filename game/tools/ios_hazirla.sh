@@ -4,10 +4,11 @@
 # Kullanım: TEAM=Apple takım kimliği sh tools/ios_hazirla.sh
 set -e
 cd "$(dirname "$0")/.."
+# Eklentinin 4.8 dosyası henüz yok, en yakını 4.7.2.
 V=$(sed -n 's/^version="\(.*\)"/\1/p' addons/admob/plugin.cfg)
 D=addons/admob/ios/bin
 if [ ! -f $D/package.gd ]; then
-	curl -fsSL -o /tmp/admob_ios.zip "https://github.com/poingstudios/godot-admob-plugin/releases/download/v$V/ios-template-v4.5.1.zip"
+	curl -fsSL -o /tmp/admob_ios.zip "https://github.com/poingstudios/godot-admob-plugin/releases/download/v$V/ios-template-v4.7.2.zip"
 	mkdir -p $D && unzip -qo /tmp/admob_ios.zip 'ads/*' package.gd -d $D
 fi
 cp export_presets.cfg /tmp/presets.$$

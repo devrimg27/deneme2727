@@ -3270,6 +3270,11 @@ func _takla_bump(at: Vector3, n: Vector3, speed: float) -> void:
 func _takla_rest(on_wheels: bool) -> void:
 	if trip != "test":
 		Game.flip(cur, not on_wheels)
+	if not on_wheels and cur.get("dents", []).is_empty() and not cur.has("tavan"): # yumuşak devrilse de yattığı yan çizilip göçer
+		var d: Dictionary = CarMeta.M[cur.model]
+		Game.add_dent(cur, Vector3(0.2, d.top * 0.4, d.side * (-1.0 if takla.global_basis.z.y > 0 else 1.0)), 0.14)
+		if not "dent" in cur.defects:
+			cur.defects.append("dent")
 	car_node.global_transform = takla.global_transform
 	car_node.behind = true
 	car_node.refresh(cur)
