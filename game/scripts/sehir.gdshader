@@ -49,6 +49,13 @@ void fragment() {
 		float run = texture(col, vec3((wp.x + wp.z) / 2.3, wp.y / 21.0, 4.0)).g;
 		float wet = smoothstep(0.5, 0.18, run) * smoothstep(0.62, 0.3, macro);
 		c *= mix(vec3(1.0), vec3(0.6, 0.575, 0.54), wet * 0.8);
+		if (!ground && k.x > 3.5 && k.x < 5.5) {
+			// Sıva yaması: sonradan sürülmüş, tonu tutmayan parçalar; altından gri sıva çıkan dökükler.
+			float yama = smoothstep(0.03, 0.05, macro - run * 0.62);
+			c *= mix(vec3(1.0), vec3(0.86, 0.875, 0.89), yama);
+			float dok = smoothstep(0.13, 0.1, run * 0.6 + macro * 0.4) * smoothstep(0.02, 0.3, wp.y);
+			c = mix(c, vec3(0.3, 0.285, 0.265) * (0.6 + run), dok * 0.75);
+		}
 	}
 	vec3 m = vec3(0.0, 0.0, 1.0);
 	if (ince > 0.5) {

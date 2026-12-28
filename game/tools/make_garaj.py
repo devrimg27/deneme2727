@@ -21,6 +21,7 @@ PROPS = {'Barrel_01': (500, 512), 'barrel_03': (500, 512), 'bench_vice_01': (900
 	'combination_wrench': (300, 256), 'cross_pein_hammer': (300, 256), 'screwdriver': (260, 256), 'handsaw_wood': (300, 256), 'pliers': (400, 256), 'pipe_wrench': (400, 256), 'adjustable_wrench': (400, 256),
 	'garden_hose_wall_mounted_01': (1600, 256), 'wooden_stool_01': (500, 256), 'exterior_aircon_unit': (900, 512), 'plastic_monobloc_chair_01': (900, 256)}
 AW, AH = 4096, 2560
+ESYA, ATLAS, YER = '/models/garaj/esya.jpg', 'atlas', '/models/garaj/' # tools/make_mekan.py değiştirir
 # Düz renkler: atlasın son gözünde 8x8 kare.
 FLAT = {'celik': '9aa0a4', 'koyu': '2a2e31', 'siyah': '141618', 'kirmizi': 'a8261c', 'sari': 'd99f16', 'turuncu': 'c65a16', 'mavi': '1f4f80', 'yesil': '2f5a48', 'krem': 'd8cfb8', 'beyaz': 'e4e4e0',
 	'ahsap': '7c5a38', 'ahsap2': '5a4029', 'pas': '6e3d22', 'lastik': '1b1b1c', 'galvaniz': 'b4b8ba', 'camgobegi': '2f6b73', 'gri': '6a7074', 'antrasit': '31373c', 'tahta': '21362d', 'bakir': '9a5a34', 'kumas': '4a4f55', 'deri': '5a2a1e'}
@@ -135,10 +136,10 @@ def atlas():
 			if q != o and not q.name.startswith('P_'): bpy.data.objects.remove(q)
 		meta[name] = [round(float(hi[0] - lo[0]), 3), round(float(hi[2] - lo[2]), 3), round(float(hi[1] - lo[1]), 3)]
 		print(name, tris, '->', sum(len(p.vertices) - 2 for p in me.polygons), meta[name], flush=True)
-	save(A, GAME + '/models/garaj/esya.jpg', q=86)
+	save(A, GAME + ESYA, q=86)
 	for im in list(bpy.data.images): bpy.data.images.remove(im)
-	json.dump(meta, open(OUT + '/atlas.json', 'w'))
-	bpy.ops.wm.save_as_mainfile(filepath=OUT + '/atlas.blend')
+	json.dump(meta, open(OUT + f'/{ATLAS}.json', 'w'))
+	bpy.ops.wm.save_as_mainfile(filepath=OUT + f'/{ATLAS}.blend')
 
 # --- Kaplamalar: rengin içine kabartmanın gölgesi işlenir (telefonda kabartma hesabı yoktur) ---
 # ad: (dosya, renk çarpanı, doygunluk, kaç metrede bir tekrar)
@@ -187,7 +188,7 @@ def tex_mat(n, tint_attr=True):
 	t = m.node_tree; b = t.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = .75
 	at = t.nodes.new('ShaderNodeVertexColor'); at.layer_name = 'Col'
 	if n in TEX or n == 'esya':
-		i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(GAME + ('/models/garaj/esya.jpg' if n == 'esya' else f'/models/garaj/kap_{n}.jpg'), check_existing=True)
+		i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(GAME + (ESYA if n == 'esya' else f'/models/garaj/kap_{n}.jpg'), check_existing=True)
 		u = t.nodes.new('ShaderNodeUVMap'); u.uv_map = 'UV'; t.links.new(u.outputs[0], i.inputs[0])
 		if n == 'esya':
 			t.links.new(i.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .5
@@ -209,9 +210,9 @@ def glow_mat(name, c, k):
 
 class Salon:
 	def __init__(s, p):
-		s.p = p; s.a = Mesh(); s.g = Mesh(); s.items = []; s.solid = []; s.lamps = []
+		s.p = p; s.ad = f'salon_{p}'; s.kir = [1, .8, .5, .3, .12, .1][p]; s.a = Mesh(); s.g = Mesh(); s.items = []; s.solid = []; s.lamps = []
 		s.R = W[p]; s.B = -7.2 if p < 2 else -11.6; s.H = H[p]
-		s.meta = json.load(open(OUT + '/atlas.json'))
+		s.meta = json.load(open(OUT + f'/{ATLAS}.json'))
 		s.bars = []
 	# hazır eşya: x,y,z taban ortası
 	def put(s, name, x, z, turn=0.0, y=0.0, k=1.0, solid=None, tilt=(0, 0)):
@@ -523,7 +524,7 @@ class Salon:
 
 	def build(s):
 		clean()
-		with bpy.data.libraries.load(OUT + '/atlas.blend') as (a, b): b.meshes = [m for m in a.meshes if m.startswith('P_')]
+		with bpy.data.libraries.load(OUT + f'/{ATLAS}.blend') as (a, b): b.meshes = [m for m in a.meshes if m.startswith('P_')]
 		s.shell(); s.furnish()
 		def make(name, M, mats):
 			me = bpy.data.meshes.new(name); me.from_pydata([G(*v) for v in M.v], [], M.f)
@@ -566,7 +567,7 @@ class Salon:
 	def bake(s, size=1024):
 		p = s.p
 		if 'yaz' in sys.argv: # ışık zaten pişmiş, yalnız yazılır
-			q = np.load(f'{OUT}/salon_{p}.npz'); s.write(q['pos'], q['nor'], q); return
+			q = np.load(f'{OUT}/{s.ad}.npz'); s.write(q['pos'], q['nor'], q); return
 		sc = bpy.context.scene; res = {}
 		me = s.yapi.data
 		imgs = {}
@@ -599,7 +600,7 @@ class Salon:
 			sc.cycles.samples = SPP; bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, target='VERTEX_COLORS')
 			v = np.empty(len(e.vertices) * 4, 'f4'); e.color_attributes['K%d' % day].data.foreach_get('color', v); res['v%d' % day] = v.reshape(-1, 4)[:, :3]
 			print('pişti', p, day, flush=True)
-		np.savez(f'{OUT}/salon_{p}.npz', pos=pos, nor=nor, **res)
+		np.savez(f'{OUT}/{s.ad}.npz', pos=pos, nor=nor, **res)
 		s.write(pos, nor, res)
 
 	def write(s, pos, nor, res):
@@ -607,12 +608,12 @@ class Salon:
 		X, Y, Z = pos[..., 0], pos[..., 2], -pos[..., 1]
 		dirt = np.ones(X.shape, 'f4'); fl = (nor[..., 2] > .9) & (Y < .05); r = np.random.default_rng(p + 4)
 		# zemindeki yağ lekeleri, lastik izleri; duvar dibinde kir
-		k = [1, .8, .5, .3, .12, .1][p]
+		k = s.kir
 		def noise(a, b, f, sd):
 			g = np.random.default_rng(sd).random((64, 64)); u, v = (a * f) % 64, (b * f) % 64; i, j = u.astype(int) % 64, v.astype(int) % 64; fu, fv = u % 1, v % 1; fu = fu * fu * (3 - 2 * fu); fv = fv * fv * (3 - 2 * fv); I, J = (i + 1) % 64, (j + 1) % 64
 			return (g[i, j] * (1 - fu) + g[I, j] * fu) * (1 - fv) + (g[i, J] * (1 - fu) + g[I, J] * fu) * fv
 		n = .5 * noise(X, Z, 1.7, 1) + .3 * noise(X, Z, 4.1, 2) + .2 * noise(X, Z, 9, 3)
-		for i in range(26 if p < 3 else 12):
+		for i in range((26 if p < 3 else 12) if OPEN else 0):
 			cx, cz, q = r.uniform(L + 1, s.R - 1), r.uniform(s.B + 1, 6), r.uniform(.12, .55) * (1 if p < 3 else .6)
 			if i < p + 2: cx, cz, q = (i - 3) * 3.15 + r.uniform(-.2, .2), r.uniform(-2.6, -1.9), r.uniform(.3, .5)
 			d = np.hypot(X - cx, Z - cz) / q + (n - .5) * 1.5; dirt[fl] *= (1 - .62 * k * np.clip(1.15 - d, 0, 1) ** .6)[fl]
@@ -623,14 +624,14 @@ class Salon:
 		wl = np.abs(nor[..., 2]) < .3; dirt[wl] *= (1 - .5 * min(1, k + .15) * np.exp(-Y / .22) * (.5 + n))[wl]
 		h = noise((X + Z), Y * .12, 5, 7); dirt[wl] *= (1 - .3 * k * np.clip(h * 2 - 1.1, 0, 1) * np.clip(Y / s.H, 0, 1))[wl]
 		lum = lambda a: a.mean(-1, keepdims=True)
-		ref = np.median(lum(res['l0'])[fl]); gain = .95 / max(ref, 1e-4); dref = np.median(lum(res['l1'])[fl & (Z > 3)]); dg = 1.1 / max(dref, 1e-4)
+		ref = np.median(lum(res['l0'])[fl]); gain = .95 / max(ref, 1e-4); dref = np.median(lum(res['l1'])[fl & (Z > (3 if OPEN else 0))]); dg = 1.1 / max(dref, 1e-4)
 		print('ışık', ref, 'gün', dref, flush=True)
 		# Göz karanlığa ve sarı ışığa alışır: gölgeler açılır, sarının yarısı alınır.
 		def soft(a):
 			y = np.maximum(lum(a), 1e-5); return (a / y * (1 - .45) + .45) * y ** .72
 		enc = lambda a: np.sqrt(np.clip((soft(a) if a.shape[-1] == 3 else a) / 4, 0, 1))
 		im = np.concatenate([enc(res['l0'] * gain) * np.sqrt(dirt[..., None]), enc(lum(res['l1']) * dg * dirt[..., None])], 2)
-		save(im.astype('f4'), f'{GAME}/models/garaj/salon_{p}.png', True)
+		save(im.astype('f4'), GAME + YER + s.ad + '.png', True)
 		e = s.esya.data
 		for q in list(e.color_attributes): e.color_attributes.remove(q)
 		c = e.color_attributes.new('Col', 'BYTE_COLOR', 'POINT'); v = np.concatenate([enc(res['v0'] * gain), enc(lum(res['v1']) * dg)], 1).astype('f4')
@@ -644,9 +645,9 @@ class Salon:
 			t = m.node_tree
 			for q in list(t.nodes):
 				if q.type not in ('BSDF_PRINCIPLED', 'OUTPUT_MATERIAL'): t.nodes.remove(q)
-		bpy.ops.export_scene.gltf(filepath=f'{GAME}/models/garaj/salon_{p}.glb', use_selection=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True, export_yup=True, export_materials='EXPORT', export_lights=False, export_normals=True, export_tangents=False)
-		json.dump([s.solid, float(gain)], open(f'{OUT}/solid_{p}.json', 'w'))
-		print('yazıldı', p, os.path.getsize(f'{GAME}/models/garaj/salon_{p}.glb') // 1024, 'KB', flush=True)
+		bpy.ops.export_scene.gltf(filepath=GAME + YER + s.ad + '.glb', use_selection=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True, export_yup=True, export_materials='EXPORT', export_lights=False, export_normals=True, export_tangents=False)
+		json.dump([s.solid, float(gain)], open(f'{OUT}/solid_{s.ad[6:] if OPEN else s.ad}.json', 'w'))
+		print('yazıldı', p, os.path.getsize(GAME + YER + s.ad + '.glb') // 1024, 'KB', flush=True)
 
 	def shot(s, path, eye, to, w=960, h=540, fov=70, pano=False, spp=48):
 		sc = bpy.context.scene; s.mode(False)

@@ -21,12 +21,40 @@ uniform float lens = 0.0;
 varying float cov;
 // Işıklı jantın yalnız mavi çizgileri parlar.
 uniform float neon = 0.0;
+// Yakından bakınca deri ve plastik grenajı; kapalı: 0, dış plastik: 1, kabin: 2.
+uniform float gren = 0.0;
+global uniform sampler2D desen : filter_linear, repeat_enable;
+// Kabine ayrıntılı konsol takılınca eskisi bu kutudan silinir: x, y en az; z yarı en. w: açık.
+uniform vec4 kes = vec4(0.0);
+// Konsolun önü cama uzar: x çarpan, y yükselme.
+uniform vec2 uzat = vec2(1.0, 0.0);
+varying vec3 op;
+varying vec3 on;
 varying float ro;
 varying vec3 f0;
 
-void vertex() { ox = VERTEX.x; WORLD_VARYINGS }
+void vertex() {
+	if (uzat.x != 1.0 && VERTEX.x > 0.09) {
+		VERTEX.y += uzat.y * smoothstep(0.09, 0.36, VERTEX.x);
+		VERTEX.x = 0.09 + (VERTEX.x - 0.09) * uzat.x;
+	}
+	ox = VERTEX.x; op = VERTEX; on = NORMAL; WORLD_VARYINGS }
+
+// Yüzeye en yakın düzlemden okunan pütür: iki komşu okuma eğimi verir.
+vec3 putur(vec3 n, float sik, float guc) {
+	vec3 a = abs(on);
+	vec2 q = (a.y > a.x && a.y > a.z ? op.xz : (a.x > a.z ? op.zy : op.xy)) * sik;
+	float gor = clamp(1.6 - length(fwidth(q)) * 1.1, 0.0, 1.0);
+	if (gor <= 0.0) return n;
+	float h = textureLod(desen, q / 256.0, 0.0).r;
+	float hx = textureLod(desen, (q + vec2(0.6, 0.0)) / 256.0, 0.0).r;
+	float hy = textureLod(desen, (q + vec2(0.0, 0.6)) / 256.0, 0.0).r;
+	vec3 t = normalize(cross(n, vec3(0.31, 0.89, 0.33)));
+	return normalize(n + (t * (hx - h) + cross(n, t) * (hy - h)) * guc * gor);
+}
 
 void fragment() {
+	if (kes.w > 0.5 && op.x > kes.x && op.y > kes.y && abs(op.z) < kes.z) discard;
 	vec3 c = vcol && UV.y < -5.0 ? vec3(1.0) : texture(col, UV).rgb * tint.rgb * lift;
 	vec3 q = texture(mr, UV).rgb;
 	ro = clamp(q.g * rough, 0.04, 1.0);
@@ -57,6 +85,13 @@ void fragment() {
 		m = smoothstep(0.35, 0.75, lum) * (1.0 - smoothstep(0.12, 0.3, max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)))) * 0.85 * cov;
 		c *= mix(1.0, 0.45 + 0.7 * lum, cov);
 	}
+	float ort = 0.0; // çevreden yumuşak ışık
+	if (gren > 0.0 && m < 0.5) {
+		gn = putur(nn, gren > 1.5 ? 420.0 : 520.0, gren > 1.5 ? 0.55 : 0.35);
+		NORMAL = normalize(mat3(VIEW_MATRIX) * gn);
+		// Kabinde ışık camlardan girer: tabana indikçe söner, yukarı bakan yüz çok alır.
+		ort = gren > 1.5 ? (gren > 2.5 ? 2.2 : mix(0.12, 1.0, smoothstep(0.35, 1.15, op.y))) * (0.55 + 0.45 * nn.y) : 0.75 + 0.25 * nn.y;
+	}
 	f0 = mix(vec3(0.04), max(c, vec3(0.35)), m);
 	float nv = clamp(dot(nn, normalize(CAMERA_POSITION_WORLD - wp)), 0.0, 1.0);
 	float k = pow(1.0 - nv, 5.0) * (1.0 - ro);
@@ -65,7 +100,7 @@ void fragment() {
 	METALLIC = 0.0;
 	SPECULAR = 0.0;
 	ROUGHNESS = 1.0;
-	EMISSION = env_ref(CAMERA_POSITION_WORLD, gn, max(ro * 0.8, 0.35 * cov)) * f * shine * mix(1.0, 0.35, ro * (1.0 - m)) + c * fill * (0.7 + 0.3 * nn.y) + c * (ox > 0.0 || glow.r > 0.0 && glow_back.r == 0.0 ? glow : glow_back) + c * neon * step(0.3, c.b - c.r);
+	EMISSION = env_ref(CAMERA_POSITION_WORLD, gn, max(ro * 0.8, 0.35 * cov)) * f * shine * mix(1.0, 0.35, ro * (1.0 - m)) + (gren > 0.0 ? c * env_at(normalize(gn + vec3(0.0, 0.35, 0.0)), 6.3) * ort * (gren > 1.5 ? 1.3 : 0.55) + c * fill * 0.25 : c * fill * (0.7 + 0.3 * nn.y)) + c * (ox > 0.0 || glow.r > 0.0 && glow_back.r == 0.0 ? glow : glow_back) + c * neon * step(0.3, c.b - c.r);
 	if (cov > 0.0) EMISSION += env_ref(CAMERA_POSITION_WORLD, nn, 0.0) * schlick(nv, 0.06) * cov;
 }
 

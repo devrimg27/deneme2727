@@ -22,9 +22,11 @@ void fragment() {
 	float w = texture(col, vec3(wp.xz / 3.1, 1.0)).g + texture(col, vec3(wp.xz / 13.0, 4.0)).g * 0.5;
 	// Üstünden geçile geçile kararmış, yer yer dökülmüş boya.
 	float kir = texture(col, vec3(wp.xz / 5.3 + 0.21, 4.0)).g;
-	ALBEDO = mix(vec3(0.47, 0.46, 0.43), vec3(0.5, 0.31, 0.05), tone) * mix(0.55, 1.0, smoothstep(0.12, 0.6, kir));
+	ALBEDO = mix(vec3(0.37, 0.362, 0.34), vec3(0.5, 0.31, 0.05), tone) * mix(0.55, 1.0, smoothstep(0.12, 0.6, kir));
 	EMISSION = ALBEDO * baked(textureLod(glow, g, 0.0).rgb);
-	ALPHA = smoothstep(0.12, 0.42, w) * mix(0.5, 0.88, smoothstep(0.15, 0.5, kir));
+	// İnce çatlaklar: asfaltın iri tanesi boyanın altından görünür.
+	float tane = texture(col, vec3(wp.xz / 0.9, 1.0)).g;
+	ALPHA = smoothstep(0.16, 0.5, w * 0.8 + tane * 0.25) * mix(0.34, 0.86, smoothstep(0.15, 0.5, kir));
 }
 
 void light() {

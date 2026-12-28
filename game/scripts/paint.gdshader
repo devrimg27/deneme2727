@@ -112,7 +112,7 @@ void fragment() {
 	if (skin_on) body = wrap(body, pn);
 	if (num > 0) body = number(body, pn);
 	// Boyasız plastik: zifiri değil, güneşte ağarmış koyu gri.
-	vec3 k = mix(vec3(max(t.b * t.b, 0.019 + 0.012 * n)), mix(body, coat, smoothstep(0.15, 0.55, mk.b + (n - 0.5) * 0.15)) * t.r, t.g);
+	vec3 k = mix(vec3(max(t.b * t.b, 0.03 + 0.012 * n)), mix(body, coat, smoothstep(0.15, 0.55, mk.b + (n - 0.5) * 0.15)) * t.r, t.g);
 	// Yıkanmış arabanın bile eteğinde ince yol tozu durur.
 	float road = 0.22 * (1.0 - smoothstep(0.18, 0.5, p.y + (n - 0.5) * 0.25)) * (1.0 - mk.b);
 	vec3 c = mix(k, vec3(0.42, 0.33, 0.22), max(d * 0.8, road));
@@ -137,20 +137,23 @@ void fragment() {
 	// Boyasız siyah plastik de hafif parlar.
 	float pl = (1.0 - t.g) * (1.0 - d) * (1.0 - fm);
 	clean *= 1.0 - road * 1.6;
-	gloss = max(clean, 0.42 * pl);
+	gloss = max(clean, 0.6 * pl);
 	METALLIC = 0.0;
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.0;
 	if (inside > 0.5 && t.g < 0.5) {
 		ALBEDO = vec3(0.16);
-		EMISSION = vec3(0.09);
+		EMISSION = vec3(0.12, 0.118, 0.112) * (0.75 + 0.5 * noise(p * 260.0));
 		gloss = 0.0;
 	} else if (!FRONT_FACING) {
 		ALBEDO = mix(vec3(0.02), vec3(0.2, 0.19, 0.18), inside);
-		EMISSION = vec3(0.10, 0.098, 0.092) * inside;
+		EMISSION = vec3(0.10, 0.098, 0.092) * inside * (0.75 + 0.5 * noise(p * 260.0)); // tavan döşemesi
 		gloss = 0.0;
 	} else {
 		vec3 nn = normalize(wn);
+		// Vernik camı kusursuz değildir: yansıma hafif dalgalanır.
+		float yakin = clamp(1.4 - distance(CAMERA_POSITION_WORLD, wp) * 0.16, 0.0, 1.0);
+		if (yakin > 0.0) nn = normalize(nn + (vec3(noise(p * 95.0), noise(p.zxy * 95.0 + 9.0), noise(p.yzx * 95.0 + 5.0)) - 0.5) * 0.005 * yakin);
 		float nv = dot(nn, normalize(CAMERA_POSITION_WORLD - wp));
 		// Alttaki metalik kat rengi taşır, üstteki vernik çevreyi ayna gibi gösterir.
 		vec2 eq = env_uv(reflect(normalize(wp - CAMERA_POSITION_WORLD), nn));

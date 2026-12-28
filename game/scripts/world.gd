@@ -28,6 +28,7 @@ func _photo(id: String, height := 1.6, radius := 30.0, gain := 1.0) -> void:
 
 ## Bakım ekranı: gezilen garajın kendisi; dünya, araba sıfır noktasında duracak kadar kaydırılır.
 var salon: Salon
+var ic: Ic # pişmiş dükkân
 func garage(p := Game.stage()) -> World:
 	Decor.room(self, p)
 	transform = Salon.SPOT.affine_inverse()
@@ -80,7 +81,8 @@ const MECHANIC := Vector2(18, 24)
 const EXPERT := Vector2(19, 24)
 const SCRAP := Vector2(22, 24)
 const RACE := Vector2(21, 27)
-const GALLERY := Vector2(32, 20)
+## Binanın sol sütunu; orta sütunu +1.
+const GALLERY := Vector2(31, 20)
 ## Satıcıların yerleri: sütun, satır, yön (0: doğu batı, 1: kuzey güney), yolun yanı, adres.
 const PARK := [[18, 16, 0, -1, "Fırın Sokak"], [22, 16, 0, 1, "Çarşı Caddesi"], [24, 17, 1, 1, "Bağ Sokak"], [16, 18, 1, -1, "Dere Sokak"],
 	[24, 21, 1, -1, "Okul Caddesi"], [22, 22, 0, 1, "Pazar Yolu"], [16, 21, 1, -1, "Değirmen Sokak"], [24, 24, 1, 1, "Sanayi Sokak"],
@@ -386,6 +388,15 @@ func town() -> World:
 	skins.isik.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var all: Node3D = load(SKIN + "mahalle.glb").instantiate()
 	add_child(all)
+	Ic.street(self)
+	var pumps := _apron(6)
+	pumps.position = Vector3(-28, 0, 26.2)
+	add_child(pumps)
+	var yard := _apron(7)
+	yard.position = Vector3(28, 0, 42)
+	add_child(yard)
+	for q in [[158.8, 4.4, 1.1], [156.4, 3.5, 0.45], [161.1, 3.5, 0.45], [185.6, 4.7, 0.4], [150.4, 4.7, 0.4]]: # galerideki koltuklar, saksılar
+		_post(Vector3(q[0], q[1], q[2]))
 	for m: MeshInstance3D in all.find_children("*", "MeshInstance3D", true, false):
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# p_3_2: ayrıntılı parça, p_M3_2: orta uzaklıktaki sade eşi, p_L3_2: uzaktaki birleşik hâli, p_z3_2: zemin (hep çizilir).
@@ -613,7 +624,7 @@ func _yard() -> void:
 
 ## Garajın önündeki beton saha ve cephenin eskilikleri (tools/make_cephe.py).
 func _apron(p: int) -> Node3D:
-	var v: int = [0, 0, 1, 2, 2, 2][p]
+	var v: int = [0, 0, 1, 2, 2, 2, 3, 4][p] # 6: benzinlik sahası, 7: hurdalık avlusu (tools/make_istasyon.py)
 	var n: Node3D = load("res://models/garaj/cephe_%d.glb" % v).instantiate()
 	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -942,47 +953,23 @@ func hits(p: Vector3, rad: float) -> bool:
 			return true
 	return false
 
-## Oto yedek parça dükkânı: raflar, tezgâh, tezgâhtar.
+## Oto yedek parça dükkânı: ortadaki aletlerin rafını oyun doldurur (scripts/places.gd).
 func shop() -> World:
-	var r := Vector3(5.2, 3.4, 4.5)
-	_hall(r, _tex("siva", 0.5, Color("f0e7d6")), _tex("beton", 0.4, Color("bfb7a8"), 0.6))
-	_lamp(Vector3(-2, 2.7, 1.6), 9, 1.3)
-	_lamp(Vector3(2, 2.7, 1.6), 9, 1.3)
-	var wood := Car.mat(Color("8a5a30"), 0.6)
-	var back := MeshInstance3D.new()
-	back.mesh = QuadMesh.new()
-	back.mesh.size = Vector2(10.2, 3.0)
-	back.position = Vector3(0, 1.6, -r.z + 0.04)
-	var goods := Car.mat(Color(0.75, 0.75, 0.75), 0.9)
-	goods.albedo_texture = load(SKIN + "raf.jpg")
-	back.material_override = goods
-	add_child(back)
-	# Aletlerin durduğu raf: üç kat, dokununca alınır.
-	for k in 3:
-		Car.box(self, Vector3(2.4, 0.06, 0.62), Vector3(-0.5, 0.78 + k * 0.78, -3.35), wood)
-	for s in [-1, 1]:
-		Car.box(self, Vector3(0.07, 2.6, 0.62), Vector3(1.2 * s - 0.5, 1.3, -3.35), wood)
-	Car.box(self, Vector3(2.4, 2.6, 0.04), Vector3(-0.5, 1.3, -3.68), Car.mat(Color("3a3f42"), 0.9))
+	Ic.build(self, "parca")
+	_text(self, "OTO YEDEK PARÇA", Vector3(-0.5, 3.075, -2.94), 0.0019, Color.WHITE)
 	return self
 
-## Banka şubesi: banko, vezne camı, tabela.
+## Hurdacı Şeref'in hurdalığı.
+func scrap() -> World:
+	Ic.build(self, "hurda")
+	return self
+
+## Banka şubesi.
 func bank() -> World:
-	var r := Vector3(5.6, 3.5, 4.6)
-	var marble := _tex("siva", 0.4, Color("eceff1"), 0.4)
-	_hall(r, _tex("siva", 0.4, Color("dfe7ec")), marble)
-	_lamp(Vector3(-2, 2.8, 1.4), 9, 1.3, Color("f3f7ff"))
-	_lamp(Vector3(2, 2.8, 1.4), 9, 1.3, Color("f3f7ff"))
-	var navy := Car.mat(Color("123a6b"), 0.45, 0.1)
-	Car.box(self, Vector3(6.4, 1.05, 0.7), Vector3(0, 0.52, -1.5), navy)
-	Car.box(self, Vector3(6.6, 0.06, 0.95), Vector3(0, 1.07, -1.5), Car.mat(Color("d9c9a8"), 0.35))
-	Car.box(self, Vector3(8.6, 0.95, 0.06), Vector3(0, 2.75, -4.45), navy)
-	_text(self, "MAHALLE BANKASI", Vector3(0, 2.75, -4.4), 0.0034, Color("ffd45a"))
-	for x in [-2.6, 2.6]:
-		Car.cyl(self, 0.2, 0.45, Vector3(x * 1.55, 0.22, -3.7), Car.mat(Color("6b6f72"), 0.7), 0.24)
-		for i in 9:
-			Car.box(self, Vector3(0.05, 1.0, 0.16), Vector3(x * 1.55, 0.95, -3.7) + Vector3(sin(i * 0.7), 0, cos(i * 0.7)) * 0.16, Car.mat(Color("2f6b35"), 0.8)).rotation = Vector3(cos(i * 0.7) * 0.35, i * 0.7, -sin(i * 0.7) * 0.35)
-	Car.box(self, Vector3(1.7, 1.0, 0.03), Vector3(-3.6, 1.75, -4.45), Car.mat(Color("fdfaf0"), 0.8))
-	_text(self, "KREDİ\nHemen onay", Vector3(-3.6, 1.75, -4.42), 0.0026, Color("c4402c"))
+	Ic.build(self, "banka")
+	_text(self, "MAHALLE BANKASI", Vector3(0, 2.575, -4.45), 0.0032, Color("ffe2a0"))
+	for x in [-1.1, 1.1]:
+		Ic.glass(self, Vector3(0.012, 0.62, 0.5), Vector3(x, 1.39, -1.42), 0.22)
 	return self
 
 func _many(mesh: Mesh, m: Material, at: Array) -> void:

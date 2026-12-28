@@ -125,7 +125,8 @@ func _ready() -> void:
 	c.next_crash = 25.0
 	# Devriye gelir gider
 	c.next_patrol = 0
-	c.step(0.05, me)
+	for k in 6: # görev arabalarına altı adımda bir bakılır
+		c.step(0.05, me)
 	check(c.traffic.any(func(q): return q.get("kind", "") == "polis"), "devriye çıkar")
 	# Kırmızı ışık: polis yoksa ceza yok, varsa var.
 	var got := []

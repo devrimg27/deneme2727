@@ -128,9 +128,8 @@ func leave() -> void:
 
 func _fit() -> void:
 	var q: Dictionary = DashMeta.M[c.model]
-	var s: Vector3 = car.parts.steer.get_meta("home")
 	var e := car.eye()
-	var d := (s + Vector3(0, q.up, 0) - e).normalized()
+	var d: Vector3 = car.dash_at()[1]
 	panel = MeshInstance3D.new()
 	var mesh := QuadMesh.new()
 	mesh.size = Vector2(0.44, 0.165) * q.far

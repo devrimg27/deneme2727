@@ -16,12 +16,15 @@ uniform bool canli_var = false;
 uniform float sinir = 100.0; // sokaktan bakınca sağ duvar binanın içinde kalır
 varying vec3 p;
 varying vec3 goz;
+varying vec3 yon;
+uniform bool her_yon = false; // dükkânlarda duvar, tezgâh ve ayna da parlar
 
 void vertex() {
 	if (VERTEX.x > sinir) {
 		VERTEX = esya ? vec3(sinir, 0.0, hi.z) : vec3(sinir, VERTEX.yz);
 	}
 	p = VERTEX;
+	yon = NORMAL;
 	goz = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 }
 
@@ -29,12 +32,12 @@ void fragment() {
 	vec3 c = texture(tex, UV).rgb;
 	vec4 l = esya ? COLOR : texture(isik, UV2);
 	l *= l * 4.0;
-	if (p.y < 0.02 && p.z > 7.2) l = vec4(vec3(0.16), 0.5); // kepenk eşiği: pişirilirken kepengin altında karanlık kalmıştı
+	if (!her_yon && p.y < 0.02 && p.z > 7.2) l = vec4(vec3(0.16), 0.5); // kepenk eşiği: pişirilirken kepengin altında karanlık kalmıştı
 	if (!esya) {
 		c *= COLOR.rgb;
 	}
 	vec3 e = l.rgb + l.a * gun * vec3(0.96, 1.0, 1.08);
-	if (!esya && p.y > 0.003 && p.y < 0.005 && p.z > 6.3 && p.z < 6.6) {
+	if (!esya && !her_yon && p.y > 0.003 && p.y < 0.005 && p.z > 6.3 && p.z < 6.6) {
 		// Su giderinin döküm ızgarası: çubuklar, aralarında karanlık oluk.
 		float w = fwidth(p.x) * 30.0;
 		float bar = mix(smoothstep(0.42, 0.42 + max(w, 0.05), abs(fract(p.x * 30.0) - 0.5) * 2.0), 0.55, clamp(w * 1.4 - 0.3, 0.0, 1.0));
@@ -43,18 +46,23 @@ void fragment() {
 	}
 	vec3 o = c * e;
 	float cila = esya ? 0.0 : COLOR.a;
-	if (cila > 0.02 && p.y < 0.05) {
+	bool yer = p.y < 0.05;
+	if (cila > 0.02 && (yer || her_yon)) {
 		// Cilalı zemin: odanın resmi kutuya oturtulup yerden yansıtılır.
 		vec3 v = normalize(p - goz);
-		vec3 r = vec3(v.x, -v.y, v.z);
+		vec3 n = yer ? vec3(0.0, 1.0, 0.0) : normalize(yon);
+		vec3 r = reflect(v, n);
+		float dik = clamp(-dot(v, n), 0.0, 1.0);
+		bool cam = cila > 0.98 && !yer; // ayna
 		vec3 t = (mix(lo, hi, step(vec3(0.0), r)) - p) / (r + vec3(1e-5));
 		vec3 d = normalize(p + r * min(t.x, min(t.y, t.z)) - orta);
 		float g = dot(c, vec3(0.4));
 		float lod = mix(6.0, 1.2, cila * cila) + (0.3 - g) * 2.0;
-		vec3 q = textureLod(ayna, vec2(atan(d.x, -d.z) / TAU + 0.5, acos(clamp(d.y, -1.0, 1.0)) / PI), max(lod, 0.0)).rgb;
+		vec3 q = textureLod(ayna, vec2(atan(d.x, -d.z) / TAU + 0.5, acos(clamp(d.y, -1.0, 1.0)) / PI), cam ? 0.0 : max(lod, 0.0)).rgb;
 		q = pow(q, vec3(2.2)) * 4.0;
-		float f = 0.035 + 0.75 * pow(1.0 - clamp(-v.y, 0.0, 1.0), 4.0);
-		if (canli_var) {
+		float f = 0.035 + 0.75 * pow(1.0 - dik, 4.0);
+		if (cam) f = 0.9;
+		if (canli_var && yer) {
 			// Zeminin dalgası yansımayı titretir; mat yerde dağıtır, uzadıkça yayılır.
 			vec2 u = vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y);
 			float rough = mix(0.022, 0.0035, cila) * (1.3 - g);

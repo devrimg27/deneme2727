@@ -45,7 +45,10 @@ func step(dt: float) -> void:
 	var cam: Camera3D = m.cam
 	var to: Vector3 = Vector3(0, 1.65, 2.9)
 	var at := Vector3(0, 1.25, -3)
-	if m.screen == "bank":
+	if m.screen == "scrap":
+		to = Vector3(3.4, 1.75, 5.6)
+		at = Vector3(1.2, 0.95, -0.6)
+	elif m.screen == "bank":
 		to = Vector3(0, 1.75, 1.7)
 		at = Vector3(0, 1.45, -2.5)
 	cam.fov = 52
@@ -155,7 +158,7 @@ func bank() -> void:
 	if m.world_kind != "bank":
 		m.show_car({})
 		m.set_world("bank")
-		clerk("y3", Vector3(0, 0, -2.35), 0)
+		clerk("y3", Vector3(-0.62, 0, -2.35), 0.1)
 		tell("Hoş geldiniz, buyurun. Size nasıl yardımcı olabilirim?", "y3")
 		amount = 0
 	head("Mahalle Bankası", Data.money(Game.s.cash))
@@ -383,7 +386,12 @@ func _strip(c: Dictionary, d: String) -> void:
 				m.toast("%s bagajında! Alet takımın varsa garajda kendin tak, yoksa Necati Usta takar." % PART_NAMES[d], 4)), m.PETROL)]))
 
 func scrap() -> void:
-	m.set_world("town")
+	if m.world_kind != "scrap":
+		m.show_car({})
+		m.set_world("scrap")
+		clerk("y10", Vector3(-1.5, 0, 1.7), 0.7)
+		wreck = null
+	_wreck_out()
 	head("Hurdacı Şeref", Data.money(Game.s.cash))
 	note("“Kilosuna bakarım ben! Pert arabam da var, çıkma parçam da.”   %s" % Game.hours("scrap"), m.MUTED, 30)
 	if Game.s.wrecks.is_empty():
@@ -405,6 +413,27 @@ func scrap() -> void:
 				m.play("cash")
 				m.draw_screen()]]), m.RED))
 	m.foot.add_child(m.button("Çık", leave, m.PETROL))
+
+## Ortada bugünün ilk pert arabası, o satılınca sıradaki durur; hiç yoksa parça sökülen araba.
+var wreck: Car
+var wreck_id := -1
+func _wreck_out() -> void:
+	var c: Dictionary = Game.s.wrecks[0] if not Game.s.wrecks.is_empty() else {}
+	if c.is_empty() and not m.cur.is_empty() and Game.yard_has(m.cur.model):
+		c = Game.donor(m.cur)
+	var id: int = c.get("id", -1) if not c.is_empty() else -1
+	if is_instance_valid(wreck) and id == wreck_id:
+		return
+	if is_instance_valid(wreck):
+		wreck.queue_free()
+	wreck = null
+	wreck_id = id
+	if not c.is_empty():
+		wreck = Car.new().build(c)
+		m.world.add_child(wreck)
+		wreck.refresh(c)
+		wreck.position = Vector3(0.6, 0, -0.9)
+		wreck.rotation.y = -0.5
 
 func _wreck(c: Dictionary) -> void:
 	match Game.buy_wreck(c):

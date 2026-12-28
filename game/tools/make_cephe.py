@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_garaj as mg
 from make_garaj import bpy, np, Mesh, Matrix, Vector, G, tex_mat, arr, save, GAME, OUT
 import mathutils
-SPP = int(ARGS[3]) if len(ARGS) > 3 else 96
+SPP = int(ARGS[-1]) if len(ARGS) > 3 else 96
 Y0 = .024   # sahanın yeri: yolun iki santim üstü
 D = 5.55    # sahanın derinliği (m)
 SUN = Vector((-.52, -.46, .72)).normalized()  # güneşe doğru: World.daylight ile aynı (Blender: x, -z, y)
@@ -20,6 +20,10 @@ class Cephe(mg.Salon):
 	def build(s):
 		mg.clean(); v = s.v; a = s.a
 		with bpy.data.libraries.load(OUT + '/atlas.blend') as (q, b): b.meshes = [m for m in q.meshes if m.startswith('P_')]
+		if v >= 3: s.doldur()
+		else: s.garaj(v, a)
+		s.birles()
+	def garaj(s, v, a):
 		r = np.random.default_rng(11 + v)
 		# --- saha: dökülmüş beton anolar, araları derzli ---
 		tex = ['zemin_eski', 'zemin_eski', 'zemin'][v]; base = [np.array((.5, .485, .46)), np.array((.56, .55, .53)), np.array((.52, .52, .515))][v]
@@ -79,6 +83,7 @@ class Cephe(mg.Salon):
 			s.pipe([(5.86, 2.7, .5), (5.72, 2.66, .3), (5.72, 1.3, .29), (5.72, .3, .29)], .016, 'beyaz', 6)
 			s.put('garden_hose_wall_mounted_01', 6.55, .3, 0, 1.2, .8, False)
 		s.put('security_camera_01', -6.6, .5, -.5, 3.6, 1.0, False); s.put('security_camera_01', 6.7, .5, .5, 3.9, 1.0, False)
+	def birles(s):
 		def make(name, M, mats):
 			me = bpy.data.meshes.new(name); me.from_pydata([G(*q) for q in M.v], [], M.f)
 			for n in mats: me.materials.append(tex_mat(n))
@@ -102,11 +107,16 @@ class Cephe(mg.Salon):
 		# çevre: garajın kendisi, iki yandaki dükkânlar, yer (yalnız gölge ve seken ışık için)
 		def block(lo, hi, c):
 			M = Mesh(); M.box(lo, hi, 'duz', c); return make('cevre', M, ['duz'])
-		br = (.36, .25, .2)
+		if s.v >= 3: s.cevre(block)
+		else: s.binalar(block)
+		s.isikla()
+	def binalar(s, block):
+		piers = [(-7.0, -6.05), (-1.95, -1.05), (3.05, 4.15), (5.45, 7.0)]; br = (.36, .25, .2)
 		for x0, x1 in piers: block((x0, 0, -.6), (x1, 5, .2), br)
 		block((-7, 3.42, -.6), (7, 5.0, .2), br); block((-7, 5.0, -.7), (7, 5.15, .26), (.1, .1, .1)); block((4.15, 2.3, -.6), (5.45, 3.5, .2), br); block((4.15, 0, -.6), (5.45, 2.3, -.12), (.15, .16, .17))
 		for c in (-4, 1): block((c - 2, 0, -.6), (c + 2, 3.42, -.02), (.25, .2, .17))
 		block((-21, 0, -8), (-7.4, 5.4, .3), br); block((7.4, 0, -8), (21, 6.0, .4), (.5, .47, .4)); block((-40, -.3, -1), (40, 0, 40), (.2, .2, .2))
+	def isikla(s):
 		sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = SPP; sc.cycles.max_bounces = 4
 		w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (1, 1, 1, 1); s.w = w
 		l = bpy.data.lights.new('g', 'SUN'); l.energy = math.pi; l.angle = .012; s.sun = bpy.data.objects.new('g', l); bpy.context.collection.objects.link(s.sun); s.sun.rotation_euler = SUN.to_track_quat('Z', 'Y').to_euler()
@@ -135,7 +145,7 @@ class Cephe(mg.Salon):
 		def noise(a, b, f, sd):
 			g = np.random.default_rng(sd).random((64, 64)); u, v = (a * f) % 64, (b * f) % 64; i, j = u.astype(int) % 64, v.astype(int) % 64; fu, fv = u % 1, v % 1; fu = fu * fu * (3 - 2 * fu); fv = fv * fv * (3 - 2 * fv); I, J = (i + 1) % 64, (j + 1) % 64
 			return (g[i, j] * (1 - fu) + g[I, j] * fu) * (1 - fv) + (g[i, J] * (1 - fu) + g[I, J] * fu) * fv
-		k = [.72, .6, .35][s.v]; n = .5 * noise(gx, gz, 1.7, 1) + .3 * noise(gx, gz, 4.1, 2) + .2 * noise(gx, gz, 9.3, 3); kir = np.ones(gx.shape, 'f4'); r = np.random.default_rng(5 + s.v)
+		k = [.72, .6, .35, .5, .7][s.v]; n = .5 * noise(gx, gz, 1.7, 1) + .3 * noise(gx, gz, 4.1, 2) + .2 * noise(gx, gz, 9.3, 3); kir = np.ones(gx.shape, 'f4'); r = np.random.default_rng(5 + s.v)
 		for i in range(11):
 			cx, cz, q = r.uniform(-6.6, 6.6), r.uniform(.6, 5.3), r.uniform(.08, .4)
 			if i < 5: cx, cz, q = (-4, 1)[i % 2] + r.uniform(-.4, .4), r.uniform(1.6, 3.8), r.uniform(.3, .6)
@@ -143,9 +153,9 @@ class Cephe(mg.Salon):
 		for c in (-4, 1):
 			for e_ in (-.74, .74): # girip çıkan lastiklerin izi
 				kir *= 1 - .34 * k * np.exp(-((gx - c - e_ - .1 * np.sin(gz * .8 + e_)) / .11) ** 2) * np.clip(1.3 * n + .2, 0, 1)
-		kir *= 1 - .42 * k * np.clip(n * 1.7 - .6, 0, 1); kir *= 1 - .45 * k * np.exp(-gz / .3) * (.4 + n)
+		kir *= 1 - .42 * k * np.clip(n * 1.7 - .6, 0, 1); kir *= 1 - .45 * k * np.exp(-np.abs(gz) / .3) * (.4 + n) * (s.v < 3)
 		# çatlaklar: rastgele yürüyen ince çizgiler
-		for i in range([6, 3, 1][s.v]):
+		for i in range([6, 3, 1, 2, 5][s.v]):
 			x, z, a_ = r.uniform(-6.5, 6.5), r.uniform(.3, 5.2), r.uniform(0, 6.28)
 			for q in range(26):
 				x2, z2 = x + math.cos(a_) * .09, z + math.sin(a_) * .09; L2 = .0081; t = np.clip(((gx - x) * (x2 - x) + (gz - z) * (z2 - z)) / L2, 0, 1); d = np.hypot(gx - x - t * (x2 - x), gz - z - t * (z2 - z))
@@ -167,7 +177,8 @@ class Cephe(mg.Salon):
 		bpy.ops.export_scene.gltf(filepath=f, use_selection=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True, export_yup=True, export_lights=False, export_tangents=False)
 		print('yazıldı', s.v, os.path.getsize(f) // 1024, 'KB', flush=True)
 
-if ARGS[2] == 'parca': # tek tek duran, itilip devrilen eşya
+if ARGS[2] == 'yok': pass
+elif ARGS[2] == 'parca': # tek tek duran, itilip devrilen eşya
 	mg.clean(); N = ['cardboard_box_01', 'wooden_crate_01', 'old_tyre', 'metal_toolbox', 'cement_bag', 'metal_jerrycan_green', 'plastic_crate_01', 'wall_clock', 'boombox', 'wooden_stool_01', 'Barrel_01', 'barrel_03', 'plastic_monobloc_chair_01', 'metal_trash_can', 'rusted_wheel_rim_01']
 	with bpy.data.libraries.load(OUT + '/atlas.blend') as (a, b): b.objects = [n for n in a.objects if n[2:] in N]
 	for o in b.objects:

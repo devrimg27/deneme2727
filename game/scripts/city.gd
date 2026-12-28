@@ -416,7 +416,7 @@ func call_out(kind: String, me: Vector3, loud := true, near := 100.0, far := 175
 	a["kind"] = kind
 	a["c"] = service_car(kind)
 	a.cell = Vector2i(-9, -9)
-	for n in 60:
+	for n in 300:
 		_recycle(a, me, near, far)
 		if a.cell.x >= 0:
 			break
@@ -751,7 +751,7 @@ func _recycle(a: Dictionary, me: Vector3, near: float, far: float) -> void:
 	if d < near or d > far or (a.lane > 5 and not _pavement(c)) or a.crash > 0:
 		return
 	for o in traffic:
-		if o != a and o.cell == c:
+		if o != a and (o.cell == c or o.pos.distance_squared_to(world.road_mid(c)) < 225): # komşu karenin ucundaki de üst üste bindirir
 			return
 	a["jam"] = 0.0
 	a.wait = 0.0
@@ -1034,7 +1034,7 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 			top = 5.0
 		if a.get("pull", 99.0) < 99.0:
 			top = minf(top, 5.0)
-	elif yields and a.slip <= 0 and siren.wait < 1.5 and siren.pos.distance_to(a.pos) < 30 and _arms(a.cell) < 3: # kavşağın içindeki durmaz, çıkar gider
+	elif yields and a.slip <= 0 and siren.wait < 1.5 and siren.get("jam", 0.0) < 3.0 and siren.pos.distance_to(a.pos) < 30 and _arms(a.cell) < 3: # kavşağın içindeki durmaz, çıkar gider
 		# Kenara çekilip düzelince durur; yan dönük kalırsa kuyruğu ambulansın yolunda kalıyordu.
 		top = 0.0 if a.side > 0.4 and absf(angle_difference(a.get("angle", 0.0), atan2(-f.z, f.x))) < 0.08 else 3.0
 	var want := 0.0 if a.stop > 0 else clampf(free * 1.1, 0, top)

@@ -48,7 +48,7 @@ func _drop() -> void:
 		ayna = null
 
 ## Garajın cilalı zemini: oda, kameranın yere göre aynadaki yerinden bir daha çizilir.
-func mirror(hall: Salon, floor_y := 0.0) -> void:
+func mirror(hall: Node3D, floor_y := 0.0) -> void:
 	if hall == null or level >= 2 or hall.stage < 1:
 		if ayna:
 			_drop()
@@ -87,7 +87,7 @@ func mirror(hall: Salon, floor_y := 0.0) -> void:
 	ayna_cam.v_offset = -cam.v_offset
 	_give(hall, ayna.get_texture())
 
-func _give(hall: Salon, t: Texture2D) -> void:
+func _give(hall: Node3D, t: Texture2D) -> void:
 	if hall.has_meta("canli_ayna") and hall.get_meta("canli_ayna") == t:
 		return
 	hall.set_meta("canli_ayna", t)

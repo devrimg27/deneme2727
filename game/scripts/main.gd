@@ -97,7 +97,7 @@ var styler: Style
 var outside: Outside
 ## "in": garajda, "out": sokakta.
 var where := "in"
-const OUT := ["walk", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "scrap", "deals", "estate", "gallery", "reviews", "sevgili", "fiyat", "giyim", "tabela", "kart", "kartlar", "cokoyuncu", "hikaye", "dava"]
+const OUT := ["walk", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "deals", "estate", "gallery", "reviews", "sevgili", "fiyat", "giyim", "tabela", "kart", "kartlar", "cokoyuncu", "hikaye", "dava"]
 ## Bu ekranlarda seviye atlama ve kapı haberleri araya girebilir.
 const CALM := ["room", "garage", "walk", "apps", "market", "buyers", "msgs", "mechanic"]
 var town: World
@@ -500,15 +500,16 @@ func set_world(kind: String) -> void:
 			world.depot(Game.s.lots)
 		else:
 			world.call(kind)
-		if kind == "garage" and town and town.gate:
+		if world_kind == "garage" and town and town.gate:
 			world.salon.take(town.gate)
 	sun.shadow_enabled = kind == "town" and shade > 0
-	RenderingServer.global_shader_parameter_set("car_env", load("res://env/yansima_%s.jpg" % {"town": "sokak", "strip": "sokak", "garage": world.photo, "room": world.photo}.get(kind, "depo")))
-	RenderingServer.global_shader_parameter_set("car_env_gain", {"town": 1.0, "strip": 0.3, "garage": 1.0, "room": 1.0}.get(kind, 1.8))
+	RenderingServer.global_shader_parameter_set("car_env", load("res://env/yansima_%s.jpg" % {"town": "sokak", "strip": "sokak", "garage": world.photo, "room": world.photo}.get(kind, world.photo if world.ic else "depo")))
+	RenderingServer.global_shader_parameter_set("car_env_gain", {"town": 1.0, "strip": 0.3, "garage": 1.0, "room": 1.0}.get(kind, 1.0 if world.ic else 1.8))
 	if kind == "town":
 		night_at = Game.night()
 		World.daylight(env, sun, night_at)
 		Cami.glow(get_tree(), night_at)
+		Ic.tone(get_tree(), env)
 		env.sky.sky_material = town_sky
 		return
 	RenderingServer.global_shader_parameter_set("night", Game.night() if kind == "cami" else 0.0)
@@ -526,7 +527,7 @@ func set_world(kind: String) -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_white = 1.0
 	env.tonemap_exposure = 1.0
-	if world.salon: # pişmiş ışık fotoğraf gibi geniş aralıklıdır; yumuşak ton ister
+	if world.salon or world.ic: # pişmiş ışık fotoğraf gibi geniş aralıklıdır; yumuşak ton ister
 		env.tonemap_mode = Environment.TONE_MAPPER_AGX
 		env.tonemap_exposure = 1.15
 	env.background_energy_multiplier = 1.0
@@ -589,7 +590,7 @@ func _process(dt: float) -> void:
 	if booting:
 		return
 	_frame(dt)
-	lens.mirror(world.salon if is_instance_valid(world) and world_kind in ["garage", "usta", "room"] else null)
+	lens.mirror((world.salon if world.salon else world.ic) if is_instance_valid(world) and world_kind != "town" else null)
 
 func _frame(dt: float) -> void:
 	if Game.autosave:
@@ -636,7 +637,7 @@ func _frame(dt: float) -> void:
 		social.step(dt)
 		_place(ui.size)
 		return
-	if screen in ["parts", "bank"]:
+	if screen in ["parts", "bank", "scrap"]:
 		places.step(dt)
 		_place(ui.size)
 		_pins()
@@ -654,14 +655,6 @@ func _frame(dt: float) -> void:
 		if stage != Vector3.ZERO:
 			_wash_view(dt)
 			return
-	elif where == "mech" and world_kind == "town":
-		# Kamera dükkânın kapısından bakar: yana kaçarsa duvarın içine girer.
-		yaw = clampf(yaw, 1.46, 1.95)
-		pitch = clampf(pitch, 0.1, 0.32)
-		pinch = clampf(pinch, 0.42, 1.0)
-		town.city.step(dt, bay)
-		if is_instance_valid(places.folk):
-			places.folk.step(dt)
 	elif yaw_to < 99.0:
 		# Denenen parça hangi yandaysa araba o yanından gösterilir.
 		yaw = lerp_angle(yaw, yaw_to, minf(1, dt * 5))
@@ -670,6 +663,8 @@ func _frame(dt: float) -> void:
 			yaw_to = 99.0
 	elif auto_turn:
 		yaw += dt * 0.16
+	if where == "mech" and is_instance_valid(places.folk):
+		places.folk.step(dt)
 	_place(ui.size)
 	var hall: Salon = world.salon if world_kind in ["garage", "usta"] else null
 	if hall:
@@ -689,10 +684,9 @@ func _frame(dt: float) -> void:
 		cam_to = cam_to.lerp(to, minf(1, dt * 5))
 		dist = zoom
 		var p := Vector3(cos(yaw) * cos(pitch), sin(pitch), sin(yaw) * cos(pitch)) * dist
-		var o := bay if where == "mech" and world_kind == "town" else Vector3.ZERO
-		cam.position = p + cam_to + o
-		cam.position.y = maxf(cam.position.y, 0.25 + o.y)
-		cam.look_at(cam_to + o)
+		cam.position = p + cam_to
+		cam.position.y = maxf(cam.position.y, 0.25)
+		cam.look_at(cam_to)
 	frame(dist)
 	if hall:
 		_indoors(hall)
@@ -1288,6 +1282,7 @@ func _clock(dt: float) -> void:
 	if world_kind == "town" and absf(Game.night() - night_at) > 0.012:
 		night_at = Game.night()
 		World.daylight(env, sun, night_at)
+		Ic.tone(get_tree(), env)
 		Cami.glow(get_tree(), night_at)
 	if screen in CALM and Game.level() > Game.s.level_seen:
 		_level_up()
@@ -1996,7 +1991,6 @@ func _cure(c: Dictionary, d: String) -> Button:
 	return button("Tamirci: " + Data.money(Game.fix_cost(c, d)), _to_mech.bind(c), PETROL)
 
 # --- Tamirci ---
-var bay := Vector3.ZERO
 var towed := false
 
 func _to_mech(c: Dictionary) -> void:
@@ -2030,39 +2024,27 @@ func drive_to_mech() -> void:
 	cur.erase("out")
 	go("mechanic", cur)
 
-## Arabayı tamircinin liftine koyar.
+## Arabayı tamircinin atölyesine koyar.
 func in_bay(c: Dictionary) -> void:
-	set_world("town")
 	where = "mech"
-	get_viewport().use_occlusion_culling = false # dükkânın duvarı içerideki arabanın kapılarını gizlemesin
-	town.city.skip = int(c.id)
-	town.city.sync()
-	_shadow(70)
-	bay = town.town_pos(World.MECHANIC.x, World.MECHANIC.y) + Vector3(3.3, 0.35, -2.6)
-	if not town.has_node("bay"):
-		for q in [Vector3(0, 2.7, 3.6), Vector3(-2.2, 2.2, 0.5)]:
-			var l := OmniLight3D.new()
-			l.name = "bay"
-			l.omni_range = 9
-			l.light_energy = 2.2
-			l.light_color = Color("fff0d8")
-			l.position = bay + q
-			town.add_child(l)
+	set_world("usta")
+	if town:
+		town.city.skip = int(c.id)
+		town.city.sync()
 	show_car(c)
-	car_node.position = bay
-	car_node.rotation.y = -PI / 2
-	pitch = minf(pitch, 0.3)
+	car_node.position = Vector3.ZERO
+	car_node.rotation.y = 0.0
 	auto_turn = false
 	if not is_instance_valid(places.folk):
-		places.clerk("yikamaci", bay + Vector3(-1.75, -0.2, 2.6), 0.4)
+		yaw = -0.75
+		pitch = 0.16
+		places.clerk("yikamaci", Vector3(-0.6, 0, 2.0), 2.6)
 		places.folk.pose = "bekle"
 
 func leave_bay() -> void:
 	var c := cur
-	town.city.skip = -1
-	for l in town.find_children("bay*", "OmniLight3D", false, false):
-		town.remove_child(l)
-		l.queue_free()
+	if town:
+		town.city.skip = -1
 	if towed:
 		go("garage", c)
 		toast("Çekici arabayı garaja getirdi.")

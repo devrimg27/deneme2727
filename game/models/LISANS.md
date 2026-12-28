@@ -51,4 +51,6 @@ Kaza sesleri (`../audio/kaza1..3.wav`): "Car Crash" - squareal (https://freesoun
 
 Trafikteki hafif arabalar (`*_s.glb`), hafif jantlar (`jant_*_s.glb`) ve bazı sokak eşyaları özgün modellerin üçgeni azaltılmış hâlidir (`tools/make_sade.py`); lisansları özgün modelle aynıdır. Kıyafet haritası (`insan/oyuncu_maske.png`, `tools/make_maske.py`), şapkalar, gözlükler ve neon bu proje için çizildi.
 
+Pişmiş ışıklı içler (`ic/`, `../env/mekan_*`: banka, kafe, kuaför, yedek parçacı, galeri, tamirhane, ekspertiz, hurda ambarı, oto yıkama, market; `tools/make_mekan.py`) ile benzinlik sahası ve hurdalık avlusu (`garaj/cephe_3`, `garaj/cephe_4`, `tools/make_istasyon.py`) bu proje için kuruldu ve ışığı bu projede pişirildi; içlerindeki hazır eşya ve yüzey fotoğrafları Poly Haven'dan (CC0, adları bu iki dosyada `put` satırlarında yazar). Tabelalar, kutu ve afiş resimleri uydurma markalarla bu proje için çizildi.
+
 Dükkân içleri (`sehir/dukkan.jpg`, `tools/make_dukkan.py`) bu proje için çizildi; içindeki eşyaların bir kısmı Poly Haven modelleridir (CC0). Açılan kapı, kaput, bagaj ve motorlar (`acik/`, `tools/make_kapak.py`) yukarıdaki araba modellerinin kesilmiş hâlidir, lisansları özgün modelle aynıdır; motor ve bagaj içleri bu proje için çizildi.

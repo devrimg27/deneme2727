@@ -85,6 +85,9 @@ static func skin(src: BaseMaterial3D, kind: String, own := false) -> ShaderMater
 			m.set_shader_parameter("lift", 2.4 if src.albedo_texture else 0.8)
 			m.set_shader_parameter("fill", 0.35 if src.albedo_texture else 0.1)
 			m.set_shader_parameter("shine", 0.35)
+			m.set_shader_parameter("gren", 2.0)
+		elif kind == "trim":
+			m.set_shader_parameter("gren", 1.0)
 		_skins[id] = m
 	return m.duplicate() if own else m
 
@@ -650,11 +653,84 @@ func eye() -> Vector3:
 	var s: Vector3 = parts.steer.get_meta("home")
 	return Vector3(s.x - 0.52, minf(s.y + 0.34, top - 0.17) - DashMeta.M.get(get_meta("model", ""), {}).get("eye", 0.0), s.z)
 
+## Gösterge camının ortası ve göze bakışı (tools/fit_dash.gd ölçer).
+func dash_at() -> Array:
+	var q: Dictionary = DashMeta.M[get_meta("model")]
+	var e := eye()
+	var d := (parts.steer.get_meta("home") + Vector3(0, q.up, 0) - e as Vector3).normalized()
+	return [e + d * q.far, d, q.far]
+
+## Sürerken eski kaba konsol ve direksiyon yerine ayrıntılı takım görünür (tools/make_kokpit.py).
+func _konsol(on: bool) -> void:
+	if not has_meta("konsol"):
+		if not on or lite or World.lite or get_meta("model", "simsek") == "simsek": # onun kabini kendine özel
+			return
+		var q := dash_at()
+		var p: Vector3 = q[0]
+		var g: Array = DashMeta.M[get_meta("model")].glass
+		var take := {"new": [], "old": [], "skin": []}
+		var room := 0.0
+		for m: MeshInstance3D in find_children("*interior*", "MeshInstance3D", true, false):
+			if parts.steer.is_ancestor_of(m):
+				take.old.append(m)
+				continue
+			var s := (m.material_override as ShaderMaterial).duplicate()
+			take.skin.append([m, m.material_override, s])
+			room = maxf(room, maxf(absf(m.get_aabb().position.z), absf(m.get_aabb().end.z)))
+		room = clampf(room, 0.55, 0.95)
+		for t in take.skin:
+			t[2].set_shader_parameter("kes", Vector4(p.x - 0.17, p.y - 0.42, room - 0.05, 1.0))
+		var far: float = q[2] / 0.7
+		var kit: Node3D = preload("res://models/kokpit.glb").instantiate()
+		var wheel_: AABB = take.old[0].get_aabb() if not take.old.is_empty() else AABB(Vector3.ZERO, Vector3.ONE * 0.37)
+		var ax := steer_axis * (1.0 if steer_axis.x > 0 else -1.0)
+		for m: MeshInstance3D in kit.find_children("*", "MeshInstance3D", true, false):
+			var up := String(m.name).begins_with("konsol")
+			m.owner = null
+			m.get_parent().remove_child(m)
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if String(m.name).ends_with("yazi"):
+				var y := StandardMaterial3D.new()
+				y.albedo_texture = preload("res://models/kokpit.png")
+				y.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				y.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				m.material_override = y
+			else:
+				var s := ShaderMaterial.new()
+				s.shader = preload("res://scripts/metal.gdshader")
+				s.set_shader_parameter("vcol", true)
+				s.set_shader_parameter("metal", 0.0)
+				s.set_shader_parameter("rough", 0.62)
+				s.set_shader_parameter("lift", 4.2)
+				s.set_shader_parameter("shine", 0.6)
+				s.set_shader_parameter("gren", 3.0)
+				if up and g[1] > 0:
+					s.set_shader_parameter("uzat", Vector2(clampf(((g[0] + 0.05 - p.x) / far - 0.09) / 0.27, 0.15, 6.0) + 0.0001, clampf((g[1] - 0.03 - p.y) / far - 0.012, -0.25, 0.06)))
+				m.material_override = s
+			if up:
+				chassis.add_child(m)
+				m.transform = Transform3D(Basis.from_scale(Vector3(far, far, maxf(far, maxf((room + p.z) / 0.36, (room - p.z) / 1.08)))), p)
+			else:
+				parts.steer.add_child(m)
+				m.basis = Basis(ax, Vector3.BACK.cross(ax), Vector3.BACK).orthonormalized() * Basis.from_scale(Vector3.ONE * clampf(wheel_.size.z / 0.372, 0.85, 1.25))
+			take.new.append(m)
+		kit.free()
+		set_meta("konsol", take)
+	var k: Dictionary = get_meta("konsol")
+	for m in k.new:
+		m.visible = on
+	for m in k.old:
+		m.visible = not on
+	for t in k.skin:
+		if is_instance_valid(t[0]):
+			t[0].material_override = t[2] if on else t[1]
+
 ## Sürücü içerideyken göstergeler çalışır.
 func cockpit(on: bool) -> void:
 	if get_meta("inside", false) == on:
 		return
 	set_meta("inside", on)
+	_konsol(on)
 	for id in paints:
 		paints[id].set_shader_parameter("inside", float(on))
 

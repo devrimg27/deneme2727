@@ -26,6 +26,21 @@ var idle := "dur"
 var walk := "yuru"
 var talk_as := "konus"
 
+static var _deriler := {}
+## Ten ve kumaş malzemesi: aynı kişinin bütün kopyaları paylaşır.
+static func _deri(src: BaseMaterial3D, who: String, ten: bool) -> ShaderMaterial:
+	var k := [src.albedo_texture, ten]
+	if not _deriler.has(k):
+		var n := ShaderMaterial.new()
+		n.shader = preload("res://scripts/insan.gdshader")
+		n.set_shader_parameter("tex", src.albedo_texture)
+		n.set_shader_parameter("nrm", src.normal_texture)
+		n.set_shader_parameter("ten", ten)
+		if ten:
+			n.set_shader_parameter("isil", load("res://models/insan/%s_isil.jpg" % who))
+		_deriler[k] = n
+	return _deriler[k]
+
 static func _lib(sex: String) -> AnimationLibrary:
 	if not libs.has(sex):
 		var n: Node = Kit.scene("res://models/insan/hareket_%s.glb" % sex).instantiate()
@@ -72,9 +87,9 @@ func build(who: String) -> Human:
 				mt.alpha_scissor_threshold = 0.4
 				mt.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
 				mt.cull_mode = BaseMaterial3D.CULL_DISABLED
-			elif mt.resource_name == "bas":
-				mt.rim_enabled = true
-				mt.rim = 0.1
+				mt.roughness = 0.52
+			elif mt.resource_name == "bas" or not World.lite:
+				m.set_surface_override_material(s, _deri(mt, who, mt.resource_name == "bas"))
 	ap = AnimationPlayer.new()
 	sk.get_parent().add_child(ap)
 	ap.root_node = NodePath("..")
