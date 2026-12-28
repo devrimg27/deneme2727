@@ -3156,6 +3156,8 @@ func _thrown(q: Vector2, n: Vector2, into: float, f: Vector2, r: Vector2) -> voi
 	drive.yaw = clampf(spin * into * 0.13, -2.8, 2.8)
 	drive.daze = clampf(into * 0.055, 0.3, 1.1)
 	# Yandan sert vurunca araba engelin üstüne devrilmek ister; köşeden çok hızlı vurunca o köşe tırmanır, öbür yana döner.
+	if hit_wait > 0: # sürtünürken itmeler üst üste binmesin
+		return
 	var across := n.dot(r)
 	drive.trip(-signf(across), into * absf(across) * 0.27)
 	if absf(q.x) > 1 and q.y != 0.0 and into > 12.0 and not _flat(q):

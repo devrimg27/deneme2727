@@ -158,6 +158,7 @@ func _street() -> void:
 				expect(m.car_node.global_basis.y.y > 0.99, "garajda düzgün durur")
 		else:
 			expect(m.screen == "drive" and not c.has("ters") and m.quit_b.visible, "teker üstüne düşen sürmeye devam eder")
+	await _rub()
 	await _tested()
 	expect(ends.size() == 2, "kimi ters kalır, kimi teker üstüne düşer")
 
@@ -189,3 +190,27 @@ func _tested() -> void:
 			x.pressed.emit()
 	await frames(6)
 	expect(cash - Game.s.cash >= due + 1000 and m.screen == "walk" and m.takla == null and not c.has("ters"), "deneme sürüşünde devirince vinç, çekici ve hasar senden: %d" % (cash - Game.s.cash))
+
+## Orta hızda duvara çarpıp gazla dayanmak arabayı devirmez.
+func _rub() -> void:
+	for a in [0.0, 0.5, 1.0]:
+		var c := car("minibus")
+		Game.s.garage = [c]
+		var at: Vector3 = m.town.town_pos(17, 22)
+		m.start_drive(c, [at.x, at.z, PI / 2 + a])
+		m.modal.visible = false
+		m.town.city.traffic.clear()
+		m.ctl.on = true
+		m.pad.set_process(false)
+		m.pad.gas = 1.0
+		m.drive.vx = 9.0
+		var most := 0.0
+		for i in 420:
+			await get_tree().process_frame
+			if m.takla:
+				break
+			m.drive.vx = maxf(m.drive.vx, 8.0) if m.drive.daze <= 0.0 else m.drive.vx
+			most = maxf(most, absf(m.drive.tip))
+		expect(m.takla == null, "30 km hızla duvara dayanınca devrilmez (%.1f°)" % rad_to_deg(most))
+		m.pad.gas = 0.0
+		m._takla_end()
