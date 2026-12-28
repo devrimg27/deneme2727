@@ -661,7 +661,7 @@ func dash_at() -> Array:
 	return [e + d * q.far, d, q.far]
 
 ## Kabin döşemesi: eskilerin kahvesi, bej, gri; yazılmayan siyahtır.
-const DOSEME := {"cekirge": Color(1.5, 1.05, 0.72), "yoruk": Color(1.45, 0.98, 0.66), "serce": Color(1.35, 1.0, 0.74), "toros": Color(1.3, 1.22, 1.08), "sahin": Color(1.12, 1.1, 1.05),
+const DOSEME := {"cekirge": Color(1.2, 0.98, 0.78), "yoruk": Color(1.22, 0.96, 0.74), "serce": Color(1.35, 1.0, 0.74), "toros": Color(1.3, 1.22, 1.08), "sahin": Color(1.12, 1.1, 1.05),
 	"poyraz": Color(1.2, 1.18, 1.12), "fistik": Color(1.45, 1.35, 1.18), "yayla": Color(1.6, 1.42, 1.15), "karayel": Color(1.5, 1.4, 1.22), "kafile": Color(1.4, 1.36, 1.28), "minibus": Color(1.35, 1.32, 1.26),
 	"kervan": Color(1.3, 1.27, 1.2), "keci": Color(1.25, 1.12, 0.92), "makam": Color(1.7, 1.12, 0.68), "doruk": Color(1.6, 1.38, 1.05), "firtina": Color(1.2, 0.62, 0.5)}
 
