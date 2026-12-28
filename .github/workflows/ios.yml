@@ -5,7 +5,7 @@ name: iPhone denemesi
 on:
   push:
     branches: ['claude/**']
-    paths: ['.github/workflows/ios.yml', 'game/tools/ios_hazirla.sh']
+    paths: ['.github/workflows/ios.yml', 'game/tools/ios_*']
   workflow_dispatch:
 
 permissions:
@@ -17,8 +17,15 @@ concurrency:
 
 jobs:
   iphone:
-    name: iPhone derlemesi
-    runs-on: macos-26
+    name: ${{ matrix.ad }}
+    # Godot 4.5'in sanal iPhone dosyası yalnız Intel içindir, o yüzden ikinci iş Intel'li Mac'te döner.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { ad: Gerçek iPhone derlemesi, mac: macos-26, sanal: false }
+          - { ad: Sanal iPhone'da açma, mac: macos-15-intel, sanal: true }
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 60
     env:
       GODOT_V: 4.5.1-stable
@@ -41,11 +48,12 @@ jobs:
           ln -s "$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" bin/godot
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
           rm "$app" "$tpz"
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
           xcodebuild -version
       - uses: actions/cache@v4
         with:
           path: game/.godot/imported
-          key: import-mac-${{ env.GODOT_V }}-${{ hashFiles('game/models/**', 'game/audio/**', 'game/tools/*.gd') }}
+          key: import-mac-${{ runner.arch }}-${{ env.GODOT_V }}-${{ hashFiles('game/models/**', 'game/audio/**', 'game/tools/*.gd') }}
       - name: Oyun dosyalarını hazırla
         run: godot --headless --path game --import 2>&1 | tail -20
       - name: Xcode projesini çıkar
@@ -55,6 +63,7 @@ jobs:
           grep -E "ERROR|WARNING" export.log | sort | uniq -c | head -20 || true
           ls -la game/build/ios
       - name: Gerçek iPhone için derle (imzasız)
+        if: ${{ !matrix.sanal }}
         run: |
           cd game/build/ios
           set -o pipefail
@@ -64,24 +73,30 @@ jobs:
           app=$(find "$RUNNER_TEMP/dd/Build/Products" -maxdepth 2 -name '*.app' | head -1)
           du -sh "$app"; file "$app/$(basename "$app" .app)" || ls "$app"
       - name: Sanal iPhone için derle
-        if: ${{ !cancelled() }}
+        if: ${{ matrix.sanal }}
         run: |
           cd game/build/ios
           xcodebuild -project al-sat-usta.xcodeproj -scheme al-sat-usta -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/ds" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/ds" ARCHS=x86_64 CODE_SIGNING_ALLOWED=NO build \
             > "$RUNNER_TEMP/sanal.log" 2>&1 || { grep -nE "error:|Undefined|ld:" -A3 "$RUNNER_TEMP/sanal.log" | head -60; tail -30 "$RUNNER_TEMP/sanal.log"; exit 1; }
       - name: Sanal iPhone'da aç
+        if: ${{ matrix.sanal }}
         run: |
           mkdir -p "$RUNNER_TEMP/resim"
           app=$(find "$RUNNER_TEMP/ds/Build/Products" -maxdepth 2 -name '*.app' | head -1)
-          id=$(xcrun simctl list devices available | grep -E "iPhone" | grep -oE "[0-9A-F-]{36}" | head -1)
+          id=$(xcrun simctl list devices available | grep "iPhone 1[67]" | grep -oE "[0-9A-F-]{36}" | tail -1)
           xcrun simctl list devices available | grep "$id"
           xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b > /dev/null
           xcrun simctl install "$id" "$app"
+          bas=$SECONDS
           (xcrun simctl launch --console-pty "$id" com.alsatusta.oyun > "$RUNNER_TEMP/resim/oyun.log" 2>&1 &)
-          for t in 20 60 120 200; do
-            while [ $SECONDS -lt $t ]; do sleep 1; done
+          for t in 60 150 300 420; do
+            while [ $((SECONDS - bas)) -lt $t ]; do sleep 1; done
             xcrun simctl io "$id" screenshot "$RUNNER_TEMP/resim/$t.png" || true
+          done
+          # Küçük kopyalar kayda da yazılır, indirmeden bakılabilsin.
+          for t in 60 150 300 420; do
+            sips -s format jpeg -s formatOptions 45 -Z 900 "$RUNNER_TEMP/resim/$t.png" --out k.jpg > /dev/null && { echo "RESIM $t"; base64 -b 4000 -i k.jpg | sed 's/^/R64 /'; } || true
           done
           xcrun simctl spawn "$id" launchctl list | grep alsatusta || { echo "Oyun kapanmış"; kapandi=1; }
           tail -60 "$RUNNER_TEMP/resim/oyun.log"
@@ -90,7 +105,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: iphone-deneme
+          name: iphone-deneme-${{ matrix.sanal && 'sanal' || 'gercek' }}
           path: |
             ${{ runner.temp }}/resim
             ${{ runner.temp }}/*.log

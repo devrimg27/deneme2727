@@ -16,3 +16,5 @@ sed -i.bak "s/app_store_team_id=\"\"/app_store_team_id=\"${TEAM:?Apple takım ki
 rm -f export_presets.cfg.bak
 mkdir -p build/ios
 godot --headless --path . --export-release iOS build/ios/al-sat-usta.ipa
+godot --headless --path . --script res://tools/ios_reklam.gd
+grep -q PoingGodotAdMobDeps build/ios/al-sat-usta.xcodeproj/project.pbxproj || { echo "Google reklam paketi projeye bağlanmadı"; exit 1; }
