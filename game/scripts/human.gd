@@ -93,6 +93,9 @@ func build(who: String) -> Human:
 	for s in ["L", "R"]:
 		legs.append(["Thigh", "Calf", "Foot"].map(func(b): return sk.find_bone("Bip01 %s %s" % [s, b])))
 	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		# Godot 4.6'dan beri gövde iskelete kendiliğinden bağlanmaz: bağlanmazsa kollar açık donar, yürümeden kayar.
+		if m.skin != null:
+			m.skeleton = m.get_path_to(sk)
 		m.custom_aabb = AABB(Vector3(-0.9, -0.2, -0.9), Vector3(1.8, 2.3, 1.8))
 		for s in m.mesh.get_surface_count():
 			var mt: BaseMaterial3D = m.mesh.surface_get_material(s)

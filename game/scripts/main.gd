@@ -339,7 +339,7 @@ func quality(n: int) -> void:
 	# Parlama yalnız güçlü telefonda. O açıkken tam ekran geçiş zaten var; kapalıyken renk tonu için ayrıca açılmaz.
 	World.lite = level >= 2
 	if world_kind in ["town", "strip"]:
-		World.daylight(env, sun, 1.0 if world_kind == "strip" else night_at)
+		World.daylight(env, sun, 1.0 if world_kind == "strip" else night_at, world_kind == "town")
 	env.glow_enabled = level < 2
 	lens.set_level(level)
 	town_sky.set_shader_parameter("sade", level > 2)
@@ -513,9 +513,10 @@ func set_world(kind: String) -> void:
 		env.sky.sky_material = town_sky
 		return
 	RenderingServer.global_shader_parameter_set("night", Game.night() if kind == "cami" else 0.0)
+	RenderingServer.global_shader_parameter_set("lamba", 0.0)
 	sun.light_color = Color("fff0d8")
 	if kind == "strip":
-		World.daylight(env, sun, 1.0)
+		World.daylight(env, sun, 1.0, false)
 		env.sky.sky_material = town_sky
 		return
 	env.sky.sky_material = photo_sky

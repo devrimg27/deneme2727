@@ -17,6 +17,12 @@ float blob(vec2 p) {
 	return sin(p.x * 31.0 + sin(p.y * 23.0) * 1.7) + sin(p.y * 37.0 + sin(p.x * 19.0 + 1.3) * 2.1) + 0.7 * sin((p.x + p.y) * 53.0);
 }
 
+#include "lamba.gdshaderinc"
+varying vec3 lam;
+void vertex() {
+	lam = sokak_isigi((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize(mat3(MODEL_MATRIX) * NORMAL));
+}
+
 void fragment() {
 	vec3 c = texture(tex, UV).rgb;
 	vec3 m = texture(mask, UV).rgb;
@@ -38,6 +44,7 @@ void fragment() {
 	float k = low * smoothstep(0.096, 0.088, COLOR.r * 0.25);
 	ALBEDO = mix(c, sock, k);
 	NORMAL_MAP = mix(texture(nrm, UV).xyz, vec3(0.5, 0.5, 1.0), k);
+	EMISSION = ALBEDO * lam * 0.6;
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.35;
 }

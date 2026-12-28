@@ -10,7 +10,7 @@ uniform bool ground = false;
 // 1: taşın ve sıvanın kabartması çizilir, 0: zayıf telefon için sade yüzey.
 global uniform float ince;
 varying float gloss;
-const vec3 PAL[30] = {vec3(1.000, 1.000, 1.000), vec3(0.852, 0.755, 0.547), vec3(0.774, 0.646, 0.442), vec3(0.718, 0.547, 0.349), vec3(0.681, 0.442, 0.313), vec3(0.563, 0.325, 0.247), vec3(0.612, 0.681, 0.612), vec3(0.401, 0.516, 0.456), vec3(0.456, 0.579, 0.681), vec3(0.279, 0.375, 0.456), vec3(0.832, 0.793, 0.718), vec3(0.547, 0.516, 0.456), vec3(0.755, 0.579, 0.516), vec3(0.349, 0.302, 0.237), vec3(0.893, 0.832, 0.456), vec3(0.218, 0.237, 0.218), vec3(0.056, 0.061, 0.066), vec3(0.112, 0.119, 0.126), vec3(0.349, 0.029, 0.020), vec3(0.023, 0.119, 0.218), vec3(0.029, 0.119, 0.056), vec3(0.531, 0.237, 0.006), vec3(0.893, 0.893, 0.852), vec3(0.106, 0.036, 0.011), vec3(0.319, 0.349, 0.367), vec3(0.130, 0.290, 0.310), vec3(0.560, 0.320, 0.150), vec3(0.560, 0.360, 0.330), vec3(0.680, 0.520, 0.270), vec3(0.230, 0.370, 0.480)};
+const vec3 PAL[30] = {vec3(1.000, 1.000, 1.000), vec3(0.852, 0.755, 0.547), vec3(0.774, 0.646, 0.442), vec3(0.718, 0.547, 0.349), vec3(0.681, 0.442, 0.313), vec3(0.563, 0.325, 0.247), vec3(0.612, 0.681, 0.612), vec3(0.401, 0.516, 0.456), vec3(0.500, 0.560, 0.610), vec3(0.279, 0.375, 0.456), vec3(0.832, 0.793, 0.718), vec3(0.547, 0.516, 0.456), vec3(0.755, 0.579, 0.516), vec3(0.349, 0.302, 0.237), vec3(0.893, 0.832, 0.456), vec3(0.218, 0.237, 0.218), vec3(0.056, 0.061, 0.066), vec3(0.112, 0.119, 0.126), vec3(0.349, 0.029, 0.020), vec3(0.023, 0.119, 0.218), vec3(0.029, 0.119, 0.056), vec3(0.531, 0.237, 0.006), vec3(0.893, 0.893, 0.852), vec3(0.106, 0.036, 0.011), vec3(0.319, 0.349, 0.367), vec3(0.130, 0.290, 0.310), vec3(0.560, 0.320, 0.150), vec3(0.560, 0.360, 0.330), vec3(0.680, 0.520, 0.270), vec3(0.230, 0.370, 0.480)};
 varying flat vec2 k;
 varying flat vec3 pal;
 
@@ -25,7 +25,7 @@ void vertex() {
 		float l = dot(pal, vec3(0.3, 0.59, 0.11));
 		float m = max(pal.r, max(pal.g, pal.b));
 		float sat = (m - min(pal.r, min(pal.g, pal.b))) / max(m, 0.01);
-		pal = mix(vec3(l), pal, 1.0 - 0.58 * smoothstep(0.22, 0.6, sat) * step(0.12, m));
+		pal = mix(vec3(l), pal, 1.0 - 0.68 * smoothstep(0.12, 0.5, sat) * step(0.12, m));
 		pal *= mix(vec3(1.0), vec3(0.62, 0.6, 0.565), smoothstep(0.55, 0.85, l) * step(3.5, k.x) * step(k.x, 5.5)); // yalnız sıva ve beton: taşın, tuğlanın rengi fotoğrafındadır
 		pal = max(pal, vec3(0.135, 0.13, 0.125) * (abs(k.x - 5.0) > 0.5 ? 2.4 : 1.0)); // güneşte kara taş bile bozarır; ince doğramalar koyu kalır
 	}
@@ -123,10 +123,19 @@ void fragment() {
 		if (k.x < 0.5 || k.x > 15.5) {
 			// Asfalt: yamalar, lekeler, tekerlek izi
 			float p = texture(col, vec3(wp.xz / 17.0, 1.0)).g;
-			c = mix(c, vec3(0.19, 0.187, 0.182), 0.3) * mix(0.3, 0.56, smoothstep(0.1, 0.5, p));
+			c = mix(c, vec3(0.19, 0.187, 0.182), 0.3) * mix(0.21, 0.4, smoothstep(0.1, 0.5, p));
 			// Yağ damlaları ve eski su izleri: gelişigüzel, koyu ve yumuşak.
 			float o = texture(col, vec3(wp.zx / 6.3 + 0.37, 4.0)).g * texture(col, vec3(wp.xz / 2.7, 4.0)).g;
 			c *= mix(0.62, 1.0, smoothstep(0.06, 0.24, o));
+			// Çatlaklara dökülmüş katran: kıvrıla kıvrıla giden, birbirine bağlanan ince kara şeritler.
+			if (ince > 0.5) {
+			vec2 ky = wp.xz + vec2(sin(wp.z * 0.43 + 1.7 * sin(wp.x * 0.11)) + 0.32 * sin(wp.z * 1.9 + wp.x * 0.3) + 0.09 * sin(wp.z * 5.3), sin(wp.x * 0.37 + 1.4 * sin(wp.z * 0.13)) + 0.3 * sin(wp.x * 1.7) + 0.08 * sin(wp.x * 6.1)) * vec2(0.9, 0.8);
+			vec2 kh = abs(fract(ky / vec2(13.0, 19.0)) - 0.5) * vec2(13.0, 19.0);
+			float kg = fwidth(ky.x) + fwidth(ky.y);
+			float kw = 0.014 + 0.022 * p;
+			float kat_ = max(1.0 - smoothstep(kw, kw + 0.012 + kg, kh.x), 1.0 - smoothstep(kw, kw + 0.012 + kg, kh.y)) * smoothstep(-0.1, 0.1, sin(wp.x * 0.091 + 2.0) * sin(wp.z * 0.083)) * (1.0 - smoothstep(0.12, 0.6, kg));
+			c = mix(c, vec3(0.03, 0.03, 0.032), kat_ * 0.68);
+			}
 			// Asfalt yandan bakınca göğü yansıtır; aşınmış yerler daha parlaktır.
 			vec3 eye = normalize(CAMERA_POSITION_WORLD - wp);
 			float f = pow(1.0 - clamp(eye.y, 0.0, 1.0), 5.0) * (0.3 + 0.7 * smoothstep(0.55, 0.15, p));
@@ -144,6 +153,7 @@ void fragment() {
 	if (k.x > 8.5 && k.x < 9.5) {
 		// Çimen: fosforlu değil; yer yer kurumuş, yer yer koyu öbekler.
 		c *= mix(vec3(0.36, 0.48, 0.4), vec3(0.6, 0.58, 0.5), smoothstep(0.2, 0.62, macro)) * 0.95;
+		c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 1.0, 0.72), c, 0.55) * 0.82;
 	}
 	if (k.x > 13.5 && k.x < 14.5) {
 		c *= vec3(0.62, 0.58, 0.5); // kum güneşte bembeyaz yanmasın

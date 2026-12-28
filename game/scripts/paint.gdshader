@@ -90,9 +90,21 @@ void vertex() {
 void fragment() {
 	float n = noise(p * 4.0) * 0.6 + noise(p * 13.0) * 0.4;
 	vec3 mk = texture(mask, cell(p, pn)).rgb;
-	float d = dirt * smoothstep(0.25, 0.75, n + 0.45 - p.y * 0.35) * (1.0 - smoothstep(0.25, 0.6, mk.r + n * 0.1));
+	// Kir ince bir toz tabakasıdır: etekte koyulaşır, yağmurla aşağı süzülüp iz bırakır.
+	float film = 0.0;
+	if (dirt > 0.0) {
+		float akinti = noise(vec3(p.x * 26.0, p.y * 1.6, p.z * 26.0));
+		film = clamp(0.5 + 0.75 * smoothstep(0.75, 0.15, p.y + (n - 0.5) * 0.3) + (n - 0.5) * 0.5 - 0.3 * smoothstep(0.55, 0.8, akinti), 0.12, 1.0);
+	}
+	float d = dirt * film * (1.0 - smoothstep(0.25, 0.6, mk.r + n * 0.1));
 	float r = 0.0;
-	if (rust > 0.0) r = rust * smoothstep(0.62, 0.72, noise(p * 7.0) * 0.5 + (0.75 - p.y) * 0.9);
+	float boya_ucu = 0.0;
+	if (rust > 0.0) {
+		// Pas eteklerden yukarı yürür: ortası koyu kahve, kenarında kabarıp soyulmuş boya.
+		float f = noise(p * 7.0) * 0.42 + noise(p * 21.0) * 0.16 + (0.75 - p.y) * 0.86 + (noise(p * 70.0) - 0.5) * 0.07;
+		r = rust * smoothstep(0.665, 0.69, f);
+		boya_ucu = rust * smoothstep(0.625, 0.645, f) * (1.0 - r);
+	}
 	vec3 t = texture(tex, UV).rgb;
 	vec3 body = base;
 	if (finish == 5) {
@@ -115,10 +127,14 @@ void fragment() {
 	vec3 k = mix(vec3(max(t.b * t.b, 0.03 + 0.012 * n)), mix(body, coat, smoothstep(0.15, 0.55, mk.b + (n - 0.5) * 0.15)) * t.r, t.g);
 	// Yıkanmış arabanın bile eteğinde ince yol tozu durur.
 	float road = 0.22 * (1.0 - smoothstep(0.18, 0.5, p.y + (n - 0.5) * 0.25)) * (1.0 - mk.b);
-	vec3 c = mix(k, vec3(0.42, 0.33, 0.22), max(d * 0.8, road));
+	vec3 c = mix(k, vec3(0.30, 0.255, 0.195), max(d * 0.72, road));
 	c = max(mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, mix(1.0, canli, 0.35)), 0.0);
 	ALBEDO = c;
-	if (r > 0.0) ALBEDO = mix(c, mix(vec3(0.32, 0.13, 0.05), vec3(0.5, 0.25, 0.1), noise(p * 30.0)), r);
+	if (rust > 0.0) {
+		float ince_ = noise(p * 34.0) * 0.6 + noise(p * 90.0) * 0.4;
+		ALBEDO = mix(c, mix(vec3(0.42, 0.36, 0.29), vec3(0.36, 0.17, 0.07), ince_), boya_ucu * 0.75);
+		ALBEDO = mix(ALBEDO, mix(vec3(0.045, 0.024, 0.016), vec3(0.23, 0.095, 0.04), smoothstep(0.25, 0.75, ince_)), r);
+	}
 	float sc = 0.0;
 	for (int i = 0; i < dent_n; i++) {
 		float q = distance(p, dents[i].xyz) / dents[i].w;
@@ -190,6 +206,7 @@ void fragment() {
 		EMISSION += mix(vec3(1.5, 0.16, 0.01), vec3(2.2, 1.1, 0.25), ember * ember) * ember * clean;
 		ALBEDO *= mix(1.0, 0.6, clean);
 	}
+	EMISSION += ALBEDO * lam * 0.8 * (FRONT_FACING ? 1.0 : 0.25);
 	flake = clean * (1.0 - matte);
 }
 

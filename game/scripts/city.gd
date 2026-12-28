@@ -46,6 +46,8 @@ func _car(id: int, model: String, i: int) -> Dictionary:
 var parked := []
 
 func _parked(ms: Array) -> void:
+	# Arka arkaya duranlar kısa arabalardır: kamyonla minibüs birbirine girmez.
+	var kisa := ms.filter(func(m): return CarMeta.M[m].front - CarMeta.M[m].back < 4.7)
 	var i := 0
 	for row in World.TOWN.size():
 		for col in World.TOWN[row].length():
@@ -56,20 +58,24 @@ func _parked(ms: Array) -> void:
 			if ew == ns:
 				continue
 			for side in [-1.0, 1.0]:
-				if rng.randf() > 0.42:
+				# Gerçek sokakta kaldırım kenarı doludur: kimi yerde tek, kimi yerde arka arkaya iki araba.
+				var luck := rng.randf()
+				if luck > 0.7:
 					continue
-				var o := world.town_pos(col, row) + (Vector3(rng.randf_range(-2, 2), 0, 4.2 * side) if ew else Vector3(4.2 * side, 0, rng.randf_range(-2, 2)))
-				# Önü yol ağzı olan yerlere (garaj, benzinlik) ve satıcıların yerine bırakılmaz.
-				var out := o + (Vector3(0, 0, side) if ew else Vector3(side, 0, 0)) * 1.8
-				if world.ground(out) < 0.1 or world.ground(out + (Vector3(3, 0, 0) if ew else Vector3(0, 0, 3))) < 0.1:
-					continue
-				var free := true
-				for k in World.PARK.size():
-					if spot(k).pos.distance_to(o) < 7.5:
-						free = false
-				if free:
-					parked.append({"c": _car(-300 - i, ms[(i * 5 + 3) % ms.size()], i + 3), "pos": o, "angle": (0.0 if side > 0 else PI) if ew else (PI / 2 if side > 0 else -PI / 2), "car": null, "man": null})
-					i += 1
+				var tipler: Array = kisa if luck < 0.34 else ms
+				for shift in ([-3.3, 3.3] if luck < 0.34 else [rng.randf_range(-2, 2)]):
+					var o := world.town_pos(col, row) + (Vector3(shift, 0, 4.2 * side) if ew else Vector3(4.2 * side, 0, shift))
+					# Önü yol ağzı olan yerlere (garaj, benzinlik) ve satıcıların yerine bırakılmaz.
+					var out := o + (Vector3(0, 0, side) if ew else Vector3(side, 0, 0)) * 1.8
+					if world.ground(out) < 0.1 or world.ground(out + (Vector3(3, 0, 0) if ew else Vector3(0, 0, 3))) < 0.1:
+						continue
+					var free := true
+					for k in World.PARK.size():
+						if spot(k).pos.distance_to(o) < 7.5:
+							free = false
+					if free:
+						parked.append({"c": _car(-300 - i, tipler[(i * 5 + 3) % tipler.size()], i + 3), "pos": o, "angle": (0.0 if side > 0 else PI) if ew else (PI / 2 if side > 0 else -PI / 2), "car": null, "man": null, "ek": luck > 0.42 or (luck < 0.34 and shift > 0)})
+						i += 1
 
 	# Tayfun Motors'un camekânındaki pahalı arabalar
 	for k in 4:
@@ -292,9 +298,9 @@ func step(dt: float, me: Vector3, cars_only := false) -> void:
 	for i in range(turn % 6, parked.size(), 6):
 		var q: Dictionary = parked[i]
 		var d: float = q.pos.distance_to(me)
-		if d > NEAR + 10 and q.car:
+		if q.car and (d > NEAR + 10 or (World.lite and q.get("ek", false) and d > 25)):
 			_drop(q)
-		elif d < NEAR and q.car == null and not busy:
+		elif d < NEAR and q.car == null and not busy and not (World.lite and q.get("ek", false)):
 			busy = true
 			q.car = Car.new().build(q.c, true)
 			q.car.refresh(q.c)
@@ -469,7 +475,7 @@ func _service(dt: float, me: Vector3) -> void:
 		a["pull"] = 0.0 # hastanın yanına geldi: sağa yanaşıyor
 	if a.has("pull") and a.pull < 99.0:
 		a.pull += dt
-		if a.car and a.side > 0.6 and a.t > 0.3 and absf(angle_difference(a.angle, atan2(-_way(a).z, _way(a).x))) < 0.07 and a.dir == a.out and not a.curve and _arms(a.cell) < 3 and a.crash <= 0:
+		if a.car and (a.side > 0.6 or a.pull > 4.0 and _gap(a)) and a.t > 0.3 and absf(angle_difference(a.angle, atan2(-_way(a).z, _way(a).x))) < 0.07 and a.dir == a.out and not a.curve and _arms(a.cell) < 3 and a.crash <= 0:
 			a.pull = 99.0
 			_pick_up(a)
 			return
@@ -507,6 +513,18 @@ func _service(dt: float, me: Vector3) -> void:
 var rescue := {}
 const PICKUP := 15.0
 
+## Kaldırım kenarı doluysa ambulans yolda durur; hasta park etmiş arabaların arasından gelir: arkasında boşluk olmalı.
+func _gap(a: Dictionary) -> bool:
+	var f := Vector3(cos(a.angle), 0, -sin(a.angle))
+	var side := Vector3(-f.z, 0, f.x)
+	var p: Vector3 = a.pos - f * (a.car.half + 1.0)
+	for q in parked + stands.values():
+		if q.pos.distance_to(p) < 8.0:
+			for k in [1.2, 2.4, 3.6]:
+				if in_box(p + side * k, q.pos, q.angle, 2.6, 1.1):
+					return false
+	return true
+
 func _pick_up(a: Dictionary) -> void:
 	a.v = 0.0
 	a.crash = 1.0 # duran engel sayılır: arkadakiler yanından geçer
@@ -534,7 +552,7 @@ func _rescue(dt: float) -> void:
 	var f := Vector3(cos(a.angle), 0, -sin(a.angle))
 	var side := Vector3(-f.z, 0, f.x) # kaldırım yanı
 	var back: Vector3 = a.pos - f * (a.car.half + 0.7)
-	var bed: Vector3 = back + side * 2.6 - f * 0.6
+	var bed: Vector3 = back + side * maxf(2.6, 3.9 - maxf(a.side, 0.0)) - f * 0.6
 	if rescue.men.is_empty():
 		for k in 2:
 			var h := Human.new().build(["y6", "y3"][k])

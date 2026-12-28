@@ -101,6 +101,7 @@ void fragment() {
 	SPECULAR = 0.0;
 	ROUGHNESS = 1.0;
 	EMISSION = env_ref(CAMERA_POSITION_WORLD, gn, max(ro * 0.8, 0.35 * cov)) * f * shine * mix(1.0, 0.35, ro * (1.0 - m)) + (gren > 0.0 ? c * env_at(normalize(gn + vec3(0.0, 0.35, 0.0)), 6.3) * ort * (gren > 1.5 ? 1.3 : 0.55) + c * fill * 0.25 : c * fill * (0.7 + 0.3 * nn.y)) + c * (ox > 0.0 || glow.r > 0.0 && glow_back.r == 0.0 ? glow : glow_back) + c * neon * step(0.3, c.b - c.r);
+	EMISSION += ALBEDO * lam * 0.7;
 	if (cov > 0.0) EMISSION += env_ref(CAMERA_POSITION_WORLD, nn, 0.0) * schlick(nv, 0.06) * cov;
 }
 

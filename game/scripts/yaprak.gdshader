@@ -20,9 +20,9 @@ void vertex() {
 	// Dal dal ton farkı: kimi öbek taze, kimi yaşlı; tepedekiler güneşten açılır.
 	float dal = 0.5 + 0.5 * sin(wp.x * 2.3 + sin(wp.z * 1.7) * 2.0) * sin(wp.y * 2.9 + wp.z * 1.3);
 	tone *= mix(vec3(0.78, 0.84, 0.88), vec3(1.1, 1.05, 0.88), dal);
-	self = vec3(0.72, 0.85, 1.0) * amb * mix(0.62, 1.0, k.x) * (0.74 + 0.3 * wn.y) * mix(1.0, 0.1, night);
+	self = vec3(0.72, 0.85, 1.0) * amb * mix(0.62, 1.0, k.x) * (0.74 + 0.3 * wn.y) * mix(1.0, 0.17, night);
 	if (night > 0.01) {
-		self += lamps(wp) * vec3(0.3, 0.22, 0.2) * night;
+		self += lamps(wp) * vec3(0.19, 0.21, 0.2) * night;
 	}
 	// Kameranın dibindeki yaprak seyrelip kaybolur: ağacın altında yürürken ekran kapanmaz.
 	float d = length(CAMERA_POSITION_WORLD - wp);
@@ -35,7 +35,7 @@ void fragment() {
 	vec3 yuz = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	float yan = smoothstep(0.1, 0.46, abs(dot(yuz, VIEW)));
 	FOG = sis;
-	ALBEDO = vivid(mix(vec3(dot(c.rgb, vec3(0.3, 0.6, 0.1))), c.rgb, 0.8) * tone * vec3(0.72, 0.7, 0.78));
+	ALBEDO = vivid(mix(vec3(dot(c.rgb, vec3(0.3, 0.6, 0.1))), c.rgb, 0.72) * tone * vec3(0.56, 0.62, 0.66));
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	EMISSION = ALBEDO * self;
 	ALPHA = c.a * fade * mix(0.2, 1.0, yan);

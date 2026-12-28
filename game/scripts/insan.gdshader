@@ -9,6 +9,12 @@ varying float yag;
 varying float deri;
 varying vec3 renk;
 
+#include "lamba.gdshaderinc"
+varying vec3 lam;
+void vertex() {
+	lam = sokak_isigi((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize(mat3(MODEL_MATRIX) * NORMAL));
+}
+
 void fragment() {
 	vec3 c = texture(tex, UV).rgb;
 	vec3 n = texture(nrm, UV).xyz;
@@ -31,7 +37,7 @@ void fragment() {
 	float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	RIM = 0.0;
 	// Kenarda ince tüy ve derinin altından gelen sıcaklık.
-	EMISSION = c * pow(1.0 - nv, 3.0) * (ten ? vec3(0.07, 0.035, 0.025) * deri : vec3(0.05));
+	EMISSION = c * pow(1.0 - nv, 3.0) * (ten ? vec3(0.07, 0.035, 0.025) * deri : vec3(0.05)) + c * lam * 0.6;
 }
 
 float ggx(float nh, float a) {

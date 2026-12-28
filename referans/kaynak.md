@@ -48,6 +48,20 @@ Hepsi gerçek fotoğraf; izin: [Pexels lisansı](https://www.pexels.com/license/
 - `7_tamirci_29284925.jpg` (2400x3600): Ankara'da tamirhane. https://www.pexels.com/photo/mechanic-working-on-classic-car-in-ankara-garage-29284925/
 - `7_tamirci_33814734.jpg` (2400x1600): Lift ve arabalarla tamirhane. https://www.pexels.com/photo/car-repair-and-maintenance-workshop-interior-33814734/
 
+## Dünyadan sokaklar
+
+- `1_sokak_29690214.jpg` (2400x1600): Avrupa'da tuğla apartmanlar, iki yanda park etmiş arabalar. https://www.pexels.com/photo/street-view-with-residential-buildings-and-parked-cars-29690214/
+- `1_sokak_33891990.jpg` (2400x1800): Avrupa'da geniş cadde, yeni yıkanmış asfalt. https://www.pexels.com/photo/quiet-urban-street-in-modern-european-city-33891990/
+- `1_sokak_38249847.jpg` (2400x3600): Ağaç gölgeli yaz sokağı, kafeler. https://www.pexels.com/photo/charming-tree-lined-urban-street-in-summer-38249847/
+- `1_sokak_39590978.jpg` (2400x3600): Ağaçların kapattığı şehir caddesi. https://www.pexels.com/photo/peaceful-tree-lined-urban-street-view-39590978/
+- `1_sokak_9798888.jpg` (2400x3200): Eski taş bina önünde duran arabalar. https://www.pexels.com/photo/cars-parked-in-front-of-a-building-9798888/
+- `1_sokak_38406365.jpg` (2400x3600): Akşamüstü ışığında arabalar ve ağaçlar. https://www.pexels.com/photo/golden-hour-street-scene-with-cars-and-trees-38406365/
+- `2_gece_568291.jpg` (2400x1800): Turuncu lambalı, iki yanı arabalı sokak. https://www.pexels.com/photo/assorted-cars-parking-on-street-during-nighttime-568291/
+- `2_gece_12534772.jpg` (2400x1600): Yokuşta lambalı mahalle sokağı. https://www.pexels.com/photo/cars-parked-on-the-street-at-night-12534772/
+- `2_gece_257711.jpg` (2400x1600): Sarı lamba altında sisli sokak. https://www.pexels.com/photo/cars-in-illuminated-city-at-night-257711/
+- `2_gece_30548915.jpg` (2400x1800): Karanlık yolda duran araba. https://www.pexels.com/photo/moody-night-street-with-car-and-streetlights-30548915/
+- `2_gece_12805822.jpg` (2400x3600): Yamaçta lambayla aydınlanan evler. https://www.pexels.com/photo/street-lights-outside-houses-12805822/
+
 ## Eksik
 
 - Yakından çınar yaprağı ve gündüz çekilmiş lastik izi bulunamadı.

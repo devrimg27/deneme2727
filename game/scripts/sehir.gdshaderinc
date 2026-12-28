@@ -41,14 +41,14 @@ vec2 mapuv(vec2 p) {
 // Sokak lambalarının ışığı (tools/make_lamps.py): kuş bakışı harita, yukarı çıktıkça söner.
 vec3 lamps(vec3 p) {
 	vec3 l = textureLod(lamp_map, mapuv(p.xz), 0.0).rgb;
-	return l * l * 3.4 * exp(-max(p.y - 1.5, 0.0) * 0.33);
+	return l * l * vec3(6.0, 4.35, 2.65) * exp(-max(p.y - 2.5, 0.0) * 0.2);
 }
 
 vec3 baked(vec3 c) {
 	// Gölge gök mavisine çalar, simsiyah kalmaz.
 	// Güneş alan yerle gölge arasındaki fark gerçek öğlen gibi: gök ışığı güneşin yanında zayıftır.
 	vec3 day = (c * (0.4 + c * 0.9) + vec3(0.158, 0.174, 0.2)) * amb * 0.9;
-	return night < 0.01 ? day : mix(day, day * vec3(0.21, 0.24, 0.33) + lamps(wp), night);
+	return night < 0.01 ? day : mix(day, day * vec3(0.25, 0.245, 0.27) + vec3(0.05, 0.045, 0.043) + lamps(wp), night);
 }
 
 vec3 mirror(vec3 eye, vec3 n, float lod) {
@@ -56,5 +56,5 @@ vec3 mirror(vec3 eye, vec3 n, float lod) {
 	vec3 s = min(textureLod(sky, vec2((atan(d.x, -d.z) + sky_turn) / TAU + 0.5, acos(clamp(d.y, -1.0, 1.0)) / PI), lod).rgb, vec3(3.0));
 	// Ufka yakın yansımalarda karşı binalar görünür.
 	float g = smoothstep(0.02, 0.34, d.y + 0.05 * sin(d.x * 23.0) + 0.04 * sin(d.z * 41.0));
-	return mix(vec3(0.17, 0.15, 0.13), s, g) * mix(vec3(1.0), vec3(0.035, 0.05, 0.1), night);
+	return mix(vec3(0.17, 0.15, 0.13), s, g) * mix(vec3(1.0), vec3(0.02, 0.022, 0.032), night);
 }
