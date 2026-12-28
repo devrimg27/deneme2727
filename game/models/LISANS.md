@@ -1,7 +1,7 @@
 # Modellerin kaynakları
 
 Hepsi CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Değişiklikler: marka rozetleri ve plakalar çıkarıldı, dokular küçültüldü,
-parçalar birleştirildi, boya oyunun kendi malzemesiyle değiştirildi (`tools/convert_cars.py`).
+parçalar birleştirildi, boya oyunun kendi malzemesiyle değiştirildi (`tools/convert_cars.py`), yüzey normalleri yumuşatıldı (`tools/duzelt_normal.py`), cam fitili ve ayna gibi ufak parçalar eklendi (`tools/make_detay.py`).
 
 | Oyundaki ad | Kaynak | Yapan |
 |---|---|---|

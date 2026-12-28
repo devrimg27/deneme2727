@@ -78,6 +78,8 @@ static func skin(src: BaseMaterial3D, kind: String, own := false) -> ShaderMater
 		m.set_shader_parameter("tint", src.albedo_color)
 		m.set_shader_parameter("rough", src.roughness)
 		m.set_shader_parameter("metal", src.metallic)
+		if kind in ["lamp", "brake", "reverse"]:
+			m.set_shader_parameter("lens", 1.0)
 		if kind == "interior":
 			m.set_shader_parameter("lift", 2.4 if src.albedo_texture else 0.8)
 			m.set_shader_parameter("fill", 0.35 if src.albedo_texture else 0.1)
@@ -166,6 +168,7 @@ func build(c: Dictionary, simple := false) -> Car:
 	if c.model == "kervan":
 		_cargo(d)
 	tail = Vector3(d.back + 0.03, 0.25, d.side * 0.45)
+	_detail(c)
 	_blob(d.side)
 	_smoke(Vector3(d.back - 0.05, 0.28, d.side * 0.45))
 	if lite:
@@ -206,16 +209,38 @@ func build(c: Dictionary, simple := false) -> Car:
 const FAR := 34.0
 static var _far_mesh := {}
 static var _far_mat: ShaderMaterial
+static var _detail_mesh := {}
+
+static func _vcol() -> ShaderMaterial:
+	if _far_mat == null:
+		_far_mat = ShaderMaterial.new()
+		_far_mat.shader = preload("res://scripts/metal.gdshader")
+		_far_mat.set_shader_parameter("vcol", true)
+		_far_mat.set_shader_parameter("rough", 0.5)
+	return _far_mat
+
+## Cam fitili, far çerçevesi, ayna, anten gibi ufaklar tek parça (tools/make_detay.py); yalnız yakında çizilir.
+func _detail(c: Dictionary) -> void:
+	if _detail_mesh.is_empty():
+		var n: Node = Kit.scene("res://models/detay.glb").instantiate()
+		for q: MeshInstance3D in n.get_children():
+			_detail_mesh[String(q.name)] = q.mesh
+		n.free()
+	if c.has("body") or not _detail_mesh.has(c.model):
+		return
+	var m := MeshInstance3D.new()
+	m.name = "detay"
+	m.mesh = _detail_mesh[c.model]
+	m.material_override = _vcol()
+	m.visibility_range_end = 20.0 if lite else 30.0
+	chassis.add_child(m)
 
 func _far(c: Dictionary) -> void:
-	if _far_mat == null:
+	if _far_mesh.is_empty():
 		var n: Node = Kit.scene("res://models/uzak.glb").instantiate()
 		for q: MeshInstance3D in n.get_children():
 			_far_mesh[String(q.name)] = q.mesh
 		n.free()
-		_far_mat = ShaderMaterial.new()
-		_far_mat.shader = preload("res://scripts/metal.gdshader")
-		_far_mat.set_shader_parameter("vcol", true)
 	for q: MeshInstance3D in chassis.find_children("*", "MeshInstance3D", true, false):
 		var id := String(q.name)
 		if q.visibility_range_end == 0 and not id.begins_with("kit") and not id.begins_with("brake") and id.get_slice("_", id.get_slice_count("_") - 1) in ["glass", "lens", "trim", "trim2"]:
@@ -227,7 +252,7 @@ func _far(c: Dictionary) -> void:
 	var one := MeshInstance3D.new()
 	one.name = "uzak"
 	one.mesh = _far_mesh[c.get("body", c.model)]
-	one.material_override = _far_mat
+	one.material_override = _vcol()
 	one.visibility_range_begin = FAR
 	one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	chassis.add_child(one)
@@ -652,6 +677,8 @@ static func _crumple(a: Array, xf: Transform3D, list: Array, half: float, cut :=
 	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(vs.size()))
 	if uv.is_empty():
 		uv.resize(vs.size())
+	# Rengi köşelerinde duran parçalar (detay, uzak) ezilince beyazlamasın.
+	var col: PackedColorArray = a[Mesh.ARRAY_COLOR] if a[Mesh.ARRAY_COLOR] != null else PackedColorArray()
 	var ps := xf * vs
 	var keep := PackedInt32Array()
 	var gone := PackedInt32Array()
@@ -698,6 +725,8 @@ static func _crumple(a: Array, xf: Transform3D, list: Array, half: float, cut :=
 				ps.append((ps[i0] + ps[i1]) / 2)
 				ns.append((ns[i0] + ns[i1]).normalized())
 				uv.append((uv[i0] + uv[i1]) / 2)
+				if not col.is_empty():
+					col.append(col[i0].lerp(col[i1], 0.5))
 			h.append(mids[key])
 		var lv: int = t[3] + 1
 		todo.append([t[0], h[0], h[2], lv])
@@ -720,7 +749,7 @@ static func _crumple(a: Array, xf: Transform3D, list: Array, half: float, cut :=
 		fine = left
 	var out := {}
 	if not gone.is_empty():
-		out["off"] = _piece(src_, ns, uv, gone, xf)
+		out["off"] = _piece(src_, ns, uv, gone, xf, col)
 	var seen := {}
 	for i in fine:
 		if seen.has(i) or straight.has(i):
@@ -747,13 +776,16 @@ static func _crumple(a: Array, xf: Transform3D, list: Array, half: float, cut :=
 	b[Mesh.ARRAY_VERTEX] = vs
 	b[Mesh.ARRAY_NORMAL] = ns
 	b[Mesh.ARRAY_TEX_UV] = uv
+	if not col.is_empty():
+		b[Mesh.ARRAY_COLOR] = col
 	b[Mesh.ARRAY_INDEX] = keep
 	out["kept"] = b
 	return out
 
 ## Kopan üçgenlerden küçük bir ağ, arabanın kendi ekseninde.
-static func _piece(ps: PackedVector3Array, ns: PackedVector3Array, uv: PackedVector2Array, ix: PackedInt32Array, xf: Transform3D) -> Array:
+static func _piece(ps: PackedVector3Array, ns: PackedVector3Array, uv: PackedVector2Array, ix: PackedInt32Array, xf: Transform3D, col := PackedColorArray()) -> Array:
 	var at := {}
+	var c := PackedColorArray()
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var t := PackedVector2Array()
@@ -764,12 +796,16 @@ static func _piece(ps: PackedVector3Array, ns: PackedVector3Array, uv: PackedVec
 			v.append(ps[i])
 			n.append((xf.basis * ns[i]).normalized())
 			t.append(uv[i])
+			if not col.is_empty():
+				c.append(col[i])
 		k.append(at[i])
 	var b := []
 	b.resize(Mesh.ARRAY_MAX)
 	b[Mesh.ARRAY_VERTEX] = v
 	b[Mesh.ARRAY_NORMAL] = n
 	b[Mesh.ARRAY_TEX_UV] = t
+	if not c.is_empty():
+		b[Mesh.ARRAY_COLOR] = c
 	b[Mesh.ARRAY_INDEX] = k
 	return b
 
@@ -880,8 +916,10 @@ func _plate(parent: Node3D, pos: Vector3, side: int, c: Dictionary) -> void:
 	if side > 0:
 		plate_n = n
 		n.set_meta("home", pos)
-	var b := box(n, Vector3(0.02, 0.11, 0.46), Vector3.ZERO, mat(Color("f2f2ee")))
-	box(n, Vector3(0.021, 0.11, 0.045), Vector3(0, 0, 0.2075 * side), mat(Color("1b3f9c")))
+	var b := MeshInstance3D.new()
+	b.rotation.y = 0.0 if side > 0 else PI
+	b.material_override = _vcol()
+	n.add_child(b)
 	var t := Label3D.new()
 	plates.append([b, t])
 	t.font_size = 48
@@ -893,10 +931,37 @@ func _plate(parent: Node3D, pos: Vector3, side: int, c: Dictionary) -> void:
 	n.add_child(t)
 	_plates(c)
 
+static var _plate_glb := {}
+
+## Plaka tek parça: siyah plastik çerçeve, kabartma saç, mavi şerit ve TR harfleri. Yüzü +x, şerit solda.
+static func _plate_mesh(bg: String) -> Mesh:
+	if _plate_glb.has(bg):
+		return _plate_glb[bg]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# kutu: [x0, x1, y0, y1, z0, z1, renk]; arkası görünmez, çizilmez
+	var slab := func(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, hex: String) -> void:
+		var c := Color(hex).srgb_to_linear()
+		c.a = 0.0
+		st.set_color(c)
+		st.set_uv(Vector2(-9, -9))
+		var v := [Vector3(x0, y0, z1), Vector3(x0, y0, z0), Vector3(x0, y1, z0), Vector3(x0, y1, z1), Vector3(x1, y0, z1), Vector3(x1, y0, z0), Vector3(x1, y1, z0), Vector3(x1, y1, z1)]
+		for f in [[4, 5, 6, 7, Vector3.RIGHT], [3, 7, 6, 2, Vector3.UP], [0, 1, 5, 4, Vector3.DOWN], [0, 4, 7, 3, Vector3.BACK], [1, 2, 6, 5, Vector3.FORWARD]]:
+			st.set_normal(f[4])
+			for i in [0, 2, 1, 0, 3, 2]:
+				st.add_vertex(v[f[i]])
+	slab.call(-0.012, 0.005, -0.068, 0.062, -0.243, 0.243, "101112")
+	slab.call(-0.002, 0.0085, -0.055, 0.055, -0.23, 0.23, bg)
+	slab.call(-0.002, 0.0092, -0.053, 0.053, 0.186, 0.228, "1b3f9c")
+	for q in [[-0.018, -0.013, 0.211, 0.224], [-0.034, -0.018, 0.2155, 0.2195], [-0.034, -0.013, 0.203, 0.207], [-0.018, -0.013, 0.192, 0.203], [-0.026, -0.022, 0.192, 0.203], [-0.022, -0.018, 0.191, 0.195], [-0.034, -0.026, 0.191, 0.196]]:
+		slab.call(0.008, 0.0098, q[0], q[1], q[2], q[3], "f4f4f4")
+	_plate_glb[bg] = st.commit()
+	return _plate_glb[bg]
+
 func _plates(c: Dictionary) -> void:
 	var q: Dictionary = Data.PLATES[c.get("plate_style", "stok")]
 	for p in plates:
-		p[0].material_override.albedo_color = Color(String(q.bg))
+		p[0].mesh = _plate_mesh(String(q.bg))
 		p[1].modulate = Color(String(q.fg))
 		p[1].text = String(c.get("plate", ""))
 

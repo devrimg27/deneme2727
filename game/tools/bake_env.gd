@@ -5,7 +5,7 @@ func _ready() -> void:
 	Game.autosave = false
 	Game.new_game()
 	var out := OS.get_environment("SHOTS")
-	for kind in ["sokak", "garaj", "depo"]:
+	for kind in (["sokak", "garaj", "depo"] if not OS.has_environment("YER") else [OS.get_environment("YER")]):
 		var w := World.new()
 		add_child(w)
 		var e := WorldEnvironment.new()
@@ -21,7 +21,7 @@ func _ready() -> void:
 			w.town()
 			World.daylight(e.environment, l)
 			e.environment.sky.sky_material.panorama = load("res://env/gok.hdr")
-			at = w.town_pos(8.5, 8) + Vector3(0, 0.9, 0)
+			at = Vector3(-30, 0.9, -28.5) # garajın sokağı
 		elif kind == "garaj":
 			w.garage()
 			e.environment.sky.sky_material.panorama = load("res://env/garaj.hdr")

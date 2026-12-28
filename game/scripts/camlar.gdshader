@@ -29,7 +29,9 @@ float shatter() {
 	return l * far;
 }
 
-void vertex() { WORLD_VARYINGS
+void vertex() {
+	VERTEX -= NORMAL * 0.003; // direklerle aynı düzlemde beneklenmesin
+	WORLD_VARYINGS
 	lp = VERTEX;
 	front = abs(NORMAL.z); }
 

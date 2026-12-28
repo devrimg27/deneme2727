@@ -331,8 +331,8 @@ const SPOTS := {
 }
 
 const COLORS := {
-	"Kiremit": "b5402e", "Beyaz": "e9e6dc", "Gece mavisi": "24476b", "Hardal": "d99a1e",
-	"Çam yeşili": "2f6650", "Gümüş": "9aa5a8", "Bordo": "6e2230", "Turkuaz": "2b8f95",
+	"Kiremit": "9a3427", "Beyaz": "d3d1ca", "Gece mavisi": "1c3550", "Hardal": "bd8526",
+	"Çam yeşili": "294f40", "Gümüş": "9aa5a8", "Bordo": "6e2230", "Turkuaz": "35787d",
 }
 ## Yalnızca boyatınca olan renkler.
 const PAINTS := {

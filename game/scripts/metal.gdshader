@@ -16,6 +16,9 @@ uniform vec3 glow_back = vec3(0.0);
 varying float ox;
 uniform bool vcol = false;
 uniform float dull = 0.0;
+// Far camı: arkada aynalı yuva, önde parlak kapak.
+uniform float lens = 0.0;
+varying float cov;
 // Işıklı jantın yalnız mavi çizgileri parlar.
 uniform float neon = 0.0;
 varying float ro;
@@ -40,8 +43,21 @@ void fragment() {
 		m *= 1.0 - dirt * 0.9;
 		ro = mix(ro, 0.95, dirt);
 	}
-	f0 = mix(vec3(0.04), max(c, vec3(0.35)), m);
 	vec3 nn = normalize(wn);
+	vec3 gn = nn;
+	cov = 0.0;
+	if (lens > 0.0) {
+		cov = lens * (1.0 - smoothstep(0.1, 0.8, ro));
+		float lum = dot(c, vec3(0.33));
+		// Dokudaki ışık ve gölge çizgileri yuvanın girinti çıkıntısı sayılır.
+		vec3 px = dFdx(wp);
+		vec3 py = dFdy(wp);
+		vec3 bump = (px * dFdx(lum) / max(dot(px, px), 1e-9) + py * dFdy(lum) / max(dot(py, py), 1e-9)) * 0.012;
+		gn = normalize(nn - bump * min(1.0, 1.2 / max(length(bump), 1e-4)));
+		m = smoothstep(0.35, 0.75, lum) * (1.0 - smoothstep(0.12, 0.3, max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)))) * 0.85 * cov;
+		c *= mix(1.0, 0.45 + 0.7 * lum, cov);
+	}
+	f0 = mix(vec3(0.04), max(c, vec3(0.35)), m);
 	float nv = clamp(dot(nn, normalize(CAMERA_POSITION_WORLD - wp)), 0.0, 1.0);
 	float k = pow(1.0 - nv, 5.0) * (1.0 - ro);
 	vec3 f = f0 + (vec3(1.0) - f0) * k;
@@ -49,7 +65,8 @@ void fragment() {
 	METALLIC = 0.0;
 	SPECULAR = 0.0;
 	ROUGHNESS = 1.0;
-	EMISSION = env_ref(CAMERA_POSITION_WORLD, nn, ro * 0.8) * f * shine * mix(1.0, 0.35, ro * (1.0 - m)) + c * fill * (0.7 + 0.3 * nn.y) + c * (ox > 0.0 || glow.r > 0.0 && glow_back.r == 0.0 ? glow : glow_back) + c * neon * step(0.3, c.b - c.r);
+	EMISSION = env_ref(CAMERA_POSITION_WORLD, gn, max(ro * 0.8, 0.35 * cov)) * f * shine * mix(1.0, 0.35, ro * (1.0 - m)) + c * fill * (0.7 + 0.3 * nn.y) + c * (ox > 0.0 || glow.r > 0.0 && glow_back.r == 0.0 ? glow : glow_back) + c * neon * step(0.3, c.b - c.r);
+	if (cov > 0.0) EMISSION += env_ref(CAMERA_POSITION_WORLD, nn, 0.0) * schlick(nv, 0.06) * cov;
 }
 
 void light() {

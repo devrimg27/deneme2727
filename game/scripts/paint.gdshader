@@ -111,9 +111,12 @@ void fragment() {
 	}
 	if (skin_on) body = wrap(body, pn);
 	if (num > 0) body = number(body, pn);
-	vec3 k = mix(vec3(t.b * t.b), mix(body, coat, smoothstep(0.15, 0.55, mk.b + (n - 0.5) * 0.15)) * t.r, t.g);
-	vec3 c = mix(k, vec3(0.42, 0.33, 0.22), d * 0.8);
-	c = max(mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, canli), 0.0);
+	// Boyasız plastik: zifiri değil, güneşte ağarmış koyu gri.
+	vec3 k = mix(vec3(max(t.b * t.b, 0.019 + 0.012 * n)), mix(body, coat, smoothstep(0.15, 0.55, mk.b + (n - 0.5) * 0.15)) * t.r, t.g);
+	// Yıkanmış arabanın bile eteğinde ince yol tozu durur.
+	float road = 0.22 * (1.0 - smoothstep(0.18, 0.5, p.y + (n - 0.5) * 0.25)) * (1.0 - mk.b);
+	vec3 c = mix(k, vec3(0.42, 0.33, 0.22), max(d * 0.8, road));
+	c = max(mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, mix(1.0, canli, 0.35)), 0.0);
 	ALBEDO = c;
 	if (r > 0.0) ALBEDO = mix(c, mix(vec3(0.32, 0.13, 0.05), vec3(0.5, 0.25, 0.1), noise(p * 30.0)), r);
 	float sc = 0.0;
@@ -132,7 +135,9 @@ void fragment() {
 	}
 	clean *= 1.0 - fm;
 	// Boyasız siyah plastik de hafif parlar.
-	gloss = max(clean, 0.25 * (1.0 - t.g) * (1.0 - d) * (1.0 - fm));
+	float pl = (1.0 - t.g) * (1.0 - d) * (1.0 - fm);
+	clean *= 1.0 - road * 1.6;
+	gloss = max(clean, 0.42 * pl);
 	METALLIC = 0.0;
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.0;
@@ -150,7 +155,7 @@ void fragment() {
 		// Alttaki metalik kat rengi taşır, üstteki vernik çevreyi ayna gibi gösterir.
 		vec2 eq = env_uv(reflect(normalize(wp - CAMERA_POSITION_WORLD), nn));
 		vec3 deep = env_lod(eq, 3.85) * ALBEDO * 0.75;
-		vec3 coat_ = env_lod(eq, 3.5 * matte) * schlick(nv, 0.05) * mix(1.0, 0.45, matte);
+		vec3 coat_ = env_lod(eq, max(3.5 * matte, 4.0 * pl)) * schlick(nv, 0.05) * mix(1.0, 0.45, matte);
 		float ao = clamp(t.r * 1.15, 0.0, 1.0);
 		if (finish == 2) {
 			ALBEDO *= 1.0 + 0.45 * (hash(floor(p * 240.0)) - 0.35) * clean * clamp(1.0 - length(fwidth(p)) * 110.0, 0.12, 1.0);
@@ -180,7 +185,7 @@ void fragment() {
 		}
 		EMISSION = (deep * clean + coat_ * gloss) * ao * smoothstep(-0.35, 0.25, nn.y + 0.35);
 		EMISSION += mix(vec3(1.5, 0.16, 0.01), vec3(2.2, 1.1, 0.25), ember * ember) * ember * clean;
-		ALBEDO *= mix(1.0, 0.72, clean);
+		ALBEDO *= mix(1.0, 0.6, clean);
 	}
 	flake = clean * (1.0 - matte);
 }
@@ -189,5 +194,5 @@ void light() {
 	float nl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
 	float nh = clamp(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0, 1.0);
 	DIFFUSE_LIGHT += nl * ATTENUATION * LIGHT_COLOR / PI;
-	SPECULAR_LIGHT += (min(ggx(nh, mix(0.035, 0.3, matte)), 60.0) * 0.045 * gloss + ggx(nh, 0.42) * 0.16 * flake * ALBEDO) * nl * ATTENUATION * LIGHT_COLOR;
+	SPECULAR_LIGHT += (min(ggx(nh, mix(0.3, mix(0.035, 0.3, matte), step(0.01, flake))), 60.0) * 0.045 * gloss + ggx(nh, 0.42) * 0.16 * flake * ALBEDO) * nl * ATTENUATION * LIGHT_COLOR;
 }
