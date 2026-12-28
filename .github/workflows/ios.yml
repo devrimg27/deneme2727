@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: ios-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false # gerçek iPhone derlemesi uzun sürer, yarıda kesilmesin
 
 jobs:
   iphone:
@@ -76,6 +76,14 @@ jobs:
         if: ${{ matrix.sanal }}
         run: |
           cd game/build/ios
+          # Godot 4.8'in sanal iPhone dosyası Intel, içindeki AccessKit (ekran okuyucu) ise yalnız Apple işlemci içindir.
+          # Yalnız bu denemede Intel tarafına boş bir AccessKit konur; gerçek iPhone derlemesi asıl dosyayı kullanır.
+          ak=$(ls AccessKit.xcframework/*simulator/libaccesskit.a)
+          (nm -gU "$ak" 2>/dev/null || true) | awk '$2 == "T" && $3 ~ /^_accesskit_/ { print "long " substr($3, 2) "(void) { return 0; }" }' | sort -u > "$RUNNER_TEMP/bos.c"
+          [ "$(wc -l < "$RUNNER_TEMP/bos.c")" -gt 100 ]
+          xcrun -sdk iphonesimulator clang -target x86_64-apple-ios15.0-simulator -c "$RUNNER_TEMP/bos.c" -o "$RUNNER_TEMP/bos.o"
+          ar rcs "$RUNNER_TEMP/bos.a" "$RUNNER_TEMP/bos.o"
+          lipo -create "$ak" "$RUNNER_TEMP/bos.a" -output "$RUNNER_TEMP/iki.a" && mv "$RUNNER_TEMP/iki.a" "$ak"
           xcodebuild -project al-sat-usta.xcodeproj -scheme al-sat-usta -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/ds" ARCHS=x86_64 CODE_SIGNING_ALLOWED=NO build \
             > "$RUNNER_TEMP/sanal.log" 2>&1 || { grep -nE "error:|Undefined|ld:" -A3 "$RUNNER_TEMP/sanal.log" | head -60; tail -30 "$RUNNER_TEMP/sanal.log"; exit 1; }
@@ -89,7 +97,7 @@ jobs:
           xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b > /dev/null
           xcrun simctl install "$id" "$app"
           bas=$SECONDS
-          (xcrun simctl launch --console-pty "$id" com.alsatusta.oyun > "$RUNNER_TEMP/resim/oyun.log" 2>&1 &)
+          (xcrun simctl launch --console-pty "$id" com.alsatusta.oyun --accessibility disabled > "$RUNNER_TEMP/resim/oyun.log" 2>&1 &)
           for t in 60 150 300 420; do
             while [ $((SECONDS - bas)) -lt $t ]; do sleep 1; done
             xcrun simctl io "$id" screenshot "$RUNNER_TEMP/resim/$t.png" || true
