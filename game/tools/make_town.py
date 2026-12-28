@@ -11,12 +11,12 @@ T = 14.0; K = 5.2; H = 0.15; ROWS, COLS = len(TOWN), len(TOWN[0])
 OX, OY = [int(v) for v in re.search(r"ORIGIN := Vector2i\((\d+), (\d+)\)", src).groups()]; LOW = -0.08
 CX, CZ = 14, 14   # eski mahallenin sol üst karesi
 SUN = np.array([-0.52, 0.72, 0.46]); SUN = SUN / np.linalg.norm(SUN)   # güneşe doğru
-R = random.Random(2727)
-(ASF, ASF2, PARKE, PLAKA, BETON, SIVA, ESKI, TUGLA, KIREMIT, CIM, GRANIT, MOZAIK, MERMER, CAKIL, KUM, ORMAN) = range(16)
-SCALE = {ASF: 5.0, ASF2: 9.0, PARKE: 1.6, PLAKA: 2.4, BETON: 3.0, SIVA: 3.4, ESKI: 3.0, TUGLA: 1.5, KIREMIT: 1.8, CIM: 3.0, GRANIT: 1.6, MOZAIK: 1.4, MERMER: 1.8, CAKIL: 2.5, KUM: 4.0, ORMAN: 4.0}
+R = random.Random(2727); Z = random.Random(34)   # Z: sonradan eklenen ayrıntılar; binaların yeri değişmesin
+(ASF, ASF2, PARKE, PLAKA, BETON, SIVA, ESKI, TUGLA, KIREMIT, CIM, GRANIT, MOZAIK, MERMER, CAKIL, KUM, ORMAN, YAMA) = range(17)
+SCALE = {ASF: 5.0, ASF2: 9.0, PARKE: 1.6, PLAKA: 2.4, BETON: 3.0, SIVA: 3.4, ESKI: 3.0, TUGLA: 1.5, KIREMIT: 1.8, CIM: 3.0, GRANIT: 1.6, MOZAIK: 1.4, MERMER: 1.8, CAKIL: 2.5, KUM: 4.0, ORMAN: 4.0, YAMA: 1.0}
 # Boya paleti: shader ile aynı sıra (sehir.gdshader)
 PAL = [(1, 1, 1), (.93, .88, .76), (.89, .82, .69), (.86, .76, .62), (.84, .69, .59), (.77, .60, .53), (.80, .84, .80), (.66, .74, .70), (.70, .78, .84), (.56, .64, .70), (.92, .90, .86), (.76, .74, .70),
-       (.88, .78, .74), (.62, .58, .52), (.95, .92, .70), (.50, .52, .50), (.27, .28, .29), (.37, .38, .39), (.62, .20, .17), (.18, .38, .50), (.20, .38, .27), (.75, .52, .10), (.95, .95, .93), (.36, .22, .13), (.60, .625, .64)]
+       (.88, .78, .74), (.62, .58, .52), (.95, .92, .70), (.50, .52, .50), (.27, .28, .29), (.37, .38, .39), (.62, .20, .17), (.18, .38, .50), (.20, .38, .27), (.75, .52, .10), (.95, .95, .93), (.36, .22, .13), (.60, .625, .64), (0.40, 0.57, 0.59), (0.77, 0.60, 0.42), (0.77, 0.63, 0.60), (0.84, 0.74, 0.55), (0.51, 0.64, 0.72)]
 WALLS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 10, 1, 2]
 
 class Buf:
@@ -76,6 +76,14 @@ place = {}; posts = []; solid = []; block = []   # block: canlı gölge için ka
 def put(kind, x, y, z, yaw=0.0, s=1.0): place.setdefault(kind, []).append([round(float(v), 3) for v in (x, y, z, yaw, s)])
 def post(x, z, r): posts.append([round(x, 2), round(z, 2), r])
 
+def frame(o, u, n, x, y, w, h, t, hood):
+    """Pencerenin çevresindeki kabartma pervaz; eski evlerde üstünde silme."""
+    b, d = .13, .05; p = o + u * x + UP * y; X, Y = lambda a, c: p + u * a + UP * c, n * d
+    f = lambda a, c, e, g: B("yuzey").q(a, c, e, g, [(0, 0), (.1, 0), (.1, .1), (0, .1)], SIVA, t)
+    f(X(-b, 0) + Y, X(0, 0) + Y, X(0, h) + Y, X(-b, h) + Y); f(X(w, 0) + Y, X(w + b, 0) + Y, X(w + b, h) + Y, X(w, h) + Y); f(X(-b, h) + Y, X(w + b, h) + Y, X(w + b, h + b) + Y, X(-b, h + b) + Y)
+    f(X(-b, 0), X(-b, 0) + Y, X(-b, h + b) + Y, X(-b, h + b)); f(X(w + b, 0) + Y, X(w + b, 0), X(w + b, h + b), X(w + b, h + b) + Y)
+    if hood: s = w + 2 * b + .16; box(X(w / 2, h + b + .05) + n * .08, (s, .1, .16) if abs(u[0]) > .5 else (.16, .1, s), SIVA, t)
+
 def opening(o, u, n, x, y, w, h, wl, wt, cell, deep=0.16, sill=True, lod=0):
     """Duvardaki pencere: pervaz derinliği, cam ve mermer denizlik."""
     p = o + u * x
@@ -107,14 +115,17 @@ def shop(o, u, n, x, w, h, sign=None):
     picture("raf", b, u, w, 0.0, h - 0.25, SHELF.get(s, 0), 4, 2)
     def f(a, bb, c, dd, l, t): B("yuzey").q(a, bb, c, dd, [(0, 0), (w / 2, 0), (w / 2, d / 2), (0, d / 2)], l, t)
     top = UP * (h - 0.25)
-    f(p, b, b + top, p + top, SIVA, 10); f(b + u * w, p + u * w, p + u * w + top, b + u * w + top, SIVA, 10)
+    c4 = SHELF.get(s, 0); x0, v0 = c4 % 4 / 4, c4 // 4 / 2; uv = [(x0, v0 + .5), (x0 + .25, v0 + .5), (x0 + .25, v0), (x0, v0)]
+    B("raf").q(p, b, b + top, p + top, uv); B("raf").q(b + u * w, p + u * w, p + u * w + top, b + u * w + top, uv)
     f(p + UP * .02, p + u * w + UP * .02, b + u * w + UP * .02, b + UP * .02, MERMER, 0)
     B("isik").q(b + top, b + u * w + top, p + u * w + top, p + top, [(0, 0), (1, 0), (1, 1), (0, 1)])
     fr = R.choice([16, 17, 22, 23])
     def bar(px, py, sx, sy): box(p + u * px + UP * py - n * 0.05, (sx if hz else .08, sy, .08 if hz else sx), SIVA, fr)
     for q in (0.04, w * 0.36, w * 0.68, w - 0.04): bar(q, g / 2, 0.08, g)
     bar(w / 2, g, w, 0.09); bar(w / 2, 0.16, w, 0.32)
-    B("vitrin").q(p - n * .05, p + u * w - n * .05, p + u * w - n * .05 + UP * g, p - n * .05 + UP * g, [(0, 0), (w, 0), (w, g), (0, g)])
+    if sign is None and Z.random() < .13:   # kepenk inik
+        for k in range(3): picture("pencere", p + u * w * k / 3 - n * .03, u, w / 3, .1, g, 9, 8, 2)
+    else: B("vitrin").q(p - n * .05, p + u * w - n * .05, p + u * w - n * .05 + UP * g, p - n * .05 + UP * g, [(0, 0), (w, 0), (w, g), (0, g)])
     y = g + 0.1; sh = min(0.66, h - y - 0.05)
     box(p + u * w / 2 + n * .06 + UP * (y + sh / 2), (w if hz else .14, sh, .14 if hz else w), SIVA, 17)
     sw = min(w - 0.1, sh * 8); picture("tabela", p + u * (w - sw) / 2 + n * .137, u, sw, y + (sh - sw / 8) / 2, y + (sh + sw / 8) / 2, s, 2, 16)
@@ -165,7 +176,10 @@ def facade(o, u, n, W, y0, floors, fh, l, t, look, lod=0, holes=None):
     if lod:
         wall(o, u, W, y0, y0 + floors * fh, l, t)
         for f in range(floors):
-            for i in range(bays): opening(o, u, n, i * bw + bw / 2 - .7, y0 + f * fh + .95, 1.4, 1.45, l, t, (i * 5 + f * 3 + look["id"]) % 12, lod=1)
+            for i in range(bays): 
+                x = i * bw + bw / 2 - .7; y = y0 + f * fh + .95
+                if look["frame"]: a = o + u * (x - .13) + n * .06 + UP * y; B("yuzey").q(a, a + u * 1.66, a + u * 1.66 + UP * 1.58, a + UP * 1.58, [(0, 0), (.1, 0), (.1, .1), (0, .1)], SIVA, look["trim"])
+                opening(o, u, n, x, y, 1.4, 1.45, l, t, 4 + look["win"] % 4 if look["old"] else ((0, 1, 3, 0) if look["win"] % 4 else (2, 10, 8, 2))[(i * 5 + f * 3 + look["id"]) % 4], lod=1)
         return
     for f in range(floors):
         y = y0 + f * fh
@@ -177,6 +191,9 @@ def facade(o, u, n, W, y0, floors, fh, l, t, look, lod=0, holes=None):
                 w, h, by = look["ww"], look["wh"], .92
             x = (bw - w) / 2
             cell_wall(q, u, bw, y, y + fh, l, t, [(x, y + by, w, h)])
+            if look["old"]: c = 4 + look["win"] % 4 if kinds[i] == "w" else 14
+            elif kinds[i] == "w": c = (0, 1, 3, 9, 1, 0, 0, 3, 11 if look["win"] % 3 == 0 else 1, 0, 1, 9)[c] if look["win"] % 4 else (2, 10, 8, 2, 10, 2, 10, 8, 2, 10, 2, 10)[c]
+            if look["frame"]: frame(q, u, n, x, y + by, w, h, look["trim"], look["old"] and kinds[i] == "w")
             opening(q, u, n, x, y + by, w, h, SIVA, look["trim"], c, sill=kinds[i] == "w")
             if kinds[i] == "b": balcony(q, u, n, .25, bw - .5, y, look["par"], look["rail"])
             elif R.random() < .16: 
@@ -220,10 +237,31 @@ def roof(x0, x1, z0, z1, y, look):
 
 BID = 0
 def new_look(style=None):
+    k = look_base(style); k["l"] = SIVA if k["l"] == ESKI and Z.random() < .6 else k["l"]; old = Z.random() < .38 and k["l"] in (SIVA, ESKI); k.update(old=old, win=Z.randrange(100), frame=old or Z.random() < .4)
+    if old: k.update(trim=Z.choice([22, 22, 10]), band=True, l=SIVA, t=Z.choice([25, 26, 27, 28, 29, 25, 27, 29, 8, 1, 4, 6]), roof="kiremit" if Z.random() < .7 else k["roof"], rail=Z.choice([1, 2]))
+    return k
+def look_base(style=None):
     global BID; BID += 1
     t = R.choice(WALLS); rl = R.choice([0, 0, 1, 1, 2])
     return {"id": BID, "t": t, "l": R.choices([SIVA, MOZAIK, TUGLA, ESKI], [12, 2, 1.6, .8])[0], "trim": R.choice([10, 22, 11, 1]), "rail": rl, "par": R.choice([t, t, 10, 18, 19]), "band": R.random() < .6, "sym": R.random() < .7,
             "balk": R.choice([[1, 0], [0, 1], [1, 0, 0], [0, 1, 1], [0], [1]]), "ww": R.choice([1.2, 1.35, 1.6]), "wh": R.choice([1.4, 1.5]), "roof": R.choices(["kiremit", "duz"], [1.5, 1])[0], "jut": R.choice([0, .7, .7, .9]), "base": R.choice([GRANIT, MERMER, MERMER, BETON])}
+
+def dress(o, u, n, W, y0, y1, look, shops, k):
+    """Cephenin sonradan takılanları: yağmur borusu, saçak silmesi, dikey tabela, sarmaşık."""
+    hz = abs(u[0]) > .5
+    if Z.random() < .7: a = o + u * (W - .16) + n * .08; tube(a + UP * y0, a + UP * y1, .05, SIVA, Z.choice([11, 17, look["t"]]), 5)
+    if look["old"]: box(o + u * W / 2 + n * .09 + UP * (y1 - .14), (W + .1, .28, .2) if hz else (.2, .28, W + .1), SIVA, look["trim"])
+    if shops and Z.random() < .4:
+        s = Z.choice([3, 4, 5, 6, 10, 12, 14, 15, 17, 19, 21]); h = 3.4; w = h / 8; a = o + u * Z.choice([.35, W - .55]) + n * .28; b = y0 + .35; c = a + n * w / 2 + UP * (b + h / 2)
+        box(c, (.12, h + .06, w + .06) if hz else (w + .06, h + .06, .12), SIVA, 17)
+        x0 = (s % 2) / 2; v0 = (s // 2) / 16
+        for q in (1, -1):   # yazı yukarıdan aşağı okunur
+            p0 = a + u * .066 * q + (n * w if q < 0 else 0); p1 = a + u * .066 * q + (0 if q < 0 else n * w)
+            p0, p1 = (p1, p0) if (np.cross(p1 - p0, UP) @ (u * q)) < 0 else (p0, p1)
+            B("tabela").q(p0 + UP * b, p1 + UP * b, p1 + UP * (b + h), p0 + UP * (b + h), [(x0 + .5, v0 + 1 / 16), (x0 + .5, v0), (x0, v0), (x0, v0 + 1 / 16)])
+    if look["old"] and Z.random() < .35:
+        a = o + u * Z.choice([.3, W - .3]) + n * .12; y = .4
+        while y < y1 - Z.uniform(.5, 3): put("cali", *(a + u * Z.uniform(-.35, .35) + UP * y), Z.uniform(0, 6), Z.uniform(.34, .6)); y += .42
 
 def building(x0, x1, z0, z1, side, floors, look, shops=True):
     """side: her yüz için [boşluk, tür]; tür: yol, park, kor (bitişik), arka."""
@@ -260,7 +298,9 @@ def building(x0, x1, z0, z1, side, floors, look, shops=True):
                 q = o + u * i * bw; cell_wall(q, u, bw, .7, G - H, l, tl, [(bw / 2 - .7, 1.05, 1.4, 1.45)]); opening(q, u, n, bw / 2 - .7, 1.05, 1.4, 1.45, SIVA, look["trim"], R.randrange(12))
         else: wall(o, u, W, 0, G - H, ESKI if kind == "kor" else SIVA, 0 if kind == "kor" else t)
         o, u, W = edge(U, k)
-        if kind in ("yol", "park"): facade(o, u, n, W, G, floors, fh, l, tl, look)
+        if kind in ("yol", "park"):
+            facade(o, u, n, W, G, floors, fh, l, tl, look)
+            if kind == "yol": dress(o, u, n, W, G, G + floors * fh, look, shops, k)
         elif kind == "arka": wall(o, u, W, G, G + floors * fh, SIVA, 11)
         else:
             m = TUGLA if look["id"] % 3 == 0 else SIVA
@@ -365,6 +405,20 @@ def road_tile(c, r):
                         a, b = (i + .5) * .25, (j + .5) * .25
                         if a > K or b > K or (a > K - rr and b > K - rr and (a - K + rr) ** 2 + (b - K + rr) ** 2 > rr * rr): q = P(a, b); gmark(q[0] - .13, q[1] - .13, q[0] + .13, q[1] + .13, 1)
     n = sum(op.values())
+    def patch(a, b, s, cell, turn=0):
+        q = [(-s, s), (s, s), (s, -s), (-s, -s)]; uv = [(0, 1), (1, 1), (1, 0), (0, 0)]; uv = uv[turn:] + uv[:turn]
+        B("zemin").q(*[V(x + a + e, .007, z + b + f) for e, f in q], [((cell % 2 + .01 + .98 * e) / 2, (cell // 2 + .01 + .98 * f) / 2) for e, f in uv], YAMA, 0)
+    if Z.random() < .5: patch(Z.uniform(-3, 3), Z.uniform(-3, 3), .75, 0, Z.randrange(4))
+    for _ in range(Z.choice([0, 1, 1, 2])): patch(Z.uniform(-4, 4), Z.uniform(-4, 4), Z.uniform(1.0, 1.9), Z.choice([2, 2, 3]), Z.randrange(4))
+    if n == 2 and (op[(1, 0)] == op[(-1, 0)]):
+        e = Z.choice([1, -1]); f = Z.uniform(-4, 4)
+        if Z.random() < .5: patch(f, e * (K - .45), .45, 1, 1) if op[(1, 0)] else patch(e * (K - .45), f, .45, 1)
+        A = (c, r + 1), (c, r - 1); A = A if op[(1, 0)] else ((c + 1, r), (c - 1, r))
+        if all(at(*q) in "abcdMXHYB" for q in A) and Z.random() < .3:   # karşıdan karşıya kablolar
+            dv_ = V(0, 0, 1) if op[(1, 0)] else V(1, 0, 0); al = V(1, 0, 0) if op[(1, 0)] else V(0, 0, 1)
+            for m in range(Z.choice([1, 2, 3])):
+                h0, h1 = Z.uniform(6.2, 9), Z.uniform(6.2, 9); a0 = V(x, 0, z) + al * Z.uniform(-5, 5); a1 = a0 + al * Z.uniform(-3, 3); P0 = a0 - dv_ * 8.6 + UP * h0; P1 = a1 + dv_ * 8.6 + UP * h1; last = P0
+                for i in range(1, 9): t = i / 8; q = P0 + (P1 - P0) * t - UP * 2.4 * t * (1 - t); tube(last, q, .026, SIVA, 16, 3); last = q
     def paint(x0, z0, x1, z1, t=0): 
         p = [V(x0, .012, z1), V(x1, .012, z1), V(x1, .012, z0), V(x0, .012, z0)]; B("boya").q(*p, [(q[0], q[2]) for q in p], 0, t)
     if n == 2 and op[(1, 0)] == op[(-1, 0)]:
@@ -1281,7 +1335,7 @@ keys = [k for k in chunks if chunks[k].p]
 P = np.concatenate([np.array(chunks[k].p) for k in keys]); LT = np.concatenate([np.array(chunks[k].lt) for k in keys]); UV = np.concatenate([np.array(chunks[k].uv, float) for k in keys]); CN = [n for k in keys for n in chunks[k].n]
 cid = np.concatenate([np.full(len(chunks[k].p), i) for i, k in enumerate(keys)]); nq = len(P)
 print("DÖRTGEN", nq, "yerleşim", {k: len(v) for k, v in place.items()}, flush=True)
-MEAN = {ASF: (.12, .12, .12), ASF2: (.12, .12, .13), PARKE: (.24, .23, .21), PLAKA: (.2, .16, .12), BETON: (.33, .33, .27), SIVA: (.75, .75, .75), ESKI: (.5, .5, .47), TUGLA: (.2, .09, .07), KIREMIT: (.38, .12, .05), CIM: (.1, .13, .04), GRANIT: (.05, .05, .06), MOZAIK: (.7, .68, .6), MERMER: (.5, .4, .25), CAKIL: (.45, .37, .27), KUM: (.5, .42, .3), ORMAN: (.13, .11, .06)}
+MEAN = {ASF: (.12, .12, .12), ASF2: (.12, .12, .13), PARKE: (.24, .23, .21), PLAKA: (.2, .16, .12), BETON: (.33, .33, .27), SIVA: (.75, .75, .75), ESKI: (.5, .5, .47), TUGLA: (.2, .09, .07), KIREMIT: (.38, .12, .05), CIM: (.1, .13, .04), GRANIT: (.05, .05, .06), MOZAIK: (.7, .68, .6), MERMER: (.5, .4, .25), CAKIL: (.45, .37, .27), KUM: (.5, .42, .3), ORMAN: (.13, .11, .06), YAMA: (.08, .08, .08)}
 def mesh_of(pp, name, uv=None):
     me = bpy.data.meshes.new(name); n = len(pp); v = pp.reshape(-1, 3)
     co = np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1)

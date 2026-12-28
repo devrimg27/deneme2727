@@ -12,6 +12,14 @@ F = {"inter": FD + "opentype/inter/Inter-ExtraBold.otf", "disp": FD + "opentype/
 # --- Fotoğraf katmanları: sıra make_town.py içindeki L ile aynı ---
 LAYERS = ["asphalt_04", "aerial_asphalt_01", "concrete_pavers", "square_concrete_pavers", "concrete_wall_008", "painted_plaster_wall*", "white_rough_plaster", "red_brick_03",
           "clay_roof_tiles_02", "leafy_grass", "granite_tile", "long_white_tiles", "marble_01", "stadium_limestone_gravel_floor", "coast_sand_03", "forest_ground_04"]
+def noise(w, h, k, seed=0):
+    g = np.random.default_rng(seed)
+    o = np.zeros((h, w)); amp = 1
+    for i in range(4):
+        t = Image.fromarray((g.random((max(2, h * k // w), k)) * 255).astype("uint8")).resize((w, h), Image.BICUBIC)
+        o += np.asarray(t) / 255 * amp; amp /= 2; k *= 2
+    return o / o.max()
+
 S = 1024
 cols, nors = [], []
 for l in LAYERS:
@@ -34,61 +42,25 @@ def stack(ims, p, q):
     for i, m in enumerate(ims):
         o.paste(m, (0, i * m.height))
     o.save(p, quality=q)
+# 16. katman: yol yamaları, 2x2 göz (rögar, yağmur ızgarası, çatlak, taze yama); zemini asfaltın kendisi
+def patches():
+    base = np.asarray(cols[0].resize((512, 512), Image.LANCZOS)).astype(float) / 255; bn = np.asarray(nors[0].resize((256, 256), Image.LANCZOS)).astype(float) / 255
+    c = np.tile(base, (2, 2, 1)); n = np.tile(bn, (2, 2, 1)); yy, xx = np.mgrid[0:512, 0:512]; xx = xx + 16 * (noise(512, 512, 9, 7) - .5) + 5 * (noise(512, 512, 60, 8) - .5); yy = yy + 16 * (noise(512, 512, 9, 9) - .5) + 5 * (noise(512, 512, 60, 10) - .5)
+    lid = Image.open(SRC + "/../kapak.png").convert("RGBA"); d = ImageDraw.Draw(lid); d.rectangle((62, 212, 450, 300), fill=(78, 72, 66, 255))
+    f = ImageFont.truetype(F["inter"], 74); d.text((256, 254), "SU", font=f, fill=(112, 106, 100, 255), anchor="mm")
+    lid = np.asarray(lid.resize((250, 250), Image.LANCZOS)).astype(float) / 255
+    k = (abs(xx - 256) < 178) & (abs(yy - 256) < 178); c[:512, :512][k] = c[:512, :512][k] * .55 + .30 * np.array([.42, .41, .39])
+    e = k & ~((abs(xx - 256) < 172) & (abs(yy - 256) < 172)); c[:512, :512][e] = .09
+    m = lid[..., 3:]; q = c[131:381, 131:381]; q[:] = q * (1 - m) + lid[..., :3] * .8 * m
+    yy, xx = np.mgrid[0:512, 0:512]; g = (abs(xx - 256) < 96) & (abs(yy - 256) < 170); c[:512, 512:][g] = [.24, .22, .21]; h = g & (abs(xx - 256) < 78) & (abs(yy - 256) < 154) & ((yy - 102) % 26 < 15); c[:512, 512:][h] = .012
+    cr = np.asarray(Image.open(f"{SRC}/../worn_cracked_plaster_d.jpg").convert("L").resize((512, 512), Image.LANCZOS)).astype(float) / 255; cr = np.clip((cr - .22) / .2, 0, 1)
+    r = np.hypot(xx - 256, yy - 256) / 256 + .35 * (noise(512, 512, 6, 5) - .5); w = np.clip((.85 - r) / .3, 0, 1); c[512:, :512] *= (1 - w * (1 - cr) * .92)[..., None]
+    xx = xx + 22 * (noise(512, 512, 7, 11) - .5) + 6 * (noise(512, 512, 60, 12) - .5); yy = yy + 22 * (noise(512, 512, 7, 13) - .5); t = (abs(xx - 256) < 232) & (abs(yy - 256) < 232); c[512:, 512:][t] = c[512:, 512:][t] * .6; e = t & ~((abs(xx - 256) < 220) & (abs(yy - 256) < 220)); c[512:, 512:][e] = .06
+    cols.append(Image.fromarray((c.clip(0, 1) * 255).astype("uint8"))); nors.append(Image.fromarray((n.clip(0, 1) * 255).astype("uint8")))
+patches()
 stack(cols, OUT + "/yuzey.jpg", 90); stack(nors, OUT + "/yuzey_n.jpg", 92)
 
-def noise(w, h, k, seed=0):
-    g = np.random.default_rng(seed)
-    o = np.zeros((h, w)); amp = 1
-    for i in range(4):
-        t = Image.fromarray((g.random((max(2, h * k // w), k)) * 255).astype("uint8")).resize((w, h), Image.BICUBIC)
-        o += np.asarray(t) / 255 * amp; amp /= 2; k *= 2
-    return o / o.max()
-
-# --- Pencereler: 8x2 göz, her biri 256x512. Alfa: 255 çerçeve, düşükse cam ---
-W, H = 256, 512
-sheet = Image.new("RGBA", (W * 8, H * 2))
-def window(i, door=False):
-    K = 2; w, h = W * K, H * K
-    # içerisi: derine doğru kararan oda, perde
-    room = np.zeros((h, w, 3)); yy, xx = np.mgrid[0:h, 0:w] / np.array([h, w]).reshape(2, 1, 1)
-    base = np.array(R.choice([(0.16, 0.14, 0.12), (0.12, 0.13, 0.15), (0.18, 0.15, 0.1)]))
-    room[:] = base * (1.25 - yy[..., None] * 0.7)
-    kind = R.choice(["tul", "tul", "tul", "yari", "stor", "koyu", "jaluzi", "acik"])
-    folds = 0.5 + 0.5 * np.sin(xx * 58 + 3.2 * np.sin(xx * 13 + i) + 0.5 * np.sin(yy * 4)) 
-    def cloth(c, m):
-        nonlocal room
-        k = (0.55 + 0.45 * folds)[..., None] * np.array(c) * (0.86 + 0.2 * (1 - yy))[..., None]
-        room = room * (1 - m[..., None]) + k * m[..., None]
-    if kind == "tul": cloth((0.80, 0.79, 0.74), np.full((h, w), 0.72))
-    elif kind == "yari": cloth((0.78, 0.76, 0.7), ((xx < 0.36) | (xx > 0.66)) * 0.88)
-    elif kind == "koyu":
-        cloth((0.80, 0.79, 0.74), np.full((h, w), 0.6)); cloth(R.choice([(0.45, 0.2, 0.16), (0.24, 0.3, 0.36), (0.5, 0.4, 0.24)]), ((xx < 0.24) | (xx > 0.78)) * 0.97)
-    elif kind == "stor":
-        b = R.uniform(0.35, 0.8); room = np.where((yy < b)[..., None], np.array([0.72, 0.68, 0.58]) * (0.95 - 0.12 * yy)[..., None], room)
-    elif kind == "jaluzi": room = np.where((np.mod(yy * 44, 1) < 0.72)[..., None], np.array([0.66, 0.66, 0.64]) * (0.7 + 0.3 * np.mod(yy * 44, 1))[..., None], room * 0.6)
-    im = Image.fromarray((room.clip(0, 1) * 255).astype("uint8")).convert("RGBA"); im.putalpha(40)
-    d = ImageDraw.Draw(im)
-    if kind in ("yari", "acik") and not door:   # saksı
-        for q in range(R.randint(1, 3)):
-            x = int(w * R.uniform(0.2, 0.7)); d.rectangle((x, h * 0.84, x + 46, h * 0.95), fill=(120, 62, 40, 60))
-            for _ in range(26):
-                a = R.uniform(-2.6, -0.5); r = R.uniform(30, 110); d.line((x + 23, h * 0.84, x + 23 + math.cos(a) * r, h * 0.84 + math.sin(a) * r), fill=(44, 84, 34, 60), width=9)
-    fr = R.choice([(232, 232, 228), (232, 232, 228), (226, 224, 214), (92, 62, 40), (70, 74, 78)])
-    def bar(b):
-        x0, y0, x1, y1 = [int(v) for v in b]
-        d.rectangle((x0, y0, x1, y1), fill=fr + (255,))
-        d.line((x0, y0, x0, y1), fill=tuple(min(255, int(c * 1.08)) for c in fr) + (255,), width=3); d.line((x1, y0, x1, y1), fill=tuple(int(c * 0.6) for c in fr) + (255,), width=4); d.line((x0, y1, x1, y1), fill=tuple(int(c * 0.6) for c in fr) + (255,), width=4)
-    t = int(w * 0.075)
-    bar((0, 0, w, t)); bar((0, h - t, w, h)); bar((0, 0, t, h)); bar((w - t, 0, w, h))
-    m = 0.5 if door else R.choice([0.5, 0.5, 0.64])
-    bar((w * m - t * 0.7, 0, w * m + t * 0.7, h))
-    if door: bar((0, h * 0.62, w, h * 0.66)); d.rectangle((t, h * 0.66, w * m - t * 0.7, h - t), fill=tuple(int(c * 0.93) for c in fr) + (255,))
-    elif R.random() < 0.3: bar((0, h * 0.27, w, h * 0.27 + t))
-    d.rectangle((w * m + t * 0.1, h * 0.5, w * m + t * 0.42, h * 0.5 + 60), fill=(150, 150, 150, 255))
-    return im.resize((W, H), Image.LANCZOS)
-for i in range(16):
-    sheet.paste(window(i, i >= 12), (i % 8 * W, i // 8 * H))
-sheet.save(OUT + "/pencere.png")
+# Pencereler (pencere.png): tools/make_windows.py
 
 # --- Tabelalar: 2x16 göz, her biri 1024x128 ---
 SIGNS = [("GÜNEŞ MARKET", "#c8102e", "white", "inter"), ("ÇARŞI FIRINI", "#7a3b12", "#ffe3a3", "serif"), ("DOSTLAR KIRAATHANESİ", "#14532d", "white", "car"), ("ECZANE  ŞİFA", "#f4f4f4", "#c8102e", "inter"),

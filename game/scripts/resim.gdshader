@@ -26,7 +26,7 @@ void fragment() {
 	ALBEDO = c.rgb;
 	EMISSION = c.rgb * (baked(COLOR.rgb) + mix(lit, lit_night, night));
 	if (glass > 0.01) {
-		float f = 0.26 + 0.7 * pow(1.0 - clamp(dot(normalize(CAMERA_POSITION_WORLD - wp), n), 0.0, 1.0), 3.0);
+		float f = mix(0.26, 0.1, step(0.5, home)) + 0.7 * pow(1.0 - clamp(dot(normalize(CAMERA_POSITION_WORLD - wp), n), 0.0, 1.0), 3.0);
 		// Her cam biraz başka açıda durur
 		vec3 w = normalize(n + 0.03 * sin(floor(wp / 1.7) * 12.9));
 		EMISSION = mix(EMISSION, mirror(CAMERA_POSITION_WORLD, w, 1.0), f * glass);
