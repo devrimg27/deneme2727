@@ -30,6 +30,7 @@ const TIPS := [
 	"Züleyha Sare'nin kafesine sık uğra. Müşterilerinin arabaları bazen çok ucuza düşer.",
 	"Galeri açınca Selim senin yerine satar, ama maaşını geciktirme.",
 	"Uzak yola çıkmadan benzine bak. Yolda kalırsan çekici çağırırsın.",
+	"Yüksek araçla virajı yavaş al. Araba devrilir, ters kalırsa vinçli çekici cebini yakar!",
 	"Taksi yolu kısaltır, ama küçük kârlı işte kârını yer.",
 	"Camiye düzenli gidersen mahalle seni tanır, bahşişin artar.",
 	"Oyun kasarsa Ayarlar'dan Görüntü ve hız'a gir, Dengeli'yi seç."]

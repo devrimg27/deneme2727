@@ -237,6 +237,7 @@ func settle(car: Car, angle: float, dt := 0.0) -> Vector2:
 	var old: Vector3 = car.get_meta("tilt", Vector3(y, pitch, roll))
 	var now := old.lerp(Vector3(y, pitch, roll), k)
 	car.set_meta("tilt", now)
+	car.set_meta("feet", h)
 	car.position.y = now.x
 	car.basis = Basis(Vector3.UP, angle) * Basis(Vector3.BACK, now.y) * Basis(Vector3.RIGHT, now.z)
 	return Vector2((h[0] + h[1]) / 2, (h[2] + h[3]) / 2)

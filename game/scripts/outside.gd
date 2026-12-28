@@ -103,8 +103,8 @@ func _visit_place(id: String) -> void:
 				var bs := []
 				for c in Game.s.garage:
 					if not c.has("out") and bs.size() < 4:
-						bs.append(["%s: çekici getirsin, %s" % [Data.MODELS[c.model].name, Data.money(Game.TOW)], func():
-							if Game.pay(Game.TOW, "yol"):
+						bs.append(["%s: çekici getirsin, %s" % [Data.MODELS[c.model].name, Data.money(Game.tow_cost(c))], func():
+							if Game.pay(Game.tow_cost(c), "yol"):
 								m.tow_to_mech(c)
 							else:
 								m.toast("Paran yetmiyor.")])
@@ -538,8 +538,8 @@ func draw_talk() -> void:
 # --- Arabaya binme ve inme ---
 func ride_from(c: Dictionary, why := "free") -> void:
 	if why == "free" and float(c.fuel) <= 1:
-		m.ask("Depo boş", "Bu arabada benzin yok. Çekici garaja götürüp deposunu doldursun mu?", [["Olur: %s" % Data.money(Game.TOW), func():
-			Game.tow()
+		m.ask("Depo boş", "Bu arabada benzin yok. Çekici garaja götürüp deposunu doldursun mu?", [["Olur: %s" % Data.money(Game.tow_cost(c)), func():
+			Game.tow(c)
 			Game.tick(30)
 			Game.refuel(c)
 			c.erase("out")

@@ -4,12 +4,15 @@ extends RefCounted
 ## virajda dışa yatar, bordürden inince sallanıp durulur. Amortisör bitikse sallanması uzun sürer.
 
 const TRAVEL := 0.085
+var w0 := 8.6 # yayın kendi titreşimi: ailelik arabada saniyede 1,4 kez
 var y := 0.0 # gövdenin tekerlere göre yüksekliği (m)
 var pitch := 0.0 # burun yukarı artı
 var roll := 0.0
 var vy := 0.0
 var vp := 0.0
 var vr := 0.0
+## Her tekerin gövde düzlemine göre çıkıp inmesi (ön sol, ön sağ, arka sol, arka sağ): tek teker çukura ya da bordüre girince.
+var feet := [0.0, 0.0, 0.0, 0.0]
 var _old := Vector3.INF
 var _way := 0.0
 
@@ -25,7 +28,7 @@ func step(dt: float, seat: Vector3, ax: float, ay: float, speed: float, stiff :=
 	# Asfaltın kendi pürüzü: hız arttıkça sıklaşır.
 	_way += speed * dt
 	var bump := (sin(_way * 1.7) + sin(_way * 4.1 + 1.0) * 0.6 + sin(_way * 9.3) * 0.3) * (0.16 + rough * 1.1) * clampf(absf(speed) / 14.0, 0, 1)
-	var w := 8.6 * sqrt(stiff) # yayın kendi titreşimi: ailelik arabada saniyede 1,4 kez
+	var w := w0 * sqrt(stiff)
 	var zeta := 0.11 if dead else 0.3 + 0.08 * (stiff - 1.0)
 	var left := dt
 	while left > 1e-5:

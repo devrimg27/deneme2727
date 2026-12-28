@@ -1526,7 +1526,9 @@ func feel(c: Dictionary) -> String:
 
 const REPAINT := 0.022
 const FULL_TANK := 2500
-const TOW := 2500
+## Çekici arabanın ağırlığına göre para alır; ters dönmüş arabayı vinçle çevirmek ayrıca ücretlidir.
+const TOWS := [[1100, 6000], [1700, 7500], [2600, 9500], [99999, 14000]]
+const CRANE := 2.0
 const TAXI := 250
 const AUCTION_EVERY := 3
 
@@ -1775,10 +1777,40 @@ func refuel(c: Dictionary, gift := false) -> int:
 	commit()
 	return cost
 
-func tow() -> void:
-	s.cash -= TOW
+static func tow_cost(c: Dictionary) -> int:
+	var kg: float = Data.MODELS[c.model].kg if c.has("model") else 1200.0
+	for q in TOWS:
+		if kg <= q[0]:
+			return q[1]
+	return TOWS[-1][1]
+
+static func crane_cost(c: Dictionary) -> int:
+	return int(tow_cost(c) * CRANE)
+
+## Kasa yetmezse çekici borca yazar; kimse yolda mahsur kalmaz.
+func tow(c: Dictionary) -> void:
+	s.cash -= tow_cost(c)
 	_log("yol")
 	commit()
+
+## Araba devrildi: tavanı ezilir, ön camı kırılır. upside: tekerlerinin üstünde değil, vinç bekler.
+func flip(c: Dictionary, upside: bool) -> void:
+	for d in ["dent", "cam"]:
+		if not d in c.defects:
+			c.defects.append(d)
+			c.known.append(d)
+	if upside:
+		c["ters"] = true
+	commit()
+
+## Vinç arabayı çevirir. Oyun ters dönmüş arabayla kapatılırsa ücret açılışta kesilir.
+func lift(c: Dictionary, free_tow := false) -> int:
+	var cost := crane_cost(c) + (0 if free_tow else tow_cost(c))
+	c.erase("ters")
+	s.cash -= cost
+	_log("yol")
+	commit()
+	return cost
 
 ## Öne çıkan ilan: sıradaki üç alıcı hemen yazar. Fiyat uçuksa yine yazan olmaz.
 func boost(c: Dictionary) -> void:
@@ -2721,6 +2753,10 @@ func _open(d: Dictionary) -> void:
 	var i := 0
 	for c in s.garage + s.market + s.get("lots", []).map(func(l): return l.car).filter(func(x): return not x.is_empty()):
 		c.merge({"mods": {}, "fuel": 40, "argued": [], "chat": [], "loc": false, "vin": _vin(), "vin_known": false, "q": {}, "dents": [], "told": c.known.duplicate(), "spot": i % World.PARK.size()})
+		if c.get("ters", false): # ters dönmüşken kapatmak masraftan kurtarmaz
+			c.erase("ters")
+			if c in s.garage:
+				s.cash -= crane_cost(c) + tow_cost(c)
 		# Alıcıya gösterilirken kapanmışsa araba dükkâna döner.
 		if c.get("show", false):
 			c.erase("show")

@@ -1,7 +1,8 @@
 class_name CarPhysics
 extends RefCounted
-## Tek izli (bisiklet) araç modeli. Temel: Marco Monster "Car Physics for Games" ve spacejack/carphysics2d (MIT);
-## üstüne tork eğrisi, otomatik vites, eğrisel lastik kuvveti ve çekiş çemberi eklendi.
+## Dört tekerin ayrı hesaplandığı araç modeli. Temel: Marco Monster "Car Physics for Games" ve spacejack/carphysics2d (MIT);
+## üstüne tork eğrisi, otomatik vites, eğrisel lastik kuvveti, çekiş çemberi, her tekerin kendi yükü, kendi zemini
+## ve devrilme eklendi. Teker sırası: ön sol, ön sağ, arka sol, arka sağ.
 ## Yerel eksen: x ileri, y sağ. Pozitif direksiyon sağa döner.
 
 const G := 9.81
@@ -24,6 +25,19 @@ var stiff := 1.0
 var rear := false
 var base := 2.5
 var cda := 0.68
+
+## İki teker arasının yarısı ve ağırlık merkezinin yüksekliği: dar ve yüksek araba daha kolay devrilir.
+var side := 0.7
+var high := 0.55
+## Her tekere binen yük (N) ve yolun o tekeri kaldırmasından gelen ek yük.
+var load := [0.0, 0.0, 0.0, 0.0]
+var road := [0.0, 0.0, 0.0, 0.0]
+## İki teker üstüne kalkış açısı: artı sola, eksi sağa devrilir. over: denge geçti, araba artık takla atıyor.
+var tip := 0.0
+var tipv := 0.0
+var over := false
+var landed := 0.0 # havadaki tekerler yere bu hızla düştü
+var _lat := 0.0
 
 var pos := Vector2.ZERO # dünya x, z
 var angle := 0.0 # Godot rotation.y
@@ -82,12 +96,17 @@ func setup(c: Dictionary, wheelbase := 2.5) -> CarPhysics:
 	worn = "tires" in c.defects or "brakes" in c.defects
 	stiff = 1.0 + 0.35 * Game.mod(c, "susp") + Game.ride_stiff(c)
 	cda = 1.0 if m.kg < 3000 and m.kg > 1700 else (3.2 if m.kg >= 3000 else 0.66)
+	var d: Dictionary = CarMeta.M[c.model]
+	side = 0.0
+	for q in d.wheels:
+		side += absf(q[2]) / 4.0
+	high = 0.38 * minf(d.top, 1.5) + 0.22 * maxf(0.0, d.top - 1.5) + Game.ride_y(c)
 	var id := int(c.get("id", 0))
-	var side := 1.0 if id % 2 == 0 else -1.0
+	var way := 1.0 if id % 2 == 0 else -1.0
 	# Şanzıman vuruyorsa kimi arabada 2'den, kiminde 3'ten yukarı geçmez.
 	cap = 1 + id / 2 % 2 if "gearbox" in c.defects else 4
-	pull = side * ((0.07 if "tires" in c.defects else 0.0) + (0.06 if "chassis" in c.defects else 0.0) + (0.04 if "heavy" in c.defects else 0.0))
-	bias = side * 0.2 if "brakes" in c.defects else 0.0
+	pull = way * ((0.07 if "tires" in c.defects else 0.0) + (0.06 if "chassis" in c.defects else 0.0) + (0.04 if "heavy" in c.defects else 0.0))
+	bias = way * 0.2 if "brakes" in c.defects else 0.0
 	leaky = Game.boils(c)
 	sparks = "electric" in c.defects
 	if Game.sick(c, "oil") or Game.sick(c, "gasket"):
@@ -107,11 +126,36 @@ func torque(r: float) -> float:
 ## Hıza göre izin verilen en büyük direksiyon açısı: lastiğin tutabileceğinden fazlasını istemez.
 func max_steer() -> float:
 	var v := absf(vx)
-	return minf(0.6, atan(base * mu * G * 1.05 / maxf(v * v, 1.0)) + 0.045)
+	# Yüksek araçta denge sistemi, devirecek kadar sert dönüşe izin vermez.
+	return minf(0.6, atan(base * minf(mu, side / high * 0.92) * G * 1.05 / maxf(v * v, 1.0)) + 0.045)
 
-func tire(slip: float, load: float, used: float) -> float:
-	var left := sqrt(maxf(0.05, 1.0 - used * used))
-	return -mu * load * left * sin(1.35 * atan(9.0 * slip))
+static func tire(slip: float, hold: float, used: float) -> float:
+	return -hold * sqrt(maxf(0.05, 1.0 - used * used)) * sin(1.35 * atan(9.0 * slip))
+
+## Yana kayarken tekere vuran engel (bordür, duvar) arabayı o yana devirmeye çalışır. dir: +1 sağa, v: çarpma hızı.
+func trip(dir: float, v: float) -> void:
+	tipv -= dir * v * high / _girth()
+
+func _girth() -> float:
+	return high * high + 1.6 * side * side
+
+## İki teker üstünde denge: yanal kuvvet ağırlığı yenerse iç tekerler kalkar. ay: yanal ivme (sağa artı).
+func _tilt(dt: float, a: float) -> void:
+	if over:
+		return
+	var d := signf(tip) if tip != 0.0 else (signf(tipv) if tipv != 0.0 else signf(a))
+	var p := absf(tip)
+	var acc := (a * d * (high * cos(p) + side * sin(p)) - G * (side * cos(p) - high * sin(p))) / _girth()
+	if p == 0.0 and tipv == 0.0 and acc <= 0.0:
+		return
+	tipv += d * acc * dt
+	tip += tipv * dt
+	if tip * d <= 0.0:
+		landed = maxf(landed, absf(tipv))
+		tip = 0.0
+		tipv = 0.0
+	elif absf(tip) > atan(side / high) * 0.8:
+		over = true
 
 ## Geçmeyen vites: hırlar, araba silkelenir.
 func no_gear() -> void:
@@ -166,9 +210,31 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 			shift = 0.2
 	# Ağırlık aktarımı: gazda arkaya, frende öne.
 	var n := mass * G
-	var move := clampf(mass * ax * 0.52 / base, -n * 0.35, n * 0.35)
+	var move := clampf(mass * ax * high * 0.93 / base, -n * 0.35, n * 0.35)
 	var nf := n * 0.54 - move
 	var nr := n * 0.46 + move
+	# Virajda yük dıştaki tekerlere biner, içtekiler hafifler; tümsek ve çukur da o tekerin yükünü değiştirir.
+	_lat = lerpf(_lat, ay, minf(1.0, dt * 9.0))
+	var over_f := mass * _lat * high / (2.0 * side)
+	var lf := clampf(over_f * 0.56 + (road[0] - road[1]) * 0.5, -nf / 2, nf / 2)
+	var lr := clampf(over_f * 0.44 + (road[2] - road[3]) * 0.5, -nr / 2, nr / 2)
+	if tip != 0.0:
+		lf = signf(tip) * nf / 2
+		lr = signf(tip) * nr / 2
+	var af := nf / 2 + clampf((road[0] + road[1]) * 0.5, -nf * 0.2, nf * 0.2)
+	var ar := nr / 2 + clampf((road[2] + road[3]) * 0.5, -nr * 0.2, nr * 0.2)
+	load[0] = maxf(0.0, af + lf)
+	load[1] = maxf(0.0, af - lf)
+	load[2] = maxf(0.0, ar + lr)
+	load[3] = maxf(0.0, ar - lr)
+	# Her teker kendi zemininde tutunur; fazla yüklenen lastik yüküne göre biraz daha az tutar.
+	var sl := clampf(soft - edge * 0.5, 0.0, 1.0)
+	var sr := clampf(soft + edge * 0.5, 0.0, 1.0)
+	var hold4 := [0.0, 0.0, 0.0, 0.0]
+	for i in 4:
+		var s4 := sl if i % 2 == 0 else sr
+		var usual := n * (0.27 if i < 2 else 0.23)
+		hold4[i] = dry * (1.0 - s4 * lerpf(0.36, 0.12, lug)) * load[i] * clampf(1.05 - 0.05 * load[i] / usual, 0.85, 1.04)
 	var drive := 0.0
 	if shift <= 0.0:
 		drive = torque(maxf(rpm, 1000.0)) * ratio * final * 0.85 / R * pedal * push
@@ -178,45 +244,74 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 		drive = -drive if vx > -7.0 else 0.0
 	# Çekiş kontrolü ve ABS: lastik kilitlenmez, patinaj sınırda kalır.
 	var driven := nr if rear else nf
-	drive = clampf(drive, -mu * driven * 0.92, mu * driven * 0.92)
+	# Diferansiyel gücü iki tekere eşit böler: havadaki ya da çimdeki teker fazlasını alamaz.
+	var k1 := 2 if rear else 0
+	var pull1 := clampf(drive * 0.5, -hold4[k1] * 0.92, hold4[k1] * 0.92)
+	var pull2 := clampf(drive * 0.5, -hold4[k1 + 1] * 0.92, hold4[k1 + 1] * 0.92)
+	drive = pull1 + pull2
 	var hold := (gas if back else brake) * stop
 	# Fren kuvveti ABS sınırında kalır ve iki aksa yük oranında dağılır; direksiyon kırıkken biraz gevşer ki araba dönmeyi sürdürsün.
 	var moving := float(absf(vx) > 0.05)
 	var lean := 1.0 - 0.3 * clampf(absf(steer) / maxf(max_steer(), 0.01), 0, 1) * float(vx > 3.0)
-	var stopf := minf(hold * mu * 0.95, mu * 0.94) * lean * n * moving
-	var hb := mu * nr * 0.72 * moving * float(hand)
+	var stopk := minf(hold * 0.95, 0.94) * lean * moving
+	var stopf := stopk * mu * n
 	if hand:
 		drive *= 0.25
+		pull1 *= 0.25
+		pull2 *= 0.25
 	var idle := (0.0 if pedal > 0.05 else 0.025 * n * (1.0 - 0.12 * gear)) * float(absf(vx) > 0.3)
 	var s := signf(vx)
-	var bf := stopf * nf / n
-	var br := minf(stopf * nr / n * 0.92 + hb, mu * nr * 0.94)
-	var fx := drive - s * (bf + br + idle + (0.012 + soft * lerpf(0.065, 0.025, lug)) * n * moving) - 0.6 * cda * vx * absf(vx)
-	var uf := clampf((absf(drive) * float(not rear) + bf) / (mu * nf), 0.0, 0.88 if stopf > 0.0 else 0.95)
-	var ur := clampf((absf(drive) * float(rear) + br) / (mu * nr), 0.0, 0.8 if stopf > 0.0 else 0.95)
-	if hand and vx > 3.0:
-		ur = 0.965
+	var fx := -s * idle - 0.6 * cda * vx * absf(vx)
+	var long4 := [0.0, 0.0, 0.0, 0.0]
+	var used := [0.0, 0.0, 0.0, 0.0]
+	for i in 4:
+		var h4: float = hold4[i]
+		var go := (pull1 if i % 2 == 0 else pull2) if (i >= 2) == rear else 0.0
+		var br := h4 * stopk
+		if i >= 2:
+			br = minf(br * 0.92 + h4 * 0.72 * moving * float(hand), h4 * 0.94)
+		var drag4: float = (0.012 + (sl if i % 2 == 0 else sr) * lerpf(0.065, 0.025, lug)) * load[i] * moving
+		long4[i] = go - s * (br + drag4)
+		fx += long4[i]
+		used[i] = clampf((absf(go) + br) / maxf(h4, 1.0), 0.0, (0.88 if i < 2 else 0.8) if stopf > 0.0 else 0.95)
+		if hand and vx > 3.0 and i >= 2:
+			used[i] = 0.965
 	var a := base * 0.46
 	var b := base * 0.54
 	var old := vx
 	if vx > 3.0:
 		# Toprakta araba yana kayarken daha geç toplanır.
 		var help := 1.0 - 0.5 * soft
-		var sf := atan2(vy + a * yaw, vx) - steer
-		var sr := atan2(vy - b * yaw, vx)
-		var ff := tire(sf, nf, uf)
-		var fr := tire(sr, nr, ur)
+		var back_slip := atan2(vy - b * yaw, vx)
+		var ff := 0.0
+		var fr := 0.0
+		var twist := 0.0
+		for i in 4:
+			var z := -side if i % 2 == 0 else side
+			var across := vy + (a if i < 2 else -b) * yaw
+			var along := maxf(1.0, vx - yaw * z)
+			# İçteki ön teker biraz daha çok kırılır (Ackermann).
+			var fy := tire(atan2(across, along) - (steer * (1.0 + z * steer / base) if i < 2 else 0.0), hold4[i], used[i])
+			# Toprakta yan kayan teker saplanır: zemini kürer, araba o yana devrilebilir.
+			var dig := sl if i % 2 == 0 else sr
+			if dig > 0.0 and absf(across) > 3.0:
+				fy -= signf(across) * dig * load[i] * clampf((absf(across) - 3.0) * 0.1, 0.0, 0.9)
+			if i < 2:
+				ff += fy
+			else:
+				fr += fy
+			twist -= z * long4[i]
 		ay = (ff * cos(steer) + fr) / mass
 		vy += (ay - vx * yaw) * dt
-		yaw += (a * ff * cos(steer) - b * fr) / (mass * a * b * 1.15) * dt
+		yaw += (a * ff * cos(steer) - b * fr + twist) / (mass * a * b * 1.15) * dt
 		yaw *= 1.0 - 0.6 * dt
-		slide = absf(sr)
+		slide = absf(back_slip)
 		# Denge sistemi (ESP): frende ve virajda savrulmayı toplar; el freni çekiliyken karışmaz.
 		if not hand:
 			var ref := clampf(vx * tan(steer) / base, -0.92 * mu * G / vx, 0.92 * mu * G / vx)
 			if absf(yaw) > absf(ref) or yaw * ref < 0.0:
-				yaw = lerpf(yaw, ref, minf(1.0, help * (5.0 if stopf > 0.0 else 3.0) * clampf(absf(sr) * 9.0, 0, 1) * dt))
-			vy = lerpf(vy, yaw * b, minf(1.0, help * 5.0 * clampf((absf(sr) - 0.09) * 10.0, 0, 1) * dt))
+				yaw = lerpf(yaw, ref, minf(1.0, help * (5.0 if stopf > 0.0 else 3.0) * clampf(slide * 9.0, 0, 1) * dt))
+			vy = lerpf(vy, yaw * b, minf(1.0, help * 5.0 * clampf((slide - 0.09) * 10.0, 0, 1) * dt))
 			if stopf > 0.0:
 				vy = lerpf(vy, yaw * b, minf(1.0, 3.0 * dt))
 		vx += (fx / mass - ff * sin(steer) / mass + vy * yaw) * dt
@@ -234,6 +329,7 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 	var skew := clampf((slide - 0.11) * 7.0, 0, 1) * quick
 	scrub_f = maxf(maxf(lock * (1.0 if worn else 0.75), skew * 0.6), spin * float(not rear))
 	scrub_r = maxf(maxf(lock * (0.8 if worn else 0.4), skew), maxf(spin * float(rear), float(hand) * quick))
+	_tilt(dt, ay)
 	if drive == 0.0 and s != 0.0 and signf(vx) != s:
 		vx = 0.0
 	ax = lerpf(ax, (vx - old) / dt, minf(1.0, dt * 10.0))
@@ -248,6 +344,7 @@ func _spin(dt: float) -> void:
 	angle -= yaw * dt
 	set_velocity(v)
 	pos += v * dt
+	_tilt(dt, -6.5 * clampf(vy / 2.0, -1.0, 1.0) * absf(vy) / maxf(v.length(), 1.0))
 	steer = move_toward(steer, clampf(-yaw * 0.15, -0.4, 0.4), dt * 2.0)
 	rpm = lerpf(rpm, 900.0 * float(on), minf(1.0, dt * 6.0))
 	ax = lerpf(ax, 0.0, minf(1.0, dt * 6.0))

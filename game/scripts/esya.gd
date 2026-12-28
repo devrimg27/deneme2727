@@ -21,6 +21,7 @@ var ground_at := Vector3.INF
 var me: AnimatableBody3D
 var others: Array[AnimatableBody3D] = []
 var heard: Callable # ses: (tür, hız)
+var rolling := false # yuvarlanan araba var: yer ve duvarlar kurulu kalır
 var _mesh := {}
 
 func setup(w: World) -> Esya:
@@ -155,7 +156,11 @@ func step(p: Vector3, cars: Array) -> void:
 	for f in free_.duplicate():
 		if f.body.global_position.distance_to(p) > FAR or f.body.global_position.y < -4:
 			_back(f)
-	if free_.is_empty():
+	if rolling:
+		_land(p)
+		if me:
+			me.position.y = -60
+	elif free_.is_empty():
 		if ground:
 			ground.queue_free()
 			ground = null

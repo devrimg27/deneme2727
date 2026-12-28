@@ -658,7 +658,7 @@ func gallery() -> void:
 			m.go("sell", c), m.YELLOW), m.button("Galeriden al", func():
 			if Game.full():
 				m.toast("Garajda yer yok.")
-			elif Game.pay(Game.TOW, "yol"):
+			elif Game.pay(Game.tow_cost(c), "yol"):
 				m._towed(c), BEIGE)])]))
 	_steps(Data.GALLERY, g, "%d araba sergilenir")
 	m.foot.add_child(m.button("Geri", m.back, m.PETROL))

@@ -837,7 +837,8 @@ func _dent(ms: Array, list: Array, nose: int) -> void:
 			if not m.material_override in paints.values() and m.material_override != glass and not m.has_meta("dull"):
 				m.set_meta("dull", true)
 				m.material_override = m.material_override.duplicate()
-				m.material_override.set_shader_parameter("shine", 0.25)
+				if m.material_override is ShaderMaterial:
+					m.material_override.set_shader_parameter("shine", 0.25)
 	if not jobs.is_empty():
 		_later(jobs, dented, half, get_instance_id(), nose)
 
@@ -1288,6 +1289,7 @@ func _tread(id: String) -> void:
 	for w: MeshInstance3D in wheels:
 		var h: Vector3 = w.get_meta("home")
 		w.set_meta("sz", Vector3(wheel_r, wheel_r, get_meta("wide") * q.w))
+		yay.feet = [0.0, 0.0, 0.0, 0.0]
 		w.position = h + Vector3(0, wheel_r - base, signf(h.z) * get_meta("wide") * (q.w - 1.0) * 0.32)
 		_turn(w, w.get_meta("spin", 0.0))
 		for l in w.get_children():
@@ -1632,10 +1634,33 @@ func _mods(c: Dictionary) -> void:
 ## Sürüşte ağırlık aktarımı ve tekerlek dönüşü. roll: yol, steer: ön teker açısı.
 func pose(p: CarPhysics, dt: float) -> void:
 	yay.step(dt, get_meta("tilt", Vector3.ZERO), p.ax, p.ay, p.vx, p.stiff, p.tired, p.soft)
+	if p.landed > 0.0: # kalkan tekerler yere düştü
+		yay.vy -= clampf(p.landed * 0.5, 0.0, 0.8)
+		p.landed = 0.0
+	_feet(p, dt)
 	_seat(ride)
 	chassis.rotation = Vector3(yay.roll, 0, yay.pitch)
 	roll(p.vx * dt, p.steer)
 	parts.steer.basis = Basis(steer_axis, p.steer * 5.0)
+
+## Her teker kendi altındaki zemine iner; yük azalınca yayı onu aşağı iter, gövde o yana yatar.
+func _feet(p: CarPhysics, dt: float) -> void:
+	var h: Array = get_meta("feet", [])
+	if h.is_empty():
+		return
+	var k := minf(1.0, dt * 22.0)
+	var twist: float = (h[0] - h[1] - h[2] + h[3]) / 4.0
+	var spring: float = p.mass * yay.w0 * yay.w0 * p.stiff
+	for w: MeshInstance3D in wheels:
+		var i := (0 if w.position.x > 0 else 2) + int(w.position.z > 0)
+		var want: float = twist * (1.0 if i in [0, 3] else -1.0)
+		p.road[i] = spring * 0.25 * (want - yay.y)
+		# Havada kalan teker yayın ucuna kadar sarkar.
+		if p.tip != 0.0 and (i % 2 == 1) == (p.tip > 0.0):
+			want -= 0.07
+		var old: float = yay.feet[i]
+		yay.feet[i] = lerpf(old, clampf(want, -0.09, 0.09), k)
+		w.position.y += yay.feet[i] - old
 
 func open_hood(open: bool) -> void:
 	open_part(bay, open)
