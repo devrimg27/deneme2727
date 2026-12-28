@@ -160,11 +160,12 @@ func _street() -> void:
 			expect(m.screen == "drive" and not c.has("ters") and m.quit_b.visible, "teker üstüne düşen sürmeye devam eder")
 	await _roof()
 	await _rub()
-	await _tested()
+	await _tested(3.9)
+	await _tested(0.0) # devrilmezse ters çevrilip bırakılır
 	expect(ends.size() == 2, "kimi ters kalır, kimi teker üstüne düşer")
 
 ## Satıcının arabasını deneme sürüşünde devirmek: hepsi oyuncunun cebinden.
-func _tested() -> void:
+func _tested(tip: float) -> void:
 	Game._fill_market()
 	var c: Dictionary = Game.s.market.filter(func(q): return q.loc or true)[0]
 	c.loc = true
@@ -173,17 +174,21 @@ func _tested() -> void:
 	m.modal.visible = false
 	await frames(4)
 	m.drive.vx = 12.0
-	m.drive.tipv = 3.9
+	m.drive.tipv = tip
 	var n := 0
 	while not m.modal.visible and n < 900 and (m.takla or n < 60):
 		await get_tree().process_frame
 		n += 1
 	if m.takla == null:
 		m._roll_over()
-		m.takla.global_basis = Basis(Vector3.RIGHT, PI)
-		m._takla_rest(false)
-		while not m.modal.visible:
+		m.takla.global_transform = Transform3D(Basis(Vector3.RIGHT, PI), m.takla.global_position + Vector3(0, 1.5, 0))
+		m.takla.linear_velocity = Vector3.ZERO
+		m.takla.angular_velocity = Vector3.ZERO
+		n = 0
+		while not m.modal.visible and n < 900:
 			await get_tree().process_frame
+			n += 1
+	expect(m.modal.visible, "ters kalan deneme arabasında ödeme sorulur (%s)" % c.model)
 	var cash: int = Game.s.cash
 	var due: int = Game.tow_cost(c) + Game.crane_cost(c)
 	for x: Button in m.modal.find_children("*", "Button", true, false):

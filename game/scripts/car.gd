@@ -888,9 +888,17 @@ func _dent(ms: Array, list: Array, nose: int) -> void:
 	if not jobs.is_empty():
 		_later(jobs, dented, half, get_instance_id(), nose)
 
+## Süren ezme işleri. Oyun kapanırken biri yarım kalırsa motor bazen kapanamayıp donuyor.
+static var _open := []
+
+static func finish() -> void:
+	for t in _open.duplicate():
+		_shut(t)
+
 static func _later(jobs: Array, state: Array, wide: float, id: int, nose: int) -> void:
 	# İş bitince beklenip kapatılır, yoksa motor işin tuttuğu hafızayı bırakmaz.
 	var ticket := []
+	_open.append(ticket)
 	ticket.append(WorkerThreadPool.add_task(Car._work.bind(jobs, state, wide, id, ticket, nose)))
 
 static func _work(jobs: Array, state: Array, wide: float, id: int, ticket: Array, nose: int) -> void:
@@ -902,7 +910,11 @@ static func _work(jobs: Array, state: Array, wide: float, id: int, ticket: Array
 	_shut.call_deferred(ticket)
 
 static func _shut(ticket: Array) -> void:
-	WorkerThreadPool.wait_for_task_completion(ticket[0])
+	for i in _open.size():
+		if is_same(_open[i], ticket):
+			_open.remove_at(i)
+			WorkerThreadPool.wait_for_task_completion(ticket[0])
+			return
 
 static func _arrive(id: int, state: Array, m, src: ArrayMesh, done: Array) -> void:
 	var car: Car = instance_from_id(id) if is_instance_id_valid(id) else null

@@ -17,6 +17,7 @@ var autosave := true
 var s := {}
 
 func _exit_tree() -> void:
+	Car.finish()
 	Kilit.clear_tests()
 
 func _ready() -> void:
