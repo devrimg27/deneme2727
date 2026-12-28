@@ -588,7 +588,7 @@ func renew(c: Dictionary, what: String) -> Array:
 		# Tamponun kendi ezikleri eskisiyle gider; kaput ve çamurluğa işlemiş derin göçük kaportacının işidir.
 		var side := 1.0 if what == "on" else -1.0
 		c["dents"] = c.get("dents", []).filter(func(q): return q[0] * side < 1.0 or q[3] > 0.2)
-		if c.dents.is_empty():
+		if c.dents.is_empty() and not c.has("tavan"):
 			c.defects.erase("dent")
 			c.known.erase("dent")
 			cured.append("dent")
@@ -736,12 +736,14 @@ static func km_rate(km: float) -> float:
 
 ## Kusurun bu arabadaki değer kaybı. Ezikte vuruğun sayısına ve derinliğine bakılır.
 func loss(c: Dictionary, d: String) -> float:
-	if d != "dent" or c.get("dents", []).is_empty():
+	if d != "dent" or c.get("dents", []).is_empty() and not c.has("tavan"):
 		return Data.DEFECTS[d].loss
 	var t := 0.03
 	for q in c.dents:
 		t += 0.012 + float(q[3]) * 0.16
-	return minf(t, 0.3)
+	for q in c.get("tavan", []):
+		t += float(q) * 0.2
+	return minf(t, 0.34)
 
 func fix_rate(c: Dictionary, d: String) -> float:
 	return loss(c, d) * 0.6 if d == "dent" else float(Data.DEFECTS[d].fix)
@@ -1192,6 +1194,7 @@ func repair(c: Dictionary, d: String) -> bool:
 	c.known.erase(d)
 	if d == "dent":
 		c["dents"] = []
+		c.erase("tavan")
 		c.erase("burun")
 	if d in ["renk", "bumper_off"]:
 		c.erase("tampon")
@@ -1866,6 +1869,18 @@ func add_dent(c: Dictionary, at: Vector3, depth: float) -> void:
 	if l.size() >= 8:
 		l.pop_front()
 	l.append([snappedf(at.x, 0.01), snappedf(at.y, 0.01), snappedf(at.z, 0.01), snappedf(depth, 0.01)])
+
+## Tavan yere vurdu: at arabanın ekseninde değdiği yer, deep çökme (m). En çok yakın köşe çöker, sac öbürlerini de çeker.
+func crush(c: Dictionary, at: Vector3, deep: float) -> void:
+	var d: Dictionary = CarMeta.M[c.model]
+	var l: Array = c.get_or_add("tavan", [0.0, 0.0, 0.0, 0.0])
+	var most: float = minf(0.34, (d.top - Car.belt_of(d)) * 0.62)
+	var fx := clampf((at.x - d.cabin_r) / (d.cabin_f - d.cabin_r), 0.0, 1.0)
+	var fz := clampf(at.z / d.side * 0.5 + 0.5, 0.0, 1.0)
+	for i in 4:
+		var w := (fx if i < 2 else 1.0 - fx) * (fz if i % 2 else 1.0 - fz)
+		# Ezildikçe direkler katlanır, daha zor ezilir.
+		l[i] = snappedf(minf(most, float(l[i]) + deep * (0.12 + w * 1.3) * (1.0 - float(l[i]) / most)), 0.001)
 
 func dent(c: Dictionary) -> void:
 	if not "dent" in c.defects:

@@ -785,18 +785,59 @@ func nose_box() -> Vector3:
 static func _in_nose(p: Vector3, b: Vector3, side: float) -> bool:
 	return p.y > b.y and p.y < b.z and p.x > b.x - 0.2 * pow(absf(p.z) / side, 3)
 
-func dents(list: Array, nose := 0) -> void:
-	if list == dented and nose == nosed:
+## Tavanın dört köşesinin ne kadar çöktüğü (m): ön sol, ön sağ, arka sol, arka sağ.
+var sunk := [0.0, 0.0, 0.0, 0.0]
+
+## Tavan ezilmesinin ölçüleri: köşeler, camların alt çizgisi, tavan, kabinin önü ve arkası, yarı genişlik, cam mı.
+func _roof() -> Array:
+	var d: Dictionary = CarMeta.M[get_meta("model")]
+	return [sunk[0], sunk[1], sunk[2], sunk[3], belt_of(d), float(d.top), float(d.cabin_f), float(d.cabin_r), float(d.side), false]
+
+static func belt_of(d: Dictionary) -> float:
+	return minf(maxf(d.top * 0.6, d.hood[1] + 0.04 if d.has("hood") else 0.0), d.top * 0.75)
+
+## Tavan çökünce p noktası nereye gider: direkler yana bükülür, sac kırışır, tavan vurulan yandan içeri kayar.
+static func _sink(p: Vector3, r: Array) -> Vector3:
+	var u := clampf((p.y - r[4]) / (r[5] - r[4]), 0.0, 1.1) * clampf(1.0 - (p.x - r[6]) / 0.25, 0.0, 1.0) * clampf(1.0 - (r[7] - p.x) / 0.25, 0.0, 1.0)
+	if u <= 0.0:
+		return p
+	var fx := clampf((p.x - r[7]) / (r[6] - r[7]), 0.0, 1.0)
+	var fz := clampf(p.z / r[8] * 0.5 + 0.5, 0.0, 1.0)
+	var d := lerpf(lerpf(r[2], r[3], fz), lerpf(r[0], r[1], fz), fx)
+	if d <= 0.004:
+		return p
+	var lean := lerpf(r[2] - r[3], r[0] - r[1], fx)
+	# Kenardaki direk ve kirişler serttir; ortadaki geniş sac çanak gibi göçer, bir iki çapraz kat izi kalır.
+	var flat := 1.0 - pow(absf(fz * 2.0 - 1.0), 2.0)
+	var way := p.x * 0.8 + p.z * (0.9 if lean >= 0.0 else -0.9)
+	var crease := exp(-pow(fposmod(way + 0.35, 0.95) - 0.47, 2.0) * 90.0)
+	var fold := flat * (0.34 + 0.22 * sin(p.x * 4.3 + 0.6) * cos(p.z * 3.6 + 0.5) - 0.42 * crease) + 0.10 * sin(p.x * 7.7 + p.z * 2.1) * sin(p.z * 6.1 + 0.9)
+	var s := u * u * (3.0 - 2.0 * minf(u, 1.0))
+	return p + Vector3(-0.25 * d * s, -d * s * (1.0 + fold), lean * 0.55 * s + signf(p.z) * 4.0 * u * maxf(0.0, 1.0 - u) * d * 0.22)
+
+## Sürücünün başı çöken tavana değmesin.
+func headroom(p: Vector3) -> Vector3:
+	return p if sunk.max() <= 0.0 else Vector3(p.x, _sink(p + Vector3(0, 0.1, 0), _roof()).y - 0.1, p.z)
+
+func dents(list: Array, nose := 0, roof := [0.0, 0.0, 0.0, 0.0]) -> void:
+	if list == dented and nose == nosed and roof == sunk:
 		return
 	nosed = nose
+	sunk = roof.duplicate()
 	dented = list.duplicate(true)
 	var flat := PackedVector4Array()
 	for q in list:
 		flat.append(Vector4(q[0], q[1], q[2], 0.32 + q[3] * 1.4))
+	# Asfalta sürtünen tavan köşelerinin boyası kazınır.
+	for i in 4:
+		if sunk[i] > 0.05 and flat.size() < 8:
+			var d: Dictionary = CarMeta.M[get_meta("model")]
+			flat.append(Vector4(lerpf(d.cabin_f, d.cabin_r, 0.32 if i < 2 else 0.72), d.top - 0.02, d.side * (0.55 if i % 2 else -0.55), 0.35 + sunk[i] * 1.6))
+	var many := flat.size()
 	flat.resize(8)
 	for id in paints:
 		paints[id].set_shader_parameter("dents", flat)
-		paints[id].set_shader_parameter("dent_n", mini(8, list.size()))
+		paints[id].set_shader_parameter("dent_n", mini(8, many))
 	if not apart:
 		_stale = true
 	_dent(chassis.find_children("*", "MeshInstance3D", true, false).filter(func(m): return not m in bays.values() and (apart or not m in pieces)), list, nose)
@@ -808,6 +849,8 @@ func _dent(ms: Array, list: Array, nose: int) -> void:
 		var nb := nose_box()
 		cut = Vector4(nb.x, nb.y, nb.z, extent.z)
 	var jobs := []
+	var roof := _roof()
+	var low: bool = sunk.max() > 0.004
 	for m: MeshInstance3D in ms:
 		if m.has_meta("orig"):
 			m.mesh = m.get_meta("orig")
@@ -823,18 +866,21 @@ func _dent(ms: Array, list: Array, nose: int) -> void:
 			q = q.get_parent()
 		var box_ := xf * m.mesh.get_aabb()
 		var mine := list.filter(func(z): return box_.grow(0.75).has_point(Vector3(z[0], z[1], z[2])))
-		if not mine.is_empty() or nose == 1 and cut.w > 0 and box_.end.x > cut.x and box_.position.y < cut.z:
+		if not mine.is_empty() or nose == 1 and cut.w > 0 and box_.end.x > cut.x and box_.position.y < cut.z or low and box_.end.y > roof[4]:
+			var up := roof.duplicate() if low else []
+			if low:
+				up[9] = m.material_override == glass
 			if not m.has_meta("orig"):
 				m.set_meta("orig", m.mesh)
 			var surf := []
 			for s in m.mesh.get_surface_count():
 				surf.append(m.mesh.surface_get_arrays(s))
 			if behind:
-				jobs.append([m, m.mesh, surf, xf, mine, cut])
+				jobs.append([m, m.mesh, surf, xf, mine, cut, up])
 			else:
-				_bent(m, m.mesh, surf.map(func(a): return _crumple(a, xf, mine, half, cut, nose)))
+				_bent(m, m.mesh, surf.map(func(a): return _crumple(a, xf, mine, half, cut, nose, up)))
 			# Kırılan plastik ve ızgara ayna gibi parlamasın.
-			if not m.material_override in paints.values() and m.material_override != glass and not m.has_meta("dull"):
+			if not (mine.is_empty() and low) and not m.material_override in paints.values() and m.material_override != glass and not m.has_meta("dull"):
 				m.set_meta("dull", true)
 				m.material_override = m.material_override.duplicate()
 				if m.material_override is ShaderMaterial:
@@ -851,7 +897,7 @@ static func _work(jobs: Array, state: Array, wide: float, id: int, ticket: Array
 	for j in jobs:
 		var done := []
 		for a in j[2]:
-			done.append(_crumple(a, j[3], j[4], wide, j[5], nose))
+			done.append(_crumple(a, j[3], j[4], wide, j[5], nose, j[6]))
 		_arrive.call_deferred(id, state, j[0], j[1], done)
 	_shut.call_deferred(ticket)
 
@@ -878,7 +924,7 @@ func _bent(m: MeshInstance3D, src: ArrayMesh, done: Array) -> void:
 			torn.emit(piece, m.material_override)
 	m.mesh = out
 
-static func _crumple(a: Array, xf: Transform3D, list: Array, half: float, cut := Vector4.ZERO, nose := 0) -> Dictionary:
+static func _crumple(a: Array, xf: Transform3D, list: Array, half: float, cut := Vector4.ZERO, nose := 0, roof := []) -> Dictionary:
 	var inv := xf.affine_inverse()
 	var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
@@ -907,6 +953,13 @@ static func _crumple(a: Array, xf: Transform3D, list: Array, half: float, cut :=
 			if c.clamp(lo, hi).distance_squared_to(c) < r * r:
 				near = true
 				break
+		if not roof.is_empty() and maxf(p0.y, maxf(p1.y, p2.y)) > roof[4]:
+			# Çöken yanın camı dağılır.
+			if roof[9]:
+				var mid := (p0 + p1 + p2) / 3.0
+				if absf(mid.z) > roof[8] * 0.6 and absf((p1 - p0).cross(p2 - p0).normalized().z) > 0.6 and mid.distance_to(_sink(Vector3(mid.x, roof[5], mid.z), roof) + Vector3(0, mid.y - roof[5], 0)) > 0.07:
+					continue
+			near = true
 		if near or nose == 1 and cut.w > 0 and _in_nose((p0 + p1 + p2) / 3.0, nb, cut.w):
 			todo.append([ix[i], ix[i + 1], ix[i + 2], 0])
 		else:
@@ -977,6 +1030,12 @@ static func _crumple(a: Array, xf: Transform3D, list: Array, half: float, cut :=
 			var g := Vector3(_amp(p + Vector3(0.01, 0, 0), c, r, z[3]) - amp, _amp(p + Vector3(0, 0.01, 0), c, r, z[3]) - amp, _amp(p + Vector3(0, 0, 0.01), c, r, z[3]) - amp) / 0.01
 			n = (n - g * dir.dot(n) / maxf(0.35, 1.0 + dir.dot(g))).normalized()
 			p += dir * amp
+		if not roof.is_empty() and p.y > roof[4]:
+			var to := _sink(p, roof)
+			var bend := Basis(_sink(p + Vector3(0.01, 0, 0), roof) - to, _sink(p + Vector3(0, 0.01, 0), roof) - to, _sink(p + Vector3(0, 0, 0.01), roof) - to)
+			if absf(bend.determinant()) > 1e-8:
+				n = (bend.inverse().transposed() * n).normalized()
+			p = to
 		vs[i] = inv * p
 		ns[i] = (inv.basis * n).normalized()
 	keep.append_array(fine)
@@ -1221,7 +1280,8 @@ func refresh(c: Dictionary, dirt := -1.0, fog := -1.0, fogs := []) -> void:
 	_rims(Game.rim(c))
 	dull(float("rims" in c.defects and Game.special(c, "rim") == ""))
 	var dl: Array = c.get("dents", [])
-	dents([[half, 0.55, extent.z * 0.55, 0.14]] if dl.is_empty() and "dent" in c.defects else dl, 1 if "bumper_off" in c.defects else (2 if c.get("burun", false) else 0))
+	var roof: Array = c.get("tavan", [0.0, 0.0, 0.0, 0.0])
+	dents([[half, 0.55, extent.z * 0.55, 0.14]] if dl.is_empty() and "dent" in c.defects and not c.has("tavan") else dl, 1 if "bumper_off" in c.defects else (2 if c.get("burun", false) else 0), roof)
 
 ## Tampon koptuysa arkasındaki çıplak sac ve demir görünür.
 var bar_: Node3D

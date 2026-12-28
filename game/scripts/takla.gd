@@ -4,6 +4,7 @@ extends RigidBody3D
 ## Durunca ya tekerlerinin üstündedir ya da ters kalmıştır.
 
 signal bumped(at: Vector3, n: Vector3, speed: float) # sert değdiği yer, yüzeyin yönü, hız
+signal crushed(at: Vector3, deep: float) # tavanın değdiği yer ve o anki çökme
 signal rested(on_wheels: bool)
 
 const MOST := 9.0 # sn; bundan uzun yuvarlanmaz
@@ -15,6 +16,10 @@ var done := false
 var _v := Vector3.ZERO
 var _wait := 0.0
 var _hull := PackedVector3Array()
+var _shape: ConvexPolygonShape3D
+var _belt := 0.9
+var _hit := Vector3.ZERO # bu karede en sert değen yer
+var _force := 0.0
 
 func setup(c: Car, w: World, p: CarPhysics) -> Takla:
 	car = c
@@ -46,6 +51,10 @@ func setup(c: Car, w: World, p: CarPhysics) -> Takla:
 	s.shape = ConvexPolygonShape3D.new()
 	s.shape.points = _hull
 	add_child(s)
+	_shape = s.shape
+	_belt = Car.belt_of(d)
+	contact_monitor = true
+	max_contacts_reported = 8
 	return self
 
 ## Araba sürüşten ayrılırken: bulunduğu duruş, hızı, savrulması ve devrilme hızı aynen sürer.
@@ -77,6 +86,28 @@ func start(p: CarPhysics) -> void:
 	add_child(wall)
 	wall.global_transform = Transform3D.IDENTITY
 
+## Değen her nokta kendi darbesini alır: tavan o noktadan, vuruşun sertliği kadar çöker.
+func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
+	_force = 0.0
+	for i in st.get_contact_count():
+		var v := st.get_contact_impulse(i).length() / mass
+		var at := st.transform.affine_inverse() * st.get_contact_local_position(i)
+		if v > _force:
+			_force = v
+			_hit = at
+		if at.y > _belt and v > 0.2:
+			crushed.emit(at, minf(0.12, (v - 0.2) * 0.022 + v * v * 0.006))
+
+## Ezilen tavanla kabuk da alçalır, araba yere daha yakın yatar.
+func shrink(roof: Array) -> void:
+	var d: Dictionary = CarMeta.M[car.get_meta("model")]
+	var r := [roof[0], roof[1], roof[2], roof[3], _belt, float(d.top), float(d.cabin_f), float(d.cabin_r), float(d.side), false]
+	var l := _hull.duplicate()
+	for i in l.size():
+		if l[i].y > _belt:
+			l[i] = Car._sink(l[i], r)
+	_shape.points = l
+
 func upright() -> bool:
 	return global_basis.y.y > 0.75
 
@@ -95,6 +126,8 @@ func _physics_process(dt: float) -> void:
 		for q in _hull:
 			if (global_basis * q).dot(-n) > (global_basis * best).dot(-n):
 				best = q
+		if _force > 0.5:
+			best = _hit
 		bumped.emit(best, n, dv.length())
 	var slow := linear_velocity.length() < 0.35 and angular_velocity.length() < 0.35
 	# Tekerlerinin üstüne düştüyse kaymasını sürüş hesabı sürdürür.

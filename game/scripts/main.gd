@@ -2937,7 +2937,7 @@ func _drive_step(dt: float) -> void:
 	car_node.cockpit(cabin)
 	if cabin:
 		# Sürücü koltuğu: baş viraja hafifçe döner.
-		var s := car_node.eye()
+		var s := car_node.headroom(car_node.eye())
 		cam.fov = 56 + 13.0 * fast
 		cam.h_offset *= 0.45
 		cam.v_offset *= 0.45
@@ -3196,6 +3196,7 @@ func _roll_over() -> void:
 	town.loose.step(car_node.position, bumps)
 	takla.bumped.connect(_takla_bump)
 	takla.rested.connect(_takla_rest)
+	takla.crushed.connect(func(at: Vector3, deep: float): Game.crush(cur, at, deep))
 	takla.start(drive)
 	hit_wait = 0.0
 	play("kaza2")
@@ -3255,7 +3256,10 @@ func _takla_bump(at: Vector3, n: Vector3, speed: float) -> void:
 	Input.vibrate_handheld(int(clampf(speed * 45, 80, 500)))
 	kaza.burst(takla.global_transform * at, n, clampf(speed * 1.2, 3.0, 9.0), at.y > 0.8 and not "cam" in cur.defects)
 	if at.y > 0.3: # teker değil sac vurdu
-		Game.add_dent(cur, at, clampf(speed * 0.035, 0.08, 0.3))
+		if at.y < Car.belt_of(CarMeta.M[cur.model]):
+			Game.add_dent(cur, at, clampf(speed * 0.045, 0.1, 0.34))
+		if cur.has("tavan"):
+			takla.shrink(cur.tavan)
 		forget(cur)
 		if hit_wait <= 0.0:
 			hit_wait = 1.0

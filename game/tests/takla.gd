@@ -141,7 +141,7 @@ func _street() -> void:
 		await snap("%d_son" % no)
 		print("  %s: %.1f sn, %s, gövde %.1f..%.1f m, duruş %.2f" % [q[0], n / 60.0, "ters" if upside else "teker üstünde", lo, hi, m.car_node.global_basis.y.y])
 		expect(n < 900 and lo > -0.6 and hi < 6.0 and hi > 0.3, "yuvarlanır, yere batmaz, durur")
-		expect("dent" in c.defects and not c.dents.is_empty(), "gövde ezilir")
+		expect("dent" in c.defects and (c.has("tavan") or not c.dents.is_empty()), "gövde ezilir: tavan %s" % [c.get("tavan", [])])
 		if upside:
 			expect(m.modal.visible and c.get("ters", false), "ters kalınca çekici sorulur")
 			var cash: int = Game.s.cash
@@ -158,6 +158,7 @@ func _street() -> void:
 				expect(m.car_node.global_basis.y.y > 0.99, "garajda düzgün durur")
 		else:
 			expect(m.screen == "drive" and not c.has("ters") and m.quit_b.visible, "teker üstüne düşen sürmeye devam eder")
+	await _roof()
 	await _rub()
 	await _tested()
 	expect(ends.size() == 2, "kimi ters kalır, kimi teker üstüne düşer")
@@ -214,3 +215,32 @@ func _rub() -> void:
 		expect(m.takla == null, "30 km hızla duvara dayanınca devrilmez (%.1f°)" % rad_to_deg(most))
 		m.pad.gas = 0.0
 		m._takla_end()
+
+## Tavan yere vurduğu köşeden çöker, sürücünün başı altında kalır, kaportacı düzeltir.
+func _roof() -> void:
+	var c := car("sahin")
+	Game.crush(c, Vector3(0.7, 1.4, -0.6), 0.1)
+	var one: Array = c.tavan.duplicate()
+	expect(one[0] > one[1] * 1.5 and one[0] > one[2] * 1.5 and one[3] < one[0] * 0.4, "en çok vuran köşe çöker: %s" % [one])
+	for i in 60:
+		Game.crush(c, Vector3(0.7, 1.4, -0.6), 0.12)
+	expect(c.tavan.max() <= 0.34, "tavan sonsuza dek ezilmez: %.2f m" % c.tavan.max())
+	Game.dent(c)
+	expect(Game.loss(c, "dent") > 0.1, "ezik tavan değer düşürür: %%%d" % (Game.loss(c, "dent") * 100))
+	var d: Dictionary = CarMeta.M.sahin
+	var r := [0.2, 0.05, 0.1, 0.02, Car.belt_of(d), float(d.top), float(d.cabin_f), float(d.cabin_r), float(d.side), false]
+	var a := Car._sink(Vector3(0.4, d.top, -0.5), r)
+	var b := Car._sink(Vector3(0.4, d.top, 0.5), r)
+	expect(d.top - a.y > 0.08 and d.top - b.y < d.top - a.y and Car._sink(Vector3(0.4, 0.5, 0.7), r) == Vector3(0.4, 0.5, 0.7), "tavan iner, kapı altı yerinde kalır")
+	Game.s.garage = [c]
+	m.go("garage", c)
+	m.modal.visible = false
+	await frames(4)
+	var n: Car = m.car_node
+	var e: Vector3 = n.headroom(n.eye())
+	expect(e.y < n.eye().y - 0.02 and e.y > 0.7, "sürücü başını eğer: %.2f yerine %.2f" % [n.eye().y, e.y])
+	Game.s.cash = 9000000
+	Game.repair(c, "dent")
+	expect(not c.has("tavan") and not "dent" in c.defects, "kaportacı tavanı düzeltir")
+	n.refresh(c)
+	expect(n.sunk.max() == 0.0, "tavan eski yerinde")
