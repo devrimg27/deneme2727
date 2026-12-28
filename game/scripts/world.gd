@@ -336,16 +336,29 @@ const DETAIL := 135.0
 
 ## Zayıf telefonda ayrıntı daha yakında biter.
 var blocks_far := []
-## Birleşik kaba binalar, en uçtaki ayrıntılı bina kaybolmadan önce görünür: arada boşluk kalmaz.
-func _far_from(m: Node, k: float) -> float:
-	return maxf(0.0, DETAIL * k - m.get_meta("slack", 0.0) - 4.0)
+## Uzaklık karonun ortasından ölçülür: ne kadar kısılırsa kısılsın, dibinde durulan bina ayrıntılı kalır.
+static func near_end(m: MeshInstance3D, k: float) -> float:
+	var b := m.custom_aabb if m.custom_aabb.has_volume() else m.get_aabb()
+	return maxf(DETAIL * k, maxf(m.get_meta("wide", 0.0), Vector2(b.size.x, b.size.z).length() / 2) + 16.0)
+
+## Üç kademe: ayrıntılı karo, orta hâli, birleşik kaba küme. Kümenin ortası karonunkinden "slack" kadar kayar;
+## kaba küme ancak bütün karoları orta kademeye geçince başlar, orta kademe de o kesin başlayınca biter.
+static func set_range(m: MeshInstance3D, step: int, k: float) -> void:
+	var off: float = m.get_meta("slack", 0.0)
+	match step:
+		0:
+			m.visibility_range_end = near_end(m, k)
+		1:
+			var b := m.custom_aabb
+			m.visibility_range_begin = maxf(DETAIL * k, Vector2(b.size.x, b.size.z).length() / 2 + 16.0)
+			m.visibility_range_end = near_end(m, k) + off * 2 + 4
+		2:
+			m.visibility_range_begin = maxf(DETAIL * k, m.get_meta("wide") + 16.0) + off + 2 if m.has_meta("wide") and m.get_meta("wide") > 0 else 0.0
+			m.visibility_range_end = 560.0 # daha uzağı ufuk çizgisinde seçilmez
 
 func detail(k: float) -> void:
 	for q in blocks_far:
-		if q[1]:
-			q[0].visibility_range_begin = _far_from(q[0], k)
-		else:
-			q[0].visibility_range_end = DETAIL * k
+		set_range(q[0], q[1], k)
 	# Ağacın ayrıntılı hâli zayıf telefonda daha erken sadeleşir; ikisi hep aynı uzaklıkta yer değiştirir.
 	var near := clampf(k + 0.2, 0.5, 1.0)
 	for q in trees_near:
@@ -397,19 +410,20 @@ func town() -> World:
 	add_child(all)
 	for m: MeshInstance3D in all.find_children("*", "MeshInstance3D", true, false):
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		# p_3_2: ayrıntılı parça, p_L3_2: uzaktan görünen sade hâli, p_z3_2: zemin (hep çizilir).
+		# p_3_2: ayrıntılı parça, p_M3_2: orta uzaklıktaki sade eşi, p_L3_2: uzaktaki birleşik hâli, p_z3_2: zemin (hep çizilir).
 		var part := String(m.name).get_slice("_", 1)
 		if part.is_valid_int():
-			m.visibility_range_end = DETAIL
-			blocks_far.append([m, false])
+			blocks_far.append([m, 0])
+		elif part.begins_with("M"):
+			blocks_far.append([m, 1])
 		elif part.begins_with("L"):
-			m.visibility_range_begin = _far_from(m, 1.0)
-			m.visibility_range_end = 560.0 # daha uzağı ufuk çizgisinde seçilmez
-			blocks_far.append([m, true])
+			blocks_far.append([m, 2])
 		elif part.begins_with("z"):
 			m.visibility_range_end = 720.0
 		for i in m.mesh.get_surface_count():
 			m.set_surface_override_material(i, skins[m.mesh.surface_get_material(i).resource_name.get_slice(".", 0)])
+	for q in blocks_far:
+		set_range(q[0], q[1], 1.0)
 	# Canlı gölge: arabalar ve insanlar binanın gölgesine girince kararsın diye kaba kutular.
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)

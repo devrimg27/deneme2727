@@ -92,6 +92,7 @@ func _ready() -> void:
 		var hit := false
 		var mine := Vector3.ZERO
 		var took := false
+		var went := 0.0 # hastaneye giderken aynı sokaktan yine geçebilir: en çok uzaklaştığı sayılır
 		while not a.is_empty() and a in c.traffic and t < 100 and not a.get("done", false):
 			c.step(0.05, me)
 			t += 0.05
@@ -104,11 +105,13 @@ func _ready() -> void:
 				c.hazard_car = true
 				c.hazards = City.body_of(mine, a.angle)
 			took = took or not c.rescue.is_empty()
+			if hit:
+				went = maxf(went, a.pos.distance_to(mine))
 			if a.crash <= 0:
 				stuck = maxf(stuck, a.wait)
 		picked += int(took)
-		freed += int(hit and a.pos.distance_to(mine) > 25)
-		print("  çarpılan ambulans ", n, " vuruldu ", hit, " hasta ", took, " uzaklaştı ", snappedf(a.pos.distance_to(mine), 1), " süre ", snappedf(t, 1), " bekleme ", snappedf(stuck, 0.1))
+		freed += int(went > 25)
+		print("  çarpılan ambulans ", n, " vuruldu ", hit, " hasta ", took, " uzaklaştı ", snappedf(went, 1), " süre ", snappedf(t, 1), " bekleme ", snappedf(stuck, 0.1))
 		c.hazards = []
 		c.hazard_car = false
 		if a in c.traffic:

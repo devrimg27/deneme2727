@@ -28,6 +28,8 @@ func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
 	w.town()
 	w.city.sync()
+	if OS.has_environment("DETAY"):
+		w.detail(float(OS.get_environment("DETAY")))
 	print("KURULUM ", Time.get_ticks_msec() - t0, " ms")
 	var i := 0
 	if OS.has_environment("KAZA"):
