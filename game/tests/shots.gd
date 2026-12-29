@@ -822,7 +822,7 @@ func _part_money() -> void:
 	expect(Store.has("motor"), "satın alındı")
 	await snap("82_paket_alindi")
 	m.go("engines", c)
-	await press("Tak, bedava")
+	await press("Tak, ilk sefer bedava")
 	await wait_veil()
 	expect(Game.engine(c) == "fisek", "özel motor takıldı")
 	await frames(5)

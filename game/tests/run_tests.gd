@@ -623,6 +623,30 @@ func _kits() -> void:
 	Store.owned = ["govde"]
 	cost = Game.s.cash
 	check(Game.set_kit(c, "kanat", true) and Game.set_stance(c, "ride", "hava") and Game.s.cash == cost, "paketi alan bedava takar")
+	# Kural: her parçanın ilk takılışı bedava, sonraki arabada oyun parası; aynı arabada söküp takmak bedava.
+	Game.set_kit(c, "kanat", false)
+	check(Game.set_kit(c, "kanat", true) and Game.s.cash == cost, "aynı arabada söküp takmak bedava")
+	var c2 := Game.make_car()
+	c2.model = "poyraz"
+	c2.defects = []
+	Game.s.garage.append(c2)
+	var fee := Game.kit_fee(c2, "kanat")
+	var v2 := Game.clean_value(c2)
+	check(fee > 0 and Game.set_kit(c2, "kanat", true) and Game.s.cash == cost - fee and Game.clean_value(c2) - v2 < fee, "ikinci arabada oyun parası ister (%d)" % fee)
+	var air := Game.air_cost(c2)
+	check(air > 0 and Game.set_stance(c2, "ride", "hava") and Game.s.cash == cost - fee - air, "havalı süspansiyon da ikinci arabada paralı (%d)" % air)
+	Store.owned = ["govde", "motor"]
+	check(Game.special_cost(c, "engine", "anka") == 0 and Game.set_special(c, "engine", "anka"), "özel motorun ilk takılışı bedava")
+	fee = Game.special_cost(c2, "engine", "anka")
+	Game.s.cash = fee - 1
+	check(fee > 0 and not Game.set_special(c2, "engine", "anka"), "ikinci arabada parasız takılmaz (%d)" % fee)
+	Game.s.cash = fee
+	check(Game.set_special(c2, "engine", "anka") and Game.s.cash == 0 and Game.special_worth(c2) > fee, "parası olan takar, değeri ödediğinden çok artar")
+	var twice: Dictionary = JSON.parse_string(JSON.stringify(Game.s))
+	check("engine:anka" in twice.ilk, "ilk takılış kayda geçer")
+	Game.set_special(c, "engine", "")
+	Game.s.garage = [c]
+	Game.s.cash = cost
 	Store.owned = []
 	Game.check_gifts()
 	check(c.kit == ["dudak"] and c.ride == "stok", "iade edilince paketin parçaları sökülür, parayla alınan kalır")

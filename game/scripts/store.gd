@@ -7,10 +7,10 @@ signal changed
 ## Ürün kimlikleri Play Console ve App Store Connect'teki ile aynı olmalı. Yayından sonra değişmez.
 ## Sıra, mağazadaki sıradır. gives: içindeki öteki paketler.
 const ITEMS := {
-	"motor": {"name": "Özel motor paketi", "about": "Üç özel motor. Her arabana takarsın: seviye, alet ve oyun parası istemez."},
-	"yukseltme": {"name": "Özel yükseltme paketi", "about": "Çift turbo, usta yazılımı, sakız lastik, seramik fren, pist amortisörü ve özel egzoz."},
-	"vitrin": {"name": "Özel jant ve boya paketi", "about": "Üç özel jant, iki özel boya, gökkuşağı neon. Jantlar bedava takılır; boyanın yalnız oyundaki işçiliği ödenir."},
-	"govde": {"name": "Özel tampon ve hava paketi", "about": "Spor tampon, marşpiyel, difüzör, kanat ve düğmeyle inip kalkan havalı süspansiyon. Her arabana ölçüsüne göre, bedava takılır."},
+	"motor": {"name": "Özel motor paketi", "about": "Üç özel motor. Her arabana takarsın, seviye ve alet istemez. İlk takılışı bedava, sonraki arabalarda oyun parasıyla."},
+	"yukseltme": {"name": "Özel yükseltme paketi", "about": "Çift turbo, usta yazılımı, sakız lastik, seramik fren, pist amortisörü ve özel egzoz. İlk takılışı bedava, sonraki arabalarda oyun parasıyla."},
+	"vitrin": {"name": "Özel jant ve boya paketi", "about": "Üç özel jant, iki özel boya, gökkuşağı neon. Her jantın ilk takılışı bedava, sonraki arabalarda oyun parasıyla; boyanın yalnız oyundaki işçiliği ödenir."},
+	"govde": {"name": "Özel tampon ve hava paketi", "about": "Spor tampon, marşpiyel, difüzör, kanat ve düğmeyle inip kalkan havalı süspansiyon. Her arabanın ölçüsüne göre. İlk takılışı bedava, sonraki arabalarda oyun parasıyla."},
 	"efsane": {"name": "Efsane arabalar paketi", "about": "Şahan, Toras ve Serçem ilanlara düşmeye başlar, alıp satarsın. Modifiyeli birer tanesi de garajına hediye!"},
 	"arazi": {"name": "Arazi canavarı paketi", "about": "Yırtıcı 4x4 ilanlara düşmeye başlar. Dev lastikli, ışık barlı, şnorkelli bir tanesi de garajına hediye!"},
 	"hepsi": {"name": "Büyük usta paketi", "about": "Bütün özel paketler ve reklamsız oyun bir arada, ayrı ayrı almaktan ucuz.", "gives": ["motor", "yukseltme", "vitrin", "govde", "efsane", "arazi", "koleksiyon", "reklamsiz"]},

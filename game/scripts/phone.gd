@@ -842,7 +842,7 @@ func pack(id: String) -> void:
 	if id in ["efsane", "arazi"]:
 		m.body.add_child(m.label("Bir kere ödenir, hep senin kalır; oyuna baştan başlasan da silinmez. Aldıktan 4-5 dakika sonra bu modeller ikinci el ilanlarına düşmeye başlar: alır, toplar, satarsın. Yanında hediye gelen modifiyeli araba ise hep senindir, o satılmaz; garajda yer lazımsa koleksiyona kaldırırsın.", 28, m.MUTED))
 	else:
-		m.body.add_child(m.label("Bir kere ödenir, hep senin kalır; oyuna baştan başlasan da silinmez. Özel parçalar arabanın değerini artırır; arabayı satınca paket sende kalır, yeni arabana yine takarsın.", 28, m.MUTED))
+		m.body.add_child(m.label("Bir kere ödenir, hep senin kalır; oyuna baştan başlasan da silinmez. Özel parçalar arabanın değerini artırır. Her parçanın ilk takılışı bedava, sonraki arabalarında oyun parasıyla takılır; aynı arabada söküp takmak hep bedava. Paketle gelen hediye arabada hiç ücret ödemezsin.", 28, m.MUTED))
 	if id == "hepsi" and not Store.has(id) and q.gives.any(Store.has):
 		m.body.add_child(m.label("Dikkat: bazı paketler zaten senin. Büyük paketin fiyatından düşülmez.", 30, m.RED, true))
 	m.foot.add_child(m.button("Geri", m.back, m.PETROL))

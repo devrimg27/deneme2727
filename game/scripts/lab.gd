@@ -29,6 +29,56 @@ func watch(what: String, secs: float) -> void:
 	var worst := all[int(all.size() * 0.99)]
 	say("%s: ortalama %.1f kare/sn, kötü an %.1f kare/sn, en uzun takılma %.0f ms, takılmaların toplamı %.0f ms, kademe %d" % [what, all.size() / secs, 1000.0 / maxf(worst, 0.1), all[-1], late, m.level + 1])
 
+## Kabinden bakış: araba durur, yükler tek tek kapatılır. Araya "hepsi" girer ki ısınma belli olsun.
+func cabin(c: Dictionary, quick: float) -> void:
+	m.ctl.auto = true
+	m.cabin = true
+	m.start_drive(c)
+	m.modal.visible = false
+	m.pad.set_process(false)
+	m.pad.gas = 0.0
+	await watch("Kabin ısınma", 8 * quick)
+	Engine.max_fps = 0
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Game.s.gfx = "sabit" # kademe kendiliğinden değişmesin
+	m.quality(4)
+	var car: Car = m.car_node
+	var parts := {}
+	for q: MeshInstance3D in car.find_children("*", "MeshInstance3D", true, false):
+		if q.is_visible_in_tree() and q.material_override is ShaderMaterial:
+			parts.get_or_add(q.material_override.shader.resource_path.get_file(), []).append(q)
+	var show := func(l: Array, on: bool):
+		for q in l:
+			q.visible = on
+	var steps := [["hepsi", Callable(), Callable()],
+		["kabin eski boya", func(): RenderingServer.global_shader_parameter_set("ince", 1.0), func(): RenderingServer.global_shader_parameter_set("ince", 0.0)],
+		["lamba kapalı", func(): m.ctl.dome = false, func(): m.ctl.dome = true],
+		["oyun durur", func(): m.set_process(false), func(): m.set_process(true)],
+		["arayüz kapalı", func(): m.ui.visible = false, func(): m.ui.visible = true],
+		["hepsi", Callable(), Callable()],
+		["dışarıdan", func(): m.cabin = false, func(): m.cabin = true],
+		["araba kapalı", func(): car.visible = false, func(): car.visible = true],
+		["şehir kapalı", func(): m.town.visible = false, func(): m.town.visible = true],
+		["3 boyut kapalı", func(): get_viewport().disable_3d = true, func(): get_viewport().disable_3d = false]]
+	for k in parts:
+		steps.append(["%s kapalı (%d)" % [k, parts[k].size()], show.bind(parts[k], false), show.bind(parts[k], true)])
+	for tur in 2:
+		for q in steps:
+			if q[1].is_valid():
+				q[1].call()
+			await get_tree().create_timer(0.5 * quick).timeout
+			var from := Time.get_ticks_usec()
+			var n := 0
+			while Time.get_ticks_usec() - from < 1.6e6 * quick or n < 3:
+				await get_tree().process_frame
+				n += 1
+			say("Kabin, %s: %.1f ms (oyun işi %.1f ms)" % [q[0], (Time.get_ticks_usec() - from) / 1000.0 / n, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0])
+			if q[2].is_valid():
+				q[2].call()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+	Engine.max_fps = 60
+	Game.s.gfx = "oto"
+
 func run(main: Node) -> void:
 	m = main
 	var quick := 0.02 if OS.get_environment("LAB") != "" else 1.0
@@ -39,15 +89,9 @@ func run(main: Node) -> void:
 	say("Açılışın bölümleri (ms): %s" % str(m.boot_at))
 	m.modal.visible = false
 	Game.s.tips = ["welcome", "drive", "smoke", "walk"]
-	var o := Olcum.run(m, 2) # telefon ısınmadan: eski ve yeni ayar dönüşümlü
-	o.quick = 0.7 * quick
-	while is_instance_valid(o):
-		await get_tree().process_frame
-	say(Olcum.last)
-	m.modal.visible = false
-	await watch("Garaj", 8 * quick)
 	var c := {"id": 900, "model": "sahin", "color": "Beyaz", "defects": [], "known": [], "plate": "34 LAB 34", "fuel": 60.0, "km": 84210, "paid": 1, "spent": 1, "listed": 0, "bay": 0, "buyers": [], "year": 1998}
 	Game.s.garage = [c]
+	await cabin(c, quick)
 	for inside in [true, false]:
 		m.ctl.auto = true
 		m.cabin = inside
@@ -67,7 +111,7 @@ func run(main: Node) -> void:
 	say("Bellek: %d MB, doku %d MB" % [OS.get_static_memory_usage() / 1000000, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1000000.0])
 	m.go("garage")
 	await get_tree().create_timer(1.0 * quick).timeout
-	o = Olcum.run(m)
+	var o := Olcum.run(m)
 	o.quick = 0.7 * quick
 	while is_instance_valid(o):
 		await get_tree().process_frame

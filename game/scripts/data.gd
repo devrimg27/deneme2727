@@ -96,7 +96,7 @@ const TUNES := {
 	"film": {"name": "Cam filmi", "steps": ["Koyu film"], "cost": [0.008], "level": [6], "tool": ""},
 }
 
-## "pack" yazan parçalar gerçek parayla alınan paketlerden gelir (Store.ITEMS). Paketi olan bunları her arabasına bedava takar;
+## "pack" yazan parçalar gerçek parayla alınan paketlerden gelir (Store.ITEMS). Paketi olan her birini ilk seferinde bedava, sonraki arabalarına oyun parasıyla takar (Game.pays);
 ## worth: arabanın değerini bu oranda artırır. Araba satılınca parça onunla gider, paket oyuncuda kalır: sonraki arabaya yenisi takılır.
 ## Takılabilen motorlar. size: motor bölmesi en az bu kadar geniş olmalı (bay()), voice: sesi.
 const ENGINES := {
@@ -263,7 +263,7 @@ const RIDES := {
 const AIR := [["Yere indir", -0.085, 0.2], ["Yol yüksekliği", 0.0, 0.05], ["Kaldır", 0.095, -0.1]]
 
 ## Modifiye parçaları: her biri ayrı takılıp sökülür. cost: araba fiyatına oranı. cash: oyun parasıyla da alınır, ötekiler "govde" paketinden
-## (paket arabalarında arabanın kendi paketinden) çıkar ve bedava takılır.
+## (paket arabalarında arabanın kendi paketinden) çıkar (ilk takılışı bedava, Game.pays).
 ## clash: birlikte durmayan parça (yenisi takılınca eskisi iner). Hangi modele hangisinin olduğu CarMeta.M[model].kit içindedir.
 const KITS := {
 	"on": {"name": "Spor ön tampon", "about": "Büyük ızgaralı, dudaklı özel tampon", "cost": 0.04, "level": 1, "clash": "dudak"},

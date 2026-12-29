@@ -2244,6 +2244,13 @@ func _buy_b(lv: int, tool: String, cost: float, cb: Callable) -> Button:
 		return button("%s lazım" % {"obd": "OBD cihazı", "anahtar": "Anahtar takımı", "kriko": "Kriko", "vinc": "Motor vinci", "tabanca": "Boya tabancası"}[no], func(): toast("%s: oto yedek parçacıda satılıyor. Ya da arabayı tamirciye götür, orada takarlar." % Data.ITEMS[no].name, 3.4), Color("e6d9b8"))
 	return button(Data.money(_price(cost)), cb, PETROL)
 
+## İşçiliği olmayan parça: tamircide de yazan fiyat, kasadan düşen fiyattır.
+func _flat_b(lv: int, tool: String, cost: int, cb: Callable) -> Button:
+	var b := _buy_b(lv, tool, cost, cb)
+	if b.text == Data.money(_price(cost)):
+		b.text = Data.money(cost)
+	return b
+
 func _s_work() -> void:
 	_stage()
 	var c := cur
@@ -2426,15 +2433,15 @@ func _stance(title: String, key: String, list: Dictionary) -> void:
 	body.add_child(label(title, 44, INK, true))
 	for id in list:
 		var mine: bool = id == c.get(key, "stok")
-		var b := button("✓ Takılı", Callable(), GREEN, false) if mine else _buy_b(6, "kriko", Game.stance_cost(c, key, id), func():
+		var b := button("✓ Takılı", Callable(), GREEN, false) if mine else _flat_b(6, "kriko", Game.stance_cost(c, key, id), func():
 			if Game.set_stance(c, key, id):
 				_fitted("%s ayarlanıyor" % title, 45, "%s: %s." % [title, list[id].name], false)
 			else:
 				toast("Paran yetmiyor."))
 		if not mine and key == "ride" and list[id].has("pack"):
-			b = button("Tak, bedava", func():
+			b = _part_b(Game.air_cost(c), func():
 				if Game.set_stance(c, key, id):
-					_fitted("Hava yastıkları takılıyor", 45, "Havalı süspansiyon takıldı. Düğmesine bas!", false), YELLOW) if Game.body_pack(c) else gold(Store.price("govde"), open_pack.bind("govde"))
+					_fitted("Hava yastıkları takılıyor", 45, "Havalı süspansiyon takıldı. Düğmesine bas!", false)) if Game.body_pack(c) else gold(Store.price("govde"), open_pack.bind("govde"))
 		if not mine and id == "stok" and not b.disabled:
 			b.text = "Bedava"
 		var see := button("Üstünde gör", func():
@@ -2470,7 +2477,11 @@ func _air(c: Dictionary, v: int) -> void:
 	else:
 		draw_screen()
 
-## Parçanın düğmesi: paketi olana bedava, cash olanlar oyun parasıyla, ötekiler altın anahtar.
+## Paketten çıkan parça: ilk takılışı bedava, sonraki arabalarda oyun parasıyla.
+func _part_b(cost: int, fit: Callable) -> Button:
+	return button("Tak, ilk sefer bedava" if cost == 0 else "Tak: " + Data.money(cost), fit, YELLOW)
+
+## Parçanın düğmesi: paketi olana _part_b, cash olanlar oyun parasıyla, ötekiler altın anahtar.
 func _kit_b(c: Dictionary, id: String) -> Button:
 	var q: Dictionary = Data.KITS[id]
 	var fit := func():
@@ -2480,9 +2491,9 @@ func _kit_b(c: Dictionary, id: String) -> Button:
 		else:
 			toast("Paran yetmiyor.")
 	if Game.body_pack(c):
-		return button("Tak, bedava", fit, YELLOW)
+		return _part_b(Game.kit_fee(c, id), fit)
 	if q.has("cash"):
-		return _buy_b(q.level, "anahtar", Game.kit_cost(c, id), fit)
+		return _flat_b(q.level, "anahtar", Game.kit_cost(c, id), fit)
 	return gold(Store.price("govde"), open_pack.bind("govde"))
 
 ## Tampon, etek, kanat... Önce üstünde görülür, beğenilince takılır.
@@ -2618,12 +2629,13 @@ func special_b(c: Dictionary, key: String, id: String) -> Button:
 		return gold(Store.price(p), open_pack.bind(p))
 	if Game.special(c, key) == id:
 		return button("✓ Takılı, sök", _set_special.bind(key, ""), GREEN)
-	return button("Tak, bedava", _set_special.bind(key, id), YELLOW)
+	return _part_b(Game.special_cost(c, key, id), _set_special.bind(key, id))
 
 func _set_special(key: String, id: String) -> void:
 	var name_: String = Data.TUNES[key].name if Data.TUNES.has(key) else {"engine": "Motor", "exhaust": "Egzoz", "rim": "Jant"}[key]
 	var was := Game.clean_value(cur)
 	if not Game.set_special(cur, key, id):
+		toast("Paran yetmiyor.")
 		return
 	var up := roundi((Game.clean_value(cur) - was) / 500) * 500
 	if id == "":
@@ -2634,7 +2646,7 @@ func _set_special(key: String, id: String) -> void:
 
 func _special_title(t: String) -> void:
 	body.add_child(label(t, 38, Color("9a6a0c"), true))
-	body.add_child(label("Seviye, alet ve oyun parası istemez. Arabanın değerini artırır. Arabayı satınca paket sende kalır, yeni arabana yine takarsın.", 27, MUTED))
+	body.add_child(label("Seviye ve alet istemez, arabanın değerini artırır. Her parçanın ilk takılışı bedava, sonraki arabalarında oyun parasıyla takılır.", 27, MUTED))
 
 func _chips(look: Dictionary, key: String, table: Dictionary, per: int) -> void:
 	var items := []

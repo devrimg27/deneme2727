@@ -26,7 +26,7 @@ func _ready() -> void:
 		new_game()
 
 ## Sonradan eklenen alanlar: eski kayıtlara da aynen eklenir.
-const FRESH := {"time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "pist": 0.0, "level_seen": 1, "bank_bad": 0, "gifts": {}, "friends": [], "deals": [], "park": -1, "gal": 0, "trend": {}, "gal_day": 0, "staff": {}, "reviews": [], "soon": [], "votes": 0, "faith": {"day": 0, "done": [], "wudu": 0, "respect": 0, "streak": 0, "last": 0, "seen": 0}, "place": {"name": "Usta Garaj", "shut": false}, "book": {"last": null, "days": []}, "fiyat": {"until": 0, "renew": false, "plan": 0}, "story": {"at": 0, "day": 0, "picks": []}, "yol": Story.YOL, "cases": [], "guide": -1, "love": Bonds.LOVE, "cafe": Bonds.CAFE, "vault": {}, "pack_wait": {}, "pack_on": [], "me": {"on": {}, "own": []}, "sign": {"zemin": "stok", "yazi": "stok", "neon": false, "slogan": ""}, "card": {"theme": "petrol", "car": 0, "friends": []}}
+const FRESH := {"ilk": [], "time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "pist": 0.0, "level_seen": 1, "bank_bad": 0, "gifts": {}, "friends": [], "deals": [], "park": -1, "gal": 0, "trend": {}, "gal_day": 0, "staff": {}, "reviews": [], "soon": [], "votes": 0, "faith": {"day": 0, "done": [], "wudu": 0, "respect": 0, "streak": 0, "last": 0, "seen": 0}, "place": {"name": "Usta Garaj", "shut": false}, "book": {"last": null, "days": []}, "fiyat": {"until": 0, "renew": false, "plan": 0}, "story": {"at": 0, "day": 0, "picks": []}, "yol": Story.YOL, "cases": [], "guide": -1, "love": Bonds.LOVE, "cafe": Bonds.CAFE, "vault": {}, "pack_wait": {}, "pack_on": [], "me": {"on": {}, "own": []}, "sign": {"zemin": "stok", "yazi": "stok", "neon": false, "slogan": ""}, "card": {"theme": "petrol", "car": 0, "friends": []}}
 
 func new_game() -> void:
 	s = {"cash": START_CASH, "day": 1, "xp": 0, "rep": 50, "next_id": 1, "debt": 0, "sold": 0,
@@ -558,16 +558,50 @@ func special(c: Dictionary, key: String) -> String:
 static func special_pack(key: String) -> String:
 	return {"engine": "motor", "rim": "vitrin"}.get(key, "yukseltme")
 
-## Özel parçayı takar; id "" ise söker. Bedavadır, alet ve seviye istemez, arabanın değerini artırır (special_worth).
+## Paketten çıkan her parçanın ilk takılışı bedavadır, sonraki arabalarda oyun parasıyla takılır.
+## Bu arabaya bir kere takılan (sökülse de) ve hediye gelen arabaya takılan hep bedavadır.
+func pays(c: Dictionary, part: String) -> bool:
+	return not gifted(c) and part in s.ilk and not part in c.get("takildi", [])
+
+func _fitted_once(c: Dictionary, part: String) -> void:
+	if not part in s.ilk:
+		s.ilk.append(part)
+	if not part in c.get_or_add("takildi", []):
+		c.takildi.append(part)
+
+## Sonraki arabaya takma ücreti: kattığı değerin beşte dördü. Takmak yine kazançlıdır ama para basmaz.
+func special_cost(c: Dictionary, key: String, id: String) -> int:
+	if not pays(c, key + ":" + id):
+		return 0
+	var bare := c.duplicate(true)
+	bare.get("ozel", {}).erase(key)
+	var base: float = Data.MODELS[c.model].base
+	return maxi(_round(maxf(base * 0.01, (special_worth(with_special(bare, key, id)) - special_worth(bare)) * 0.8), 500), 500)
+
+func _pay_part(c: Dictionary, k: int) -> bool:
+	if s.cash < k:
+		return false
+	s.cash -= k
+	c.spent = c.get("spent", 0) + k
+	if k > 0:
+		_log("modif")
+	return true
+
+## Özel parçayı takar (ilk seferi bedava, sonra special_cost); id "" ise söker. Alet ve seviye istemez, arabanın değerini artırır (special_worth).
 func set_special(c: Dictionary, key: String, id: String) -> bool:
 	cured = []
 	if id != "" and not Store.has(special_pack(key)):
 		return false
 	var q: Dictionary = c.get_or_add("ozel", {})
 	if id == "":
+		if q.has(key):
+			_fitted_once(c, key + ":" + String(q[key]))
 		q.erase(key)
 		relapse(c, key)
 	else:
+		if not _pay_part(c, special_cost(c, key, id)):
+			return false
+		_fitted_once(c, key + ":" + id)
 		q[key] = id
 		renew(c, key)
 	commit()
@@ -1344,6 +1378,10 @@ func set_rim(c: Dictionary, id: String) -> bool:
 	commit()
 	return true
 
+## Havalı süspansiyonu taktırma ücreti (paketi olana).
+func air_cost(c: Dictionary) -> int:
+	return stance_cost(c, "ride", "hava") if pays(c, "ride:hava") else 0
+
 ## Yükseklik ("ride") ve lastik ölçüsü ("tread").
 func stance_cost(c: Dictionary, key: String, id: String) -> int:
 	return _round(Data.MODELS[c.model].base * (Data.RIDES if key == "ride" else Data.TREADS)[id].cost, 500)
@@ -1353,13 +1391,12 @@ func set_stance(c: Dictionary, key: String, id: String) -> bool:
 	if key == "ride" and Data.RIDES[id].has("pack"):
 		if not body_pack(c):
 			return false
-		k = 0
-	if s.cash < k:
+		k = air_cost(c)
+	if not _pay_part(c, k):
 		return false
-	s.cash -= k
-	if k > 0:
-		_log("modif")
-	c.spent += k
+	for id_: String in [id, c.get(key, "stok")]:
+		if key == "ride" and Data.RIDES[id_].has("pack"):
+			_fitted_once(c, "ride:" + id_)
 	c[key] = id
 	renew(c, key if id != "stok" else "")
 	commit()
@@ -1385,7 +1422,7 @@ static func kits_for(model: String) -> Array:
 	var on: Array = CarMeta.M[model].get("kit", [])
 	return Data.KITS.keys().filter(func(k): return k in on)
 
-## Özel tampon paketi ya da arabanın kendi paketi alındıysa bütün parçalar ve havalı süspansiyon bedava takılır.
+## Özel tampon paketi ya da arabanın kendi paketi alındıysa bütün parçalar ve havalı süspansiyon açılır.
 func body_pack(c: Dictionary) -> bool:
 	return Store.has("govde") or (Data.MODELS[c.model].has("pack") and model_open(c.model))
 
@@ -1395,6 +1432,10 @@ func kit_open(c: Dictionary, id: String) -> bool:
 ## Parçanın oyundaki bedeli; arabanın değerine de bu sayılır.
 func kit_cost(c: Dictionary, id: String) -> int:
 	return _round(Data.MODELS[c.model].base * Data.KITS[id].cost, 500)
+
+## Bu arabaya taktırma ücreti: paketi olana ilk seferi bedava.
+func kit_fee(c: Dictionary, id: String) -> int:
+	return kit_cost(c, id) if not body_pack(c) or pays(c, "kit:" + id) else 0
 
 ## Arabaya parça takılmış hâli: birlikte durmayanı indirir.
 static func with_kit(on: Array, id: String) -> Array:
@@ -1406,16 +1447,15 @@ func set_kit(c: Dictionary, id: String, fit: bool) -> bool:
 	if fit == (id in on) or not id in kits_for(c.model) or (fit and not kit_open(c, id)):
 		return false
 	if fit:
-		var k := 0 if body_pack(c) else kit_cost(c, id)
-		if s.cash < k:
+		if not _pay_part(c, kit_fee(c, id)):
 			return false
-		s.cash -= k
-		if k > 0:
-			_log("modif")
-		c.spent += k
+		if body_pack(c):
+			_fitted_once(c, "kit:" + id)
 		c["kit"] = with_kit(on, id)
 		renew(c, id)
 	else:
+		if body_pack(c):
+			_fitted_once(c, "kit:" + id)
 		c["kit"] = on.filter(func(k): return k != id)
 		relapse(c, id)
 		cured = []

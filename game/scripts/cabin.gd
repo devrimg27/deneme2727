@@ -30,6 +30,8 @@ var blink := false
 var knobs := {}
 var start_b: Tus
 var view: SubViewport
+var dial_t := 0.0
+var seen := false # geçen karede içeriden mi bakılıyordu
 var gauge: Gauge
 var panel: MeshInstance3D
 var arms := []
@@ -319,8 +321,11 @@ func step(dt: float, inside: bool) -> void:
 	m._level(snd.loop_ruzgar, wind if wind > 0.05 else 0.0)
 	if radio > 0:
 		snd["radyo%d" % radio].volume_db = (-9 if inside else -20) - (22 if m.ezan.playing() else 0)
-	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if inside else SubViewport.UPDATE_DISABLED
-	if inside:
+	# Kadran saniyede yirmi kere tazelenir: gözle aynı, her karede yüzlerce çizgi çizilmez.
+	dial_t += dt
+	if inside and (dial_t >= 0.048 or not seen or World.lite == false):
+		dial_t = 0.0
+		view.render_target_update_mode = SubViewport.UPDATE_ONCE
 		var d := gauge.d
 		d.on = on
 		d.kmh = p.kmh()
@@ -340,6 +345,7 @@ func step(dt: float, inside: bool) -> void:
 		# Beyaz ve sarı kadranlar gece göz almasın.
 		var pale := Color(String(gauge.look.yuz)).get_luminance() > 0.4
 		panel.material_override.albedo_color = Color.WHITE * lerpf(0.9, 0.5 if pale else 0.8, clampf(m.night_at, 0, 1))
+	seen = inside
 	_place(inside)
 
 func lit(k: String) -> bool:

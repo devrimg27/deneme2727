@@ -37,13 +37,23 @@ varying vec3 op;
 varying vec3 on;
 varying float ro;
 varying vec3 f0;
+// 0: zayıf telefon. Kabin ekranın yarısını kaplar; bulanık çevre ışığı orada köşede okunur, noktada okuma yapılmaz.
+global uniform float ince;
+varying vec3 cevre;
+varying vec3 parilti;
 
 void vertex() {
 	if (uzat.x != 1.0 && VERTEX.x > 0.09) {
 		VERTEX.y += uzat.y * smoothstep(0.09, 0.36, VERTEX.x);
 		VERTEX.x = 0.09 + (VERTEX.x - 0.09) * uzat.x;
 	}
-	ox = VERTEX.x; op = VERTEX; on = NORMAL; WORLD_VARYINGS }
+	ox = VERTEX.x; op = VERTEX; on = NORMAL; WORLD_VARYINGS
+	if (ince < 0.5 && gren > 0.0) {
+		vec3 n = normalize(wn);
+		cevre = env_at(gren < 2.5 && on.y < -0.5 && op.y > 1.03 ? normalize(vec3(n.x, 0.8, n.z)) : normalize(n + vec3(0.0, 0.35, 0.0)), 6.3);
+		parilti = env_ref(CAMERA_POSITION_WORLD, n, 0.6);
+	}
+}
 
 // Yüzeye en yakın düzlemden okunan pütür: iki komşu okuma eğimi verir.
 vec3 putur(vec3 n, float sik, float guc) {
@@ -102,8 +112,10 @@ void fragment() {
 	float ort = 0.0; // çevreden yumuşak ışık
 	if (gren > 0.0 && m < 0.5) {
 		// Göze çok yakın yüzde (direk, tavan, ayna) pütür kum gibi görünmesin.
-		float yakin = mix(0.25, 1.0, smoothstep(0.7, 1.8, distance(CAMERA_POSITION_WORLD, wp)));
-		gn = putur(nn, gren > 1.5 ? 420.0 : 520.0, (gren > 1.5 ? 0.4 : 0.35) * yakin);
+		if (ince > 0.5) {
+			float yakin = mix(0.25, 1.0, smoothstep(0.7, 1.8, distance(CAMERA_POSITION_WORLD, wp)));
+			gn = putur(nn, gren > 1.5 ? 420.0 : 520.0, (gren > 1.5 ? 0.4 : 0.35) * yakin);
+		}
 		NORMAL = normalize(mat3(VIEW_MATRIX) * gn);
 		// Kabinde ışık camlardan girer: tabana indikçe söner, yukarı bakan yüz çok alır.
 		ort = gren > 1.5 ? (gren > 2.5 ? 2.2 : mix(0.3, 1.0, smoothstep(0.35, 1.05, op.y))) * (0.55 + 0.45 * nn.y + 0.45 * max(-nn.y, 0.0)) : 0.75 + 0.25 * nn.y + tavan * 0.2;
@@ -116,10 +128,15 @@ void fragment() {
 	METALLIC = 0.0;
 	SPECULAR = 0.0;
 	ROUGHNESS = 1.0;
-	vec3 ic = env_at(tavan > 0.5 ? normalize(vec3(gn.x, 0.8, gn.z)) : normalize(gn + vec3(0.0, 0.35, 0.0)), 6.3);
+	bool ucuz = ince < 0.5 && gren > 0.0;
+	vec3 ic = vec3(0.0);
+	if (ucuz) ic = cevre;
+	else if (gren > 0.0) ic = env_at(tavan > 0.5 ? normalize(vec3(gn.x, 0.8, gn.z)) : normalize(gn + vec3(0.0, 0.35, 0.0)), 6.3);
 	// Kabine giren gök ışığı döşemeden, camdan, yoldan seke seke ısınır: masmavi kalmaz.
 	if (gren > 1.5 || tavan > 0.5) ic = mix(ic, vec3(dot(ic, vec3(0.3, 0.55, 0.15))) * vec3(1.09, 1.0, 0.9), 0.72) * 1.55 + 0.02 * ic;
-	EMISSION = env_ref(CAMERA_POSITION_WORLD, gn, max(ro * 0.8, 0.35 * cov)) * f * shine * mix(1.0, 0.35, ro * (1.0 - m)) + (gren > 0.0 ? c * ic * ort * (gren > 1.5 ? 1.3 : 0.55) + c * fill * 0.25 : c * fill * (0.7 + 0.3 * nn.y)) + c * (ox > 0.0 || glow.r > 0.0 && glow_back.r == 0.0 ? glow : glow_back) + c * neon * step(0.3, c.b - c.r);
+	vec3 yan = parilti;
+	if (!ucuz || ro < 0.45 || cov > 0.0) yan = env_ref(CAMERA_POSITION_WORLD, gn, max(ro * 0.8, 0.35 * cov));
+	EMISSION = yan * f * shine * mix(1.0, 0.35, ro * (1.0 - m)) + (gren > 0.0 ? c * ic * ort * (gren > 1.5 ? 1.3 : 0.55) + c * fill * 0.25 : c * fill * (0.7 + 0.3 * nn.y)) + c * (ox > 0.0 || glow.r > 0.0 && glow_back.r == 0.0 ? glow : glow_back) + c * neon * step(0.3, c.b - c.r);
 	EMISSION += ALBEDO * lam * 0.7;
 	// Sürücü koltuğundan bakınca ayna camları: yanlarda ve ortada arkadaki yol görünür.
 	vec2 ay = vec2(op.x - icten.y, op.y - icten.z);
