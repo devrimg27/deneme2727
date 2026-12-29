@@ -1431,6 +1431,11 @@ func _sounds() -> void:
 	check(start.max() - start.min() > 0.25, "marş sesleri farklı")
 
 func _physics() -> void:
+	# Motorun manası olsun: güçsüz araba belirgin yavaş, motor takınca belirgin hızlı.
+	var slow := Game.quarter({"model": "poyraz", "defects": [], "mods": {}})
+	var swap := Game.quarter({"model": "poyraz", "defects": [], "mods": {}, "engine": "i4t"})
+	var fast := Game.quarter({"model": "kasirga", "defects": [], "mods": {}})
+	check(swap < slow * 0.85 and fast < slow * 0.75, "motor ve araba farkı hissedilir: poyraz %.1f, motorlu %.1f, kasırga %.1f sn" % [slow, swap, fast])
 	for k in Data.MODELS:
 		var c := {"model": k, "defects": [], "mods": {}}
 		var p := CarPhysics.new().setup(c)

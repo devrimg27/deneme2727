@@ -143,7 +143,8 @@ func _process(dt: float) -> void:
 		turn = move_toward(turn, 0, dt * (2.0 + absf(turn) * 5.0))
 		var v := turn / LOCK
 		s = signf(v) * pow(absf(v), 1.25)
-	steer = s
+	# Hızlandıkça direksiyon hassaslaşır: 90'da az çevirmek yeter, park ederken ince ayar kalır.
+	steer = s * (1.0 + clampf((kmh - 25.0) / 65.0, 0.0, 1.0) * 1.1 * (1.0 - absf(s)))
 	look = look.lerp(see, minf(1, dt * 9))
 	gas = move_toward(gas, g, dt * 5)
 	brake = move_toward(brake, b, dt * 7)

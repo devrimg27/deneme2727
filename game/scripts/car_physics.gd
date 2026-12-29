@@ -10,9 +10,12 @@ const R := 0.3
 const GEARS := [3.6, 2.1, 1.42, 1.04, 0.82]
 const PEAK := 5600.0
 const LIMIT := 6400.0
+## Telefonda sürmek zordur: lastik viraja gerçeğinden biraz fazla tutunur.
+const VIRAJ := 1.15
 
 var mass := 1200.0
 var hp := 100.0
+var zip := 1.0 # güçsüz araba ağırdan kalkar (setup)
 var mu := 0.95
 var stop := 1.0
 ## Çim ve toprak: soft 0..1 kaç tekerin yumuşak zeminde olduğu, edge sağ (+) ya da sol (-) yanın daha çok battığı.
@@ -89,7 +92,7 @@ func setup(c: Dictionary, wheelbase := 2.5) -> CarPhysics:
 	hp = Game.power(c)
 	rear = m.drive == "R"
 	base = wheelbase
-	mu = 0.92 + 0.07 * Game.mod(c, "tires") - (0.14 if "tires" in c.defects else 0.0)
+	mu = grip(c) + 0.07 * Game.mod(c, "tires") - (0.14 if "tires" in c.defects else 0.0)
 	dry = mu
 	lug = (0.6 if c.get("tread", "stok") == "arazi" else 0.0) + (0.2 if c.get("ride", "stok") == "yuksek" else 0.0)
 	stop = 1.0 + 0.1 * Game.mod(c, "brakes") - (0.55 if "brakes" in c.defects else 0.0)
@@ -112,9 +115,18 @@ func setup(c: Dictionary, wheelbase := 2.5) -> CarPhysics:
 	sparks = "electric" in c.defects
 	if Game.sick(c, "oil") or Game.sick(c, "gasket"):
 		hp *= 0.85
+	zip = pep(hp, mass)
 	var top := pow(hp * 745.7 * 0.85 / (0.5 * 1.2 * cda), 1.0 / 3.0)
 	final = PEAK * TAU / 60.0 * R / (top * GEARS[-1])
 	return self
+
+## Güçlü arabanın lastiği de iyidir, gücünü yere basar. Sonradan takılan motorun payı daha azdır: kalanını lastik almak tamamlar.
+static func grip(c: Dictionary) -> float:
+	var m: Dictionary = Data.MODELS[c.model]
+	return 0.9 + 0.21 * clampf((maxf(m.hp, Game.power(c) * 0.6) * 1000.0 / m.kg - 90.0) / 290.0, 0.0, 1.0)
+
+static func pep(power: float, kg: float) -> float:
+	return clampf(pow(power * 1000.0 / kg / 125.0, 0.5), 0.74, 1.0)
 
 static func curve(r: float) -> float:
 	return clampf(1.0 - pow((r - 3900.0) / 5200.0, 2.0), 0.35, 1.0)
@@ -128,10 +140,10 @@ func torque(r: float) -> float:
 func max_steer() -> float:
 	var v := absf(vx)
 	# Yüksek araçta denge sistemi, devirecek kadar sert dönüşe izin vermez.
-	return minf(0.6, atan(base * minf(mu, side / high * 0.92) * G * 1.05 / maxf(v * v, 1.0)) + 0.045)
+	return minf(0.6, atan(base * minf(mu * VIRAJ, side / high * 0.92) * G * 1.05 / maxf(v * v, 1.0)) + 0.045)
 
 static func tire(slip: float, hold: float, used: float) -> float:
-	return -hold * sqrt(maxf(0.05, 1.0 - used * used)) * sin(1.35 * atan(9.0 * slip))
+	return -hold * VIRAJ * sqrt(maxf(0.05, 1.0 - used * used)) * sin(1.35 * atan(9.0 * slip))
 
 ## Yana kayarken tekere vuran engel (bordür, duvar) arabayı o yana devirmeye çalışır. dir: +1 sağa, v: çarpma hızı.
 func trip(dir: float, v: float) -> void:
@@ -238,7 +250,7 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 		hold4[i] = dry * (1.0 - s4 * lerpf(0.36, 0.12, lug)) * load[i] * clampf(1.05 - 0.05 * load[i] / usual, 0.85, 1.04)
 	var drive := 0.0
 	if shift <= 0.0:
-		drive = torque(maxf(rpm, 1000.0)) * ratio * final * 0.85 / R * pedal * push
+		drive = torque(maxf(rpm, 1000.0)) * ratio * final * 0.85 / R * pedal * push * zip
 	# Denge kontrolü: arka kayınca gazı kısar.
 	drive *= clampf(1.0 - (slide - 0.09) * 7.0, 0.1, 1.0)
 	if back:
@@ -311,7 +323,7 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 		slide = absf(back_slip)
 		# Denge sistemi (ESP): frende ve virajda savrulmayı toplar; el freni çekiliyken karışmaz.
 		if not hand:
-			var ref := clampf(vx * tan(steer) / base, -0.92 * mu * G / vx, 0.92 * mu * G / vx)
+			var ref := clampf(vx * tan(steer) / base, -0.92 * VIRAJ * mu * G / vx, 0.92 * VIRAJ * mu * G / vx)
 			if absf(yaw) > absf(ref) or yaw * ref < 0.0:
 				yaw = lerpf(yaw, ref, minf(1.0, help * (5.0 if stopf > 0.0 else 3.0) * clampf(slide * 9.0, 0, 1) * dt))
 			vy = lerpf(vy, yaw * b, minf(1.0, help * 5.0 * clampf((slide - 0.09) * 10.0, 0, 1) * dt))

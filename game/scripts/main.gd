@@ -2818,7 +2818,6 @@ func start_drive(c: Dictionary, from := [], why := "free") -> void:
 	_shadow(70)
 	show_car(c)
 	drive = CarPhysics.new().setup(c, car_node.base)
-	drive.push = 1.2
 	crash_fx = 0.0
 	if kaza:
 		kaza.queue_free()

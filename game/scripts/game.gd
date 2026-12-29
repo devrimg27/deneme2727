@@ -755,9 +755,9 @@ func engines_for(c: Dictionary) -> Array:
 ## Kâğıt üstünde hız: [0-100 saniye, son hız]. Motor listesindeki çubuklar için.
 func figures(c: Dictionary) -> Array:
 	var q: Dictionary = Data.MODELS[c.model]
-	var p := power(c) * 745.7 * 0.85
+	var p := power(c) * 745.7 * 0.85 * CarPhysics.pep(power(c), q.kg)
 	var cda := 1.0 if q.kg < 3000 and q.kg > 1700 else (3.2 if q.kg >= 3000 else 0.66)
-	var grip: float = (0.92 + 0.07 * mod(c, "tires")) * 0.92 * 9.81 * (0.56 if q.drive == "R" else 0.5)
+	var grip: float = (CarPhysics.grip(c) + 0.07 * mod(c, "tires")) * 0.92 * 9.81 * (0.56 if q.drive == "R" else 0.5)
 	var v := 0.5
 	var t := 0.0
 	while v < 27.8 and t < 60:
