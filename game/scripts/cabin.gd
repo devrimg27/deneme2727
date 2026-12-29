@@ -341,7 +341,7 @@ func step(dt: float, inside: bool) -> void:
 		d.hand = hand
 		d.lamps = Lamba.of(c, p)
 		d.dark = 0.55 if crank > 0 and fmod(clock, 0.2) < 0.1 else (0.35 if "electric" in c.defects and on and fmod(clock, 5.3) < 0.09 else 0.0)
-		gauge.queue_redraw()
+		gauge.fresh()
 		# Beyaz ve sarı kadranlar gece göz almasın.
 		var pale := Color(String(gauge.look.yuz)).get_luminance() > 0.4
 		panel.material_override.albedo_color = Color.WHITE * lerpf(0.9, 0.5 if pale else 0.8, clampf(m.night_at, 0, 1))
@@ -382,11 +382,8 @@ func _place(inside: bool) -> void:
 		b.position = Vector2(a + (i % 6) * (w + 10), y - 128 * (i / 6))
 		var l := lit(k)
 		b.col = Color("ff5a48") if k in ["hand", "hazard"] else (Color("4be07a") if k in ["left", "right", "motor"] else Color("f5b81c"))
-		if l != b.lit:
-			b.lit = l
-			b.queue_redraw()
+		b.lit = l
 	start_b.visible = not on and crank <= 0
 	start_b.size = Vector2(300, 226)
 	start_b.position = Vector2(mid - 150, size.y - (516 if inside else 388))
 	start_b.lit = fmod(Time.get_ticks_msec() / 1000.0, 1.1) < 0.6
-	start_b.queue_redraw()

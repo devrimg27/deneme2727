@@ -3059,7 +3059,9 @@ func _drive_step(dt: float) -> void:
 	dials.lamps = Lamba.of(c, drive) if ctl.on else []
 	_symptoms(v, brake)
 	dials.position = Vector2(edge, hud.size.y + 34)
-	dials.queue_redraw()
+	if not cabin or dials.lamps != [] or dials.has_meta("dolu"):
+		dials.queue_redraw()
+		dials.set_meta("dolu", not cabin or dials.lamps != [])
 	var n := 0
 	out_b.visible = v < 4 and trip == "free"
 	horn_b.visible = not cabin
@@ -3072,7 +3074,6 @@ func _drive_step(dt: float) -> void:
 			continue
 		b.size = Vector2(118, 130)
 		b.position = Vector2(ui.size.x - edge - 126 - (n % 3) * 138, 272 + n / 3 * 142)
-		b.queue_redraw()
 		n += 1
 	var near := _drive_near()
 	act.visible = near != "" and v < 25 and ctl.on

@@ -37,7 +37,7 @@ static func draw(on: CanvasItem, k: String, at: Vector2, r: float, col: Color) -
 			l.append(v.call(q[i], q[i + 1]))
 		if shut:
 			l.append(l[0])
-		on.draw_polyline(l, col, w, true)
+		Ciz.polyline(on, l, col, w)
 	match k:
 		"motor":
 			line.call([-0.62, -0.35, -0.3, -0.35, -0.12, -0.58, 0.35, -0.58, 0.35, -0.35, 0.55, -0.35, 0.68, -0.1, 0.92, -0.1, 0.92, 0.5, 0.68, 0.5, 0.55, 0.68, -0.25, 0.68, -0.45, 0.42, -0.62, 0.42], true)
@@ -50,37 +50,37 @@ static func draw(on: CanvasItem, k: String, at: Vector2, r: float, col: Color) -
 			line.call([-0.6, 0.0, -0.95, -0.18, -0.95, 0.1, -0.6, 0.3])
 			line.call([-0.15, -0.1, -0.15, -0.35])
 			line.call([-0.38, -0.35, 0.08, -0.35])
-			on.draw_circle(v.call(0.98, 0.1), r * 0.12, col)
+			Ciz.circle(on, v.call(0.98, 0.1), r * 0.12, col)
 		"fren":
-			on.draw_arc(at, r * 0.62, 0, TAU, 28, col, w, true)
-			on.draw_arc(at, r * 0.92, -0.8, 0.8, 12, col, w, true)
-			on.draw_arc(at, r * 0.92, PI - 0.8, PI + 0.8, 12, col, w, true)
+			Ciz.arc(on, at, r * 0.62, 0, TAU, 28, col, w)
+			Ciz.arc(on, at, r * 0.92, -0.8, 0.8, 12, col, w)
+			Ciz.arc(on, at, r * 0.92, PI - 0.8, PI + 0.8, 12, col, w)
 			line.call([0, -0.34, 0, 0.12])
-			on.draw_circle(v.call(0, 0.32), w * 0.65, col)
+			Ciz.circle(on, v.call(0, 0.32), w * 0.65, col)
 		"vites":
-			on.draw_arc(at, r * 0.6, 0, TAU, 28, col, w, true)
+			Ciz.arc(on, at, r * 0.6, 0, TAU, 28, col, w)
 			for i in 8:
 				var a := TAU * i / 8.0
-				on.draw_line(at + Vector2.from_angle(a) * r * 0.6, at + Vector2.from_angle(a) * r * 0.88, col, w * 1.7, true)
+				Ciz.line(on, at + Vector2.from_angle(a) * r * 0.6, at + Vector2.from_angle(a) * r * 0.88, col, w * 1.7)
 			line.call([0, -0.32, 0, 0.1])
-			on.draw_circle(v.call(0, 0.3), w * 0.65, col)
+			Ciz.circle(on, v.call(0, 0.3), w * 0.65, col)
 		"hararet":
 			line.call([-0.1, -0.85, -0.1, 0.2])
 			line.call([-0.1, -0.7, 0.35, -0.7])
 			line.call([-0.1, -0.35, 0.35, -0.35])
-			on.draw_circle(v.call(-0.1, 0.3), r * 0.22, col)
+			Ciz.circle(on, v.call(-0.1, 0.3), r * 0.22, col)
 			line.call([-0.95, 0.72, -0.6, 0.58, -0.3, 0.75, 0.0, 0.62, 0.3, 0.75, 0.6, 0.58, 0.95, 0.72])
 		"direksiyon":
-			on.draw_arc(at - Vector2(r * 0.18, 0), r * 0.66, 0, TAU, 28, col, w, true)
-			on.draw_circle(at - Vector2(r * 0.18, 0), r * 0.16, col)
+			Ciz.arc(on, at - Vector2(r * 0.18, 0), r * 0.66, 0, TAU, 28, col, w)
+			Ciz.circle(on, at - Vector2(r * 0.18, 0), r * 0.16, col)
 			line.call([-0.84, 0.0, 0.48, 0.0])
 			line.call([-0.18, 0.0, -0.18, 0.66])
 			line.call([0.85, -0.55, 0.85, 0.2])
-			on.draw_circle(v.call(0.85, 0.5), w * 0.65, col)
+			Ciz.circle(on, v.call(0.85, 0.5), w * 0.65, col)
 		"lastik":
-			on.draw_arc(at - Vector2(0, r * 0.08), r * 0.66, PI * 0.72, PI * 2.28, 24, col, w, true)
+			Ciz.arc(on, at - Vector2(0, r * 0.08), r * 0.66, PI * 0.72, PI * 2.28, 24, col, w)
 			line.call([-0.55, 0.4, -0.72, 0.62, 0.72, 0.62, 0.55, 0.4])
 			for i in 4:
 				line.call([-0.5 + i * 0.33, 0.62, -0.5 + i * 0.33, 0.84])
 			line.call([0, -0.42, 0, 0.08])
-			on.draw_circle(v.call(0, 0.32), w * 0.65, col)
+			Ciz.circle(on, v.call(0, 0.32), w * 0.65, col)

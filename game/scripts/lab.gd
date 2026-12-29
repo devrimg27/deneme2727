@@ -29,6 +29,9 @@ func watch(what: String, secs: float) -> void:
 	var worst := all[int(all.size() * 0.99)]
 	say("%s: ortalama %.1f kare/sn, kötü an %.1f kare/sn, en uzun takılma %.0f ms, takılmaların toplamı %.0f ms, kademe %d" % [what, all.size() / secs, 1000.0 / maxf(worst, 0.1), all[-1], late, m.level + 1])
 
+var draw_at := 0
+var draw_us := 0
+
 ## Kabinden bakış: araba durur, yükler tek tek kapatılır. Araya "hepsi" girer ki ısınma belli olsun.
 func cabin(c: Dictionary, quick: float) -> void:
 	m.ctl.auto = true
@@ -54,6 +57,8 @@ func cabin(c: Dictionary, quick: float) -> void:
 		["kabin eski boya", func(): RenderingServer.global_shader_parameter_set("ince", 1.0), func(): RenderingServer.global_shader_parameter_set("ince", 0.0)],
 		["eski konsol", func(): car._konsol(false), func(): car._konsol(true)],
 		["lamba açık", func(): m.ctl.dome = true, func(): m.ctl.dome = false],
+		["kadran donuk", func(): m.ctl.dial_t = -1e9, func(): m.ctl.dial_t = 1.0],
+		["sürüş hesabı kapalı", func(): m.ctl.car = null, func(): m.ctl.car = car],
 		["oyun durur", func(): m.set_process(false), func(): m.set_process(true)],
 		["arayüz kapalı", func(): m.ui.visible = false, func(): m.ui.visible = true],
 		["hepsi", Callable(), Callable()],
@@ -61,8 +66,10 @@ func cabin(c: Dictionary, quick: float) -> void:
 		["araba kapalı", func(): car.visible = false, func(): car.visible = true],
 		["şehir kapalı", func(): m.town.visible = false, func(): m.town.visible = true],
 		["3 boyut kapalı", func(): get_viewport().disable_3d = true, func(): get_viewport().disable_3d = false]]
-	for k in parts:
+	for k in parts.keys().filter(func(x): return x == "metal.gdshader"):
 		steps.append(["%s kapalı (%d)" % [k, parts[k].size()], show.bind(parts[k], false), show.bind(parts[k], true)])
+	RenderingServer.frame_pre_draw.connect(func(): draw_at = Time.get_ticks_usec())
+	RenderingServer.frame_post_draw.connect(func(): draw_us += Time.get_ticks_usec() - draw_at)
 	for tur in 2:
 		for q in steps:
 			if q[1].is_valid():
@@ -70,10 +77,11 @@ func cabin(c: Dictionary, quick: float) -> void:
 			await get_tree().create_timer(0.5 * quick).timeout
 			var from := Time.get_ticks_usec()
 			var n := 0
+			draw_us = 0
 			while Time.get_ticks_usec() - from < 1.6e6 * quick or n < 3:
 				await get_tree().process_frame
 				n += 1
-			say("Kabin, %s: %.1f ms (oyun işi %.1f ms)" % [q[0], (Time.get_ticks_usec() - from) / 1000.0 / n, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0])
+			say("Kabin, %s: %.1f ms (çizim ve bekleme %.1f ms)" % [q[0], (Time.get_ticks_usec() - from) / 1000.0 / n, draw_us / 1000.0 / n])
 			if q[2].is_valid():
 				q[2].call()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)

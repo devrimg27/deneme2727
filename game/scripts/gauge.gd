@@ -33,8 +33,32 @@ const LOOKS := {
 	"simsek": {"tip": "dijital", "yuz": "06080c", "zemin": "05070a", "ink": "f0faff", "ibre": "ff2a3c", "isik": "38e0ff", "halka": "38e0ff"},
 }
 var font: Font
+## Kadran iki kattır: sabit yüz (yalnız bir lamba yanınca, kontak dönünce yeniden çizilir) ve üstünde ibreler, sayılar.
+var live := Control.new()
+var ci: CanvasItem
+var mov := false
+var face := []
 var look: Dictionary = LOOKS.poyraz
 var d := {"kmh": 0.0, "rpm": 0.0, "gear": "P", "fuel": 50.0, "heat": 0.5, "km": 0, "trip": 0.0, "top": 200.0, "on": false, "sig": 0, "blink": false, "beam": false, "hand": false, "lamps": [], "dark": 0.0}
+
+func _ready() -> void:
+	live.size = size
+	live.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	live.draw.connect(_paint.bind(live, true))
+	add_child(live)
+
+func _draw() -> void:
+	_paint(self, false)
+
+## Yeni değerler geldi: ibreler hep, sabit yüz yalnız değiştiyse çizilir.
+func fresh() -> void:
+	var key := [look, d.on, d.sig if d.blink else 0, d.beam, d.hand, d.top, d.fuel < 12, d.heat > 0.8]
+	for q in d.lamps:
+		key.append([q[0], q[1], q[2] and Lamba.dim()])
+	if key != face:
+		face = key
+		queue_redraw()
+	live.queue_redraw()
 
 ## Kadranı o arabaya göre seçer, çizildiği ekranı direksiyonun arkasına koyar.
 func screen(car: Car, view: SubViewport) -> MeshInstance3D:
@@ -63,53 +87,61 @@ func _c(k: String) -> Color:
 	return Color(String(look[k]))
 
 func _t(p: Vector2, s: String, size_: int, col := Color.WHITE) -> void:
-	draw_string(font, p - Vector2(100, 0), s, HORIZONTAL_ALIGNMENT_CENTER, 200, size_, col)
+	ci.draw_string(font, p - Vector2(100, 0), s, HORIZONTAL_ALIGNMENT_CENTER, 200, size_, col)
 
 ## Yuvarlak kadran: n büyük çizgi, her birinin yanında sayı.
 func _dial(c: Vector2, r: float, v: float, n: int, step: int, red: float) -> void:
+	if mov:
+		_needle(c, r - 16, PI * 0.75 + PI * 1.5 * clampf(v, 0, 1.03), 6)
+		return
 	var ink := _c("ink")
-	draw_circle(c, r, _c("yuz"))
-	draw_arc(c, r, 0, TAU, 56, _c("halka"), 4, true)
+	Ciz.circle(ci, c, r, _c("yuz"))
+	Ciz.arc(ci, c, r, 0, TAU, 56, _c("halka"), 4)
 	if red < 1:
-		draw_arc(c, r - 8, PI * 0.75 + PI * 1.5 * red, PI * 2.25, 20, Color("e23a2a"), 6, true)
+		Ciz.arc(ci, c, r - 8, PI * 0.75 + PI * 1.5 * red, PI * 2.25, 20, Color("e23a2a"), 6)
 	for i in n * 2 + 1:
 		var a := PI * 0.75 + PI * 1.5 * i / (n * 2.0)
 		var k := Vector2.from_angle(a)
-		draw_line(c + k * (r - 5), c + k * (r - (17 if i % 2 == 0 else 11)), ink, 3.0 if i % 2 == 0 else 1.6, true)
+		Ciz.line(ci, c + k * (r - 5), c + k * (r - (17 if i % 2 == 0 else 11)), ink, 3.0 if i % 2 == 0 else 1.6)
 		if i % 2 == 0:
 			_t(c + k * (r - 31) + Vector2(0, 7), str(i / 2 * step), 19 if r > 90 else 16, ink)
-	_needle(c, r - 16, PI * 0.75 + PI * 1.5 * clampf(v, 0, 1.03), 6)
 
 func _needle(c: Vector2, r: float, a: float, w: float) -> void:
 	var q := Vector2.from_angle(a)
-	draw_line(c - q * r * 0.15, c + q * r, _c("ibre"), w, true)
-	draw_circle(c, w * 2.1, Color("20272b"))
-	draw_circle(c, w * 1.1, Color("59636a"))
+	Ciz.line(ci, c - q * r * 0.15, c + q * r, _c("ibre"), w)
+	Ciz.circle(ci, c, w * 2.1, Color("20272b"))
+	Ciz.circle(ci, c, w * 1.1, Color("59636a"))
 
 ## Küçük saat: yarım yay üstünde ibre (benzin, hararet).
 func _mini(c: Vector2, r: float, v: float, a: String, b: String, bad: bool, ring := true) -> void:
+	if mov:
+		_needle(c, r - 12, PI * 1.15 + PI * 0.7 * clampf(v, 0, 1), 4)
+		return
 	var ink := _c("ink")
 	if ring:
-		draw_circle(c, r, _c("yuz"))
-		draw_arc(c, r, 0, TAU, 40, _c("halka"), 3, true)
+		Ciz.circle(ci, c, r, _c("yuz"))
+		Ciz.arc(ci, c, r, 0, TAU, 40, _c("halka"), 3)
 	for i in 5:
 		var k := Vector2.from_angle(PI * 1.15 + PI * 0.7 * i / 4.0)
-		draw_line(c + k * (r - 5), c + k * (r - 13), ink, 2.5, true)
-	_needle(c, r - 12, PI * 1.15 + PI * 0.7 * clampf(v, 0, 1), 4)
+		Ciz.line(ci, c + k * (r - 5), c + k * (r - 13), ink, 2.5)
 	var col := Color("ff4a30") if bad else ink
 	_t(c + Vector2(-r * 0.5, r * 0.45), a, 17, col)
 	_t(c + Vector2(r * 0.5, r * 0.45), b, 17, col)
 
 func _bar(p: Vector2, w: float, v: float, a: String, b: String, bad: bool) -> void:
-	draw_rect(Rect2(p, Vector2(w, 9)), Color(_c("isik"), 0.18))
-	draw_rect(Rect2(p, Vector2(w * clampf(v, 0.02, 1), 9)), Color("ff5a3c") if bad else _c("isik"))
+	if mov:
+		ci.draw_rect(Rect2(p, Vector2(w * clampf(v, 0.02, 1), 9)), Color("ff5a3c") if bad else _c("isik"))
+		return
+	ci.draw_rect(Rect2(p, Vector2(w, 9)), Color(_c("isik"), 0.18))
 	_t(p + Vector2(-13, 12), a, 18, _c("isik"))
 	_t(p + Vector2(w + 13, 12), b, 18, _c("isik"))
 
 ## Küçük ekran: vites ve toplam yol; kontak kapalıyken KONTAK.
 func _lcd(r: Rect2, speed: bool) -> void:
-	draw_rect(r, Color(_c("isik"), 0.1).blend(Color(0, 0, 0, 0.55)))
-	draw_rect(r, Color(_c("isik"), 0.35), false, 2)
+	if not mov:
+		ci.draw_rect(r, Color(_c("isik"), 0.1).blend(Color(0, 0, 0, 0.55)))
+		ci.draw_rect(r, Color(_c("isik"), 0.35), false, 2)
+		return
 	var x := r.get_center().x
 	var k := r.size.y / 104.0
 	if not d.on:
@@ -122,17 +154,23 @@ func _lcd(r: Rect2, speed: bool) -> void:
 	_t(Vector2(x, r.position.y + 92 * k), "%d km" % int(d.km), roundi(minf(21 * maxf(k, 0.75), r.size.x / 5.0)), Color(_c("isik"), 0.85))
 
 func _signals(at: Vector2, gap: float) -> void:
+	if mov:
+		return
 	for k in [-1, 1]:
 		var lit: bool = d.blink and (d.sig == k or d.sig == 2)
 		var c := at + Vector2(gap * k, 0)
-		draw_colored_polygon(PackedVector2Array([c + Vector2(19 * k, 0), c + Vector2(0, -15), c + Vector2(0, -6), c + Vector2(-15 * k, -6), c + Vector2(-15 * k, 6), c + Vector2(0, 6), c + Vector2(0, 15)]), Color("3dff6a") if lit else Color(0.3, 0.42, 0.34, 0.4))
+		var col := Color("3dff6a") if lit else Color(0.3, 0.42, 0.34, 0.4)
+		Ciz.quad(ci, PackedVector2Array([c + Vector2(19 * k, 0), c + Vector2(0, -15), c + Vector2(0, 15)]), col)
+		Ciz.quad(ci, PackedVector2Array([c + Vector2(-15 * k, -6), c + Vector2(0, -6), c + Vector2(0, 6), c + Vector2(-15 * k, 6)]), col)
 	if d.beam:
-		draw_arc(at + Vector2(-4, 0), 11, PI * 0.5, PI * 1.5, 12, Color("52a8ff"), 4, true)
+		Ciz.arc(ci, at + Vector2(-4, 0), 11, PI * 0.5, PI * 1.5, 12, Color("52a8ff"), 4)
 		for i in 3:
-			draw_line(at + Vector2(2, -8 + i * 8), at + Vector2(14, -8 + i * 8), Color("52a8ff"), 3, true)
+			Ciz.line(ci, at + Vector2(2, -8 + i * 8), at + Vector2(14, -8 + i * 8), Color("52a8ff"), 3)
 
 ## Uyarı lambaları. Kontakta motor çalışmadan hepsi yanar, gerçek arabadaki gibi.
 func _lamps(at: Vector2, gap: float, r: float) -> void:
+	if mov:
+		return
 	var all := ["motor", "yag", "fren", "vites", "hararet", "direksiyon", "lastik"]
 	var lit := {}
 	var off := Color(0.5, 0.56, 0.6, 0.16)
@@ -143,38 +181,44 @@ func _lamps(at: Vector2, gap: float, r: float) -> void:
 		var k: String = all[i]
 		var c := at + Vector2((i - 3.5) * gap, 0)
 		if not d.on:
-			Lamba.draw(self, k, c, r, Lamba.RED if k in ["yag", "fren", "hararet"] else Lamba.AMBER)
+			Lamba.draw(ci, k, c, r, Lamba.RED if k in ["yag", "fren", "hararet"] else Lamba.AMBER)
 		else:
-			Lamba.draw(self, k, c, r, lit.get(k, off))
+			Lamba.draw(ci, k, c, r, lit.get(k, off))
 	var h := at + Vector2(3.5 * gap, 0)
-	draw_arc(h, r * 0.86, 0, TAU, 20, Lamba.RED if d.hand else off, 2, true)
+	Ciz.arc(ci, h, r * 0.86, 0, TAU, 20, Lamba.RED if d.hand else off, 2)
 	_t(h + Vector2(0, r * 0.57), "P", roundi(r * 1.5), Lamba.RED if d.hand else off)
 
 func _speed(c: Vector2, r: float) -> void:
 	var top: float = d.top
 	var n := 5 if top > 160 else 4
 	_dial(c, r, d.kmh / top, n, roundi(top / n), 2)
-	_t(c + Vector2(0, r * 0.58), "km/s", 17, Color(_c("ink"), 0.7))
+	if not mov:
+		_t(c + Vector2(0, r * 0.58), "km/s", 17, Color(_c("ink"), 0.7))
 
 func _revs(c: Vector2, r: float) -> void:
 	_dial(c, r, d.rpm / 8000.0, 8, 1, 0.8)
-	_t(c + Vector2(0, r * 0.58), "x1000", 17, Color(_c("ink"), 0.7))
+	if not mov:
+		_t(c + Vector2(0, r * 0.58), "x1000", 17, Color(_c("ink"), 0.7))
 
-func _draw() -> void:
+func _paint(on: CanvasItem, moving: bool) -> void:
+	ci = on
+	mov = moving
 	var x := W / 2
 	var fuel: float = d.fuel / 100.0
 	var low: bool = d.fuel < 12
 	var hot: bool = d.heat > 0.8
-	if look.tip != "tek":
-		draw_rect(Rect2(0, 0, W, H), _c("zemin"))
+	if look.tip != "tek" and not mov:
+		ci.draw_rect(Rect2(0, 0, W, H), _c("zemin"))
 	match look.tip:
 		"tek":
 			var c := Vector2(x, H / 2)
 			_speed(c, 113)
 			_lcd(Rect2(x - 40, 128, 80, 46), false)
 			for k in [[-1, fuel, low, "E"], [1, d.heat, hot, "H"]]: # iki yanda ince benzin ve ısı çizgisi
-				draw_line(c + Vector2(50 * k[0], 34), c + Vector2(50 * k[0], -14), Color(_c("ink"), 0.25), 6)
-				draw_line(c + Vector2(50 * k[0], 34), c + Vector2(50 * k[0], 34 - 48 * clampf(k[1], 0.04, 1)), Color("ff4a30") if k[2] else _c("ibre"), 6)
+				if not mov:
+					Ciz.line(ci, c + Vector2(50 * k[0], 34), c + Vector2(50 * k[0], -14), Color(_c("ink"), 0.25), 6)
+					continue
+				Ciz.line(ci, c + Vector2(50 * k[0], 34), c + Vector2(50 * k[0], 34 - 48 * clampf(k[1], 0.04, 1)), Color("ff4a30") if k[2] else _c("ibre"), 6)
 			_signals(c + Vector2(0, -40), 26)
 			_lamps(Vector2(x, 196), 14.5, 6.6)
 		"ikili":
@@ -195,16 +239,18 @@ func _draw() -> void:
 			_lamps(Vector2(128, 222), 29, 11)
 		"serit": # yatay hız cetveli
 			var r := Rect2(24, 20, 410, 96)
-			draw_rect(r, _c("yuz"))
-			draw_rect(r, _c("halka"), false, 4)
 			var top: float = d.top
-			for i in 21:
+			if not mov:
+				ci.draw_rect(r, _c("yuz"))
+				ci.draw_rect(r, _c("halka"), false, 4)
+			for i in 0 if mov else 21:
 				var p := r.position.x + 22 + (r.size.x - 44) * i / 20.0
-				draw_line(Vector2(p, 74), Vector2(p, 92 if i % 4 == 0 else 84), _c("ink"), 3 if i % 4 == 0 else 1.6)
+				Ciz.line(ci, Vector2(p, 74), Vector2(p, 92 if i % 4 == 0 else 84), _c("ink"), 3 if i % 4 == 0 else 1.6)
 				if i % 4 == 0:
 					_t(Vector2(p, 60), str(roundi(top * i / 20.0)), 24, _c("ink"))
 			var v := r.position.x + 22 + (r.size.x - 44) * clampf(d.kmh / top, 0, 1.03)
-			draw_line(Vector2(v, 30), Vector2(v, 106), _c("ibre"), 6)
+			if mov:
+				Ciz.line(ci, Vector2(v, 30), Vector2(v, 106), _c("ibre"), 6)
 			_revs(Vector2(538, 118), 92)
 			_mini(Vector2(76, 172), 46, fuel, "E", "F", low)
 			_mini(Vector2(184, 172), 46, d.heat, "C", "H", hot)
@@ -219,7 +265,8 @@ func _draw() -> void:
 			_mini(Vector2(W - 52, 130), 48, d.heat, "C", "H", hot)
 			_signals(Vector2(x, 78), 30)
 			_lamps(Vector2(106, 218), 24, 9.5)
-			_t(Vector2(W - 130, 206), "TURBO" if d.rpm > 3200 and d.on else "%d km" % int(d.km), 24, _c("isik"))
+			if mov:
+				_t(Vector2(W - 130, 206), "TURBO" if d.rpm > 3200 and d.on else "%d km" % int(d.km), 24, _c("isik"))
 		"kamyon":
 			_speed(Vector2(150, 118), 104)
 			_revs(Vector2(W - 150, 118), 104)
@@ -231,41 +278,47 @@ func _draw() -> void:
 		_: # sayısal: dijital (yatay devir çubuğu) ve sinema (iki halka, ortada yol)
 			var glow := _c("isik")
 			if look.tip == "dijital":
-				for i in 32:
+				for i in 32 if mov else 0:
 					var on_: bool = d.on and i < d.rpm / 8000.0 * 32
 					var h := 18.0 + i * 0.9
-					draw_rect(Rect2(38 + i * 17.7, 58 - h, 13, h), (Color("ff2a3c") if i > 25 else glow) if on_ else Color(glow, 0.13))
-				_t(Vector2(x, 158), str(roundi(d.kmh)) if d.on else "KONTAK", 104 if d.on else 46, _c("ink"))
-				_t(Vector2(x, 188), "km/s", 22, Color(glow, 0.8))
-				_t(Vector2(130, 140), d.gear, 74, glow)
-				_t(Vector2(W - 120, 116), "%d km" % int(d.km), 24, _c("ink"))
+					ci.draw_rect(Rect2(38 + i * 17.7, 58 - h, 13, h), (Color("ff2a3c") if i > 25 else glow) if on_ else Color(glow, 0.13))
+				if mov:
+					_t(Vector2(x, 158), str(roundi(d.kmh)) if d.on else "KONTAK", 104 if d.on else 46, _c("ink"))
+					_t(Vector2(130, 140), d.gear, 74, glow)
+					_t(Vector2(W - 120, 116), "%d km" % int(d.km), 24, _c("ink"))
+				else:
+					_t(Vector2(x, 188), "km/s", 22, Color(glow, 0.8))
 				_bar(Vector2(W - 180, 132), 120, fuel, "E", "F", low)
 				_bar(Vector2(W - 180, 156), 120, d.heat, "C", "H", hot)
 				_signals(Vector2(x, 90), 120)
 			else:
 				for q in [[118.0, d.kmh / d.top, str(roundi(d.kmh)), "km/s"], [W - 118.0, d.rpm / 8000.0, "%.1f" % (d.rpm / 1000.0), "x1000"]]:
 					var c := Vector2(q[0], 112)
-					draw_arc(c, 94, PI * 0.75, PI * 2.25, 48, Color(glow, 0.18), 14, true)
-					draw_arc(c, 94, PI * 0.75, PI * 0.75 + PI * 1.5 * clampf(q[1], 0.004, 1), 48, _c("ibre"), 14, true)
+					if mov:
+						Ciz.arc(ci, c, 94, PI * 0.75, PI * 0.75 + PI * 1.5 * clampf(q[1], 0.004, 1), 32, _c("ibre"), 14)
+						_t(c + Vector2(0, 16), q[2] if d.on else "-", 56, _c("ink"))
+						continue
+					Ciz.arc(ci, c, 94, PI * 0.75, PI * 2.25, 48, Color(glow, 0.18), 14)
 					for i in 11:
 						var k := Vector2.from_angle(PI * 0.75 + PI * 0.15 * i)
-						draw_line(c + k * 80, c + k * 72, Color(_c("ink"), 0.6), 2.5, true)
-					_t(c + Vector2(0, 16), q[2] if d.on else "-", 56, _c("ink"))
+						Ciz.line(ci, c + k * 80, c + k * 72, Color(_c("ink"), 0.6), 2.5)
 					_t(c + Vector2(0, 44), q[3], 19, Color(_c("ink"), 0.65))
 				# ortada kayan yol
 				var s := fmod(Time.get_ticks_msec() / 1000.0 * d.kmh * 0.03, 1.0)
-				draw_colored_polygon(PackedVector2Array([Vector2(x - 20, 62), Vector2(x + 20, 62), Vector2(x + 78, 150), Vector2(x - 78, 150)]), Color(glow, 0.14))
-				for i in 4:
+				if not mov:
+					Ciz.quad(ci, PackedVector2Array([Vector2(x - 20, 62), Vector2(x + 20, 62), Vector2(x + 78, 150), Vector2(x - 78, 150)]), Color(glow, 0.14))
+				for i in 4 if mov else 0:
 					var f := pow((i + s) / 4.0, 2.0)
-					draw_rect(Rect2(x - 1 - f * 3, 62 + f * 80, 2 + f * 6, 3 + f * 12), Color(_c("ink"), 0.8))
-				_t(Vector2(x, 128), d.gear if d.on else "KONTAK", 50 if d.on else 28, Color.WHITE)
-				_t(Vector2(x, 172), "%d km" % int(d.km), 21, _c("ink"))
+					ci.draw_rect(Rect2(x - 1 - f * 3, 62 + f * 80, 2 + f * 6, 3 + f * 12), Color(_c("ink"), 0.8))
+				if mov:
+					_t(Vector2(x, 128), d.gear if d.on else "KONTAK", 50 if d.on else 28, Color.WHITE)
+					_t(Vector2(x, 172), "%d km" % int(d.km), 21, _c("ink"))
 				_bar(Vector2(x - 60, 182), 120, fuel, "E", "F", low)
 				_bar(Vector2(68, 206), 100, d.heat, "C", "H", hot)
 				_signals(Vector2(x, 34), 62)
 			_lamps(Vector2(x, 220), 25, 10.5)
-	if d.dark > 0:
+	if mov and d.dark > 0:
 		if look.tip == "tek":
-			draw_circle(Vector2(x, H / 2), 114, Color(0, 0, 0, d.dark))
+			Ciz.circle(ci, Vector2(x, H / 2), 114, Color(0, 0, 0, d.dark))
 		else:
-			draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, d.dark))
+			ci.draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, d.dark))

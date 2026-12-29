@@ -158,7 +158,7 @@ func _draw() -> void:
 	var f := get_theme_default_font()
 	var t := track()
 	var c := t.get_center()
-	draw_circle(c + Vector2(0, 8), 160, Color(0, 0, 0, 0.16))
+	Ciz.circle(self, c + Vector2(0, 8), 160, Color(0, 0, 0, 0.16))
 	draw_set_transform(c, turn)
 	draw_texture_rect(WHEEL, Rect2(-176, -176, 352, 352), false, Color(1, 1, 1, 0.95))
 	draw_set_transform(Vector2.ZERO)
@@ -176,7 +176,7 @@ func _draw() -> void:
 		var col := (Color("ff5a48") if i < 2 else Color("4be07a")) if on else Color(1, 1, 1, 0.45)
 		draw_string(f, Vector2(r.position.x + 64, y + 15), SEL[i], HORIZONTAL_ALIGNMENT_CENTER, 48, 46 if on else 34, col)
 	var p := Vector2(r.position.x + 38, r.position.y + r.size.y * (0.14 + 0.24 * knob_y))
-	draw_circle(p + Vector2(0, 7), 36, Color(0, 0, 0, 0.4))
+	Ciz.circle(self, p + Vector2(0, 7), 36, Color(0, 0, 0, 0.4))
 	draw_texture_rect(TOP, Rect2(p - Vector2(38, 38), Vector2(76, 76)), false)
 
 ## Pedal basıldıkça içeri yatar: üstü uzaklaşır, kararır, gölgesi kısalır. Yanındaki çubuk ne kadar bastığını gösterir.

@@ -61,7 +61,7 @@ func _clip(a: Vector2, b: Vector2, c: Color) -> void:
 			draw_line(p, q, c, 13)
 
 func _draw() -> void:
-	draw_circle(Vector2(R, R), R, Color("5f7a4a"))
+	Ciz.circle(self, Vector2(R, R), R, Color("5f7a4a"))
 	var o0 := Vector2i(roundi(me.x / World.T), roundi(me.z / World.T)) + World.ORIGIN
 	var h := World.T * K / 2
 	for row in range(o0.y - 7, o0.y + 8):
@@ -88,26 +88,26 @@ func _draw() -> void:
 					_clip(a, b, q[1])
 	for q in bends:
 		draw_line(q[0], q[1], Color("e8d9a0"), 14)
-		draw_circle(q[0], 7, Color("e8d9a0"))
+		Ciz.circle(self, q[0], 7, Color("e8d9a0"))
 	bends.clear()
 	for i in route.size() - 1:
 		var a := _p(route[i])
 		var b := _p(route[i + 1])
 		if a.distance_to(Vector2(R, R)) < R and b.distance_to(Vector2(R, R)) < R:
-			draw_line(a, b, Color("2f6fd0"), 8, true)
+			Ciz.line(self, a, b, Color("2f6fd0"), 8)
 	for q in marks:
 		var d: Vector2 = (_p(q[0]) - Vector2(R, R)).limit_length(R - 14)
-		draw_circle(Vector2(R, R) + d, 12, Color.WHITE)
-		draw_circle(Vector2(R, R) + d, 9, q[1])
+		Ciz.circle(self, Vector2(R, R) + d, 12, Color.WHITE)
+		Ciz.circle(self, Vector2(R, R) + d, 9, q[1])
 	var f := Vector2(sin(face), cos(face))
 	var o := Vector2(R, R)
 	draw_colored_polygon(PackedVector2Array([o + f * 18, o - f * 12 + f.orthogonal() * 12, o - f * 6, o - f * 12 - f.orthogonal() * 12]), Color("c4402c"))
-	draw_arc(o, R, 0, TAU, 64, Color("12343b"), 8, true)
+	Ciz.arc(self, o, R, 0, TAU, 64, Color("12343b"), 8)
 	# Büyütme işareti
 	var c := Vector2(R * 1.74, R * 0.26)
-	draw_circle(c, 25, Color("12343b"))
-	draw_arc(c + Vector2(-3, -3), 9, 0, TAU, 20, Color("f5b81c"), 4, true)
-	draw_line(c + Vector2(4, 4), c + Vector2(12, 12), Color("f5b81c"), 5, true)
+	Ciz.circle(self, c, 25, Color("12343b"))
+	Ciz.arc(self, c + Vector2(-3, -3), 9, 0, TAU, 20, Color("f5b81c"), 4)
+	Ciz.line(self, c + Vector2(4, 4), c + Vector2(12, 12), Color("f5b81c"), 5)
 	if route.is_empty():
 		return
 	# Sıradaki dönüş
@@ -119,8 +119,8 @@ func _draw() -> void:
 	draw_style_box(box, b)
 	var a := b.position + Vector2(34, 24)
 	if t[1] == 0:
-		draw_circle(a, 11, Color.WHITE)
-		draw_circle(a, 5, Color("2f6fd0"))
+		Ciz.circle(self, a, 11, Color.WHITE)
+		Ciz.circle(self, a, 5, Color("2f6fd0"))
 	elif t[1] == 2:
 		draw_arc(a + Vector2(0, -2), 9, PI, TAU, 16, Color.WHITE, 5)
 		draw_line(a + Vector2(9, -2), a + Vector2(9, 13), Color.WHITE, 5)
