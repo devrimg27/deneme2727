@@ -93,35 +93,25 @@ func _tries(trees: Array) -> Array:
 		for q in l:
 			if is_instance_valid(q):
 				q.cast_shadow = how
-	var casting: Array = nodes.filter(func(q): return q.cast_shadow != 0)
-	var kept: Array = casting.map(func(q): return q.cast_shadow)
-	var ground: Array = nodes.filter(func(q): return q.get_parent() != null and String(q.name).get_slice("_", 1).begins_with("z"))
-	var base := ["Hepsi yeni", Callable(), Callable()]
-	return [base,
-		["Gölge haritası 2048", func(): RenderingServer.directional_shadow_atlas_set_size(2048, true), back],
-		["Araba gölgesi ayrıntılı", func(): cast.call(plain, 0); cast.call(full, 1), func(): cast.call(plain, 3); cast.call(full, 0)],
-		["Gölge 70 m", func(): m.sun.directional_shadow_max_distance = 70.0, back],
-		["Gölge 40 m", func(): m.sun.directional_shadow_max_distance = 40.0, back],
-		["Gölge açık, düşüren yok", func(): cast.call(casting, 0), func():
-			for k in casting.size():
-				if is_instance_valid(casting[k]):
-					casting[k].cast_shadow = kept[k]],
-		["Gölge kapalı", func(): m.sun.shadow_enabled = false, back],
-		base,
-		["İnce iş kapalı", func(): RenderingServer.global_shader_parameter_set("ince", 0.0), back],
-		["760 satır", lines.bind(760.0), back],
-		["Yaprak ayrıntılı boya", func():
-			for q in m.town.leaves:
-				q.shader = load("res://scripts/yaprak.gdshader"), back],
-		["680 satır", lines.bind(680.0), back],
-		["640 satır", lines.bind(640.0), back],
-		["Yarı çözünürlük", func(): vp.scaling_3d_scale *= 0.5, back],
-		["Yer kapalı", _show.bind(ground, false), _show.bind(ground, true)],
-		["Ağaçlar kapalı", _show.bind(trees, false), _show.bind(trees, true)],
-		["Sis kapalı", func(): _fog(false), func(): _fog(true)],
-		["Uzak ayrıntı 0.55", func(): m.town.detail(0.55), back],
-		["Arayüz kapalı", func(): m.ui.visible = false, func(): m.ui.visible = true],
-		base]
+	var leaf := func():
+		for q in m.town.leaves:
+			q.shader = load("res://scripts/yaprak.gdshader")
+	var old := func(): # 0.40.3'ün ayarları
+		leaf.call()
+		lines.call(760.0)
+		RenderingServer.directional_shadow_atlas_set_size(2048, true)
+		m.sun.directional_shadow_max_distance = 105.0
+		cast.call(plain, 0)
+		cast.call(full, 1)
+	var fresh := func():
+		back.call()
+		cast.call(plain, 3)
+		cast.call(full, 0)
+	# Dönüşümlü ölçülür: telefon ısınıp yavaşlarsa ikisi birden yavaşlar, aradaki fark yine doğru çıkar.
+	var l := []
+	for k in 5:
+		l.append_array([["Yeni", Callable(), Callable()], ["0.40.3", old, fresh], ["Yeni, eski yaprak", leaf, fresh], ["Yeni, ağaçsız", _show.bind(trees, false), _show.bind(trees, true)]])
+	return l
 
 static func _show(l: Array, on: bool) -> void:
 	for q in l:

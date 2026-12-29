@@ -39,6 +39,12 @@ func run(main: Node) -> void:
 	say("Açılışın bölümleri (ms): %s" % str(m.boot_at))
 	m.modal.visible = false
 	Game.s.tips = ["welcome", "drive", "smoke", "walk"]
+	var o := Olcum.run(m, 2) # telefon ısınmadan: eski ve yeni ayar dönüşümlü
+	o.quick = 0.7 * quick
+	while is_instance_valid(o):
+		await get_tree().process_frame
+	say(Olcum.last)
+	m.modal.visible = false
 	await watch("Garaj", 8 * quick)
 	var c := {"id": 900, "model": "sahin", "color": "Beyaz", "defects": [], "known": [], "plate": "34 LAB 34", "fuel": 60.0, "km": 84210, "paid": 1, "spent": 1, "listed": 0, "bay": 0, "buyers": [], "year": 1998}
 	Game.s.garage = [c]
@@ -61,17 +67,11 @@ func run(main: Node) -> void:
 	say("Bellek: %d MB, doku %d MB" % [OS.get_static_memory_usage() / 1000000, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1000000.0])
 	m.go("garage")
 	await get_tree().create_timer(1.0 * quick).timeout
-	var o := Olcum.run(m)
+	o = Olcum.run(m)
 	o.quick = 0.7 * quick
 	while is_instance_valid(o):
 		await get_tree().process_frame
 	say(Olcum.last)
-	for k in [2, 3]:
-		o = Olcum.run(m, k)
-		o.quick = 0.7 * quick
-		while is_instance_valid(o):
-			await get_tree().process_frame
-		say(Olcum.last)
 	say("BITTI")
 	await get_tree().create_timer(2.0 * quick).timeout
 	get_tree().quit()
