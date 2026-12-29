@@ -66,7 +66,7 @@ static func _spot(w: World, p: Vector3, f: Vector3) -> Vector3:
 static func _uv(x: float, y: float, w: float, h: float) -> Rect2:
 	return Rect2((x + 1.5) / 1024.0, (y + 1.5) / 1536.0, (w - 3) / 1024.0, (h - 3) / 1536.0)
 
-const GREY := Rect2(0.93, 0.5, 0.01, 0.01)
+const GREY := Rect2(0.96, 0.873, 0.01, 0.007)
 const WHITE := Rect2(0.79, 0.015, 0.02, 0.015)
 
 ## o: sol alt köşe, x: soldan sağa, y: aşağıdan yukarı.

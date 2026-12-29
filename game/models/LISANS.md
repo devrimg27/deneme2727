@@ -27,6 +27,8 @@ parçalar birleştirildi, boya oyunun kendi malzemesiyle değiştirildi (`tools/
 
 Polis ve ambulans giydirmesi, trafik levhaları ve siren sesi bu oyun için çizildi (`tools/make_trafik.py`).
 
+`duvar.png` ve `duvar2.png` (duvar resimleri) oyunun sahibinin ChatGPT ile yaptırdığı resimlerden ayrıldı (`tools/make_duvar.py`, `tools/make_duvar2.py`).
+
 Yön tabelaları, yaya geçidi ve kasis levhaları bu oyun için çizildi (`tools/make_yon.py`); yazı tipi DejaVu Sans Bold (serbest lisans).
 
 CC0 (atıf gerekmez): `mekan/` içindeki kafe ve kuaför eşyaları Poly Haven'dan (`tools/make_interior.py`), dükkân yansımaları (`../env/`) Poly Haven small_hangar_01, çim dokusu ambientCG Grass004 (https://ambientcg.com), gece göğü Poly Haven kloppenheim_02; son ikisi `petroulacl/fps-buildings-env-kit` derlemesinden alındı. `sehir/`, `doku/` ve `../env/` içindeki yüzey dokuları, sokak eşyaları, ağaç kabuğu, ağaç yaprakları (island_tree_02, `tools/make_yaprak.py`) ve gökyüzü Poly Haven'dan (https://polyhaven.com). Binalar, yollar ve tabelalar bu proje için üretildi (`tools/make_town.py`, `tools/make_town_art.py`, `tools/make_props.py`, `tools/make_trees.py`); tabelalardaki adlar hayalîdir.

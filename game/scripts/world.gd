@@ -490,6 +490,7 @@ func town() -> World:
 	rules = Kural.new().setup(self)
 	add_child(rules)
 	add_child(Yon.new().setup(self))
+	_murals()
 	front()
 	Cami.street(self)
 	Venue.street(self)
@@ -560,6 +561,30 @@ func front() -> void:
 	Decor.front(self, face, Game.stage())
 	Venue._pack(face)
 	face.add_child(_apron(Game.stage()))
+
+## Duvar resimleri: penceresiz yan duvarlarda. [ortası, baktığı yön, en, boy, resim]
+const MURALS := [[Vector3(-7.1, 2.6, 38.2), Vector3(1, 0, 0), 3.9, 3.9, "duvar2.png"], [Vector3(150, 3.35, 53.5), Vector3(-1, 0, 0), 4.2, 5.78, "duvar.png"], [Vector3(234, 3.1, 53.5), Vector3(-1, 0, 0), 5.0, 5.0, "duvar2.png"],
+	[Vector3(318, 3.1, -1), Vector3(-1, 0, 0), 5.0, 5.0, "duvar2.png"], [Vector3(668, 3.35, 54), Vector3(-1, 0, 0), 4.2, 5.78, "duvar.png"], [Vector3(752, 3.1, -1), Vector3(-1, 0, 0), 5.0, 5.0, "duvar2.png"]]
+func _murals() -> void:
+	for q in MURALS:
+		var x: Vector3 = Vector3.UP.cross(q[1]) * q[2] / 2.0
+		var y: Vector3 = Vector3.UP * q[3] / 2.0
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for v in [[-1, -1], [-1, 1], [1, 1], [-1, -1], [1, 1], [1, -1]]:
+			st.set_normal(q[1])
+			st.set_uv(Vector2(0.5 + v[0] * 0.5, 0.5 - v[1] * 0.5))
+			st.set_uv2(Vector2(0.96, 0))
+			st.set_color(Color(0.45, 0.45, 0.46, 1.0))
+			st.add_vertex(x * v[0] + y * v[1])
+		var m := MeshInstance3D.new()
+		m.name = "duvar_resmi"
+		m.mesh = st.commit()
+		m.material_override = _skin("afis", {"tex": q[4]})
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.visibility_range_end = 140.0
+		m.position = q[0] + q[1] * 0.03
+		add_child(m)
 
 ## Ağaçlar ve sokak eşyaları: 56 metrelik bölgelere ayrılır, uzaktaki küçükler çizilmez.
 func _props() -> void:
