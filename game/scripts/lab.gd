@@ -66,6 +66,12 @@ func run(main: Node) -> void:
 	while is_instance_valid(o):
 		await get_tree().process_frame
 	say(Olcum.last)
+	for k in [2, 3]:
+		o = Olcum.run(m, k)
+		o.quick = 0.7 * quick
+		while is_instance_valid(o):
+			await get_tree().process_frame
+		say(Olcum.last)
 	say("BITTI")
 	await get_tree().create_timer(2.0 * quick).timeout
 	get_tree().quit()

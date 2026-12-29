@@ -180,10 +180,9 @@ func build(c: Dictionary, simple := false) -> Car:
 	if lite:
 		_masks()
 		refresh(c)
-		# Trafik hafif çizilir: gölgeyi yalnız gövde yapar, plaka gibi ufaklar uzaktan çizilmez.
+		# Trafik hafif çizilir: gölgeyi aşağıdaki sade gövde yapar, plaka gibi ufaklar uzaktan çizilmez.
 		for q: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
-			if not String(q.name).begins_with("paint") and not (q is MeshInstance3D and q.get_aabb().size.x > 3.0):
-				q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if q is Label3D or (q is MeshInstance3D and q.get_aabb().size.length() < 0.6):
 				q.visibility_range_end = 24
 		_far(c)
@@ -265,6 +264,14 @@ func _far(c: Dictionary) -> void:
 	one.visibility_range_begin = FAR
 	one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	chassis.add_child(one)
+	# Yerdeki gölgeyi de bu sade hâl düşürür (yükü onda bire iner). Kıl payı küçüktür: gövdenin kendi üstünü karartmaz.
+	var dark := MeshInstance3D.new()
+	dark.name = "golge"
+	dark.mesh = one.mesh
+	dark.material_override = _vcol()
+	dark.scale = Vector3(0.97, 0.96, 0.96)
+	dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	chassis.add_child(dark)
 
 var wheel_r := 0.3
 var kits := {} # modifiye parçaları: ad -> ağlar (Data.KITS)

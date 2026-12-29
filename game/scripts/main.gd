@@ -406,6 +406,7 @@ func quality(n: int) -> void:
 	vp.msaa_3d = Kit.aa(LEVELS[level][1])
 	vp.mesh_lod_threshold = [1.0, 1.0, 1.0, 1.25, 1.5][level]
 	shade = LEVELS[level][2]
+	RenderingServer.directional_shadow_atlas_set_size(2048 if level < 2 else 1024, true)
 	RenderingServer.global_shader_parameter_set("ince", 1.0 if level < 3 else 0.0)
 	sun.shadow_enabled = world_kind == "town" and shade > 0
 	if is_instance_valid(town):

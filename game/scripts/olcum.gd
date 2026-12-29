@@ -20,9 +20,11 @@ var n := 0
 var note: Label
 var quick := 1.0 # testlerde kısaltılır
 var before := []
+var trial := -1 # 0 ve üstü: gerçek telefon denemesi (Lab), bu kademede ince ayarlar tek tek denenir
 
-static func run(main: Node) -> Olcum:
+static func run(main: Node, trial := -1) -> Olcum:
 	var o := Olcum.new()
+	o.trial = trial
 	o.m = main
 	main.add_child(o)
 	o._start()
@@ -74,7 +76,49 @@ func _start() -> void:
 		["3 boyut kapalı", func(): vp.disable_3d = true, func(): vp.disable_3d = false],
 		["Şehir hareketli", func(): moving = true, func(): moving = false],
 		["Yeniden her şey açık", Callable(), Callable()]] # baştakinden çok farklıysa arada telefon yorulmuştur
+	if trial >= 0:
+		m.quality(trial)
+		steps = _tries(trees)
 	_next()
+
+## Deneme satırları: her biri tek bir ayarı değiştirir, sonra kademe baştan kurulur.
+func _tries(trees: Array) -> Array:
+	var vp := get_viewport()
+	var back := func(): m.quality(m.level)
+	var lines := func(k: float): vp.scaling_3d_scale = clampf(k / minf(DisplayServer.window_get_size().x, DisplayServer.window_get_size().y), 0.35, 1.0)
+	var nodes: Array = m.town.find_children("*", "GeometryInstance3D", true, false)
+	var full: Array = nodes.filter(func(q): return String(q.name).begins_with("paint"))
+	var plain: Array = nodes.filter(func(q): return q.name == &"golge")
+	var cast := func(l: Array, how: int):
+		for q in l:
+			if is_instance_valid(q):
+				q.cast_shadow = how
+	var casting: Array = nodes.filter(func(q): return q.cast_shadow != 0)
+	var kept: Array = casting.map(func(q): return q.cast_shadow)
+	var ground: Array = nodes.filter(func(q): return q.get_parent() != null and String(q.name).get_slice("_", 1).begins_with("z"))
+	var base := ["Hepsi yeni", Callable(), Callable()]
+	return [base,
+		["Gölge haritası 2048", func(): RenderingServer.directional_shadow_atlas_set_size(2048, true), back],
+		["Araba gölgesi ayrıntılı", func(): cast.call(plain, 0); cast.call(full, 1), func(): cast.call(plain, 3); cast.call(full, 0)],
+		["Gölge 70 m", func(): m.sun.directional_shadow_max_distance = 70.0, back],
+		["Gölge 40 m", func(): m.sun.directional_shadow_max_distance = 40.0, back],
+		["Gölge açık, düşüren yok", func(): cast.call(casting, 0), func():
+			for k in casting.size():
+				if is_instance_valid(casting[k]):
+					casting[k].cast_shadow = kept[k]],
+		["Gölge kapalı", func(): m.sun.shadow_enabled = false, back],
+		base,
+		["İnce iş kapalı", func(): RenderingServer.global_shader_parameter_set("ince", 0.0), back],
+		["720 satır", lines.bind(720.0), back],
+		["680 satır", lines.bind(680.0), back],
+		["640 satır", lines.bind(640.0), back],
+		["Yarı çözünürlük", func(): vp.scaling_3d_scale *= 0.5, back],
+		["Yer kapalı", _show.bind(ground, false), _show.bind(ground, true)],
+		["Ağaçlar kapalı", _show.bind(trees, false), _show.bind(trees, true)],
+		["Sis kapalı", func(): _fog(false), func(): _fog(true)],
+		["Uzak ayrıntı 0.55", func(): m.town.detail(0.55), back],
+		["Arayüz kapalı", func(): m.ui.visible = false, func(): m.ui.visible = true],
+		base]
 
 static func _show(l: Array, on: bool) -> void:
 	for q in l:
