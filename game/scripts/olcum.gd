@@ -197,7 +197,7 @@ func load_of(what: int) -> int:
 	return get_viewport().get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, what)
 
 func text() -> String:
-	var l := ["Ölçüm (kademe %d):" % [m.level + 1]]
+	var l := ["Ölçüm (kademe %d):" % ((trial if trial >= 0 else m.level) + 1)]
 	for q in got:
 		l.append("%s: %.1f ms (işlemci %.1f, %d çizim, %d bin üçgen%s)" % [q[0], q[1], q[3], q[4], q[5], ", kart %.1f" % q[2] if q[2] > 0 else ""])
 	return "\n".join(l)
