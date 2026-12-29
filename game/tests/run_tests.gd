@@ -1615,7 +1615,7 @@ func _style() -> void:
 func _smooth() -> void:
 	Game.new_game()
 	var M = load("res://scripts/main.gd")
-	check(M.first_level(null, 3.7, false) == [3, 2] and M.first_level(null, 5.6, false) == [2, 1] and M.first_level(null, 7.5, false) == [1, 1], "ilk açılış telefona göre başlar")
+	check(M.first_level(null, 3.7, false) == [4, 2] and M.first_level(null, 4.4, false) == [3, 2] and M.first_level(null, 5.6, false) == [2, 1] and M.first_level(null, 7.5, false) == [1, 1], "ilk açılış telefona göre başlar")
 	check(M.first_level([1, 1], 7.5, true)[0] == 3 and M.first_level([4, 4], 7.5, true)[0] == 4, "donup kapanınca hafif açılır")
 	check(M.first_level(null, 0.0, false) == [3, 2], "hafızası okunamayan telefon zayıf sayılır")
 	check(Kit.aa(Viewport.MSAA_4X, true) == Viewport.MSAA_DISABLED and Kit.aa(Viewport.MSAA_2X, false) == Viewport.MSAA_2X, "telefonda kenar yumuşatma kapalı")

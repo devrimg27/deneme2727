@@ -364,6 +364,9 @@ static func first_level(kept, ram_gb: float, crashed: bool) -> Array:
 	# Hafızası okunamayan telefon zayıf sayılır.
 	# Yeni telefon (8 GB ve üstü) gerçekçi görüntüyle başlar; zorlanırsa kendiliğinden iner.
 	var at := 1 if ram_gb > 6.8 else (2 if ram_gb > 4.6 else 3)
+	# 4 GB ve altı en hafiften başlar: Galaxy A14 sürüşe bir üst kademede saniyelerce takılarak giriyordu.
+	if ram_gb > 0.0 and ram_gb < 4.2:
+		at = 4
 	var top := 1 if ram_gb > 4.6 else 2
 	if kept is Array and kept.size() == 2:
 		at = clampi(int(kept[0]), 0, most)

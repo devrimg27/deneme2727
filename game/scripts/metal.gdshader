@@ -127,6 +127,7 @@ void fragment() {
 	float az = abs(oz);
 	if (icten.x > 0.5 && on.x < -0.55 && ay.x > 0.15 && ay.x < 0.95 && (icten.x > 1.5 && az > 0.72 ? ay.y > -0.32 && ay.y < 0.15 : az < 0.35 && ay.y > 0.0)) {
 		ALBEDO = vec3(0.0);
+		f0 = vec3(0.0); // tavan lambası camı soldurmasın
 		EMISSION = ayna(normalize(mat3(MODEL_MATRIX) * vec3(1.0, 0.0, 0.0)), az > 0.72 ? vec2((az - cam.z + 0.05) * sign(oz), ay.y - cam.y) : vec2(oz, ay.y - cam.x));
 	}
 	if (cov > 0.0) EMISSION += env_ref(CAMERA_POSITION_WORLD, nn, 0.0) * schlick(nv, 0.06) * cov;
