@@ -28,6 +28,34 @@ vec3 env_ref(vec3 eye, vec3 n, float rough) {
 	return env_at(reflect(normalize(wp - eye), n), rough * 7.0);
 }
 
+// Sürücünün gördüğü ayna camı: arkada uzanan yol, şerit çizgisi, iki yanda binalar ve ağaçlar, üstünde gök.
+// Cam sürücüye ayarlıdır: yer camın ortasından yana ve yukarı uzaklık, yolun ucu ortadadır.
+vec3 ayna(vec3 ileri, vec2 yer) {
+	vec3 sag = vec3(-ileri.z, 0.0, ileri.x);
+	vec3 r = normalize(-ileri + sag * yer.x * 2.6 + vec3(0.0, yer.y * 2.2, 0.0));
+	vec3 isik = env_at(vec3(0.0, 1.0, 0.0), 5.0) + car_env_gain * 0.3;
+	float gri = dot(isik, vec3(0.3, 0.55, 0.15));
+	float yan = dot(r, sag);
+	float yol = dot(wp, ileri); // araba yürüdükçe manzara kayar
+	if (r.y > 0.0) {
+		vec3 c = isik * mix(vec3(1.5, 1.45, 1.35), vec3(0.95, 1.15, 1.45), smoothstep(0.0, 0.2, r.y));
+		float ac = smoothstep(0.015, 0.2, abs(yan)); // yolun ucu açık, yanlara doğru yükselir
+		float u = yan * 26.0 + (yan > 0.0 ? -1.0 : 1.0) * yol * 0.02 * ac;
+		float k = fract(sin(floor(u) * 12.99) * 43758.5);
+		float g = 0.004 + fwidth(r.y);
+		c = mix(c, gri * mix(vec3(0.95, 0.82, 0.68), vec3(0.62, 0.62, 0.66), k), 1.0 - smoothstep(-g, g, r.y - ac * (0.07 + 0.09 * k)));
+		float t = max(abs(sin(u * 1.9)), 0.8 * abs(sin(u * 2.7 + 1.0))); // yuvarlak ağaç tepeleri
+		return mix(c, gri * vec3(0.26, 0.36, 0.15) * (0.75 + 0.5 * t), 1.0 - smoothstep(-g, g * 2.0, r.y - ac * (0.03 + 0.045 * t)));
+	}
+	float t = 1.3 / max(-r.y, 0.004);
+	float en = yan * t; // yerdeki noktanın yolun ortasından uzaklığı
+	float g = fwidth(en);
+	vec3 c = gri * mix(vec3(0.5, 0.5, 0.52), vec3(0.85, 0.8, 0.72), smoothstep(5.5, 5.5 + g, abs(en + 2.0)));
+	float kes = smoothstep(0.45, 0.55, fract((yol - t) / 7.0));
+	c += gri * 0.8 * kes * (1.0 - smoothstep(0.08, 0.1 + g, abs(en + 2.0))) * clamp(1.0 - g, 0.0, 1.0);
+	return mix(c, gri * vec3(0.7, 0.7, 0.72), smoothstep(30.0, 200.0, t));
+}
+
 float schlick(float c, float f0) {
 	float k = 1.0 - clamp(c, 0.0, 1.0);
 	float k2 = k * k;

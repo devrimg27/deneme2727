@@ -29,7 +29,8 @@ global uniform sampler2D desen : filter_linear, repeat_enable;
 // Kabine ayrıntılı konsol takılınca eskisi bu kutudan silinir: x, y en az; z yarı en. w: açık.
 uniform vec4 kes = vec4(0.0);
 // Kabinden bakınca sürücüye bakan ayna yüzleri parlar. x: açık, y: ayna en az yükseklik, z: en az ileri.
-uniform vec3 icten = vec3(0.0);
+uniform vec4 icten = vec4(0.0); // ayna camı: 1 iç orta + 2 yan, göz x, göz y, parçanın yana kaçıklığı
+uniform vec3 cam = vec3(0.06, -0.22, 0.85); // cam ortaları (car.gd AYNA)
 // Konsolun önü cama uzar: x çarpan, y yükselme.
 uniform vec2 uzat = vec2(1.0, 0.0);
 varying vec3 op;
@@ -67,11 +68,6 @@ void fragment() {
 		c *= COLOR.rgb;
 		m = COLOR.a;
 		ro = mix(ro, m > 0.97 ? 0.16 : 0.4, m); // krom ayna gibi, gümüş plastik mat
-	}
-	if (icten.x > 0.5 && on.x < -0.8 && op.y > icten.y && op.x > icten.z) {
-		c = vec3(0.62, 0.66, 0.7);
-		m = 1.0;
-		ro = 0.05;
 	}
 	// Bakımsız jant: fren tozu ve oksit.
 	if (dull > 0.0) {
@@ -125,6 +121,14 @@ void fragment() {
 	if (gren > 1.5 || tavan > 0.5) ic = mix(ic, vec3(dot(ic, vec3(0.3, 0.55, 0.15))) * vec3(1.09, 1.0, 0.9), 0.72) * 1.55 + 0.02 * ic;
 	EMISSION = env_ref(CAMERA_POSITION_WORLD, gn, max(ro * 0.8, 0.35 * cov)) * f * shine * mix(1.0, 0.35, ro * (1.0 - m)) + (gren > 0.0 ? c * ic * ort * (gren > 1.5 ? 1.3 : 0.55) + c * fill * 0.25 : c * fill * (0.7 + 0.3 * nn.y)) + c * (ox > 0.0 || glow.r > 0.0 && glow_back.r == 0.0 ? glow : glow_back) + c * neon * step(0.3, c.b - c.r);
 	EMISSION += ALBEDO * lam * 0.7;
+	// Sürücü koltuğundan bakınca ayna camları: yanlarda ve ortada arkadaki yol görünür.
+	vec2 ay = vec2(op.x - icten.y, op.y - icten.z);
+	float oz = op.z + icten.w;
+	float az = abs(oz);
+	if (icten.x > 0.5 && on.x < -0.55 && ay.x > 0.15 && ay.x < 0.95 && (icten.x > 1.5 && az > 0.72 ? ay.y > -0.32 && ay.y < 0.15 : az < 0.35 && ay.y > 0.0)) {
+		ALBEDO = vec3(0.0);
+		EMISSION = ayna(normalize(mat3(MODEL_MATRIX) * vec3(1.0, 0.0, 0.0)), az > 0.72 ? vec2((az - cam.z + 0.05) * sign(oz), ay.y - cam.y) : vec2(oz, ay.y - cam.x));
+	}
 	if (cov > 0.0) EMISSION += env_ref(CAMERA_POSITION_WORLD, nn, 0.0) * schlick(nv, 0.06) * cov;
 }
 

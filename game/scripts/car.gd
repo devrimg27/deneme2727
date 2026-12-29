@@ -665,6 +665,23 @@ const DOSEME := {"cekirge": Color(1.2, 0.98, 0.78), "yoruk": Color(1.22, 0.96, 0
 	"poyraz": Color(1.2, 1.18, 1.12), "fistik": Color(1.45, 1.35, 1.18), "yayla": Color(1.6, 1.42, 1.15), "karayel": Color(1.5, 1.4, 1.22), "kafile": Color(1.4, 1.36, 1.28), "minibus": Color(1.35, 1.32, 1.26),
 	"kervan": Color(1.3, 1.27, 1.2), "keci": Color(1.25, 1.12, 0.92), "makam": Color(1.7, 1.12, 0.68), "doruk": Color(1.6, 1.38, 1.05), "firtina": Color(1.2, 0.62, 0.5)}
 
+## Ayna camlarının ortası, göze göre: iç aynanın yüksekliği, yan aynaların yüksekliği ve yana uzaklığı.
+const AYNA := {
+	"cekirge": Vector3(0.07, -0.22, 0.74), "fistik": Vector3(0.07, -0.23, 0.75), "poyraz": Vector3(0.10, -0.23, 0.83), "yoruk": Vector3(0.12, -0.19, 0.80), "ruzgar": Vector3(0.04, -0.21, 0.82),
+	"yayla": Vector3(0.02, -0.28, 0.89), "karayel": Vector3(0.07, -0.22, 0.88), "keci": Vector3(0.08, -0.14, 0.87), "bozkir": Vector3(0.05, -0.26, 0.93), "firtina": Vector3(0.00, -0.16, 0.83),
+	"atmaca": Vector3(0.07, -0.22, 0.87), "lodos": Vector3(0.06, -0.22, 0.78), "kafile": Vector3(0.05, -0.30, 0.86), "minibus": Vector3(0.17, -0.29, 0.86), "doruk": Vector3(0.03, -0.28, 0.93),
+	"kervan": Vector3(0.00, -0.05, 1.11), "akbaba": Vector3(0.07, -0.22, 0.87), "makam": Vector3(0.12, -0.22, 0.88), "kasirga": Vector3(0.07, -0.20, 0.78), "serce": Vector3(0.00, -0.18, 0.82),
+	"toros": Vector3(0.15, -0.23, 0.79), "sahin": Vector3(0.00, -0.16, 0.83), "yirtici": Vector3(0.34, -0.17, 0.95), "simsek": Vector3(0.00, -0.29, 0.98)}
+
+## Ayna camı nerede aranacak: sürücünün gözü, parçanın kendi ekseninde (metal.gdshader).
+func _ayna(m: Node3D, tur: float) -> Vector4:
+	var x := Vector3.ZERO
+	var n := m
+	while n != self and n != chassis:
+		x += n.position
+		n = n.get_parent()
+	return Vector4(tur, eye().x - x.x, eye().y - x.y, x.z)
+
 ## Sürerken eski kaba konsol ve direksiyon yerine ayrıntılı takım görünür (tools/make_kokpit.py).
 func _konsol(on: bool) -> void:
 	if not has_meta("konsol"):
@@ -685,17 +702,21 @@ func _konsol(on: bool) -> void:
 				continue
 			var s := (m.material_override as ShaderMaterial).duplicate()
 			s.set_shader_parameter("doseme", tone)
+			s.set_shader_parameter("icten", _ayna(m, 1.0))
+			s.set_shader_parameter("cam", AYNA.get(get_meta("model"), Vector3(0.06, -0.22, 0.85)))
 			take.skin.append([m, m.material_override, s])
 			room = maxf(room, maxf(absf(m.get_aabb().position.z), absf(m.get_aabb().end.z)))
-		for m: MeshInstance3D in find_children("*trim*", "MeshInstance3D", true, false):
+		for m: MeshInstance3D in find_children("*trim*", "MeshInstance3D", true, false) + find_children("detay", "MeshInstance3D", true, false):
 			if m.material_override is ShaderMaterial and not parts.steer.is_ancestor_of(m) and not String(m.name).begins_with("kit"):
 				var s := (m.material_override as ShaderMaterial).duplicate()
-				s.set_shader_parameter("icten", Vector3(1, p.y + 0.12, p.x - 0.1))
+				s.set_shader_parameter("icten", _ayna(m, 2.0))
+				s.set_shader_parameter("cam", AYNA.get(get_meta("model"), Vector3(0.06, -0.22, 0.85)))
 				take.trim.append([m, m.material_override, s])
 		room = clampf(maxf(room, extent.z * 0.84), 0.55, 1.0) # tools/make_kokpit.py ile aynı
 		for t in take.skin:
 			t[2].set_shader_parameter("kes", Vector4(minf(p.x - 0.17, parts.steer.get_meta("home").x - 0.01), p.y - 0.42, 0.5 if get_meta("model") == "simsek" else room - 0.05, 1.0))
 		for id in paints: # Kasırga'nın eski konsolunun bir parçası gövde ağında
+			paints[id].set_shader_parameter("goz", Vector2(eye().y, AYNA.get(get_meta("model"), Vector3(0.06, 0, 0)).x))
 			paints[id].set_shader_parameter("kabin", Vector3(p.y + 0.12, p.x - 0.12, p.y - 0.02 if get_meta("model") == "kasirga" else 0.0))
 		take.skin.append_array(take.trim)
 		var far: float = q[2] / 0.7

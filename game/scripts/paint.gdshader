@@ -10,6 +10,7 @@ uniform float matte = 0.0;
 uniform float inside = 0.0;
 // Kabinden bakınca: x aynaların en az yüksekliği, y en az ileri yeri; z > 0 ise bu yükseklikle altındaki eski konsol parçası silinir.
 uniform vec3 kabin = vec3(9.0, 9.0, 0.0);
+uniform vec2 goz = vec2(1.2, 0.06); // sürücünün göz yüksekliği, iç ayna camının ortası
 
 // Tavan, direk ve ayna gövdesinin bez kaplaması: ışık camlardan gelir, dokusu ancak yakında seçilir.
 vec3 kumas(vec3 at, vec3 n, float bez) {
@@ -168,9 +169,9 @@ void fragment() {
 	if (inside > 0.5 && t.g < 0.5) {
 		ALBEDO = vec3(0.16);
 		EMISSION = kumas(p, pn, noise(p * 420.0));
-		if (pn.x < -0.6 && abs(p.z) < 0.25 && p.y > kabin.x && p.x > kabin.y - 0.7) { // ayna camı
+		if (pn.x < -0.5 && abs(p.z) < 0.35 && p.y > goz.x - 0.03 && p.x > kabin.y - 0.7) { // ayna camı
 			ALBEDO = vec3(0.0);
-			EMISSION = env_lod(env_uv(reflect(normalize(wp - CAMERA_POSITION_WORLD), normalize(wn))), 1.0) * 0.75 + vec3(0.1, 0.115, 0.13) * (0.7 + 2.0 * clamp(p.y - kabin.x, 0.0, 0.4));
+			EMISSION = ayna(normalize(mat3(MODEL_MATRIX) * vec3(1.0, 0.0, 0.0)), vec2(p.z, p.y - goz.x - goz.y + 0.03));
 		}
 		gloss = 0.0;
 	} else if (!FRONT_FACING) {
