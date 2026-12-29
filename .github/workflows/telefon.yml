@@ -66,7 +66,7 @@ jobs:
       - name: Gerçek telefonlarda çalıştır
         run: |
           args=(); while read -r model surum ad; do args+=(--device "model=$model,version=$surum,locale=tr,orientation=landscape"); done < "$RUNNER_TEMP/secilen.txt"
-          gcloud firebase test android run --type game-loop --app "$RUNNER_TEMP/lab.apk" --timeout 6m "${args[@]}" --format=json > "$RUNNER_TEMP/sonuc.json" 2> "$RUNNER_TEMP/kayit.txt" || echo "::warning::En az bir telefonda deneme düzgün bitmedi"
+          timeout 45m gcloud firebase test android run --type game-loop --app "$RUNNER_TEMP/lab.apk" --timeout 6m "${args[@]}" --format=json > "$RUNNER_TEMP/sonuc.json" 2> "$RUNNER_TEMP/kayit.txt" || echo "::warning::En az bir telefonda deneme düzgün bitmedi"
           grep -vE "https?://" "$RUNNER_TEMP/kayit.txt" | tail -30
           python3 -c 'import json,sys; [print(q) for q in json.load(open(sys.argv[1]))]' "$RUNNER_TEMP/sonuc.json" || true
           yer=$(grep -oE "storage/browser/[^]]+" "$RUNNER_TEMP/kayit.txt" | head -1 | sed 's#storage/browser/##; s#/$##')
