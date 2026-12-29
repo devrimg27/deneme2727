@@ -26,7 +26,7 @@ enabled=PackedStringArray("res://addons/magaza/plugin.cfg")
 [admob]
 
 general/android/enabled=true
-general/android/app_id="ca-app-pub-3940256099942544~3347511713"
+general/android/app_id="ca-app-pub-5653659705541139~6364808651"
 general/ios/enabled=true
 general/ios/app_id="ca-app-pub-3940256099942544~1458002511"
 

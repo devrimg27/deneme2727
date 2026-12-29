@@ -7,9 +7,9 @@
 4. iPhone için **Apple Developer hesabı** (yılda 99 dolar) ve son derleme için Mac ya da bulut Mac.
 
 ## Paket çıkarmadan önce koda yazılacaklar
-- `scripts/ads.gd` içindeki `REAL`: iki reklam birimi kimliği
+- ~~`scripts/ads.gd` içindeki `REAL`: iki reklam birimi kimliği~~ (Android yazıldı; iPhone boş)
 - `scripts/billing.gd` içindeki `KEY`: Play Console > Para kazanma kurulumu > Lisanslama sayfasındaki anahtar. Satın almanın imzası bununla denetlenir
-- `project.godot` içindeki `admob/general/android/app_id`
+- ~~`project.godot` içindeki `admob/general/android/app_id`~~ (yazıldı)
 - `sh tools/yayin.sh`: `build/al-sat-usta.aab`. Kimlikler ya da gizli anahtar eksikse kendisi durur.
 
 Deneme APK'sında (`custom_features="deneme"`) paketler bedava açılıp denenir. Bu özellik Play Store paketine konmaz; `yayin.sh` bunu denetler.

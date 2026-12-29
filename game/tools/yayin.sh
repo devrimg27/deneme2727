@@ -10,13 +10,15 @@ rm -rf android/build && mkdir -p android/build build
 unzip -qo "$T/android_source.zip" -d android/build
 printf '4.8.stable' > android/.build_version
 touch android/build/.gdignore
+M=android/build/src/main/AndroidManifest.xml
 # İnsanların konuşması: oyun telefonun seslendirme hizmetini görebilsin.
-sed -i '0,/<application/s##<queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>\n\n    <application#' android/build/AndroidManifest.xml
-grep -q TTS_SERVICE android/build/AndroidManifest.xml
+sed -i '0,/<application/s##<queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>\n\n    <application#' "$M"
+grep -q TTS_SERVICE "$M"
 if [ "$1" = test ]; then
 	cp export_presets.cfg /tmp/presets.$$
 	trap 'cp /tmp/presets.$$ export_presets.cfg; rm -f /tmp/presets.$$' EXIT
-	sed -i '/^name="Play Store"/,/^\[preset.2\]/ s/export_format=1/export_format=0/; /^name="Play Store"/,/^\[preset.2\]/ s/armeabi-v7a=true/armeabi-v7a=false/' export_presets.cfg
+	sed -i '/^name="Play Store"/,/^\[preset.2\]/ s/export_format=1/export_format=0/; /^name="Play Store"/,/^\[preset.2\]/ s/armeabi-v7a=true/armeabi-v7a=false/; /^name="Play Store"/,/^\[preset.2\]/ s/^custom_features=""/custom_features="deneme_reklam"/' export_presets.cfg
+	grep -q 'custom_features="deneme_reklam"' export_presets.cfg # yoksa gerçek reklam çıkardı
 	: "${GODOT_ANDROID_KEYSTORE_RELEASE_PATH:=$PWD/android_key/debug.keystore}" "${GODOT_ANDROID_KEYSTORE_RELEASE_USER:=androiddebugkey}" "${GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD:=android}"
 	export GODOT_ANDROID_KEYSTORE_RELEASE_PATH GODOT_ANDROID_KEYSTORE_RELEASE_USER GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD
 	exec_out=build/al-sat-usta-test.apk

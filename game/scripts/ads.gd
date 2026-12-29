@@ -3,9 +3,9 @@ extends RefCounted
 ## Reklam katmanı: AdMob. Android ve iOS'ta aynı kod çalışır. Eklenti yoksa (deneme APK'sı,
 ## bilgisayar) make() null döner ve oyun reklamdan hiç söz etmez.
 
-## AdMob hesabı açılınca gerçek kimlikler buraya yazılır. Boşsa Google'ın deneme reklamları çıkar.
+## AdMob'daki gerçek reklam birimleri. Boş olanda ve hata ayıklama derlemesinde Google'ın deneme reklamları çıkar.
 const REAL := {
-	"Android": {"odul": "", "ara": ""},
+	"Android": {"odul": "ca-app-pub-5653659705541139/3738645314", "ara": "ca-app-pub-5653659705541139/9470794625"},
 	"iOS": {"odul": "", "ara": ""},
 }
 const TEST := {
@@ -30,7 +30,8 @@ static func make() -> Ads:
 static func unit(kind: String) -> String:
 	var o := OS.get_name()
 	var r: String = REAL.get(o, {}).get(kind, "")
-	return r if r != "" and not OS.is_debug_build() else TEST.get(o, {}).get(kind, "")
+	# Kendi reklamına bakmak hesabı kapattırır: deneme paketlerinde hep Google'ın deneme reklamı.
+	return r if r != "" and not OS.is_debug_build() and not OS.has_feature("deneme_reklam") else TEST.get(o, {}).get(kind, "")
 
 ## Önce izin (Avrupa'da ve iPhone'da kanunen gerekir), sonra reklam.
 func start() -> void:
