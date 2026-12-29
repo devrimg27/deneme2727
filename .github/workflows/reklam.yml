@@ -1,0 +1,56 @@
+# Reklamlı paket derleniyor mu: Play Store ayarıyla deneme APK'sı çıkarır, içindeki AdMob kimliğine ve eklentilere bakar. Paket hiçbir yere yüklenmez.
+name: Reklamlı paket
+
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/reklam.yml', 'game/tools/yayin.sh', 'game/scripts/ads.gd', 'game/scripts/billing.gd', 'game/project.godot', 'game/addons/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  paket:
+    name: Reklamlı paketi derle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GODOT_V: 4.8-stable
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Godot'yu ve Android kaynağını indir
+        run: |
+          cd "$RUNNER_TEMP"; base=https://github.com/godotengine/godot/releases/download/$GODOT_V
+          app=Godot_v${GODOT_V}_linux.x86_64.zip; tpz=Godot_v${GODOT_V}_export_templates.tpz
+          curl -fsSL --retry 4 -O "$base/$app" -O "$base/$tpz" -O "$base/SHA512-SUMS.txt"
+          grep -e " $app\$" -e " $tpz\$" SHA512-SUMS.txt | sha512sum -c -
+          mkdir -p bin; unzip -q "$app" -d bin; mv bin/Godot_v* bin/godot; echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          t="$HOME/.local/share/godot/export_templates/4.8.stable"; mkdir -p "$t"; unzip -qj "$tpz" templates/android_source.zip templates/android_release.apk templates/android_debug.apk templates/version.txt -d "$t"; rm "$app" "$tpz"
+          mkdir -p ~/.config/godot
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME_17_X64" > ~/.config/godot/editor_settings-4.8.tres
+      - uses: actions/cache@v4
+        with:
+          path: game/.godot/imported
+          key: import-${{ env.GODOT_V }}-${{ hashFiles('game/models/**', 'game/audio/**', 'game/tools/*.gd') }}
+      - name: Paketi derle
+        run: |
+          timeout 1200 godot --headless --path game --import 2>&1 | tail -5
+          sh game/tools/yayin.sh test > "$RUNNER_TEMP/kayit.txt" 2>&1 || { grep -iE "error|went wrong|failed|> |\* " "$RUNNER_TEMP/kayit.txt" | head -40; echo "::error::$(grep -A3 'went wrong' "$RUNNER_TEMP/kayit.txt" | tr '\n' ' ' | cut -c1-600)"; exit 1; }
+          tail -3 "$RUNNER_TEMP/kayit.txt"
+      - name: İçine bak
+        run: |
+          apk=game/build/al-sat-usta-test.apk; a=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$a/aapt2" dump xmltree --file AndroidManifest.xml "$apk" > "$RUNNER_TEMP/m.txt"
+          kimlik=$(sed -n 's/^general\/android\/app_id="\(.*\)"$/\1/p' game/project.godot); hata=0
+          bak() { if grep -q "$2" "$RUNNER_TEMP/$3"; then echo "tamam $1"; else echo "::error::Pakette yok: $1"; hata=1; fi; }
+          [ -n "$kimlik" ]; bak "AdMob uygulama kimliği" "$kimlik" m.txt
+          bak "reklam eklentisi" "poingstudios" m.txt
+          bak "satın alma eklentisi" "org.godotengine.plugin.*Billing" m.txt
+          bak "reklam kimliği izni" "com.google.android.gms.permission.AD_ID" m.txt
+          bak "satın alma izni" "com.android.vending.BILLING" m.txt
+          unzip -p "$apk" assets/project.binary | strings > "$RUNNER_TEMP/p.txt"; bak "deneme reklamı kilidi" "deneme_reklam" p.txt
+          "$a/apksigner" verify "$apk" && ls -la "$apk"; grep -E "meta-data|plugin" -A3 "$RUNNER_TEMP/m.txt" | grep -E "Raw" | cut -c1-160
+          [ $hata = 0 ] && echo "::notice::Reklamlı paket tamam: $kimlik"
