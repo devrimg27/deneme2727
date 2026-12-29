@@ -182,6 +182,9 @@ func _boot() -> void:
 	var veil := Loading.new().build(self, "zirve", "", true)
 	ui.add_child(veil)
 	var pb := veil.bar
+	var hazir := "user://hazir_" + str(ProjectSettings.get_setting("application/config/version"))
+	if not FileAccess.file_exists(hazir):
+		pb.get_parent().add_child(label("Oyun telefonuna göre hazırlanıyor. İlk açılış biraz uzun sürer, sonrakiler çabuk açılır.", 24, CREAM))
 	await get_tree().process_frame
 	var all := Kit.list()
 	var i := 0
@@ -200,9 +203,11 @@ func _boot() -> void:
 		pb.value = 82.0 * (i - open.size()) / all.size()
 		await get_tree().process_frame
 	Konus.list()
+	boot_at = [Time.get_ticks_msec()]
 	# Isınma turu: iki dünyada da birer araba, insan ve duman çizilir.
 	for kind in ["garage", "town"]:
 		set_world(kind)
+		_kucuk()
 		await get_tree().process_frame
 		var stand := Node3D.new()
 		add_child(stand)
@@ -227,8 +232,14 @@ func _boot() -> void:
 		cam.global_transform = Transform3D(Basis.IDENTITY, at + Vector3(0, 2.4, 9)).looking_at(at)
 		for f in 5:
 			await get_tree().process_frame
+		boot_at.append(Time.get_ticks_msec())
+		await _isit(stand, at, pb)
+		boot_at.append(Time.get_ticks_msec())
 		stand.queue_free()
 	booting = false
+	var f := FileAccess.open(hazir, FileAccess.WRITE)
+	if f:
+		f.close()
 	draw_screen()
 	pb.value = 100
 	await get_tree().process_frame
@@ -236,7 +247,62 @@ func _boot() -> void:
 	tw.tween_property(veil, "modulate:a", 0.0, 0.35)
 	tw.tween_callback(veil.queue_free)
 
+## Görüntü programları ilk çizildikleri anda hazırlanır; zayıf telefonda her biri takılma demektir (Galaxy A14'te ilk sürüş 5,5 sn donmuştu).
+## Sürüşte görülecek her şey, inilip çıkılabilecek her görüntü kademesinde perde arkasında birer kere çizilir.
+func _isit(stand: Node3D, at: Vector3, pb: ProgressBar) -> void:
+	var keep := level
+	var sokak := world_kind == "town"
+	var bak := [[at + Vector3(0, 2.4, 9), at], [at + Vector3(4, 3.0, -8), at]]
+	if sokak:
+		# Oyuncunun arabası içeriden, sokakta polis, ambulans, trafik, açık kapılar, duman
+		var c := {"id": 1, "model": "sahin", "color": "Beyaz", "defects": [], "plate": "34 A 1"}
+		var ben := Car.new().build(c)
+		stand.add_child(ben)
+		ben.position = at + Vector3(2, 0, 7)
+		ben.rotation.y = PI / 2
+		ben._konsol(true)
+		var i := 0
+		for k in ["polis", "ambulans"]:
+			var q := Car.new().build(City.service_car(k, i), true)
+			stand.add_child(q)
+			q.position = at + Vector3(5.0 + i * 4, 0, 1)
+			town.city._bar(q, k)
+			i += 1
+		for k: String in Kit.keep:
+			if k.begins_with("res://models/insan/") and k.ends_with(".glb") and not "hareket" in k:
+				var h := Human.new()
+				stand.add_child(h)
+				h.build(k.get_file().get_basename())
+				h.position = at + Vector3(i - 8.0, 0, -1)
+				i += 1
+		for f in 8:
+			town.city.step(0.05, at)
+		var kapi := Salon.AT + Vector3(Salon.LANES[1], 1.5, 0)
+		var goz: Vector3 = ben.to_global(ben.chassis.position + ben.eye())
+		bak = [[kapi + Vector3(0, 1, 14), kapi], [kapi + Vector3(0, 0, -4), kapi], [goz, goz + Vector3(0, -0.2, -4)], [goz, goz + Vector3(3, -0.1, -1)], [at + Vector3(2, 4, 16), at + Vector3(2, 0, 4)], [at + Vector3(2, 3, 0), at + Vector3(2, 1, 30)], [at + Vector3(0, 60, 0), at + Vector3(90, 0, 60)], [at + Vector3(0, 60, 0), at + Vector3(-90, 0, -60)]]
+		for p: Vector3 in [Vector3(976.5, 2.0, 160.0), Vector3(1080.0, 2.0, 135.0)]: # köprü ve test pisti
+			bak.append([p, p + Vector3(0, -0.4, -10)])
+	var son := (0 if best < 2 else 1)
+	var ilk := mini((0 if keep < 2 else (1 if keep < 4 else 2)) + 1, 2)
+	for g in range(son, ilk + 1):
+		if not sokak and g == 2:
+			continue
+		quality([1, 3, 4][g])
+		_kucuk()
+		for b in bak:
+			cam.global_transform = Transform3D(Basis.IDENTITY, b[0]).looking_at(b[1])
+			await get_tree().process_frame
+			await get_tree().process_frame
+	pb.value += 2
+	quality(keep)
+
+## Perde arkasında resim küçük çizilir, çabuk biter. Tam boy çizilen kademe tam boy kalır: onun programları ayrıdır.
+func _kucuk() -> void:
+	if get_viewport().scaling_3d_scale < 1.0:
+		get_viewport().scaling_3d_scale = 0.25
+
 var booting := false
+var boot_at := [] # açılışın bölüm bölüm bitişi (ms): dosyalar, garaj, garaj hazırlığı, mahalle, mahalle hazırlığı
 var slow_t := 0.0
 var slow_n := 0
 var level := 0

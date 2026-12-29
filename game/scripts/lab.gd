@@ -23,8 +23,11 @@ func watch(what: String, secs: float) -> void:
 		all.append((now - last) / 1000.0)
 		last = now
 	all.sort()
+	var late := 0.0 # 100 ms'yi aşan karelerde giden toplam süre
+	for q in all:
+		late += q if q > 100 else 0.0
 	var worst := all[int(all.size() * 0.99)]
-	say("%s: ortalama %.1f kare/sn, kötü an %.1f kare/sn, en uzun takılma %.0f ms, kademe %d" % [what, all.size() / secs, 1000.0 / maxf(worst, 0.1), all[-1], m.level + 1])
+	say("%s: ortalama %.1f kare/sn, kötü an %.1f kare/sn, en uzun takılma %.0f ms, takılmaların toplamı %.0f ms, kademe %d" % [what, all.size() / secs, 1000.0 / maxf(worst, 0.1), all[-1], late, m.level + 1])
 
 func run(main: Node) -> void:
 	m = main
@@ -33,10 +36,11 @@ func run(main: Node) -> void:
 	var win := DisplayServer.window_get_size()
 	say("Telefon: %s, Android %s, bellek %.1f GB, ekran %dx%d, kart %s" % [OS.get_model_name(), OS.get_version(), Kit.memory()[0] if OS.has_feature("mobile") else 16.0, win.x, win.y, RenderingServer.get_video_adapter_name()])
 	say("Açılış: %.1f sn, seçilen kademe %d" % [Time.get_ticks_msec() / 1000.0, m.level + 1])
+	say("Açılışın bölümleri (ms): %s" % str(m.boot_at))
 	m.modal.visible = false
 	Game.s.tips = ["welcome", "drive", "smoke", "walk"]
 	await watch("Garaj", 8 * quick)
-	var c := {"id": 900, "model": "sahin", "color": "Beyaz", "defects": [], "known": [], "plate": "34 LAB 34", "fuel": 60.0, "km": 84210, "paid": 1, "spent": 1, "listed": 0, "buyers": [], "year": 1998}
+	var c := {"id": 900, "model": "sahin", "color": "Beyaz", "defects": [], "known": [], "plate": "34 LAB 34", "fuel": 60.0, "km": 84210, "paid": 1, "spent": 1, "listed": 0, "bay": 0, "buyers": [], "year": 1998}
 	Game.s.garage = [c]
 	for inside in [true, false]:
 		m.ctl.auto = true
