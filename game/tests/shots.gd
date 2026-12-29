@@ -1127,7 +1127,7 @@ func _part_buy_drive() -> void:
 	Input.parse_input_event(e2)
 	# Önüne trafik çıkarsa çarpıp durabilir: ulaştığı en yüksek hıza bakılır.
 	var quick := 0.0
-	for i in 150:
+	for i in 210: # güçsüz araba ağırdan kalkar
 		await frames(1)
 		quick = maxf(quick, m.drive.kmh())
 	expect(quick > 15 and m.drive.pos.distance_to(p0) > 8, "gaz parmağıyla araba gider (%.0f km/s, %.1f m, gaz %.1f, motor %s, el freni %s)" % [quick, m.drive.pos.distance_to(p0), m.pad.gas, m.ctl.on, m.ctl.hand])
@@ -2212,7 +2212,7 @@ func _part_faults() -> void:
 	m.pad.gas = 1.0; m.pad.brake = 0.0; m.pad.steer = 0.0
 	var z0: float = m.drive.pos.y
 	var most := 0.0
-	for i in 200:
+	for i in 330: # beş arızalı araba ikinci vitesin sonuna 16 saniyede varabilir
 		await frames(3)
 		most = maxf(most, absf(m.drive.pos.y - z0))
 		if most > 1.0:
