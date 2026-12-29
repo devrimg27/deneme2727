@@ -29,10 +29,8 @@ static var _h := 0
 ## Yer haritası: 0 asfalt, 3 çim, 2 engel, 255 şehir.
 static func _cell(p: Vector3) -> int:
 	if _w == 0:
-		var img: Image = (load("res://models/sehir/dogu_yer.png") as Texture2D).get_image()
-		if img.is_compressed():
-			img.decompress()
-		img.convert(Image.FORMAT_L8)
+		# Doku değil Image olarak içe aktarılır: doku sıkıştırması sayıları bozar, telefonda bütün yol engel olur.
+		var img: Image = load("res://models/sehir/dogu_yer.png")
 		_w = img.get_width()
 		_h = img.get_height()
 		_yer = img.get_data()

@@ -100,7 +100,7 @@ for s in (-1, 1):   # beton korkuluk, yan yüz, alt
         for i in range(len(ss) - 1):
             if hA[i] > 4.6: q("yuzey", g(i, -HW - .5, hA[i] - D[i]), g(i + 1, -HW - .5, hA[i + 1] - D[i + 1]), g(i + 1, HW + .5, hA[i + 1] - D[i + 1]), g(i, HW + .5, hA[i] - D[i]), None, BETON, 11)
 dA = seg_d(A)
-G[(dA < 40) & (GX > 902.5) & (GX < 945) & (dA < HW + .8)] = 2
+G[(dA < 40) & (GX > 912.5) & (GX < 945) & (dA < HW + .8)] = 2
 near = np.full(G.shape, 0.0, "f4")   # her noktanın köprü yolundaki yüksekliği
 sG = np.where(GX < BX - ARC, GX - 903.5, np.where(GZ > ZA + ARC, L1 + GZ - ZA - ARC, L0 + ARC * np.arctan2(GX - BX + ARC, ZA + ARC - GZ)))
 k_ = TOP / (S1 - S0 - BL); u_ = np.clip(sG - S0, 0, S1 - S0); e_ = S1 - S0; near = np.where(u_ < BL, k_ * u_ ** 2 / 2 / BL, np.where(u_ > e_ - BL, TOP - k_ * (e_ - u_) ** 2 / 2 / BL, k_ * (u_ - BL / 2)))

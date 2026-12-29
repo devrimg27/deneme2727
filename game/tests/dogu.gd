@@ -50,6 +50,12 @@ func _ready() -> void:
 	get_tree().quit(int(bad > 0))
 
 func _plan(w: World) -> void:
+	expect(load("res://models/sehir/dogu_yer.png") is Image, "yer haritası doku değil (telefonda sıkışıp bozulmaz)")
+	Dogu._cell(Vector3.ZERO)
+	var kinds := {}
+	for v in Dogu._yer:
+		kinds[v] = 1
+	expect(kinds.keys().all(func(v): return v in [0, 2, 3, 255]), "yer haritasında yalnız 0, 2, 3, 255 var (%d çeşit)" % kinds.size())
 	var r: Array = w.route(Harita.home_pos(), Vector3(994, 0, -28))
 	expect(r.size() > 20 and r.any(func(p): return p.distance_to(Vector3(897, 0, Dogu.ZB)) < 6), "haritadan piste yol çizilir")
 	r = w.route(Harita.home_pos(), Vector3(979, 20, 250))
