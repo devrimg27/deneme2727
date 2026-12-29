@@ -2581,7 +2581,7 @@ func _part_crash2() -> void:
 			break
 	expect(m.modal.visible and find_label("Ölçüm bitti") and m.is_processing() and m.ui.visible and not get_viewport().disable_3d, "ölçüm biter, her şey geri gelir")
 	await press("Bize gönder")
-	expect(Bildir.draft.begins_with("Ölçüm") and Bildir.draft.split("\n").size() == 17, "ölçüm maile yazılır: " + Bildir.draft)
+	expect(Bildir.draft.begins_with("Ölçüm") and Bildir.draft.split("\n").size() == 18, "ölçüm maile yazılır: " + Bildir.draft)
 	Bildir.draft = ""
 	close()
 
