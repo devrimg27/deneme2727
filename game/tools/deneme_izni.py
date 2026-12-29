@@ -24,6 +24,10 @@ def patch(b):
         if t2 in (0x100, 0x101, 0x102, 0x103): fix(16); fix(20)
         if t2 == 0x104: fix(16)
         if t2 == 0x102:
+            # Deneme aracı oyunu "sonuç bekleyerek" açar; ayrı görevde açılan etkinlik beklemeyi hemen bitirir. O yüzden sıradan açılışa döner.
+            for i in range(U("<H", q[28:30])[0]):
+                o = 36 + 20 * i
+                if U("<i", q[o + 4:o + 8])[0] >= 0 and S[mv(U("<i", q[o + 4:o + 8])[0])] == "launchMode": struct.pack_into("<I", q, o + 16, 0)
             for i in range(U("<H", q[28:30])[0]):
                 o = 36 + 20 * i; fix(o); fix(o + 4); fix(o + 8)
                 if q[o + 15] == 3: fix(o + 16)

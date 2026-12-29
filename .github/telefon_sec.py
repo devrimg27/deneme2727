@@ -1,7 +1,7 @@
 """Test Lab'daki gerçek telefonlardan deneme için seçer: listedeki sırayla, markası ve en eski Android sürümüyle.
 python -I telefon_sec.py modeller.json telefon.txt  ->  satır satır: model sürüm ad"""
 import json, sys
-M = [m for m in json.load(open(sys.argv[1])) if m.get("form") == "PHYSICAL" and m.get("supportedVersionIds") and m.get("formFactor", "PHONE") == "PHONE"]
+M = [m for m in json.load(open(sys.argv[1])) if m.get("form") == "PHYSICAL" and m.get("supportedVersionIds") and m.get("formFactor", "PHONE") == "PHONE" and "arm64-v8a" in m.get("supportedAbis", ["arm64-v8a"])]
 want = [l.split("#")[0].strip() for l in open(sys.argv[2], encoding="utf-8")]; want = [w for w in want if w]
 print("Depodaki telefonlar: " + ", ".join(sorted(m.get("name", m["id"]) for m in M)), file=sys.stderr); out = []
 for w in want:   # her satır: virgülle ayrılmış ad parçaları, ilk bulunan alınır
