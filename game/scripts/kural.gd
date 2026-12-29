@@ -233,7 +233,8 @@ func watch(p: Vector3, angle: float, kmh: float, dt: float) -> void:
 				fined.emit("radar", cost, "%d sınırında %d ile geçtin." % [limit, roundi(kmh)], {})
 	if c != last:
 		var d := World.DIRS.find(c - last)
-		if d >= 0 and City.has_light(c) and world.city.light(c, d) == 0 and kmh > 9 and Vector2(cos(angle), -sin(angle)).dot(World.DIRS[d]) > 0.5 and wait <= 0:
+		# Garajdan ya da bir bahçeden çıkana ışık bakmaz: yalnız sokaktan gelen kırmızıda geçmiş sayılır.
+		if d >= 0 and world.is_road(last) and City.has_light(c) and world.city.light(c, d) == 0 and kmh > 9 and Vector2(cos(angle), -sin(angle)).dot(World.DIRS[d]) > 0.5 and wait <= 0:
 			var cop: Dictionary = world.city.police_near(p)
 			if not cop.is_empty():
 				wait = 40

@@ -69,10 +69,15 @@ func _parked(ms: Array) -> void:
 					var out := o + (Vector3(0, 0, side) if ew else Vector3(side, 0, 0)) * 1.8
 					if world.ground(out) < 0.1 or world.ground(out + (Vector3(3, 0, 0) if ew else Vector3(0, 0, 3))) < 0.1:
 						continue
+					# Köprü ve pist yolunun ağzına park edilmez; ızgara bu iki sapağı bilmez.
 					var free := true
 					for k in World.PARK.size():
 						if spot(k).pos.distance_to(o) < 7.5:
 							free = false
+					# Köprü ve pist yolunun ağzına park edilmez; ızgara bu iki sapağı bilmez.
+					if free and o.x > 880.0 and (absf(o.z - Dogu.ZA) < 17.0 or absf(o.z - Dogu.ZB) < 17.0):
+						i += 1
+						continue
 					if free:
 						parked.append({"c": _car(-300 - i, tipler[(i * 5 + 3) % tipler.size()], i + 3), "pos": o, "angle": (0.0 if side > 0 else PI) if ew else (PI / 2 if side > 0 else -PI / 2), "car": null, "man": null, "ek": luck > 0.42 or (luck < 0.34 and shift > 0)})
 						i += 1

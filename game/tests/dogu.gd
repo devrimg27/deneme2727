@@ -42,6 +42,7 @@ func _ready() -> void:
 	await frames(140)
 	var w: World = m.town
 	_plan(w)
+	await _mouth(w, c)
 	await _bridge(w)
 	await _track(w, c)
 	await _bumps(w, c)
@@ -95,6 +96,29 @@ func follow(pts: Array, speed: float, secs: float, stop: Callable) -> bool:
 		if stop.call():
 			return true
 	return false
+
+## Sokaktan sapağa dönülür: park etmiş arabalar yolu kapatmamalı.
+func _mouth(w: World, c: Dictionary) -> void:
+	for q in w.city.parked:
+		if q.pos.x > 880 and (absf(q.pos.z - Dogu.ZA) < 14 or absf(q.pos.z - Dogu.ZB) < 14):
+			expect(false, "sapağın ağzında park etmiş araba: %s" % q.pos)
+	for z in [Dogu.ZA, Dogu.ZB]:
+		for way in [["kuzeyden", [894.8, z - 45, -PI / 2], [Vector2(894.8, z - 14), Vector2(896.5, z - 4)]], ["güneyden", [899.2, z + 45, PI / 2], [Vector2(899.2, z + 11), Vector2(903, z + 0.5)]]]:
+			c.dents = []
+			c.defects = []
+			m.start_drive(c, way[1])
+			m.modal.visible = false
+			m.ctl.tap("motor")
+			await frames(100)
+			w.city.traffic.clear()
+			var ok := await follow(way[2] + [Vector2(908, z + 1.8), Vector2(925, z + 2.4), Vector2(940, z + 4)], 32, 16, func(): return m.drive.pos.x > 922)
+			expect(ok and c.dents.is_empty(), "%s %s sapağına dönülür (x %.0f z %.0f)" % [way[0], "köprü" if z == Dogu.ZA else "pist", m.drive.pos.x, m.drive.pos.y])
+	c.dents = []
+	c.defects = []
+	m.start_drive(c, [884.0, -82.2, 0.0])
+	m.modal.visible = false
+	m.ctl.tap("motor")
+	await frames(140)
 
 func _bridge(w: World) -> void:
 	var pts := [Vector2(893, -82.2)]

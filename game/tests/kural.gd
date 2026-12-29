@@ -148,6 +148,22 @@ func _ready() -> void:
 	check(got.size() == 1 and got[0] == ["isik", Kural.RED_FINE], "polis görürse ceza yazar")
 	c.parked[0].car.free()
 	c.parked[0].car = null
+	# Garajından kırmızıda çıkana polis de olsa ceza yok.
+	var ev := w.cell_of(Vector3(0, 0, -28))
+	var bekci := {"c": City.service_car("polis", 9), "pos": Vector3(6, 0, -24), "angle": 0.0, "car": null, "man": null, "cop": true}
+	for n in 400:
+		if c.light(ev, 1) == 0:
+			break
+		c.step(0.1, Vector3(0, 0, -36))
+	bekci.car = Node3D.new()
+	c.parked.append(bekci)
+	var once := got.size()
+	r.wait = 0.0
+	r.last = w.cell_of(Vector3(0, 0, -42))
+	r.watch(Vector3(0, 0, -33), -PI / 2, 20, 0.02)
+	check(City.has_light(ev) and c.light(ev, 1) == 0 and not c.police_near(Vector3(0, 0, -33)).is_empty() and got.size() == once, "garajdan çıkana kırmızı ışık cezası yazılmaz")
+	c.parked.erase(bekci)
+	bekci.car.free()
 	got.clear()
 	var rd: Dictionary = r.radars[0]
 	r.watch(w.town_pos(rd.cell.x, rd.cell.y), 0.0, w.limit(rd.cell), 0.02)
