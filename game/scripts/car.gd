@@ -648,7 +648,7 @@ func cabin_light(on: bool) -> void:
 			return
 		dome = OmniLight3D.new()
 		dome.omni_range = 2.2
-		dome.light_energy = 1.1
+		dome.light_energy = 0.45
 		dome.light_color = Color("fff1dc")
 		dome.light_specular = 0.2
 		dome.position = eye() + Vector3(-0.1, 0.05, -eye().z)
@@ -692,7 +692,7 @@ func _ayna(m: Node3D, tur: float) -> Vector4:
 ## Sürerken eski kaba konsol ve direksiyon yerine ayrıntılı takım görünür (tools/make_kokpit.py).
 func _konsol(on: bool) -> void:
 	if not has_meta("konsol"):
-		if not on or lite or World.lite:
+		if not on or lite:
 			return
 		var q := dash_at()
 		var p: Vector3 = q[0]

@@ -138,6 +138,8 @@ void fragment() {
 	if (!ucuz || ro < 0.45 || cov > 0.0) yan = env_ref(CAMERA_POSITION_WORLD, gn, max(ro * 0.8, 0.35 * cov));
 	EMISSION = yan * f * shine * mix(1.0, 0.35, ro * (1.0 - m)) + (gren > 0.0 ? c * ic * ort * (gren > 1.5 ? 1.3 : 0.55) + c * fill * 0.25 : c * fill * (0.7 + 0.3 * nn.y)) + c * (ox > 0.0 || glow.r > 0.0 && glow_back.r == 0.0 ? glow : glow_back) + c * neon * step(0.3, c.b - c.r);
 	EMISSION += ALBEDO * lam * 0.7;
+	// Gece kabin loştur: sokak lambasının ışığı tavanın altına az girer, göstergeler öne çıkar.
+	if (gren > 1.5) EMISSION *= mix(1.0, 0.42, lamba);
 	// Sürücü koltuğundan bakınca ayna camları: yanlarda ve ortada arkadaki yol görünür.
 	vec2 ay = vec2(op.x - icten.y, op.y - icten.z);
 	float oz = op.z + icten.w;

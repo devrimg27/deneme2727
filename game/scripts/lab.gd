@@ -52,7 +52,8 @@ func cabin(c: Dictionary, quick: float) -> void:
 			q.visible = on
 	var steps := [["hepsi", Callable(), Callable()],
 		["kabin eski boya", func(): RenderingServer.global_shader_parameter_set("ince", 1.0), func(): RenderingServer.global_shader_parameter_set("ince", 0.0)],
-		["lamba kapalı", func(): m.ctl.dome = false, func(): m.ctl.dome = true],
+		["eski konsol", func(): car._konsol(false), func(): car._konsol(true)],
+		["lamba açık", func(): m.ctl.dome = true, func(): m.ctl.dome = false],
 		["oyun durur", func(): m.set_process(false), func(): m.set_process(true)],
 		["arayüz kapalı", func(): m.ui.visible = false, func(): m.ui.visible = true],
 		["hepsi", Callable(), Callable()],
