@@ -397,12 +397,16 @@ func detail(k: float) -> void:
 	var near := clampf(k + 0.2, 0.5, 1.0)
 	for q in trees_near:
 		q[0].visibility_range_end = q[1] * near
+	# Klima, bank, kutu gibi küçük eşya zayıf telefonda biraz daha yakında belirir.
+	for q in props:
+		q[0].visibility_range_end = q[1] * clampf(k + 0.35, 0.6, 1.0)
 	for q in trees_mid:
 		q[0].visibility_range_begin = q[1] * near
 	for t in trees_far:
 		t.visibility_range_end = 0.0 if k >= 1.0 else 520.0 * k
 var trees_near := []
 var trees_mid := []
+var props := []
 var trees_far := []
 const SKIN := "res://models/sehir/"
 
@@ -513,8 +517,11 @@ func town() -> World:
 	sea.material_override = _skin("deniz", {"dalga": "dalga.png"})
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sea)
+	var boats := Node3D.new() # hepsi tek çizim
+	add_child(boats)
 	for i in 22:
-		_boat(Vector3(-240 + i * 97 % 1140, -1.4, 134 + i * 17 % 60), i)
+		_boat(boats, Vector3(-240 + i * 97 % 1140, -1.4, 134 + i * 17 % 60), i)
+	Venue._pack(boats)
 	_birds()
 	_clock_hands()
 	city = City.new().setup(self)
@@ -662,6 +669,7 @@ func _props() -> void:
 			far.get_or_add([TREES[k[0]][0], k[1], k[2], TREES[k[0]][1]], []).append_array(groups[k])
 		else:
 			_crowd(_model(k[0], meshes, needle if k[0].get_slice("_", 0) in ["cam", "selvi"] else leaf, bark), groups[k], 0, {"lamba": 125, "cali": 90, "klima": 70, "masa": 62, "bank": 70}.get(k[0], 78), not k[0] in ["klima", "cali"], _cell(k[1], k[2], _tile(k[0])))
+			props.append([get_child(-1), get_child(-1).visibility_range_end])
 			if k[0] in Esya.KINDS:
 				_loosen(k[0], groups[k], get_child(-1))
 	for k in shades:
@@ -1271,11 +1279,11 @@ func cull(cam: Vector3) -> void:
 	for w in walls:
 		w[0].visible = (cam - w[0].position).dot(w[1]) > 0
 
-func _boat(pos: Vector3, i: int) -> void:
+func _boat(to: Node3D, pos: Vector3, i: int) -> void:
 	var n := Node3D.new()
 	n.position = pos
 	n.rotation.y = i * 1.3
-	add_child(n)
+	to.add_child(n)
 	Car.box(n, Vector3(5, 1, 1.8), Vector3(0, 0.4, 0), Car.mat(Color("e9e4d8")))
 	Car.box(n, Vector3(5.1, 0.3, 1.9), Vector3(0, 0.7, 0), Car.mat(Color("8f3a2a") if i % 2 else Color("1f5a63")))
 	Car.box(n, Vector3(1.6, 1.1, 1.2), Vector3(-0.8, 1.3, 0), Car.mat(Color("e9e4d8")))

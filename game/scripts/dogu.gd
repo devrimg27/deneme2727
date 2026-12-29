@@ -145,6 +145,7 @@ func build() -> void:
 	var a := (s - L0) / ARC
 	var wall := Car.box(self, Vector3(0.3, 4.0, HW * 2 + 0.7), Vector3(BX - ARC + ARC * sin(a), 1.7, ZA + ARC - ARC * cos(a)), Car.mat(Color("5f5a50"), 0.95))
 	wall.rotation.y = -a
+	wall.visibility_range_end = 420
 	var top := {"col": "yuzey.jpg", "nor": "yuzey_n.jpg", "glow": "isik.jpg", "shade": "golge.jpg", "leke": "leke.jpg", "acik": true}
 	var skins := {"yuzey": world._skin("sehir", top), "zemin": world._skin("sehir", top), "boya": world._skin("boya", top), "levha2": world._skin("resim", {"tex": "dogu.jpg", "lit": 0.08, "lit_night": 0.55}), "tel": _wire()}
 	skins.zemin.set_shader_parameter("ground", true)
@@ -153,7 +154,7 @@ func build() -> void:
 	add_child(all)
 	for m: MeshInstance3D in all.find_children("*", "MeshInstance3D", true, false):
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if m.name in ["viyaduk", "kapi", "levhalar", "tribun", "lastik", "santiye", "cevre"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var far: float = {"lastik": 230.0, "santiye": 420.0, "kapi": 420.0, "levhalar": 260.0}.get(String(m.name), 0.0)
+		var far: float = {"lastik": 230.0, "santiye": 420.0, "kapi": 420.0, "levhalar": 260.0, "yol": 400.0, "pist": 340.0, "tribun": 420.0, "cevre": 340.0, "viyaduk": 480.0, "vinc": 560.0}.get(String(m.name), 0.0)
 		if far > 0:
 			m.visibility_range_end = far + m.get_aabb().size.length() / 2
 		for i in m.mesh.get_surface_count():
@@ -188,9 +189,12 @@ func _barrier() -> void:
 	arm = Node3D.new()
 	add_child(arm)
 	arm.position = Vector3(GATE, 0.98, ZB - 5.1)
-	Car.box(self, Vector3(0.34, 1.1, 0.34), Vector3(GATE, 0.52, ZB - 5.1), Car.mat(Color("d99a16"), 0.6))
+	Car.box(self, Vector3(0.34, 1.1, 0.34), Vector3(GATE, 0.52, ZB - 5.1), Car.mat(Color("d99a16"), 0.6)).visibility_range_end = 260
 	for i in 9:
 		Car.box(arm, Vector3(0.07, 0.11, 1.08), Vector3(0, 0, 0.62 + i * 1.08), Car.mat(Color("c2261d") if i % 2 == 0 else Color("e9e7e0"), 0.6))
+	Venue._pack(arm)
+	for q in arm.find_children("*", "MeshInstance3D", true, false):
+		q.visibility_range_end = 260
 
 ## Köprüdeki dubalar, variller ve yanıp sönen ikaz lambaları.
 func _site() -> void:

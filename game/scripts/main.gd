@@ -438,7 +438,7 @@ func gfx_settings() -> void:
 		quality(n)
 		_keep_level()
 		toast("Görüntü ayarı değişti.")
-	ask("Görüntü", "Otomatik ayar, oyun yavaşlarsa kaliteyi kendisi düşürür.", [["Otomatik", pick.bind("oto", 2)], ["En güzel görüntü", pick.bind("guzel", 0)], ["Dengeli", pick.bind("orta", 2)], ["En akıcı", pick.bind("hizli", 3)], ["Telefonumu ölç (50 saniye)", func(): Olcum.run(self)]])
+	ask("Görüntü", "Otomatik ayar, oyun yavaşlarsa kaliteyi kendisi düşürür.", [["Otomatik", pick.bind("oto", 2)], ["En güzel görüntü", pick.bind("guzel", 0)], ["Dengeli", pick.bind("orta", 2)], ["En akıcı", pick.bind("hizli", 3)], ["Telefonumu ölç (1 dakika)", func(): Olcum.run(self)]])
 
 func _loop(n: String) -> AudioStreamPlayer:
 	var w: AudioStreamWAV = load("res://audio/loop_%s.wav" % n)

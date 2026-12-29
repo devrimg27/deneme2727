@@ -5,6 +5,7 @@ extends Node
 
 const WAIT := 0.7 # kapatınca oturması için
 const LONG := 2.3 # ölçme süresi
+const FIRST := 6.0 # şehre çıkınca telefonun yetişmesi için
 
 var m: Node
 static var last := "" # son ölçümün yazısı (scripts/lab.gd okur)
@@ -71,7 +72,8 @@ func _start() -> void:
 		["Şehrin yapıları kapalı"] + kind.call(func(q): return q is GeometryInstance3D and q.get_parent() == m.town and not q in trees),
 		["Arayüz kapalı", func(): m.ui.visible = false, func(): m.ui.visible = true],
 		["3 boyut kapalı", func(): vp.disable_3d = true, func(): vp.disable_3d = false],
-		["Şehir hareketli", func(): moving = true, func(): moving = false]]
+		["Şehir hareketli", func(): moving = true, func(): moving = false],
+		["Yeniden her şey açık", Callable(), Callable()]] # baştakinden çok farklıysa arada telefon yorulmuştur
 	_next()
 
 static func _show(l: Array, on: bool) -> void:
@@ -138,12 +140,13 @@ func _process(dt: float) -> void:
 	if moving:
 		m.town.city.step(minf(dt, 0.05), m.cam.global_position)
 	t += dt
-	if t > WAIT * quick:
+	var wait := (FIRST if i == 0 else WAIT) * quick
+	if t > wait:
 		sum += dt
 		n += 1
 		cpu += RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu()
 		card += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
-	if t > (WAIT + LONG) * quick and n >= 3:
+	if t > wait + LONG * quick and n >= 3:
 		_next()
 
 func load_of(what: int) -> int:
