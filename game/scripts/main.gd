@@ -3219,7 +3219,7 @@ func _marks(v: float) -> void:
 var bumps_in := 0 # çevredekiler beş karede bir yeniden toplanır
 var bumps := []
 func _hit(p: Vector2) -> bool:
-	var q := Vector3(p.x, car_node.position.y, p.y)
+	var q := Vector3(p.x, car_node.position.y if car_node else 0.0, p.y)
 	return world.blocked(q) or not world.inside(q) or City.touch(bumps, q)
 
 ## Duvara, direğe ya da arabaya değince o yöndeki hız kesilir, araba yan yüzeyde kayar. Sert vurunca sac göçer.

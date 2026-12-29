@@ -1,3 +1,4 @@
-# Her satır bir telefon; virgülle yedekleri yazılır. Bu dosya değişince deneme başlar (günde en çok 5 telefon).
-# 2. deneme: tek telefon
-Galaxy A14, Galaxy A13, Galaxy A12   # ucuz
+# Her satır bir telefon; virgülle yedekleri yazılır, depoda en bol olanı alınır. Bu dosya değişince deneme başlar (günde en çok 5 telefon).
+# 3. deneme: 0.39.0, bir ucuz bir güçlü telefon
+Galaxy A14, Galaxy A13, Galaxy A15, Galaxy A16, Galaxy A05s, moto g24, realme C53, Galaxy A12   # ucuz
+Galaxy S24, Galaxy S23, Galaxy S22, Pixel 8, Pixel 9, Pixel 7   # güçlü

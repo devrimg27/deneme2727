@@ -46,6 +46,13 @@ func run(main: Node) -> void:
 		m.pad.set_process(false)
 		m.pad.gas = 0.5
 		await watch("Sürüş, içeriden" if inside else "Sürüş, dışarıdan", 25 * quick)
+	# Yeni doğu yakası: köprü ve test pisti
+	for q in [["Köprü", [976.5, 150.0, -PI / 2]], ["Test pisti", [1080.0, 129.0, 0.0]]]:
+		m.start_drive(c, q[1])
+		m.modal.visible = false
+		m.pad.set_process(false)
+		m.pad.gas = 0.35
+		await watch(q[0], 9 * quick)
 	m.pad.gas = 0.0
 	say("Bellek: %d MB, doku %d MB" % [OS.get_static_memory_usage() / 1000000, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1000000.0])
 	m.go("garage")
