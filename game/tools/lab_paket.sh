@@ -8,4 +8,6 @@ sed -i "s/armeabi-v7a=true/armeabi-v7a=false/; 0,/^custom_features=\"deneme\"/s/
 grep -q '"deneme,lab"' export_presets.cfg
 export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$PWD/android_key/debug.keystore GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android
 godot --headless --path . --export-release Android "$OUT" 2>&1 | grep -E "ERROR|rror:" | head || true
+which apksigner > /dev/null || PATH="$PATH:$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+python3 -I tools/apk_kucult.py "$OUT"
 ls -la "$OUT"

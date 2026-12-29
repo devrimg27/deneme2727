@@ -1,0 +1,4 @@
+# Her satır bir telefon; virgülle yedekleri yazılır. Bu dosya değişince deneme başlar (günde en çok 5 telefon).
+# 1. deneme
+Redmi, Galaxy A1, Galaxy A0, Galaxy A2   # ucuz
+Galaxy S2, Pixel 9, Pixel 8   # güçlü
