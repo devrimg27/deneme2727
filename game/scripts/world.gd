@@ -154,8 +154,31 @@ func ground(p: Vector3) -> float:
 			return e
 	var h := 0.0
 	for d in [Vector3(0.1, 0, 0.1), Vector3(-0.1, 0, 0.1), Vector3(0.1, 0, -0.1), Vector3(-0.1, 0, -0.1)]:
-		h += LEVEL[_val(p + d)]
+		var v := _val(p + d)
+		h += LEVEL[v]
+		if v == 3:
+			h += _rise(p + d)
 	return h / 4 + Bozuk.at(p)
+
+## Tepe eteklerinin yüksekliği (tools/make_arka.gd): 1 metre aralıklı noktaların arası yumuşatılır.
+static var _hy: PackedByteArray
+static var _hw := 0
+func _rise(p: Vector3) -> float:
+	if _hw == 0:
+		var img: Image = load("res://models/sehir/tepe.png") # Image olarak içe aktarılır, sayıları bozulmaz
+		_hw = img.get_width()
+		_hy = img.get_data()
+	var x := p.x + 287.0
+	var z := p.z + 301.0
+	var i := int(x)
+	var k := int(z) * _hw + i
+	if x < 0 or z < 0 or i >= _hw - 1 or k + _hw + 1 >= _hy.size():
+		return 0.0
+	if _hy[k] + _hy[k + 1] + _hy[k + _hw] + _hy[k + _hw + 1] == 0:
+		return 0.0
+	x -= i
+	z -= int(z)
+	return maxf(0.0, 0.08 + lerpf(lerpf(_hy[k], _hy[k + 1], x), lerpf(_hy[k + _hw], _hy[k + _hw + 1], x), z) / 100.0)
 
 ## Ayağın altındaki zemin: asfalt, kaldırım ya da çim (ayak sesi için).
 func surface(p: Vector3) -> String:
@@ -448,6 +471,15 @@ func town() -> World:
 				m.set_surface_override_material(i, skins[id])
 	for q in blocks_far:
 		set_range(q[0], q[1], 1.0)
+	# Arka avlulardaki binaların arka yüzleri (tools/make_arka.gd)
+	var backs := MeshInstance3D.new()
+	backs.name = "arka_yuzler"
+	backs.mesh = load(SKIN + "arka.res")
+	for i in backs.mesh.get_surface_count():
+		backs.set_surface_override_material(i, skins[backs.mesh.surface_get_name(i)])
+	backs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	backs.visibility_range_end = 330.0
+	add_child(backs)
 	# Canlı gölge: arabalar ve insanlar binanın gölgesine girince kararsın diye kaba kutular.
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)

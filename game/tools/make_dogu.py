@@ -95,7 +95,7 @@ for s in (-1, 1):   # beton korkuluk, yan yüz, alt
             (g(i, f, a + .82), g(j, f, b + .82), g(j, f, b - D[j] if a > 4.6 else -.2), g(i, f, a - D[i] if a > 4.6 else -.2))]
         L = np.linalg.norm(PA[j] - PA[i])
         for n, c in enumerate(w):
-            c = c if s > 0 else (c[1], c[0], c[3], c[2]); u = ss[i] / 3, ss[j] / 3; hh = [np.linalg.norm(c[0] - c[3]) / 3] * 2; uv = [(u[0], 0), (u[1], 0), (u[1], hh[0]), (u[0], hh[0])] if s > 0 else [(u[1], 0), (u[0], 0), (u[0], hh[0]), (u[1], hh[0])]; q("yuzey", *c, uv, BETON, 24 if n < 2 else 10)
+            c = c if s < 0 else (c[1], c[0], c[3], c[2]); u = ss[i] / 3, ss[j] / 3; hh = [np.linalg.norm(c[0] - c[3]) / 3] * 2; uv = [(u[0], 0), (u[1], 0), (u[1], hh[0]), (u[0], hh[0])] if s < 0 else [(u[1], 0), (u[0], 0), (u[0], hh[0]), (u[1], hh[0])]; q("yuzey", *c, uv, BETON, 24 if n < 2 else 10)
     if s > 0:
         for i in range(len(ss) - 1):
             if hA[i] > 4.6: q("yuzey", g(i, -HW - .5, hA[i] - D[i]), g(i + 1, -HW - .5, hA[i + 1] - D[i + 1]), g(i + 1, HW + .5, hA[i + 1] - D[i + 1]), g(i, HW + .5, hA[i] - D[i]), None, BETON, 11)
@@ -335,7 +335,8 @@ def glb(path):
     J = json.dumps({"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": list(range(len(nodes)))}], "nodes": nodes, "meshes": meshes, "materials": [{"name": m} for m in mats], "accessors": acc, "bufferViews": views, "buffers": [{"byteLength": len(bin_)}]}).encode(); J += b" " * (-len(J) % 4)
     open(path, "wb").write(struct.pack("<4sII", b"glTF", 2, 28 + len(J) + len(bin_)) + struct.pack("<I4s", len(J), b"JSON") + J + struct.pack("<I4s", len(bin_), b"BIN\0") + bin_)
     print("üçgen", {n: sum(len(L) * 2 for (c, m), L in chunks.items() if c == n) for n in dict.fromkeys(k[0] for k in chunks)}, len(bin_) // 1024, "KB")
-glb("models/sehir/dogu.glb"); Image.fromarray(G).save("models/sehir/dogu_yer.png", optimize=True)
+glb("models/sehir/dogu.glb"); G[(GX > 902.5) & (GX < 912.5) & (GZ > -91) & (GZ < -77) & (G != 0) & ((G == 2) | (abs(GZ - ZA) < HW + .8))] = 3   # korkuluk 912.5 metrede başlar
+Image.fromarray(G).save("models/sehir/dogu_yer.png", optimize=True)
 fmt = lambda P: "[" + ", ".join("Vector2(%.1f, %.1f)" % tuple(p) for p in P) + "]"
 open("scripts/dogu_data.gd", "w").write("""class_name DoguData
 ## tools/make_dogu.py yazar, elle değiştirilmez.

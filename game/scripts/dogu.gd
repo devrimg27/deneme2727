@@ -63,9 +63,9 @@ static func rise(s: float) -> float:
 static func _hump(x: float) -> float:
 	return 0.165 * clampf((x - 899.2) / 2.0, 0, 1) * clampf((907.5 - x) / 3.0, 0, 1)
 
-## Köprü yolunun altından geçen pist yolunda mı?
+## Köprü yolunun altında mı? Pist yolu ve ayakların başladığı yerden sonrası alttan geçilir.
 static func _under(p: Vector3) -> bool:
-	return absf(p.z - ZB) < 6.6 and p.x > 940.0 and p.y < 3.0
+	return p.y < 3.0 and p.x > 940.0 and (absf(p.z - ZB) < 6.6 or rise(along(p).x) > 4.6)
 
 ## Yükseltilmiş yolun yüzeyi; orada değilse NONE.
 static func deck(p: Vector3) -> float:
@@ -138,6 +138,13 @@ func setup(w: World) -> Dogu:
 	return self
 
 func build() -> void:
+	# Rampanın dolu kısmı burada biter: altına girilen açıklığın beton alnı.
+	var s := L0
+	while rise(s) < 4.72:
+		s += 0.1
+	var a := (s - L0) / ARC
+	var wall := Car.box(self, Vector3(0.3, 4.0, HW * 2 + 0.7), Vector3(BX - ARC + ARC * sin(a), 1.7, ZA + ARC - ARC * cos(a)), Car.mat(Color("5f5a50"), 0.95))
+	wall.rotation.y = -a
 	var top := {"col": "yuzey.jpg", "nor": "yuzey_n.jpg", "glow": "isik.jpg", "shade": "golge.jpg", "leke": "leke.jpg", "acik": true}
 	var skins := {"yuzey": world._skin("sehir", top), "zemin": world._skin("sehir", top), "boya": world._skin("boya", top), "levha2": world._skin("resim", {"tex": "dogu.jpg", "lit": 0.08, "lit_night": 0.55}), "tel": _wire()}
 	skins.zemin.set_shader_parameter("ground", true)
