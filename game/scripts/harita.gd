@@ -8,7 +8,7 @@ const HIGH := 7.0
 
 var m: Node
 var plan: World # yalnız yol hesabı için; sahneye girmez
-var ground: Control
+var ground: Node2D
 var top: Control
 var side: VBoxContainer
 var zoom := 2.6
@@ -32,8 +32,7 @@ func build(main: Node) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
 	plan = World.new()
-	ground = Control.new()
-	ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ground = Node2D.new() # Control olsaydı köşesi ekrandan çıkınca harita hiç çizilmezdi
 	ground.draw.connect(_draw_ground)
 	add_child(ground)
 	top = Control.new()
@@ -250,7 +249,7 @@ func at(p: Vector3) -> Vector2:
 func _move(px: Vector2) -> void:
 	mid -= px / zoom
 	var a := Vector2(World.ORIGIN) * -World.T - Vector2.ONE * 7
-	var b := a + Vector2(World.COLS, World.ROWS) * World.T
+	var b := a + Vector2(World.COLS, World.ROWS) * World.T + Vector2(530, 0) # köprü ve test pisti
 	var h := area() / 2 / zoom
 	for k in 2:
 		mid[k] = (a[k] + b[k]) / 2 if h[k] * 2 > b[k] - a[k] + 160 else clampf(mid[k], a[k] + h[k] - 80, b[k] - h[k] + 80)
@@ -311,6 +310,8 @@ func tap(p: Vector2) -> void:
 		var at3 := Vector3(w.x, 0, w.y)
 		if not plan.inside(at3):
 			return
+		if at3.x > 905:
+			at3 = Vector3(893, 0, Dogu.ZA if at3.z < -56 else Dogu.ZB)
 		# Boş bir yere dokunursa en yakın yola bayrak diker.
 		at3 = plan.road_mid(plan._road_near(at3))
 		spots = spots.filter(func(q): return q.kind != "bayrak")
@@ -353,6 +354,16 @@ func _draw_ground() -> void:
 				for d in plan.arms(q):
 					var e := plan.edge_mid(q, d)
 					ground.draw_line(Vector2(c.x, c.z), Vector2(e.x, e.z), tone, w)
+
+	# Doğu: çim, köprü yolu, test pisti
+	ground.draw_rect(Rect2(945, -110, 530, 260), Color("6f8f52"))
+	ground.draw_rect(Rect2(945, 105, 55, 46), Color("4d86a8"))
+	for w in [[13.0, Color("40463f")], [10.6, Color("e9e6da")]]:
+		ground.draw_line(Vector2(897, Dogu.ZB), Vector2(1034, Dogu.ZB), w[1], w[0])
+		ground.draw_polyline(Dogu.loop(), Color("fbf8ee") if w[0] > 12 else Color("4a4e52"), w[0] + 2.0)
+		ground.draw_polyline(Dogu.bridge(), w[1], w[0])
+	ground.draw_line(Vector2(Dogu.BX, Dogu.BLOCK), Vector2(Dogu.BX, 420), Color("b9bcae"), 10.6)
+	ground.draw_line(Vector2(Dogu.BX - 8, Dogu.BLOCK), Vector2(Dogu.BX + 8, Dogu.BLOCK), Color("d8431a"), 5.0)
 
 func _draw_top() -> void:
 	var f: Font = m.bold

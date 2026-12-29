@@ -252,7 +252,7 @@ func step(dt: float) -> void:
 func _camera(dt: float) -> void:
 	var cam: Camera3D = m.cam
 	m.frame(0)
-	cam.near = 0.05
+	cam.near = 0.2 if pos.x > 880 else 0.05
 	var to: Transform3D
 	if not peek.is_empty():
 		peek.t -= dt

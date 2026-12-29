@@ -7,12 +7,14 @@ uniform sampler2DArray nor : repeat_enable, filter_linear_mipmap;
 uniform sampler2D glow : source_color, filter_linear;
 uniform sampler2D shade : filter_linear;
 uniform bool ground = false;
+// Işık haritasının dışındaki açık alan (köprü, test pisti): ışığı köşelerindedir, gece projektör vurur.
+uniform bool acik = false;
 // Kir: kırmızı saçaktan inen, yeşil duvar dibinden çıkan, mavi pencere denizliğinden süzülen (tools/mahalle_import.gd _drip).
 uniform sampler2D leke : repeat_enable, filter_linear_mipmap;
 // 1: taşın ve sıvanın kabartması çizilir, 0: zayıf telefon için sade yüzey.
 global uniform float ince;
 varying float gloss;
-const vec3 PAL[30] = {vec3(1.000, 1.000, 1.000), vec3(0.852, 0.755, 0.547), vec3(0.774, 0.646, 0.442), vec3(0.718, 0.547, 0.349), vec3(0.681, 0.442, 0.313), vec3(0.563, 0.325, 0.247), vec3(0.612, 0.681, 0.612), vec3(0.401, 0.516, 0.456), vec3(0.500, 0.560, 0.610), vec3(0.279, 0.375, 0.456), vec3(0.832, 0.793, 0.718), vec3(0.547, 0.516, 0.456), vec3(0.755, 0.579, 0.516), vec3(0.349, 0.302, 0.237), vec3(0.893, 0.832, 0.456), vec3(0.218, 0.237, 0.218), vec3(0.056, 0.061, 0.066), vec3(0.112, 0.119, 0.126), vec3(0.349, 0.029, 0.020), vec3(0.023, 0.119, 0.218), vec3(0.029, 0.119, 0.056), vec3(0.531, 0.237, 0.006), vec3(0.893, 0.893, 0.852), vec3(0.106, 0.036, 0.011), vec3(0.319, 0.349, 0.367), vec3(0.130, 0.290, 0.310), vec3(0.560, 0.320, 0.150), vec3(0.560, 0.360, 0.330), vec3(0.680, 0.520, 0.270), vec3(0.230, 0.370, 0.480)};
+const vec3 PAL[31] = {vec3(1.000, 1.000, 1.000), vec3(0.852, 0.755, 0.547), vec3(0.774, 0.646, 0.442), vec3(0.718, 0.547, 0.349), vec3(0.681, 0.442, 0.313), vec3(0.563, 0.325, 0.247), vec3(0.612, 0.681, 0.612), vec3(0.401, 0.516, 0.456), vec3(0.500, 0.560, 0.610), vec3(0.279, 0.375, 0.456), vec3(0.832, 0.793, 0.718), vec3(0.547, 0.516, 0.456), vec3(0.755, 0.579, 0.516), vec3(0.349, 0.302, 0.237), vec3(0.893, 0.832, 0.456), vec3(0.218, 0.237, 0.218), vec3(0.056, 0.061, 0.066), vec3(0.112, 0.119, 0.126), vec3(0.349, 0.029, 0.020), vec3(0.023, 0.119, 0.218), vec3(0.029, 0.119, 0.056), vec3(0.531, 0.237, 0.006), vec3(0.893, 0.893, 0.852), vec3(0.106, 0.036, 0.011), vec3(0.319, 0.349, 0.367), vec3(0.130, 0.290, 0.310), vec3(0.560, 0.320, 0.150), vec3(0.560, 0.360, 0.330), vec3(0.680, 0.520, 0.270), vec3(0.230, 0.370, 0.480), vec3(0.600, 0.590, 0.565)};
 varying flat vec2 k;
 varying vec2 akar;
 varying flat vec3 pal;
@@ -35,6 +37,42 @@ void vertex() {
 	}
 }
 
+// Yerdeki ufaklar: basılıp kararmış sakızlar, tek tük kuru yaprak, izmarit. Uzakta kaybolur.
+vec3 serpinti(vec3 c, vec2 q) {
+	float w = fwidth(q.x) + fwidth(q.y);
+	float yakin = 1.0 - smoothstep(0.02, 0.07, w);
+	if (yakin <= 0.0) return c;
+	vec2 g = floor(q / 0.62);
+	vec4 h = fract(sin(vec4(dot(g, vec2(12.99, 78.23)), dot(g, vec2(39.35, 11.14)), dot(g, vec2(73.16, 52.24)), dot(g, vec2(9.71, 33.77)))) * 43758.5);
+	vec2 f = q - (g + 0.15 + 0.7 * h.xy) * 0.62;
+	float r = 0.013 + 0.016 * h.w;
+	c *= 1.0 - 0.62 * yakin * step(h.z, 0.42) * (1.0 - smoothstep(r, r + 0.006 + w, length(f * vec2(1.0, 0.8 + 0.5 * h.x))));
+	g = floor(q / 1.45);
+	h = fract(sin(vec4(dot(g, vec2(26.65, 41.89)), dot(g, vec2(91.7, 17.3)), dot(g, vec2(57.21, 83.1)), dot(g, vec2(13.37, 64.9)))) * 24634.6);
+	f = q - (g + 0.1 + 0.8 * h.xy) * 1.45;
+	float a = h.z * 6.2832;
+	f = vec2(f.x * cos(a) + f.y * sin(a), f.y * cos(a) - f.x * sin(a));
+	if (h.w < 0.34) {
+		// yaprak: iki ucu sivri, ortası damarlı
+		float en = 0.026 * (1.0 - pow(abs(f.x) / 0.052, 1.7));
+		float ic = (1.0 - smoothstep(en, en + 0.004 + w, abs(f.y))) * step(abs(f.x), 0.052);
+		vec3 y = mix(vec3(0.2, 0.09, 0.025), vec3(0.32, 0.22, 0.05), h.x) * (0.75 + 0.25 * smoothstep(0.0, 0.004, abs(f.y)));
+		c = mix(c, y, ic * yakin);
+	} else if (h.w > 0.86) {
+		// izmarit
+		float ic = (1.0 - smoothstep(0.004, 0.006 + w, abs(f.y))) * (1.0 - smoothstep(0.016, 0.018 + w, abs(f.x)));
+		c = mix(c, f.x > 0.004 ? vec3(0.42, 0.2, 0.07) : vec3(0.6), ic * yakin);
+	}
+	return c;
+}
+
+// Doğu yakasının lambaları: pistte projektör, köprüde sıra sıra direk.
+vec3 lamba(vec3 p) {
+	float ara = abs(mod(p.z - 154.0 + 16.0, 32.0) - 16.0);
+	float isik = exp(-ara * ara / 70.0) * step(19.5, p.y) * step(abs(p.x - 979.0), 9.0) * step(140.0, p.z);
+	return vec3(1.0, 0.98, 0.92) * step(1002.0, p.x) * smoothstep(1445.0, 1400.0, p.x) + vec3(1.15, 0.92, 0.6) * isik;
+}
+
 void fragment() {
 	FOG = ground ? fog_at(wp, CAMERA_POSITION_WORLD) : sis; // zeminin üçgenleri büyük: köşeden hesap tutmaz
 	bool sac = k.x > 16.5 && k.x < 17.5;
@@ -50,7 +88,7 @@ void fragment() {
 		c = c * 1.5 + 0.035; // cilalı granit kapkara kalmaz, göğü biraz tutar
 	}
 	c *= 0.72 + macro * 0.85;
-	if (upright) {
+	if (upright && k.y < 29.5) {
 		c *= mix(vec3(0.62, 0.58, 0.53), vec3(1.0), smoothstep(0.0, 1.5, wp.y + macro * 0.7));
 		// Yağmurun duvardan indirdiği is: ince uzun akıntılar, yer yer koyulaşır.
 		float run = texture(col, vec3((wp.x + wp.z) / 2.3, wp.y / 21.0, 4.0)).g;
@@ -141,6 +179,10 @@ void fragment() {
 		vec3 q = textureLod(glow, g, 0.0).rgb;
 		e = baked(q);
 		sun = textureLod(shade, g, 0.0).r;
+		if (acik) {
+			e = baked(COLOR.rgb);
+			sun = COLOR.a;
+		}
 		if (k.x < 0.5 || k.x > 15.5) {
 			// Asfalt: yamalar, lekeler, tekerlek izi
 			float p = texture(col, vec3(wp.xz / 17.0, 1.0)).g;
@@ -166,10 +208,19 @@ void fragment() {
 		} else if (k.x > 1.5 && k.x < 3.5) {
 			// Kaldırım taşı güneşte bembeyaz yanmasın.
 			c *= vec3(0.66, 0.63, 0.6);
+			// Ayak kiri: öbek öbek koyulaşan, yer yer dökülüp kurumuş lekeler.
+			float ak = texture(col, vec3(wp.xz / 5.3 + 0.21, 4.0)).g * texture(col, vec3(wp.zx / 1.9, 4.0)).g;
+			c *= mix(vec3(0.6, 0.585, 0.57), vec3(1.0), smoothstep(0.05, 0.3, ak));
+			if (ince > 0.5) c = serpinti(c, wp.xz);
 		}
 	} else {
 		e = baked(COLOR.rgb);
 		sun = COLOR.a;
+		if (k.y > 29.5) { // bordürün yanı: ışığı önündeki asfaltınkidir
+			vec2 g = mapuv(wp.xz + n.xz * 0.3);
+			e = baked(textureLod(glow, g, 0.0).rgb);
+			sun = textureLod(shade, g, 0.0).r;
+		}
 	}
 	if (k.x > 8.5 && k.x < 9.5) {
 		// Çimen: fosforlu değil; yer yer kurumuş, yer yer koyu öbekler.
@@ -178,6 +229,21 @@ void fragment() {
 	}
 	if (k.x > 13.5 && k.x < 14.5) {
 		c *= vec3(0.62, 0.58, 0.5); // kum güneşte bembeyaz yanmasın
+	}
+	if (k.y > 29.5) {
+		// Bordür: birer metrelik beton taşlar, aralarında derz; tonları tutmaz, kenarı teker sürtmesinden kararır.
+		float boy = ground ? UV.y : UV.x;
+		float tas = fract(boy * 2.0);
+		float gen = fwidth(boy) * 2.0;
+		float no = fract(sin(dot(floor(wp.xz * 0.9), vec2(12.9, 78.2))) * 43758.5);
+		c *= mix(0.86, 1.1, no) * (1.0 - 0.6 * (1.0 - smoothstep(0.012, 0.022 + gen, min(tas, 1.0 - tas))) * (1.0 - smoothstep(0.1, 0.5, gen)));
+		if (!ground) c *= mix(0.55, 1.0, smoothstep(0.0, 0.1, wp.y + macro * 0.04 - 0.01));
+	}
+	if (acik) {
+		e += lamba(wp) * night;
+		// Yanan lamba başlıkları: köprüde direk uçları, pistte projektörler
+		float on = max(step(abs(abs(wp.x - 979.0) - 4.1), 0.5) * step(28.79, wp.y) * step(wp.y, 28.97), step(17.9, wp.y) * step(wp.y, 19.5) * step(1098.0, wp.x) * step(wp.x, 1397.0));
+		shine += vec3(2.4, 2.2, 1.8) * on * night;
 	}
 	c = vivid(c);
 	ALBEDO = c;

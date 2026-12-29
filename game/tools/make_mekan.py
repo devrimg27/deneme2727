@@ -457,9 +457,61 @@ class Mekan(g.Salon):
 			s.bar((X + e * .12 - .02, 0, z - .19), (X + e * .12 + .02, h, z + .19), renk); s.bar((X - .3, 0, z - .42), (X + .3, .03, z + .42), 'koyu'); s.bar((X - e * .06 - .1, .2, z - .14), (X - e * .06 + .1, 1.0, z + .14), 'koyu')
 			for k in (-1, 1): s.pipe([(x + e * 1.28, .28, z + k * .1), (x + e * .6, .26, z + k * .85)], .05, renk, 5); s.pipe([(x + e * .6, .24, z + k * .85), (x + e * .6, .36, z + k * .85)], .075, 'lastik', 12)
 		s.bar((x - 1.62, h, z - .1), (x + 1.62, h + .11, z + .1), renk); s.bar((x + 1.6, 1.2, z - .14), (x + 1.8, 1.72, z + .14), 'gri'); s.pipe([(x + 1.7, 1.7, z), (x + 1.7, h, z)], .02, 'siyah', 6)
+	def lekeler(s):
+		"""Yağın yere damladığı yerler: (x, z, yarıçap, koyuluk); lastik izleri: (x, z0, z1, koyuluk). tools/make_garaj.py write() boyar."""
+		if s.ad == 'tamir': return [(3.3, .1, .75, .75), (3.0, .9, .3, .6), (3.9, -.7, .35, .55), (-3.3, .2, .7, .65), (-2.9, 1.3, .3, .5), (-3.9, -.6, .4, .5), (-5.9, .8, .45, .6), (1.7, -1.9, .4, .65), (-4.9, -1.6, .45, .6), (-.1, 1.6, .25, .4), (.6, -1.1, .3, .45), (5.6, -1.6, .35, .5), (-1.4, .4, .2, .5), (1.0, 2.2, .22, .45)], [(c + e, -1.2, 3, .42) for c in (-3.3, 3.3) for e in (-.72, .72)]
+		if s.ad == 'eksper': return [(-2.8, .2, .55, .35), (-3.4, 1.2, .25, .3)], [(-2.8 + e, -1.4, 3, .3) for e in (-.72, .72)]
+		if s.ad == 'hurda': return [(-2.0, 1.0, .8, .6), (2.6, -1.5, .7, .6), (.4, 3.6, .5, .5), (-4.6, -2.6, .6, .5)], []
+		return [], []
+	def sanayi(s):
+		"""Çalışan dükkânın kalabalığı: yağ varili, damlama kabı, duvarda lastik, kayış, hortum, sökülmüş parçalar"""
+		R, B, H, D = s.R, s.B, s.H, s.D
+		# yanık yağ varili: huni, pompa; altında tava
+		s.lathe(1.75, 0, -1.75, [(.42, 0), (.44, .015), (.44, .05), (.42, .05)], 'siyah', 18); s.put('barrel_03', 1.75, -1.75, .7, .03)
+		s.lathe(1.75, .96, -1.75, [(.05, 0), (.05, .05), (.24, .2), (.25, .2)], 'kirmizi', 16)
+		# liftin altında damlama kabı, yanında sehpa kriko ve yatak tahtası
+		s.lathe(3.2, 0, .35, [(.2, 0), (.27, .11), (.285, .11), (.27, .1), (.2, .012)], 'siyah', 18)
+		s.bar((-4.9, .07, .9), (-4.42, .1, 2.0), 'kirmizi', .5, .012); s.bar((-4.86, .1, .94), (-4.46, .15, 1.2), 'siyah', .5, .02)
+		for x in (-4.85, -4.47):
+			for z in (.98, 1.92): s.lathe(x, 0, z, [(.035, 0), (.035, .07)], 'lastik', 8)
+		for x, z in ((-1.9, 1.9), (-1.55, 1.75)): # sehpa kriko
+			for a, b in ((-1, -1), (-1, 1), (1, -1), (1, 1)): s.pipe([(x + a * .11, 0, z + b * .11), (x + a * .03, .28, z + b * .03)], .012, 'kirmizi', 5)
+			s.pipe([(x, .22, z), (x, .42, z)], .02, 'galvaniz', 8); s.bar((x - .05, .42, z - .025), (x + .05, .44, z + .025), 'galvaniz')
+		# arka duvarda yukarıda lastik rafı
+		for y in (2.75,):
+			for z in (B + .08, B + .5): s.pipe([(1.5, y, z), (6.4, y, z)], .02, 'koyu', 6, .8)
+			for x in (1.6, 3.2, 4.8, 6.3): s.bar((x - .015, y - .25, B), (x + .015, y + .02, B + .54), 'koyu')
+			x = 1.75
+			while x < 6.2:
+				o = s.put('old_tyre', 0, 0, 0, solid=False); v = np.array([w.co for w in o.data.vertices]); d = v.max(0) - v.min(0); M = Matrix.Translation(-Vector((v.max(0) + v.min(0)) / 2)); k = int(np.argmin(d))
+				if k: M = Matrix.Rotation(P / 2, 4, 'Z' if k == 1 else 'Y') @ M
+				o.data.transform(Matrix.Translation(G(x, y + .26, B + .29)) @ Matrix.Rotation(s.r.uniform(0, 6), 4, 'X') @ M); x += .2 + (.18 if s.r.random() < .25 else 0)
+		# sol duvarda çiviye asılı kayış ve hortumlar
+		for i, z in enumerate(np.arange(-.35, .75, .16)):
+			r = .1 + .03 * (i % 3); y = 2.35; s.bar((-R, y + r - .01, z - .008), (-R + .06, y + r + .004, z + .008), 'galvaniz')
+			c = [(-R + .035 + .004 * (i % 2), y + math.cos(t * math.tau / 12) * r * 1.5, z + math.sin(t * math.tau / 12) * r * .55) for t in range(13)]; s.pipe(c, .009, ['siyah', 'lastik', 'antrasit'][i % 3], 5)
+		# tavandan inen lamba ve hava hortumu
+		for x, z, c in ((-3.3, .9, 'sari'), (3.3, 1.5, 'kirmizi')):
+			s.lathe(x, H - .5, z, [(.13, 0), (.13, .14)], c, 14); s.pipe([(x, H - .36, z), (x, H, z)], .02, 'koyu', 6)
+			q = [(x + .07 * math.sin(t * .42), H - .5 - t * .065, z + .05 * math.cos(t * .5)) for t in range(20)]; s.pipe(q, .011, c, 5)
+		# tezgâhta sökülmüş işler: tabla, bağlantı kolu, disk, bez, vida kutuları
+		y = .925
+		for x, z, r, c in ((-5.05, .62, .14, 'celik'), (-5.0, .6, .13, 'pas'), (-.55, .5, .15, 'celik')):
+			s.lathe(x, y, B + z, [(r, 0), (r, .022), (r * .55, .022), (r * .55, .05), (r * .28, .05)], c, 20); y += .024 if c == 'celik' and x < -5.02 else 0
+			if x < -5.02: continue
+			y = .925
+		for x in (-2.35, -2.13, -1.9): s.lathe(x, .925, B + .56, [(.045, 0), (.045, .085), (.04, .095)], 'celik', 12)
+		s.bar((-1.95, .925, B + .25), (-1.62, .935, B + .6), 'kirmizi', .5); s.bar((.62, .925, B + .3), (1.0, .938, B + .62), 'krem', .5)
+		for i in range(9): x = 2.05 + i % 3 * .12; s.bar((x, .92 + i // 3 * .075, B + .1), (x + .11, .99 + i // 3 * .075, B + .3), ['kirmizi', 'mavi', 'sari'][i % 3], .5, .006)
+		# yerde: sökülmüş jantlar, koli, kablo, takoz
+		s.yatik('rusted_wheel_rim_01', 1.15, -.55, 0, .4); s.yatik('rusted_wheel_rim_01', 1.2, -.5, .15, 1.9); s.put('cardboard_box_01', -.95, -1.95, .3, 0, 1.1, False); s.put('plastic_crate_01', .75, -1.95, .1, 0, 1.05, False); s.put('oil_tin', 1.3, -1.45, .6, 0, 1.2, False); s.put('oil_tin', 1.42, -1.3, 1.9, 0, 1.2, False)
+		s.pipe([(-5.9, .012, 1.3), (-5.2, .012, 1.55), (-4.3, .012, 1.35), (-3.6, .012, .9), (-3.1, .012, 1.0), (-2.7, .012, .6)], .011, 'sari', 5)
+		for x in (-2.2, 2.1): s.bar((x, 0, 2.2), (x + .28, .11, 2.38), 'sari', .5, .02)
+		for x, y, nm, t in ((3.55, .1, 'metal_jerrycan_green', .1), (4.0, .1, 'small_lpg_tank', 0), (4.5, .1, 'cardboard_box_01', .1), (5.0, .1, 'cardboard_box_01', -.15), (3.5, .68, 'oil_tin', .1), (3.66, .68, 'oil_tin', .3), (5.2, .68, 'cardboard_box_01', .1), (3.5, 1.27, 'plastic_crate_01', .05), (4.75, 1.27, 'cardboard_box_01', -.1), (5.25, 1.27, 'metal_jerrycan_green', .3), (3.6, 1.86, 'cardboard_box_01', .1), (4.05, 1.86, 'cardboard_box_01', -.1), (4.9, 1.86, 'plastic_crate_01', 0)): s.put(nm, x, B + .4, t, y, .92, False)
+		s.put('plastic_monobloc_chair_01', 5.2, -1.35, -.5, 0, 1, False)
 	# --- Necati Usta Tamirhane (sokaktan görünen içi) ---
 	def tamir(s):
-		R, B, H, D = s.R, s.B, s.H, s.D
+		s.ince = True; R, B, H, D = s.R, s.B, s.H, s.D
 		s.dukkan('zemin', (.8, .8, .78), .35, [(0, 1.3, 'siva', (.2, .33, .3), .15), (1.3, 1.36, 'siva', (.75, .7, .55), .1), (1.36, H, 'siva', (.98, .95, .86), 0)], 'sac', (.95, .95, .92))
 		for x in (-4.5, -2.2, 0, 2.2, 4.5): s.a.box((x - .05, H - .16, B), (x + .05, H, D), 'duz', (.3, .1, .06), .1, 'uns')
 		s.tubes([(-3.3, -.8), (-3.3, 1.4), (3.3, -.8), (3.3, 1.4), (0, -1.9)], 40, (1, .94, .85), y=H - .34)
@@ -472,7 +524,11 @@ class Mekan(g.Salon):
 		s.put('bench_vice_01', -5.7, B + .55, 0, .92, 1.1, False); s.put('metal_toolbox', -4.4, B + .4, .2, .92, 1, False); s.put('oil_tin', -3.6, B + .3, .4, .92, 1, False); s.put('lubricant_spray', -3.4, B + .35, 1, .92, 1, False); s.put('spray_paint_bottles', -3.0, B + .35, .4, .92, 1, False)
 		s.put('boombox', -1.2, B + .3, .1, .92, .7, False); s.put('metal_jerrycan_green', .1, B + .4, .3, .92, .8, False); s.put('cardboard_box_01', 2.6, B + .4, .2, .92, .9, False); s.put('metal_toolbox', 1.6, B + .4, -.3, .92, 1, False)
 		s.put('steel_frame_shelves_03', 4.4, B + .4, 0); s.put('cardboard_box_01', 4.1, B + .38, .2, 1.27, 1, False); s.put('metal_toolbox', 4.8, B + .38, .2, .68, 1, False); s.put('plastic_crate_01', 4.1, B + .38, 0, .68, 1, False); s.put('drill_press_01', 5.9, B + .5, 0, 0, 1.2)
-		s.direk(3.3, .3, 'turuncu'); s.put('metal_tool_chest', -6.2, -1.2, P / 2, 0, 1.5); s.put('old_military_compressor', -6.15, .7, 0); s.put('portable_welding_cart', 6.1, -.9, -P / 2); s.tyres(6.25, .8, 6, 1); s.tyres(6.2, 1.7, 4, 2); s.tyres(-6.2, 2.1, 5, 3)
+		s.direk(3.3, .3, 'mavi')
+		for e in (-1, 1): # kolonun sarı siyah uyarı şeridi
+			for k in range(6): s.bar((3.3 + e * 1.45 - .155, .35 + k * .12, .485), (3.3 + e * 1.45 + .155, .41 + k * .12, .495), 'sari' if k % 2 else 'siyah')
+		s.sanayi()
+		s.put('metal_tool_chest', -6.2, -1.2, P / 2, 0, 1.5); s.put('old_military_compressor', -6.15, .7, 0); s.put('portable_welding_cart', 6.1, -.9, -P / 2); s.tyres(6.25, .8, 6, 1); s.tyres(6.2, 1.7, 4, 2); s.tyres(-6.2, 2.1, 5, 3)
 		s.put('tool_cart', -.1, .6, .2); s.put('Barrel_01', -4.9, -1.75, .3); s.put('korean_fire_extinguisher_01', .1, B + 1.0, 0); s.put('plastic_broom', 5.2, B + .15, .2, tilt=(-.12, 0), solid=False); s.put('wall_clock', 2.6, B + .03, 0, 2.55, 1.6, False); s.put('metal_trash_can', -1.6, -1.8, 0); s.put('metal_stool_01', -2.4, -1.5, 0); s.put('power_box_01', -R + .06, 1.2, P / 2, 1.5, 1, False)
 		s.pipe([(-R + .06, 3.0, D), (-R + .06, 3.0, B + .06), (R - .06, 3.0, B + .06), (R - .06, 3.0, D)], .035, 'kirmizi', 8)
 		s.window(-3.3, D, 5.8, 3.4, 1.8, 's', 300); s.window(3.3, D, 5.8, 3.4, 1.8, 's', 300)

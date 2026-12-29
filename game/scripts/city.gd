@@ -474,19 +474,20 @@ func _service(dt: float, me: Vector3) -> void:
 	if a.leg == 0 and not a.has("pull") and a.car and a.pos.distance_to(me) < 25:
 		a["pull"] = 0.0 # hastanın yanına geldi: sağa yanaşıyor
 	if a.has("pull") and a.pull < 99.0:
-		a.pull += dt
+		if a.crash <= 0: # çarpılınca toparlanması bekleme süresinden yenmez
+			a.pull += dt
 		if a.car and (a.side > 0.6 or a.pull > 4.0 and _gap(a)) and a.t > 0.3 and absf(angle_difference(a.angle, atan2(-_way(a).z, _way(a).x))) < 0.07 and a.dir == a.out and not a.curve and _arms(a.cell) < 3 and a.crash <= 0:
 			a.pull = 99.0
 			_pick_up(a)
 			return
 		if a.pull > 20.0 or a.pos.distance_to(me) > 60:
 			a.pull = 99.0
-	if a.leg == 0 and a.get("pull", 99.0) >= 99.0 and (a.has("pull") or a.age > 45):
+	if a.leg == 0 and a.get("pull", 99.0) >= 99.0 and (a.has("pull") or a.age > (75.0 if a.map.get(a.cell, 9999) < 12 else 45.0)): # trafikte gecikti ama yakınsa vazgeçmez
 		# Yanından geçti: hastaneye döner. Hastane yanındaysa eski mahalleye çağrılmıştır.
 		a.leg = 1
 		var h := Vector2i(55, 11)
 		a.map = steps_to(h if me.distance_to(world.town_pos(h.x, h.y)) > 120 else Vector2i(24, 19))
-	if a.leg == 1 and int(a.map.get(a.cell, 9999)) < 2 or a.age > 110:
+	if a.leg == 1 and int(a.map.get(a.cell, 9999)) < 2 or a.age > 130:
 		a.siren = false
 		a.erase("map")
 		a["done"] = true
@@ -1001,6 +1002,12 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 		elif rest < 15 and not (rest < 9 and _may_enter(a, next)):
 			free = minf(free, rest - 5.0)
 			red = has_light(next) and light(next, a.out) != 2
+	elif not hot and rest > 0.12 and a.v < 3.5 and not a.pass and _arms(a.cell) < 3 and has_light(next) and light(next, a.out) == 0:
+		# Çizgiyi geçmiş ama kavşağa girmemiş yavaş araba: kırmızı yandıysa girmez, bekler.
+		free = minf(free, rest - 0.12)
+		red = true
+		if claims.has(next):
+			claims[next].erase(a)
 	elif _arms(a.cell) < 3 or a.t > 0.8:
 		if claims.has(a.cell):
 			claims[a.cell].erase(a)
@@ -1045,6 +1052,10 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 			top = 9.5 # kavşağa yaklaşırken yavaşlar
 	if a.pass or absf(a.side) > 0.3:
 		top = 4.5
+	if not hot and a.pos.distance_squared_to(me) < 8100.0:
+		var kasis := Bozuk.ahead(a.pos, f)
+		if kasis < 9.0:
+			top = minf(top, 3.6 + maxf(kasis, 0.0) * 0.45)
 	if hot:
 		top = (13.0 if a.dir == a.out else 6.5) if not a.curve else 20.0
 		if _arms(next) >= 3 and rest < 16:
@@ -1091,7 +1102,9 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 			a.jam = 5.0
 	var side0: float = a.side
 	# Ambulans yolun ortasından gider, önündekiler sağa yanaşıp yol verir.
-	a.side = _shift(a.side, _lane(a, hot, yields), absf(go) * (0.5 if hot else 1.0) if not yields else maxf(absf(go) * 0.5, dt * 0.7))
+	# Geri alan araba düz çekilir; yanındakinin üstüne kaymaz.
+	if hot or not back:
+		a.side = _shift(a.side, _lane(a, hot, yields), absf(go) * (0.5 if hot else 1.0) if not yields else maxf(absf(go) * 0.5, dt * 0.7))
 	var old: Vector3 = a.pos
 	var was: Vector2i = a.cell
 	var t0: float = a.t
@@ -1109,7 +1122,7 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 	elif yields and a.has("angle"):
 		a.angle = rotate_toward(a.angle, atan2(-f.z, f.x), dt * 0.25) # yan dönük kalmaz, düzelir
 	# Adımı atınca ambulansla iç içe girecekse (iki taraf için de) adımı geri alır, durup bekler.
-	if rushing() and a.cell == was and (hot and a.jam < 12 or not hot and a.pos.distance_squared_to(siren.pos) < 49 and ((old - siren.pos).dot(_way(siren)) < 1.0 or a.dir != a.out or f.dot(_way(siren)) < 0.9)) and _bumps(a, i, old, h0, 0.1 if hot and a.jam > 9 else 0.0): # çok sıkışınca sürtünecek kadar yaklaşabilir
+	if (rushing() or not rescue.is_empty() and not siren.is_empty() and not hot and a.jam < 12) and a.cell == was and (hot and a.jam < 12 or not hot and a.pos.distance_squared_to(siren.pos) < 49 and ((old - siren.pos).dot(_way(siren)) < 1.0 or a.dir != a.out or f.dot(_way(siren)) < 0.9)) and _bumps(a, i, old, h0, 0.1 if hot and a.jam > 9 else 0.0): # çok sıkışınca sürtünecek kadar yaklaşabilir
 		a.pos = old
 		a.t = t0
 		a.side = side0
@@ -1148,6 +1161,12 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 		if a.has("kind"):
 			_bar(a.car, a.kind)
 	a.car.position = a.pos
+	var ff: Vector3 = Vector3(cos(a.get("angle", 0.0)), 0, -sin(a.get("angle", 0.0))) * a.car.base * 0.5
+	var on1 := Bozuk.at(a.pos + ff)
+	var on2 := Bozuk.at(a.pos - ff)
+	a.car.position.y = lerpf(a.get("lift", 0.0), (on1 + on2) / 2, minf(1, dt * 24))
+	a["lift"] = a.car.position.y
+	a.car.rotation.z = lerpf(a.car.rotation.z, (on1 - on2) / a.car.base, minf(1, dt * 24))
 	a["bend"] = wrapf(a.get("angle", 0.0) - a.get("angle0", a.get("angle", 0.0)), -PI, PI) / dt
 	a["angle0"] = a.get("angle", 0.0)
 	a.car.rotation.y = a.get("angle", 0.0)

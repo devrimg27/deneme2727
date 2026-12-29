@@ -75,6 +75,7 @@ var braking := false
 var daze := 0.0
 ## Sokakta kalkışı biraz canlandırır; yarış ve ölçümler gerçek değerle yapılır.
 var push := 1.0
+var grade := 0.0 # yokuş: burnun yukarı açısı
 var clock := 0.0
 var grind := 0 # vitesin geçmeyip hırladığı sayısı
 var _grind_at := -9.0
@@ -262,6 +263,8 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 	var idle := (0.0 if pedal > 0.05 else 0.025 * n * (1.0 - 0.12 * gear)) * float(absf(vx) > 0.3)
 	var s := signf(vx)
 	var fx := -s * idle - 0.6 * cda * vx * absf(vx)
+	if absf(vx) > 0.3 or pedal > 0.05: # duran arabayı vites tutar
+		fx -= n * sin(grade)
 	var long4 := [0.0, 0.0, 0.0, 0.0]
 	var used := [0.0, 0.0, 0.0, 0.0]
 	for i in 4:

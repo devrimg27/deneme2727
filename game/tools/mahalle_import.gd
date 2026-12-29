@@ -6,6 +6,9 @@ extends EditorScenePostImport
 
 func _post_import(all: Node) -> Object:
 	_join(all)
+	_kerbs(all)
+	_hills(all)
+	_ridges(all)
 	_shops(all)
 	_garage(all)
 	_rooms(all)
@@ -23,6 +26,161 @@ func _post_import(all: Node) -> Object:
 	for m: MeshInstance3D in all.find_children("p_*", "MeshInstance3D", true, false):
 		m.mesh = Seyrek.thin(m.mesh, {"boya": 2.5})
 	return all
+
+## Doğudaki tepe, köprü yoluyla pist yolunun geçtiği yerde yarılır ve ovaya iner (Dogu.hill).
+func _hills(all: Node) -> void:
+	for id in ["p_z12_8", "p_z12_9"]:
+		var m: MeshInstance3D = all.get_node_or_null(id)
+		if m == null:
+			push_error("tepe yok: " + id)
+			continue
+		var me := ArrayMesh.new()
+		for i in m.mesh.get_surface_count():
+			var a := m.mesh.surface_get_arrays(i)
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			for j in v.size():
+				var p := v[j] + m.position
+				if p.x > 903.0 and p.y > 0.0:
+					v[j].y -= p.y - (p.y * Dogu.hill(p.x, p.z) - 0.06 * (1.0 - Dogu.hill(p.x, p.z)))
+			a[Mesh.ARRAY_VERTEX] = v
+			me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			me.surface_set_material(i, m.mesh.surface_get_material(i))
+		m.mesh = me
+
+## Ufuktaki sıradağlar: iki ucu ovaya iner, arka yüzü kapanır. Doğudaki pistten bakınca kesik uçları havada duruyordu.
+func _ridges(all: Node) -> void:
+	for m: MeshInstance3D in _parts(all, "p_tepe*"):
+		var me := ArrayMesh.new()
+		for s in m.mesh.get_surface_count():
+			var a := m.mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var k: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+			var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+			for j in v.size():
+				if k[j].round() == Vector2(9, 15):
+					var p := v[j] + m.position
+					var north := p.z < 60.0
+					var x := p.x - 329.0
+					x -= clampf(x, -252.0, 252.0)
+					var t := atan2((p.z + 98.0) / 0.72, x) if north else atan2(p.z, x)
+					if north and t > PI * 0.5:
+						t -= TAU
+					var ends := [-PI * 1.06, PI * 0.06] if north else [PI * 0.1, PI * 0.9]
+					var f := smoothstep(ends[0], ends[0] + 0.36, t) * (1.0 - smoothstep(ends[1] - 0.36, ends[1], t))
+					v[j].y = (p.y + 1.2) * f - 1.2 - m.position.y
+			var seen := {}
+			for t in range(0, ix.size(), 3):
+				if k[ix[t]].round() != Vector2(9, 15):
+					continue
+				for j in 3:
+					var p := ix[t + j]
+					var q := ix[t + (j + 1) % 3]
+					var c := [v[p].snappedf(0.1), v[q].snappedf(0.1)]
+					var key := [c[0], c[1]] if c[0] < c[1] else [c[1], c[0]]
+					if seen.has(key):
+						seen[key] = []
+					else:
+						seen[key] = [p, q]
+			a[Mesh.ARRAY_VERTEX] = v
+			me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			me.surface_set_material(me.get_surface_count() - 1, m.mesh.surface_get_material(s))
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var n := 0
+			for e in seen.values():
+				if e.is_empty() or maxf(v[e[0]].y, v[e[1]].y) + m.position.y < 0.5:
+					continue
+				var pts := [v[e[0]], v[e[1]]]
+				for j in 2:
+					var p: Vector3 = pts[1 - j]
+					var g := p + m.position
+					var d := Vector3(g.x - 329.0 - clampf(g.x - 329.0, -252.0, 252.0), 0, g.z + (98.0 if g.z < 60.0 else 0.0)).normalized()
+					pts.append(Vector3(p.x, -1.3 - m.position.y, p.z) + d * maxf(0.0, g.y + 1.2) * 1.9)
+				var o := [0, 1, 2, 0, 2, 3]
+				if (pts[1] - pts[0]).cross(pts[2] - pts[0]).y > 0: # Godot'da ön yüz saat yönündedir
+					o = [0, 2, 1, 0, 3, 2]
+				for j in o:
+					st.set_normal(Vector3.UP)
+					st.set_uv(Vector2(pts[j].x, pts[j].z) / 9.0)
+					st.set_uv2(Vector2(9, 15))
+					st.set_color(Color(0.5, 0.5, 0.5, 1.0))
+					st.add_vertex(pts[j])
+				n += 1
+			if n > 0:
+				st.generate_normals()
+				st.index() # sonraki işler köşe sırası bekler
+				st.commit(me)
+				me.surface_set_material(me.get_surface_count() - 1, m.mesh.surface_get_material(s))
+			print("sıradağ arkası ", n)
+		m.mesh = me
+
+## Bordür taşları GLB'de ters yüze bakıyor, o yüzden hiç çizilmiyordu: burada düzelir.
+## 30 numaralı boya bordürdür (sehir.gdshader): UV.y (üstte) ve UV.x (yanda) taş boyudur, iki metrede bir artar.
+func _kerbs(all: Node) -> void:
+	var img := Image.new()
+	img.load_png_from_buffer(Marshalls.base64_to_raw(TownData.GRID))
+	img.convert(Image.FORMAT_L8)
+	var step := TownData.N / 14.0
+	var cells := img.get_data()
+	var wide := img.get_width()
+	var tall := img.get_height()
+	var on := func(p: Vector3) -> int:
+		var q := Vector2i(int((p.x + 287.0) * step), int((p.z + 301.0) * step))
+		return cells[q.y * wide + q.x] if q.x >= 0 and q.y >= 0 and q.x < wide and q.y < tall else 1
+	var done := [0, 0, 0, 0, 0]
+	for m: MeshInstance3D in _parts(all, "p_*"):
+		var me := ArrayMesh.new()
+		for i in m.mesh.get_surface_count():
+			var a := m.mesh.surface_get_arrays(i)
+			var mt := m.mesh.surface_get_material(i)
+			var kind := mt.resource_name.get_slice(".", 0)
+			if kind in ["yuzey", "zemin"]:
+				var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+				var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+				var k: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+				var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+				var old := k.duplicate()
+				for t in range(0, ix.size(), 3):
+					if old[ix[t]].round() != Vector2(4, 10):
+						continue
+					var p := [v[ix[t]] + m.position, v[ix[t + 1]] + m.position, v[ix[t + 2]] + m.position]
+					var lo := minf(p[0].y, minf(p[1].y, p[2].y))
+					var hi := maxf(p[0].y, maxf(p[1].y, p[2].y))
+					var face: Vector3 = (p[2] - p[0]).cross(p[1] - p[0]).normalized() # Godot'da ön yüz saat yönündedir
+					var mid: Vector3 = (p[0] + p[1] + p[2]) / 3.0
+					var flip := false
+					if kind == "zemin" and absf(lo - 0.154) < 0.002 and absf(hi - 0.154) < 0.002:
+						flip = face.y < 0.0
+						done[0] += 1
+						done[1] += int(on.call(mid) == 1)
+					elif kind == "yuzey" and absf(lo) < 0.002 and absf(hi - 0.15) < 0.002:
+						flip = on.call(mid + face * 0.35) == 1 and on.call(mid - face * 0.35) != 1
+						done[2] += 1
+						done[3] += int(flip)
+					else:
+						continue
+					if flip:
+						var x := ix[t + 1]
+						ix[t + 1] = ix[t + 2]
+						ix[t + 2] = x
+						if t % 6 == 3: # sonraki işler dörtgeni "a b c, a c d" sırasıyla bekler
+							for j in 3:
+								x = ix[t + j]
+								ix[t + j] = ix[t - 3 + j]
+								ix[t - 3 + j] = x
+						face = -face
+						done[4] += 1
+					for j in range(-3 if t % 6 == 3 else 0, 3):
+						n[ix[t + j]] = face
+						k[ix[t + j]] = Vector2(4, 30)
+				a[Mesh.ARRAY_NORMAL] = n
+				a[Mesh.ARRAY_TEX_UV2] = k
+				a[Mesh.ARRAY_INDEX] = ix
+				a[Mesh.ARRAY_TANGENT] = null
+			me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			me.surface_set_material(i, mt)
+		m.mesh = me
+	print("bordür: üst, kaldırımda olan, yan, ters yan, çevrilen ", done)
 
 ## Garajın iki kepenk ağzı gerçekten açılır: girintinin arka duvarı kalkar, yerine salon.gd'nin kepengi gelir.
 func _garage(all: Node) -> void:

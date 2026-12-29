@@ -424,7 +424,7 @@ func _steps(list: Array, at: int, unit: String) -> void:
 		m.body.add_child(m.card([m.row([m.label(q.name, 34, m.INK, true), m._right(m.label(t, 34, m.GREEN if i < at else (m.RED if i == at else m.MUTED), true))]), m.label(unit % (q.slots if q.has("slots") else i + 3), 28, m.MUTED)], Color("eef6ea") if i < at else Color("fffdf7")))
 
 ## Garaj: kaç araba sığar, büyütmek kaça.
-const BOOK := {"satis": "Araba satışı", "hurda": "Hurdaya satış", "bahsis": "Bahşişler", "depo": "Depo mezadı", "yaris": "Yarışlar", "alim": "Araba alımı", "tamir": "Tamir, parça, yıkama", "modif": "Modifiye ve boya", "kira": "Kira", "maas": "Selim'in maaşı ve payı", "yatirim": "Büyütme ve alet", "yol": "Benzin, çekici, taksi", "tazminat": "Tazminat ve hasar", "ceza": "Trafik cezaları", "banka": "Kredi ve borç", "sadaka": "Sadaka", "gezme": "Kafe ve gezme", "uyelik": "Uygulama üyeliği", "diger": "Diğer"}
+const BOOK := {"satis": "Araba satışı", "hurda": "Hurdaya satış", "bahsis": "Bahşişler", "depo": "Depo mezadı", "yaris": "Yarışlar", "alim": "Araba alımı", "tamir": "Tamir, parça, yıkama", "modif": "Modifiye ve boya", "kira": "Kira", "maas": "Selim'in maaşı ve payı", "yatirim": "Büyütme ve alet", "yol": "Benzin, çekici, taksi", "pist": "Test pisti", "tazminat": "Tazminat ve hasar", "ceza": "Trafik cezaları", "banka": "Kredi ve borç", "sadaka": "Sadaka", "gezme": "Kafe ve gezme", "uyelik": "Uygulama üyeliği", "diger": "Diğer"}
 var span := 1
 
 ## Garaj yönetimi: kapı, hesap, arabalar, tabela, büyütme.

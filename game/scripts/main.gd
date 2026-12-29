@@ -1537,6 +1537,7 @@ func go(name: String, c := {}) -> void:
 	if not hud.visible:
 		note_b.visible = false
 	if name != "drive":
+		_track_off()
 		voice.stop()
 		squeal.stop()
 		screech.stop()
@@ -2727,6 +2728,9 @@ func start_drive(c: Dictionary, from := [], why := "free") -> void:
 	set_world("town")
 	town.city.skip = int(c.id)
 	town.city.sync()
+	town.dogu.paid = false
+	town.dogu.on = false
+	town.dogu.lap = -1.0
 	_shadow(70)
 	show_car(c)
 	drive = CarPhysics.new().setup(c, car_node.base)
@@ -2783,6 +2787,8 @@ func _s_drive() -> void:
 
 func _drive_near() -> String:
 	var p := Vector3(drive.pos.x, 0, drive.pos.y)
+	if p.x > 899.0:
+		return "pist" if not town.dogu.paid and p.distance_to(Vector3(Dogu.GATE - 4.0, 0, Dogu.ZB)) < 14.0 and p.x < Dogu.GATE and car_node.position.y < 3.0 else ""
 	for k in ([["expert", World.EXPERT]] if trip == "test" else [["garage", World.GARAGE], ["wash", World.WASH], ["fuel", World.STATION], ["mechanic", World.MECHANIC], ["expert", World.EXPERT], ["scrap", World.SCRAP], ["depot", World.DEPOT], ["gallery", World.GALLERY + Vector2(1, -0.2)]]):
 		if p.distance_to(world.town_pos(k[1].x, k[1].y)) < {"wash": 8.2, "fuel": 11.5, "mechanic": 8.6, "expert": 7.6, "scrap": 9.5, "depot": 9.0, "gallery": 21.0}.get(k[0], 15.5):
 			if k[0] == "depot" and Game.s.lots.is_empty() or k[0] == "wash" and not "dirt" in cur.defects or not Game.unlocked(k[0]) or k[0] == "gallery" and Game.s.gal == 0 or k[0] == "expert" and cur.get("expert", false):
@@ -2877,9 +2883,11 @@ func _drive_step(dt: float) -> void:
 	var v := drive.kmh()
 	car_node.position.x = drive.pos.x
 	car_node.position.z = drive.pos.y
+	drive.grade = car_node.get_meta("tilt", Vector3.ZERO).y if Dogu.deck(car_node.position) > Dogu.NONE else 0.0
 	var h: Vector2 = town.city.settle(car_node, drive.angle, dt * 3) # teker zemini hemen izler, gövdeyi yaylar yumuşatır
 	kaza.step(dt, town)
 	_kerb()
+	_rough(v)
 	if drive.tip != 0.0:
 		# Dıştaki tekerlerin üstünde dengede: gövde onların bastığı çizgide döner.
 		var hinge := Vector3(0, 0, -signf(drive.tip) * drive.side)
@@ -2889,7 +2897,9 @@ func _drive_step(dt: float) -> void:
 		return
 	_aftermath(dt, c)
 	# Bordüre çıkınca tok bir ses ve küçük bir yavaşlama; hasar yok.
-	if maxf(absf(h.x - last_h.x), absf(h.y - last_h.y)) > 0.07:
+	if rough > 0.0 or Dogu.deck(car_node.position) > Dogu.NONE: # kasisin sesi ayrıdır, köprü yolu ise yokuştur
+		last_h = h
+	elif maxf(absf(h.x - last_h.x), absf(h.y - last_h.y)) > 0.07:
 		last_h = h
 		if v > 4:
 			sounds.tumsek.volume_db = lerpf(-12, 0, clampf(v / 50, 0, 1))
@@ -2905,7 +2915,11 @@ func _drive_step(dt: float) -> void:
 		toast("Geldin: " + outside.goal_name)
 		outside.set_goal(null)
 		draw_screen()
-	town.rules.watch(car_node.position, drive.angle, v, dt)
+	if Dogu.on_road(car_node.position):
+		town.rules.limit = 0 if car_node.position.x > 940 and car_node.position.y < 3.0 else 50
+		_track(v, dt)
+	else:
+		town.rules.watch(car_node.position, drive.angle, v, dt)
 	dials.limit = town.rules.limit
 	dials.radar = town.rules.radar_ahead(car_node.position)
 	if v < 6 and trip != "test":
@@ -2950,7 +2964,7 @@ func _drive_step(dt: float) -> void:
 		cam.global_transform = car_node.chassis.global_transform * Transform3D(Basis.IDENTITY, s).looking_at(s + Vector3(1, -0.2 - pad.look.y * 0.5, drive.steer * 0.35).rotated(Vector3.UP, -pad.look.x * 1.9))
 	car_node.cabin_light(cabin and ctl.dome)
 	ctl.step(dt, cabin)
-	cam.near = 0.12 if cabin else 0.05
+	cam.near = 0.12 if cabin else (0.3 if drive.pos.x > 880 else 0.05) # açık arazide uzaktaki yüzeyler titremesin
 	cabin_b.text = "Dışarıdan" if cabin else "İçeriden"
 	dials.bare = cabin
 	dials.kmh = v
@@ -2977,7 +2991,7 @@ func _drive_step(dt: float) -> void:
 		n += 1
 	var near := _drive_near()
 	act.visible = near != "" and v < 25 and ctl.on
-	act.text = {"garage": "Garaja gir", "fuel": "Benzin doldur: %s" % Data.money((100 - float(c.fuel)) * Game.FULL_TANK / 100.0), "depot": "Mezata gir", "wash": "Arabayı yıka", "mechanic": "Tamirciye sok", "expert": "Ekspertize sok: %s" % Data.money(Game.expert_cost(c) if trip == "test" else 2500), "scrap": "Hurdacıya gir", "gallery": "Galeriye koy", "race": "Yarışa gir", "": ""}[near]
+	act.text = {"garage": "Garaja gir", "fuel": "Benzin doldur: %s" % Data.money((100 - float(c.fuel)) * Game.FULL_TANK / 100.0), "depot": "Mezata gir", "wash": "Arabayı yıka", "mechanic": "Tamirciye sok", "expert": "Ekspertize sok: %s" % Data.money(Game.expert_cost(c) if trip == "test" else 2500), "scrap": "Hurdacıya gir", "gallery": "Galeriye koy", "race": "Yarışa gir", "pist": "Test pistine gir: %s" % Data.money(Dogu.FEE), "": ""}[near]
 	act.size = Vector2(620, 110)
 	act.position = Vector2(ctl.mid - 310, ctl.start_b.position.y)
 	if c.fuel <= 0 and v < 1 and not modal.visible and trip == "test":
@@ -2988,6 +3002,95 @@ func _drive_step(dt: float) -> void:
 		ask("Benzin bitti!", "Yolda kaldın. Çekici seni garaja götürür.", [["Çekici çağır: %s" % Data.money(Game.tow_cost(c)), func():
 			Game.tow(c)
 			go("garage", c)]] + gift("tow", "çekici bedava", func(): go("garage", c)))
+
+## Tekerlerin altındaki kasis ya da çukur: ses, sarsıntı ve hızlı girince sert vuruş.
+var rough := 0.0
+func _rough(v: float) -> void:
+	var now := 0.0
+	var front := 0.0
+	for w: Node3D in car_node.wheels:
+		var b := absf(Bozuk.at(car_node.global_transform * Vector3(w.position.x, 0, w.position.z)))
+		now = maxf(now, b)
+		if w.position.x > 0:
+			front = maxf(front, b)
+	if now > 0.02 and now > rough + 0.015 and v > 4 and rough_t <= 0.0:
+		rough_t = 0.16
+		var hard := clampf(v / 70.0, 0.0, 1.0)
+		sounds.tumsek.volume_db = lerpf(-14, 2, hard)
+		play("tumsek")
+		car_node.yay.vy += 0.1 + hard * 0.55
+		car_node.yay.vp += (0.5 if front > 0.02 else -0.5) * hard
+		drive.vx *= 1.0 - 0.05 * hard
+		kaza.shake = maxf(kaza.shake, hard * 0.16)
+		if v > 45:
+			Input.vibrate_handheld(int(60 + 90 * hard))
+			_feel("kasis", "Hop! Kasis ve çukurdan yavaş geç, alt takım vuruyor.")
+	rough = now
+	rough_t -= get_process_delta_time()
+var rough_t := 0.0
+
+# --- Test pisti ---
+var track_l: Label
+func _enter_track() -> void:
+	if town.dogu.paid:
+		return
+	if not Game.pay(Dogu.FEE, "pist"):
+		play("bad")
+		toast("Paran yetmiyor. Test pisti: " + Data.money(Dogu.FEE))
+		return
+	town.dogu.paid = true
+	play("cash")
+	toast("Kapı açılıyor! Burada hız sınırı ve ceza yok. Çıkana kadar istediğin kadar tur at.", 4)
+
+func _track(v: float, dt: float) -> void:
+	var d := town.dogu
+	if not d.lapped.is_connected(_lapped):
+		d.lapped.connect(_lapped)
+	if d.watch(car_node.position, v, dt):
+		var said := "Test bitti."
+		if d.best > 0:
+			said += " En iyi turun %s." % Dogu.clock(d.best)
+		if d.quick > 0:
+			said += " 0-100: %s sn." % _sec(d.quick)
+		toast(said + " En yüksek hız %d km/s." % roundi(d.top_speed), 6)
+	if d.on and Dogu.in_track(car_node.position):
+		if track_l == null or not is_instance_valid(track_l):
+			track_l = label("", 30, Color.WHITE, true)
+			var b := StyleBoxFlat.new()
+			b.bg_color = Color(INK, 0.86)
+			b.set_corner_radius_all(16)
+			b.content_margin_left = 24
+			b.content_margin_right = 24
+			b.content_margin_top = 6
+			b.content_margin_bottom = 6
+			track_l.add_theme_stylebox_override("normal", b)
+			track_l.autowrap_mode = TextServer.AUTOWRAP_OFF
+			track_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			ui.add_child(track_l)
+		var rec: float = Game.s.get("pist", 0.0)
+		track_l.visible = true
+		track_l.text = "Tur %s   En iyi %s   0-100 %s   En hızlı %d" % [Dogu.clock(d.lap), Dogu.clock(d.best if d.best > 0 else rec), (_sec(d.quick) + " sn") if d.quick > 0 else ((_sec(d.run) + " sn") if d.run > 0.05 else "-"), roundi(d.top_speed)]
+		track_l.reset_size()
+		track_l.position = Vector2((ui.size.x - track_l.size.x) / 2, 26)
+	else:
+		_track_off()
+
+func _track_off() -> void:
+	if track_l and is_instance_valid(track_l):
+		track_l.visible = false
+
+static func _sec(x: float) -> String:
+	return ("%.1f" % x).replace(".", ",")
+
+func _lapped(time: float, record: bool) -> void:
+	var rec: float = Game.s.get("pist", 0.0)
+	if rec == 0.0 or time < rec:
+		Game.s["pist"] = snappedf(time, 0.01)
+		Game.commit()
+		play("good")
+		toast("%s! Pist rekorun bu." % Dogu.clock(time), 4)
+	else:
+		toast("Tur: %s%s" % [Dogu.clock(time), ". Bugünün en iyisi!" if record else ""], 3)
 
 ## Vites kolu: sesi, yanlış geçiş uyarısı ve unutana hatırlatma.
 var sel_seen := [0, 0]
@@ -3116,7 +3219,7 @@ func _marks(v: float) -> void:
 var bumps_in := 0 # çevredekiler beş karede bir yeniden toplanır
 var bumps := []
 func _hit(p: Vector2) -> bool:
-	var q := Vector3(p.x, 0, p.y)
+	var q := Vector3(p.x, car_node.position.y, p.y)
 	return world.blocked(q) or not world.inside(q) or City.touch(bumps, q)
 
 ## Duvara, direğe ya da arabaya değince o yöndeki hız kesilir, araba yan yüzeyde kayar. Sert vurunca sac göçer.
@@ -3227,7 +3330,7 @@ func _takla_step(dt: float) -> void:
 	if bumps_in <= 0:
 		bumps_in = 5
 		bumps = town.city.around(Vector3(at.x, 0, at.z), 17.0)
-	town.loose.step(Vector3(at.x, 0, at.z), bumps)
+	town.loose.step(at, bumps)
 	kaza.step(dt, town)
 	town.city.hazards = [Vector3(at.x, 0, at.z)]
 	town.city.hazard_car = true
@@ -3251,9 +3354,10 @@ func _takla_step(dt: float) -> void:
 	cam.h_offset = road.x
 	cam.v_offset = road.y
 	cam.fov = lerpf(cam.fov, 55, minf(1, dt * 2))
-	var want := Vector3(at.x, 0, at.z) - f * (car_node.half + 4.4 + tall * 2) + Vector3(0, 2.8 + tall * 1.4, 0)
+	var low := world.ground(at)
+	var want := Vector3(at.x, low, at.z) - f * (car_node.half + 4.4 + tall * 2) + Vector3(0, 2.8 + tall * 1.4, 0)
 	cam.position = cam.position.lerp(want, minf(1, dt * 5))
-	cam.look_at(Vector3(at.x, 0.8, at.z))
+	cam.look_at(Vector3(at.x, low + 0.8, at.z))
 
 func _takla_bump(at: Vector3, n: Vector3, speed: float) -> void:
 	var snd := "kaza1" if speed < 4 else ("kaza2" if speed < 8 else "kaza3")
@@ -3461,6 +3565,8 @@ func _drive_act() -> void:
 			go("scrap")
 		"race":
 			race.lobby(cur)
+		"pist":
+			_enter_track()
 		"gallery":
 			if outside.show_off(cur):
 				toast("Araba galeride. İlan fiyatını ver, Selim satsın.", 3)

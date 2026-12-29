@@ -170,7 +170,7 @@ void fragment() {
 		EMISSION = kumas(p, pn, noise(p * 420.0));
 		if (pn.x < -0.6 && abs(p.z) < 0.25 && p.y > kabin.x && p.x > kabin.y - 0.7) { // ayna camı
 			ALBEDO = vec3(0.0);
-			EMISSION = env_lod(env_uv(reflect(normalize(wp - CAMERA_POSITION_WORLD), normalize(wn))), 1.0) * 0.7 + vec3(0.05, 0.06, 0.07);
+			EMISSION = env_lod(env_uv(reflect(normalize(wp - CAMERA_POSITION_WORLD), normalize(wn))), 1.0) * 0.75 + vec3(0.1, 0.115, 0.13) * (0.7 + 2.0 * clamp(p.y - kabin.x, 0.0, 0.4));
 		}
 		gloss = 0.0;
 	} else if (!FRONT_FACING) {

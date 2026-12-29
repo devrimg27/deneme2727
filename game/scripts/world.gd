@@ -8,6 +8,7 @@ var walls := []
 var photo := ""
 var city: City
 var rules: Kural
+var dogu: Dogu # köprü yolu ve test pisti
 
 func _photo(id: String, height := 1.6, radius := 30.0, gain := 1.0) -> void:
 	photo = id
@@ -99,7 +100,8 @@ const OLD_SPOTS := 22
 ## Haritadaki gezilecek yerler: ad, sütun, satır, ne olduğu.
 const SIGHTS := {"kule": ["Saat Kulesi", 64, 18.5, "Yeni Şehir'in meydanı"], "stadyum": ["Stadyum", 76, 11.6, "Yeni Şehir Stadı"], "okul": ["Çınar Ortaokulu", 57, 15.6, "Bahçesi yola bakar"], "hastane": ["Devlet Hastanesi", 57, 11.6, "Acil girişi yandadır"],
 	"liman": ["Liman", 74, 27.6, "Gemiler buraya yanaşır"], "fener": ["Deniz Feneri", 83, 27.6, "Dalgakıranın ucunda"], "tayfun": ["Tayfun Motors", 69, 19.5, "Yeni Şehir'in galerisi"], "tepe": ["Tepe Villaları", 67, 4.5, "Yukarıdaki sakin sokak"],
-	"plaza": ["İş Merkezi", 36, 15.5, "Cam kuleler"], "halisaha": ["Halı Saha", 20, 13.5, "Mahalle maçları burada"], "sahil": ["Sahil Yolu", 20, 27.5, "Çay bahçesi ve rıhtım"], "kordon": ["Kordon", 59, 27.6, "Yeni Şehir'in deniz kenarı"]}
+	"plaza": ["İş Merkezi", 36, 15.5, "Cam kuleler"], "halisaha": ["Halı Saha", 20, 13.5, "Mahalle maçları burada"], "pist": ["Test Pisti", 91, 19.13, "Giriş ücretli: arabanı burada dene"], "kopru": ["Köprü Yolu", 85.5, 15, "Yapımı sürüyor, yakında açılacak"],
+	"sahil": ["Sahil Yolu", 20, 27.5, "Çay bahçesi ve rıhtım"], "kordon": ["Kordon", 59, 27.6, "Yeni Şehir'in deniz kenarı"]}
 var posts: Array[Vector3] = []
 var _grid: PackedByteArray
 
@@ -120,12 +122,20 @@ func is_road(c: Vector2i) -> bool:
 	return _road(c.x, c.y)
 
 func inside(p: Vector3) -> bool:
+	if p.x > 899.0 and p.x < 1470.0 and Dogu.val(p) < 4:
+		return true
 	return p.x > -(ORIGIN.x + 0.5) * T + 1 and p.x < (COLS - ORIGIN.x - 0.5) * T - 1 and p.z > -(ORIGIN.y + 0.5) * T + 1 and p.z < (ROWS - ORIGIN.y - 0.5) * T - 1
 
 ## Izgaradaki değer: 0 asfalt, 1 kaldırım ya da çim, 2 engel, 3 yol kenarı toprağı.
 func _val(p: Vector3) -> int:
 	if gate and p.z < -38.6 and p.z > (-53.6 if gate.busy else -47.4) and absf(p.x) < 7.0:
 		return gate.cell(p - Salon.AT)
+	if p.x > 899.0:
+		if dogu and dogu.shut(p):
+			return 2
+		var e := Dogu.val(p)
+		if e < 4:
+			return e
 	const N := TownData.N
 	var x := int((p.x / T + ORIGIN.x + 0.5) * N)
 	var z := int((p.z / T + ORIGIN.y + 0.5) * N)
@@ -138,15 +148,21 @@ const LEVEL := [0.0, 0.15, 0.15, -0.08]
 
 ## Zemin yüksekliği; bordür kenarı yumuşak bir rampa gibidir.
 func ground(p: Vector3) -> float:
+	if p.x > 899.0:
+		var e := Dogu.deck(p)
+		if e > Dogu.NONE:
+			return e
 	var h := 0.0
 	for d in [Vector3(0.1, 0, 0.1), Vector3(-0.1, 0, 0.1), Vector3(0.1, 0, -0.1), Vector3(-0.1, 0, -0.1)]:
 		h += LEVEL[_val(p + d)]
-	return h / 4
+	return h / 4 + Bozuk.at(p)
 
 ## Ayağın altındaki zemin: asfalt, kaldırım ya da çim (ayak sesi için).
 func surface(p: Vector3) -> String:
 	if _val(p) == 0:
 		return "asfalt"
+	if p.x > 945.0:
+		return "cim"
 	var c := int(floorf(p.x / T + ORIGIN.x + 0.5))
 	var r := int(floorf(p.z / T + ORIGIN.y + 0.5))
 	return "cim" if r >= 0 and r < ROWS and c >= 0 and c < COLS and TOWN[r][c] in "nhfsp" else "yol"
@@ -250,6 +266,14 @@ func road_mid(c: Vector2i) -> Vector3:
 
 ## Sokaklardan geçen en kısa yol.
 func route(a: Vector3, b: Vector3) -> Array:
+	# Köprü yolu ve test pisti şehrin karelerinde değildir: önce sokağın ağzına bağlanır.
+	var wa := Dogu.way(a)
+	var wb := Dogu.way(b)
+	if not wa.is_empty() and not wb.is_empty() and wa[0] == wb[0]:
+		return [a, b]
+	if not wa.is_empty() or not wb.is_empty():
+		wa.reverse()
+		return (([a] + wa) if not wa.is_empty() else []) + route(a if wa.is_empty() else wa[-1], b if wb.is_empty() else wb[0]) + ((wb.slice(1) + [b]) if not wb.is_empty() else [])
 	var from := _road_near(a)
 	var to := _road_near(b)
 	var prev := {to: to}
@@ -378,7 +402,7 @@ func read_grid() -> void:
 func town() -> World:
 	read_grid()
 	for p in TownData.POSTS:
-		if Venue.clears(p[0], p[1]) or absf(p[0] + 6.0) < 0.5 and absf(p[1] + 38.05) < 0.1: # garajın önündeki eski lastikler kalktı
+		if Venue.clears(p[0], p[1]) or Dogu.clears(p[0], p[1]) or absf(p[0] + 6.0) < 0.5 and absf(p[1] + 38.05) < 0.1: # garajın önündeki eski lastikler kalktı
 			continue
 		_post(Vector3(p[0], p[1], p[2]))
 	var top := {"col": "yuzey.jpg", "nor": "yuzey_n.jpg", "glow": "isik.jpg", "shade": "golge.jpg", "leke": "leke.jpg"}
@@ -440,7 +464,16 @@ func town() -> World:
 	add_child(loose)
 	_props()
 	_yard()
-	Car.box(self, Vector3(2900, 0.1, 1000), Vector3(329, -0.2, -395), Car.mat(Color("5b6644"), 1.0))
+	# Ova; doğuda pistin kendi çimi vardır, orası boş bırakılır.
+	for q in [Rect2(-1121, -895, 2066, 1000), Rect2(945, -895, 530, 785), Rect2(1475, -895, 304, 1000)]:
+		Car.box(self, Vector3(q.size.x, 0.1, q.size.y), Vector3(q.get_center().x, -0.2, q.get_center().y), Car.mat(Color("5b6644"), 1.0))
+	var kopru: Node3D = all.get_node_or_null("p_kopru_0")
+	if kopru: # köprü biraz alçalır, güneye kayar: yolu şehre bağlanır
+		kopru.position += Vector3(0, -10.75, 60)
+	dogu = Dogu.new().setup(self)
+	add_child(dogu)
+	dogu.build()
+	add_child(Bozuk.new().setup(self))
 	var sea := MeshInstance3D.new()
 	sea.mesh = PlaneMesh.new()
 	sea.mesh.size = Vector2(3600, 900)
@@ -548,15 +581,19 @@ func _props() -> void:
 		var i := 0
 		for p in TownData.PLACES[kind]:
 			i += 1
-			if Venue.clears(p[0], p[2]) or kind == "lastik" and absf(p[0]) < 7 and p[2] < -36 and p[2] > -39:
+			if Venue.clears(p[0], p[2]) or Dogu.clears(p[0], p[2]) or kind == "lastik" and absf(p[0]) < 7 and p[2] < -36 and p[2] > -39:
 				continue
 			var id: String = kind + ("2" if kind == "agac" and i % 3 == 0 else "")
 			var size := 56.0 if id in TREES else _tile(id)
-			var at := Transform3D(Basis(Vector3.UP, p[3]).scaled(Vector3.ONE * p[4]), Vector3(p[0], p[1], p[2]))
+			var at := Transform3D(Basis(Vector3.UP, p[3]).scaled(Vector3.ONE * p[4]), Vector3(p[0], p[1] if p[0] < 903.0 or p[1] < 0.0 else p[1] * Dogu.hill(p[0], p[2]), p[2]))
 			groups.get_or_add([id, floori(p[0] / size), floori(p[2] / size)], []).append(at)
 			if id in TREES:
 				# Ağacın gölgesini hafif hâli düşürür: yerde fark edilmez, yükü beşte bire iner.
 				shades.get_or_add([TREES[id][0], floori(p[0] / 112), floori(p[2] / 112)], []).append(at)
+	for p in DoguData.TREES:
+		var at := Transform3D(Basis(Vector3.UP, p[2]).scaled(Vector3.ONE * p[3]), Vector3(p[0], -0.1, p[1]))
+		groups.get_or_add([p[4], floori(p[0] / 56.0), floori(p[1] / 56.0)], []).append(at)
+		shades.get_or_add([TREES[p[4]][0], floori(p[0] / 112), floori(p[1] / 112)], []).append(at)
 	var meshes := {}
 	var far := {}
 	for k in groups:

@@ -245,6 +245,9 @@ class Salon:
 				c = G(*lo); c[ax] = (c[ax] + l * i / (n + 1)) if ax != 1 else -lo[2] - l * i / (n + 1)
 				no = Vector((0, 0, 0)); no[ax] = 1
 				bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=c, plane_no=no)
+		if getattr(s, 'ince', False): # ışık köşede pişer; komşuya değen köşe kararınca bütün yüz kararmasın diye içeri birer köşe daha
+			fs = [f for f in bm.faces if len(f.verts) == 4 and min(e.calc_length() for e in f.edges) > .12]
+			if fs: bmesh.ops.inset_individual(bm, faces=fs, thickness=.03, use_even_offset=True)
 		return s._flat(bm, color)
 	def pipe(s, pts, r, color, seg=8, step=1.2):
 		pts = [np.array(q, float) for q in pts]
@@ -621,6 +624,11 @@ class Salon:
 			for e in (-.72, .72):
 				w = c + e + .12 * np.sin(Z * .5 + e); m = np.exp(-((X - w) / .1) ** 2) * np.clip((Z + 1.5) / 3, 0, 1); dirt[fl] *= (1 - .3 * k * m * (n * 1.4))[fl]
 		dirt[fl] *= (1 - .35 * k * np.clip(n * 1.6 - .55, 0, 1))[fl]
+		for cx, cz, q, a in (s.lekeler()[0] if hasattr(s, 'lekeler') else []): # eskimiş yağ: ortası koyu, kenarı dağınık, çevresinde damlalar
+			d = np.hypot(X - cx, Z - cz) / q + (n - .5) * 1.7; dm = np.clip((noise(X, Z, 13, 8) - .74) * 9, 0, 1) * np.clip(2.1 - np.hypot(X - cx, Z - cz) / q, 0, 1)
+			dirt[fl] *= (1 - np.clip(a * .8 * np.clip((1.15 - d) * 1.1, 0, 1) ** 1.3 + .4 * a * dm, 0, .72))[fl]
+		for cx, z0, z1, a in (s.lekeler()[1] if hasattr(s, 'lekeler') else []):
+			w = cx + .05 * np.sin(Z * 1.3 + cx); m = np.exp(-((X - w) / .095) ** 4) * np.clip((Z - z0) / 1.2, 0, 1); dirt[fl] *= (1 - a * m * np.clip(n * 1.9 - .2, 0, 1))[fl]
 		wl = np.abs(nor[..., 2]) < .3; dirt[wl] *= (1 - .5 * min(1, k + .15) * np.exp(-Y / .22) * (.5 + n))[wl]
 		h = noise((X + Z), Y * .12, 5, 7); dirt[wl] *= (1 - .3 * k * np.clip(h * 2 - 1.1, 0, 1) * np.clip(Y / s.H, 0, 1))[wl]
 		lum = lambda a: a.mean(-1, keepdims=True)

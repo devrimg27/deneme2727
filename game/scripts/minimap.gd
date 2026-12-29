@@ -51,6 +51,15 @@ static func turn(r: Array, w: World, dir: Vector3) -> Array:
 func _p(w: Vector3) -> Vector2:
 	return Vector2(R, R) + Vector2(w.x - me.x, w.z - me.z) * K
 
+## Çizginin yuvarlağın içinde kalan parçası.
+func _clip(a: Vector2, b: Vector2, c: Color) -> void:
+	var n := maxi(1, ceili(a.distance_to(b) / 6.0))
+	for i in n:
+		var p := a.lerp(b, i / float(n))
+		var q := a.lerp(b, (i + 1) / float(n))
+		if p.distance_to(Vector2(R, R)) < R - 4 and q.distance_to(Vector2(R, R)) < R - 4:
+			draw_line(p, q, c, 13)
+
 func _draw() -> void:
 	draw_circle(Vector2(R, R), R, Color("5f7a4a"))
 	var o0 := Vector2i(roundi(me.x / World.T), roundi(me.z / World.T)) + World.ORIGIN
@@ -60,7 +69,7 @@ func _draw() -> void:
 			var c := _p(World.new_pos(col, row))
 			if c.distance_to(Vector2(R, R)) > R - h * 0.6:
 				continue
-			var k: String = World.TOWN[row][col] if row >= 0 and row < World.ROWS and col >= 0 and col < World.COLS else ("~" if row >= World.ROWS else "h")
+			var k: String = World.TOWN[row][col] if row >= 0 and row < World.ROWS and col >= 0 and col < World.COLS else ("~" if row >= World.ROWS else ("n" if col >= World.COLS and row > 12 else "h"))
 			if k == "=":
 				var q := Vector2i(col, row)
 				for d in 4:
@@ -70,6 +79,13 @@ func _draw() -> void:
 				continue
 			if INK.has(k):
 				draw_rect(Rect2(c - Vector2(h, h), Vector2(h, h) * 2.04), INK[k])
+	if me.x > 800:
+		for q in [[Dogu.loop(), Color("4a4e52")], [PackedVector2Array([Vector2(897, Dogu.ZB), Vector2(1030, Dogu.ZB)]), Color("e8d9a0")], [Dogu.bridge(), Color("e8d9a0")]]:
+			for i in q[0].size() - 1:
+				var a := _p(Vector3(q[0][i].x, 0, q[0][i].y))
+				var b := _p(Vector3(q[0][i + 1].x, 0, q[0][i + 1].y))
+				if a.distance_to(Vector2(R, R)) < R * 2.2 or b.distance_to(Vector2(R, R)) < R * 2.2:
+					_clip(a, b, q[1])
 	for q in bends:
 		draw_line(q[0], q[1], Color("e8d9a0"), 14)
 		draw_circle(q[0], 7, Color("e8d9a0"))
