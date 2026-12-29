@@ -327,7 +327,9 @@ static func _along(l: Array, k: float) -> float:
 static func _haze(env: Environment, sun: DirectionalLight3D) -> void:
 	var c := env.fog_light_color.srgb_to_linear() * env.fog_light_energy
 	RenderingServer.global_shader_parameter_set("sis_renk", Vector4(c.r, c.g, c.b, env.fog_density if env.fog_enabled else 0.0))
-	c = sun.light_color.srgb_to_linear() * sun.light_energy * PI * env.fog_sun_scatter
+	c = sun.light_color.srgb_to_linear() * sun.light_energy
+	RenderingServer.global_shader_parameter_set("gunes", Vector4(c.r, c.g, c.b, 0))
+	c *= PI * env.fog_sun_scatter
 	RenderingServer.global_shader_parameter_set("sis_gunes", Vector4(c.r, c.g, c.b, 0))
 
 static func daylight(env: Environment, sun: DirectionalLight3D, night := 0.0, street := true) -> void:
@@ -370,6 +372,7 @@ const DETAIL := 135.0
 
 ## Zayıf telefonda ayrıntı daha yakında biter.
 var blocks_far := []
+var leaves := [] # ağaç yapraklarının malzemeleri; orta ve zayıf telefonda ucuz boyanır
 ## Uzaklık karonun ortasından ölçülür: ne kadar kısılırsa kısılsın, dibinde durulan bina ayrıntılı kalır.
 static func near_end(m: MeshInstance3D, k: float) -> float:
 	var b := m.custom_aabb if m.custom_aabb.has_volume() else m.get_aabb()
@@ -391,6 +394,8 @@ static func set_range(m: MeshInstance3D, step: int, k: float) -> void:
 			m.visibility_range_end = 560.0 # daha uzağı ufuk çizgisinde seçilmez
 
 func detail(k: float) -> void:
+	for q in leaves:
+		q.shader = load("res://scripts/yaprak_hafif.gdshader" if k < 0.8 else "res://scripts/yaprak.gdshader")
 	for q in blocks_far:
 		set_range(q[0], q[1], k)
 	# Ağacın ayrıntılı hâli zayıf telefonda daha erken sadeleşir; ikisi hep aynı uzaklıkta yer değiştirir.
@@ -627,8 +632,9 @@ func _murals() -> void:
 
 ## Ağaçlar ve sokak eşyaları: 56 metrelik bölgelere ayrılır, uzaktaki küçükler çizilmez.
 func _props() -> void:
-	var leaf := _skin("yaprak", {"tex": "yaprak.png"})
-	var needle := _skin("yaprak", {"tex": "igne.png"})
+	var leaf := _skin("yaprak", {"tex": "yaprak.png", "shade": "golge.jpg"})
+	var needle := _skin("yaprak", {"tex": "igne.png", "shade": "golge.jpg"})
+	leaves = [leaf, needle]
 	var bark := Car.mat(Color("b3a896"), 1.0)
 	bark.albedo_texture = load(SKIN + "kabuk.jpg")
 	bark.vertex_color_use_as_albedo = true

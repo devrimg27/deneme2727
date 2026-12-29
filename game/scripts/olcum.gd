@@ -109,7 +109,10 @@ func _tries(trees: Array) -> Array:
 		["Gölge kapalı", func(): m.sun.shadow_enabled = false, back],
 		base,
 		["İnce iş kapalı", func(): RenderingServer.global_shader_parameter_set("ince", 0.0), back],
-		["720 satır", lines.bind(720.0), back],
+		["760 satır", lines.bind(760.0), back],
+		["Yaprak ayrıntılı boya", func():
+			for q in m.town.leaves:
+				q.shader = load("res://scripts/yaprak.gdshader"), back],
 		["680 satır", lines.bind(680.0), back],
 		["640 satır", lines.bind(640.0), back],
 		["Yarı çözünürlük", func(): vp.scaling_3d_scale *= 0.5, back],

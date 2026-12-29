@@ -392,7 +392,7 @@ var low := 0
 var best := 1
 
 ## Kademe: [en çok kaç piksel yükseklik, kenar yumuşatma, gölge uzaklığı]
-const LEVELS := [[1080, Viewport.MSAA_4X, 1.0], [900, Viewport.MSAA_2X, 0.75], [760, Viewport.MSAA_2X, 0.5], [640, Viewport.MSAA_2X, 0.35], [600, Viewport.MSAA_DISABLED, 0.0]]
+const LEVELS := [[1080, Viewport.MSAA_4X, 1.0], [900, Viewport.MSAA_2X, 0.75], [700, Viewport.MSAA_2X, 0.35], [640, Viewport.MSAA_2X, 0.35], [600, Viewport.MSAA_DISABLED, 0.0]]
 ## Binaların ayrıntısı kademeye göre ne kadar uzağa çizilsin (World.DETAIL çarpanı).
 const DETAIL := [1.0, 0.85, 0.7, 0.55, 0.36]
 var shade := 1.0
