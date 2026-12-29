@@ -137,7 +137,12 @@ func gesture(k: String) -> void:
 		once = k
 		ap.play(k, 0.2)
 
+## Araba çarptı: kemikleri Savrul yönetir, hareket kaydı durur.
+var limp := false
+
 func step(dt: float) -> void:
+	if limp:
+		return
 	t += dt
 	if once != "" and (ap.current_animation != once or speed > 0.1):
 		once = ""

@@ -1361,6 +1361,8 @@ func _clock(dt: float) -> void:
 		Cami.glow(get_tree(), night_at)
 	if screen in CALM and Game.level() > Game.s.level_seen:
 		_level_up()
+	elif not hurt.is_empty() and _hurt_step(dt):
+		pass
 	elif screen in CALM and Story.due() >= 0:
 		_story(Story.due())
 	elif screen in CALM and not Game.open_cases().is_empty() and Game.open_cases().any(func(q): return not q.told):
@@ -2932,6 +2934,7 @@ func _drive_step(dt: float) -> void:
 		var turn := drive.angle
 		drive.step(1.0 / 120, gas, brake, pad.steer)
 		_collide(old, turn)
+	_people()
 	hit_wait -= dt
 	trip_m += absf(drive.vx) * dt
 	# Oyunda saat hızlı akar: bir metre yol, sayaca on metre yazar.
@@ -3289,7 +3292,7 @@ var bumps_in := 0 # çevredekiler beş karede bir yeniden toplanır
 var bumps := []
 func _hit(p: Vector2) -> bool:
 	var q := Vector3(p.x, car_node.position.y if car_node else 0.0, p.y)
-	return world.blocked(q) or not world.inside(q) or City.touch(bumps, q)
+	return world.blocked(q) or not world.inside(q) or City.touch(bumps, q, drive.velocity().length() < SOFT)
 
 ## Duvara, direğe ya da arabaya değince o yöndeki hız kesilir, araba yan yüzeyde kayar. Sert vurunca sac göçer.
 func _collide(old: Vector2, turn: float) -> void:
@@ -3617,6 +3620,143 @@ func _crash(q: Vector2, into: float, what: Dictionary) -> void:
 	car_node.behind = true
 	car_node.refresh(cur)
 	car_node.behind = false
+
+# --- Yayaya çarpma ---
+const SOFT := 1.9 # bundan yavaşken (m/sn) insan arabayı durdurur, çarpma sayılmaz
+var hurt := {} # süren kaza: {t, stage, who, look, kmh, dead, fault, why, s}
+
+## Arabanın gövdesine değen insan savrulur.
+func _people() -> void:
+	var v2 := drive.velocity()
+	var v := Vector3(v2.x, 0, v2.y)
+	var f := Vector3(cos(drive.angle), 0, -sin(drive.angle))
+	var r := Vector3(-f.z, 0, f.x)
+	var d: Dictionary = CarMeta.M[cur.model]
+	var at := Vector3(drive.pos.x, car_node.position.y, drive.pos.y)
+	town.city.hull = {"at": at, "f": f, "r": r, "half": car_node.half, "side": car_node.extent.z, "hood": Car.belt_of(d), "top": float(d.top), "cab": float(d.cabin_f), "v": v}
+	if v.length() < SOFT:
+		return
+	for q in bumps:
+		if q.get("man") == null or not is_instance_valid(q.man) or q.has("down"):
+			continue
+		var p: Vector3 = q.man.position - at
+		var x := p.dot(f)
+		var z := p.dot(r)
+		if absf(x) > car_node.half + 0.28 or absf(z) > car_node.extent.z + 0.24:
+			continue
+		# Hangi yüzden değdi: burun, arka ya da yan. O yöne gitmiyorsa yalnız yanından geçmiştir.
+		var side := absf(z) - car_node.extent.z > absf(x) - car_node.half
+		var n := r * signf(z) if side else f * signf(x)
+		if v.dot(n) < SOFT * 0.7:
+			continue
+		_hit_man(q, v if not side else n * v.dot(n) + v * 0.3)
+		return
+
+func _hit_man(q: Dictionary, v: Vector3) -> void:
+	var kmh := v.length() * 3.6
+	var own: bool = q.has("mine") or q.get("racer", false) # satıcı ve yarışçı hep kalkar
+	var stays := kmh >= 25.0 and not own and hurt.is_empty()
+	var why := _hit_fault(q, kmh)
+	var man: Human = q.man
+	var who: String = q.look if q.has("look") else City.LOOKS[int(q.c.seller) % City.LOOKS.size()]
+	var s: Savrul = town.city.knock(q, v, car_node.position, stays)
+	sounds.carpma.volume_db = lerpf(-8, 3, clampf(kmh / 60.0, 0, 1))
+	play("carpma")
+	Input.vibrate_handheld(int(clampf(kmh * 6.0, 80, 400)))
+	kaza.shake = maxf(kaza.shake, clampf(kmh / 110.0, 0.06, 0.5))
+	if kmh > 30:
+		kaza.slow = maxf(kaza.slow, 0.55)
+	drive.set_velocity(drive.velocity() * (1.0 - 90.0 / (drive.mass + 75.0)))
+	if kmh > 34 and trip != "test":
+		var x: float = (q.man.position - car_node.position).dot(Vector3(cos(drive.angle), 0, -sin(drive.angle)))
+		if x > 0:
+			Game.add_dent(cur, Vector3(car_node.half - 0.25, 0.7, clampf((q.man.position - car_node.position).dot(town.city.hull.r), -0.6, 0.6)), 0.09)
+			Game.dent(cur)
+			forget(cur)
+			car_node.behind = true
+			car_node.refresh(cur)
+			car_node.behind = false
+	if not stays:
+		Game.s.rep = maxi(0, Game.s.rep - 1)
+		var line: String = ["Önüne baksana kardeşim!", "Ne yapıyorsun, kör müsün?", "Allah'tan yavaştın. Biraz dikkat et!"].pick_random()
+		get_tree().create_timer(4.2).timeout.connect(func():
+			if screen in ["drive", "walk"] and is_instance_valid(man):
+				Konus.say(line, who, screen)
+				toast("“%s”" % line, 3))
+		return
+	var girl := man.girl
+	hurt = {"t": 3.0, "stage": 0, "who": (Game.NAMES_HER if girl else Game.NAMES_HIM).pick_random(), "kmh": kmh, "dead": Game.hit_kills(kmh), "fault": why[0], "why": why[1], "s": s}
+
+## Kusur kimde: [oyuncuda mı, sebebi]
+func _hit_fault(q: Dictionary, kmh: float) -> Array:
+	var p: Vector3 = q.man.position
+	var lim: int = town.rules.limit
+	if world._val(p) != 0:
+		return [true, "Yaya kaldırımdaydı."]
+	if lim > 0 and kmh > lim * 1.1:
+		return [true, "%d sınırında %d ile gidiyordun." % [lim, roundi(kmh)]]
+	if q.get("cross", false) and City.has_light(q.cell) and town.city.light(q.cell, q.dir) != 2:
+		return [false, "Yaya ona kırmızı yanarken geçiyordu."]
+	if q.get("cross", false):
+		return [true, "Yaya geçidinde yol yayanındır."]
+	return [true, "Dikkatsiz sürüyordun."]
+
+func _hurt_step(dt: float) -> bool:
+	hurt.t -= dt
+	if hurt.t > 0 or modal.visible or not screen in CALM + ["drive"] or takla:
+		return false
+	if hurt.stage == 0:
+		hurt.stage = 1
+		hurt.t = 12.0
+		pulled = screen == "drive"
+		play("bad")
+		ask("Birine çarptın!", "%s yerde yatıyor, kalkamıyor. %s" % [hurt.who, hurt.why], [["112'yi ara, başında bekle", _hurt_help], ["Kaç!", _hurt_flee]])
+		return true
+	# Ambulans yaralıyı alınca hastaneden haber gelir.
+	if hurt.s.state != Savrul.GONE and hurt.stage == 1 and hurt.t > -45.0:
+		return false
+	_hurt_news(false)
+	return true
+
+func _hurt_help() -> void:
+	if town.city.siren.is_empty():
+		town.city.call_out("ambulans", hurt.s.spot(), true, 55.0, 140.0)
+	toast("Ambulans yolda. Başında bekle.", 4)
+	if hurt.fault:
+		Game.ticket("yaya", Game.HIT_FINE, "Yayaya çarptın. %s" % hurt.why)
+
+func _hurt_flee() -> void:
+	hurt.fault = true
+	Game.ticket("yaya", Game.HIT_FINE * 3, "Yayaya çarpıp kaçtın.")
+	hurt.stage = 2
+	hurt.t = 9.0
+	toast("Kaçıyorsun ama kamera plakanı aldı!", 4)
+
+func _hurt_news(_x: bool) -> void:
+	var h := hurt
+	hurt = {}
+	pulled = screen == "drive"
+	var fled: bool = h.stage == 2
+	var news: String = "Hastaneden haber geldi: %s kurtarılamadı. Allah rahmet eylesin." % h.who if h.dead else "Hastaneden haber geldi: %s kırıklarla atlattı, iyileşecek." % h.who
+	if not h.fault:
+		var help := 5000
+		ask("Hastaneden haber var", news + "\n\nPolis tutanağı: kusur sende değil. %s Dava açılmadı." % h.why, [["Masrafına yardım et: " + Data.money(help), func():
+			if Game.pay(help, "tazminat"):
+				Game.s.rep = mini(100, Game.s.rep + 5)
+				Game.commit()
+				play("cash")
+				toast("Allah razı olsun dediler. İtibarın arttı.")
+			else:
+				toast("Paran yetmiyor.")], ["Geçmiş olsun de", Callable()]])
+		return
+	var q := Game.sue_hit(h.who, h.kmh, h.dead, fled)
+	play("bad")
+	ask("Dava açıldı", "%s\n\n%s%s İstenen %s: %s. Duruşma %d gün sonra." % [news, "Kaçtığın için ceza ağırlaştı. " if fled else "", "Ailesi dava açtı." if h.dead else "Sana dava açtı.", "kan parası" if h.dead else "tazminat", Data.money(q.claim), q.day - Game.s.day], [[("Kan parasını öde: " if h.dead else "Anlaş, öde: ") + Data.money(Game.settle_fee(q)), func():
+		if Game.make_peace(q):
+			play("cash")
+			toast("Aile helallik verdi, dava düştü." if h.dead else "Anlaştınız, dava düştü.", 3)
+		else:
+			toast("Paran yetmiyor. Dosya telefonda, Mahkeme sayfasında.", 3)], ["Mahkemeye bırak", func(): toast("Dosya telefonda, Mahkeme sayfasında. Avukat tutabilirsin.", 4)]])
 
 func _drive_act() -> void:
 	var near := _drive_near()

@@ -13,6 +13,7 @@ var last := Vector2i(-99, -99)
 var wait := 0.0
 var fast := 0.0
 var limit := 50
+var posts: Array[Vector3] = [] # hız levhalarının yerleri
 var warned := 0.0
 signal fined(kind: String, cost: int, text: String, cop: Dictionary)
 signal flashed
@@ -116,6 +117,7 @@ func _signs() -> void:
 				if p == Vector3.INF:
 					continue
 				var t := world.tangent(c, out) if world.chain(c) else Vector3(World.DIRS[out].x, 0, World.DIRS[out].y)
+				posts.append(p)
 				post(st, p, -t, [[30, 50, 70, 90].find(lim)] + ([5] if lim == 30 else []))
 				n += 1
 	var m := MeshInstance3D.new()

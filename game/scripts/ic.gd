@@ -61,8 +61,20 @@ static func street(w: World) -> void:
 			o.distance_fade_begin = 38.0
 			o.distance_fade_length = 10.0
 		if q[0] == "galeri":
-			var t := w._text(n, "USTA GALERİ" if q[1].x < 400 else "TAYFUN MOTORS", Vector3(0, 2.6, -half.z + 0.14), 0.0125, Color("ffe9c4"))
+			var t := w._text(n, "TAYFUN MOTORS", Vector3(0, 2.6, -half.z + 0.14), 0.0125, Color("ffe9c4"))
+			if q[1].x < 400:
+				t.add_to_group("galeri_adi")
+				_named(t)
 			t.visibility_range_end = 110.0
+
+## Senin galerinin tabelası: uzun ad küçülerek sığar.
+static func _named(t: Label3D) -> void:
+	t.text = Game.caps(Game.gallery_name())
+	t.pixel_size = 0.0125 * minf(1.0, 14.0 / maxf(1.0, t.text.length()))
+
+static func rename(tree: SceneTree) -> void:
+	for t in tree.get_nodes_in_group("galeri_adi"):
+		_named(t)
 
 static func tone(tree: SceneTree, env: Environment) -> void:
 	var dark := Game.night()

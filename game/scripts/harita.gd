@@ -21,7 +21,7 @@ var press := Vector2.ZERO
 var moved := false
 
 const INKS := {"yer": Color("2f86c9"), "kapali": Color("7b807d"), "ev": Color("e8694f"), "satici": Color("f5b81c"), "araba": Color("3f8f5c"), "semt": Color("8a5fc0"), "hikaye": Color("d23a7a"), "bayrak": Color("17262b")}
-const SHORT := {"parts": "Yedek Parça", "bank": "Banka", "mechanic": "Necati Usta", "expert": "Ekspertiz", "scrap": "Hurdacı", "depot": "Depo Mezadı", "race": "Yarış", "gallery": "Usta Galeri", "cami": "Cami", "kuafor": "Nazar'ın Kuaförü", "kafe": "Züleyha Sare Kafe"}
+const SHORT := {"parts": "Yedek Parça", "bank": "Banka", "mechanic": "Necati Usta", "expert": "Ekspertiz", "scrap": "Hurdacı", "depot": "Depo Mezadı", "race": "Yarış", "gallery": "Oto Galeri", "cami": "Cami", "kuafor": "Nazar'ın Kuaförü", "kafe": "Züleyha Sare Kafe"}
 
 func build(main: Node) -> void:
 	m = main
@@ -126,7 +126,7 @@ func _gather() -> void:
 		var about := "Şu an açık" if on else ("Seviye %d olunca açılır" % Data.PLACE_LEVEL[id] if not Game.unlocked(id) else ("Çarşamba, Cuma ve Pazar akşamı" if id == "race" else ("Bugün mezat yok" if id == "depot" and Game.s.lots.is_empty() else "Şu an kapalı. %s" % Game.hours(id))))
 		if id == "cami":
 			about = "Mahalle Camii"
-		spots.append({"id": id, "name": SHORT[id], "pos": o.place_at(id), "kind": "yer" if on or id == "cami" else "kapali", "about": about})
+		spots.append({"id": id, "name": Game.name_of(id, SHORT[id]), "pos": o.place_at(id), "kind": "yer" if on or id == "cami" else "kapali", "about": about})
 	spots.append({"id": "istasyon", "name": "Benzinlik", "pos": World.new_pos(World.STATION.x, World.STATION.y - 0.5), "kind": "yer", "about": "Benzin al"})
 	spots.append({"id": "yikama", "name": "Oto Yıkama", "pos": World.new_pos(World.WASH.x, World.WASH.y - 0.5), "kind": "yer", "about": "Kirli arabanı yıka"})
 	for id in World.SIGHTS:

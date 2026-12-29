@@ -311,7 +311,7 @@ func _context() -> void:
 		act_do = func(): m.go("room")
 	elif _place_near() != "":
 		var id := _place_near()
-		t = Data.PLACES[id] + ("" if id == "race" or Game.open(id) and Game.unlocked(id) else ": kapalı")
+		t = Game.name_of(id) + ("" if id == "race" or Game.open(id) and Game.unlocked(id) else ": kapalı")
 		act_do = _visit_place.bind(id)
 	elif Cami.tap_near(pos):
 		t = "Abdestin var" if Game.washed() else "Abdest al"

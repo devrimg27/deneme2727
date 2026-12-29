@@ -121,19 +121,20 @@ func score() -> String:
 func court() -> void:
 	_app("Mahkeme", "%d açık dava" % Game.open_cases().size() if not Game.open_cases().is_empty() else "Açık dava yok")
 	if Game.s.cases.is_empty():
-		m.body.add_child(m.label("Kusuru bile bile saklarsan alıcı arabayı sonradan ekspertize sokabilir. Kusuru görürse dava açar, tazminat ister, puanın da düşer. Dürüst satana dava açılmaz.", 34))
+		m.body.add_child(m.label("Kusuru bile bile saklarsan alıcı arabayı sonradan ekspertize sokabilir. Kusuru görürse dava açar, tazminat ister, puanın da düşer. Dürüst satana dava açılmaz.\n\nHaksız yere yayaya çarparsan da dava açılır: yaralanırsa tazminat, ölürse ailesine kan parası ödersin.", 34))
 	for q in Game.s.cases:
 		var live: bool = q.stage == "dava"
+		var hit: bool = q.get("kind", "") == "yaya"
 		var rows := [m.row([m.label(q.who, 38, m.INK, true), m._right(m.label(Data.money(q.claim if live else q.paid), 40, m.RED if live or q.paid > 0 else m.GREEN, true))]),
-			m.label("%s, %s satmıştın" % [q.car, Data.money(q.price)], 29, m.MUTED)]
+			m.label("%s, %s satmıştın" % [q.car, Data.money(q.price)] if not hit else ("Trafik kazası: %d ile çarptın, %s" % [q.kmh, "kurtarılamadı" if q.dead else "yaralandı"]), 29, m.MUTED)]
 		if not q.found.is_empty():
 			rows.append(m.label("Ekspertiz raporu: " + Game.names(q.found), 30))
 		if live:
 			rows.append(m.label("Duruşma %d. günde (%d gün kaldı). %s" % [q.day, q.day - Game.s.day, "Avukatın hazır." if q.side == "avukat" else "Şu an kendini savunacaksın, şansın az."], 30, m.INK, true))
-			var bs := [m.button("Anlaş: %s öde" % Data.money(Game.settle_fee(q)), func():
+			var bs := [m.button(("Kan parasını öde: %s" if hit and q.dead else "Anlaş: %s öde") % Data.money(Game.settle_fee(q)), func():
 				if Game.make_peace(q):
 					m.play("cash")
-					m.toast("Anlaştınız, dava düştü.")
+					m.toast("Aile helallik verdi, dava düştü." if hit and q.dead else "Anlaştınız, dava düştü.")
 				else:
 					m.toast("Paran yetmiyor.")
 				m.draw_screen(), m.YELLOW)]
@@ -147,7 +148,7 @@ func court() -> void:
 					m.draw_screen(), m.PETROL))
 			rows.append(m.row(bs))
 		else:
-			rows.append(m.label({"kazandi": "Davayı kazandın. Avukat dışında bir şey ödemedin." if q.side == "avukat" else "Davayı kazandın.", "kayip": "Davayı kaybettin. Son günlerde alıcılar sana daha az güveniyor.", "anlasma": "Mahkemeye gitmeden anlaştınız."}[q.stage], 30, m.GREEN if q.stage == "kazandi" else m.MUTED, true))
+			rows.append(m.label({"kazandi": "Davayı kazandın. Avukat dışında bir şey ödemedin." if q.side == "avukat" else "Davayı kazandın.", "kayip": "Davayı kaybettin." if hit else "Davayı kaybettin. Son günlerde alıcılar sana daha az güveniyor.", "anlasma": "Mahkemeye gitmeden anlaştınız."}[q.stage], 30, m.GREEN if q.stage == "kazandi" else m.MUTED, true))
 		m.body.add_child(m.card(rows, Color("fbe9e4") if live else Color("fffdf7")))
 	m.foot.add_child(m.button("Geri", func(): m.go("apps"), m.PETROL))
 
@@ -644,7 +645,7 @@ func _price_form() -> void:
 ## Galeri: satın alma, büyütme, sergideki arabaların fiyatı.
 func gallery() -> void:
 	var g: int = Game.s.gal
-	_app("Usta Galeri", "%d/%d araba sergide" % [Game.shown().size(), Game.gallery_slots()] if g > 0 else "Satılık")
+	_app(Game.gallery_name(), "%d/%d araba sergide" % [Game.shown().size(), Game.gallery_slots()] if g > 0 else "Satılık")
 	var why := Game.gallery_block()
 	if g == 0:
 		m.body.add_child(m.label("Cadde üstünde koca bir cam salon! Alırsan arabaları burada sergilersin, satış elemanın Selim alıcılarla kendisi ilgilenir. Sen gezerken araba satılır.", 34))
@@ -660,6 +661,23 @@ func gallery() -> void:
 				m.toast("Garajda yer yok.")
 			elif Game.pay(Game.tow_cost(c), "yol"):
 				m._towed(c), BEIGE)])]))
+	if g > 0:
+		var e := LineEdit.new()
+		e.text = Game.s.place.get("galeri", "")
+		e.placeholder_text = "Galerinin adı"
+		e.max_length = Game.NAME_MAX
+		m.field(e)
+		e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var save := func():
+			if Game.rename(e.text, "galeri"):
+				Ic.rename(m.get_tree())
+				m.play("good")
+				m.toast("Galerinin tabelası değişti: " + Game.caps(Game.gallery_name()), 3)
+				m.draw_screen()
+			else:
+				m.toast("Bir ad yazmalısın.")
+		e.text_submitted.connect(func(_t): save.call())
+		m.body.add_child(m.card([m.label("Galerinin adı", 36, m.INK, true), m.row([e, _wide(m.button("Değiştir", save, m.YELLOW), 220)]), m.label("İstediğin adı koy, tabelada ve haritada o yazar.", 26, m.MUTED)], Color("e3efe6")))
 	_steps(Data.GALLERY, g, "%d araba sergilenir")
 	m.foot.add_child(m.button("Geri", m.back, m.PETROL))
 	if why != "son":
@@ -669,7 +687,7 @@ func gallery() -> void:
 				m.toast("Paran yetmiyor.")
 			elif Game.grow_gallery():
 				m.play("cash")
-				m.toast("Hayırlı olsun! Galeri artık senin." if Game.s.gal == 1 else "Galeri büyüdü!", 4)
+				m.toast("Hayırlı olsun! Galeri artık senin. Adını aşağıdan koy." if Game.s.gal == 1 else "Galeri büyüdü!", 4)
 				m.draw_screen(), m.GREEN, why != "seviye"))
 
 ## Selim'in maaşı, isteği ve keyfi.

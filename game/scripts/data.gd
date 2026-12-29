@@ -147,7 +147,7 @@ const NEEDS := {"hood": "boyaolcer", "door": "boyaolcer", "obd": "obd"}
 ## Açılış saatleri (dakika). Yazmayan yer hep açıktır.
 const HOURS := {"parts": [510, 1140], "bank": [540, 1020], "mechanic": [480, 1080], "expert": [540, 1080], "scrap": [600, 960], "depot": [720, 1080], "race": [1200, 1500], "kuafor": [540, 1200], "kafe": [510, 1320], "seller": [480, 1320]}
 const PLACE_LEVEL := {"bank": 3, "expert": 5, "scrap": 2, "depot": 10, "race": 6, "gallery": 15}
-const PLACES := {"parts": "Oto Yedek Parça", "bank": "Banka", "mechanic": "Necati Usta Tamirhane", "expert": "Oto Ekspertiz", "scrap": "Hurdacı Şeref", "depot": "Depo Mezadı", "race": "Yarış", "gallery": "Usta Galeri", "cami": "Mahalle Camii", "kuafor": "Nazar Bayan Kuaförü", "kafe": "Züleyha Sare Kafe"}
+const PLACES := {"parts": "Oto Yedek Parça", "bank": "Banka", "mechanic": "Necati Usta Tamirhane", "expert": "Oto Ekspertiz", "scrap": "Hurdacı Şeref", "depot": "Depo Mezadı", "race": "Yarış", "gallery": "Oto Galeri", "cami": "Mahalle Camii", "kuafor": "Nazar Bayan Kuaförü", "kafe": "Züleyha Sare Kafe"}
 const DAYS := ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
 const RACE_DAYS := [2, 4, 6]
 

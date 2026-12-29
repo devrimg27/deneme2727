@@ -183,6 +183,7 @@ func sync() -> void:
 			stands[id]["man"] = null
 
 func _drop(q: Dictionary) -> void:
+	q.erase("down")
 	if q.has("speaker"):
 		q.erase("speaker") # arabanın çocuğudur, onunla gider
 	for k in ["car", "man"]:
@@ -289,7 +290,7 @@ func step(dt: float, me: Vector3, cars_only := false) -> void:
 		elif q.man == null and q.car and not q.mine and not q.has("alone") and not busy and Game.awake_ok():
 			busy = true
 			_man(q)
-		if q.man:
+		if q.man and not q.has("down"):
 			q.man.tick(dt, d, _seen(q.man))
 	_meet()
 	var late := Game.night() > 0.5
@@ -317,8 +318,8 @@ func step(dt: float, me: Vector3, cars_only := false) -> void:
 	for i in range(turn % 6, folk.size(), 6):
 		var q: Dictionary = folk[i]
 		var d: float = q.pos.distance_to(me)
-		var gone: bool = late and not q.get("racer", false)
-		if (d > 45 or gone) and q.man:
+		var gone: bool = late and not q.get("racer", false) or int(q.get("off", 0)) > int(Game.s.day)
+		if (d > 45 or gone and not q.has("down")) and q.man:
 			_drop(q)
 		elif d < 38 and not gone and q.man == null and not busy:
 			busy = true
@@ -335,7 +336,7 @@ func step(dt: float, me: Vector3, cars_only := false) -> void:
 		var q: Dictionary = live[i]
 		if q.man == null:
 			live.remove_at(i)
-		else:
+		elif not q.has("down"):
 			var d: float = q.pos.distance_to(me)
 			if q.chat >= 0:
 				q.man.talking = 1.0 if int(clock / 3.7) % 2 == q.chat % 2 else 0.0
@@ -348,7 +349,7 @@ func step(dt: float, me: Vector3, cars_only := false) -> void:
 	crossers.clear()
 	for list in [walkers, live]:
 		for w in list:
-			if w.man and w.get("cross", false):
+			if w.man and (w.get("cross", false) or w.has("down")):
 				crossers.append(w)
 	# Yol kararları saniyede 30 kere verilir (uzaktakiler 20); aradaki karelerde araba aynı hızla kaymaya devam eder.
 	for i in traffic.size():
@@ -364,6 +365,8 @@ func step(dt: float, me: Vector3, cars_only := false) -> void:
 				a.car.rotation.y += a.bend * dt
 	for i in walkers.size():
 		var w: Dictionary = walkers[i]
+		if w.has("down"):
+			continue
 		var due: float = w.get("due", (i % 3) * -0.016) + dt
 		if due >= (0.048 if w.man == null else 0.03):
 			w["due"] = 0.0
@@ -375,6 +378,7 @@ func step(dt: float, me: Vector3, cars_only := false) -> void:
 				w.man.tick(dt, w.get("far", 0.0), _seen(w.man))
 	_accident(dt, me)
 	_shoves(dt)
+	_fallen(dt, me)
 	_rescue(dt)
 	serve += dt
 	if turn % 6 == 0:
@@ -475,6 +479,9 @@ func _service(dt: float, me: Vector3) -> void:
 	if siren.is_empty() or not rescue.is_empty():
 		return
 	var a := siren
+	var hurt := victim(a.pos, 400.0)
+	if hurt:
+		me = hurt.spot()
 	a.age += dt
 	if a.leg == 0 and not a.has("pull") and a.car and a.pos.distance_to(me) < 25:
 		a["pull"] = 0.0 # hastanın yanına geldi: sağa yanaşıyor
@@ -536,7 +543,7 @@ func _pick_up(a: Dictionary) -> void:
 	a.crash = 1.0 # duran engel sayılır: arkadakiler yanından geçer
 	for c in claims.values():
 		c.erase(a)
-	rescue = {"a": a, "t": 0.0, "men": [], "done": []}
+	rescue = {"a": a, "t": 0.0, "men": [], "done": [], "hurt": victim(a.pos, 30.0)}
 	if a.get("speaker"):
 		a.speaker.stream_paused = true
 
@@ -548,6 +555,10 @@ func _rescue(dt: float) -> void:
 	if a.car == null or rescue.t > PICKUP and (rescue.t > PICKUP + 12.0 or not traffic.any(func(o): return not is_same(o, a) and o.pos.distance_to(a.pos) < 13 and (o.pass or o.side < -0.4))): # yanından geçen varken önüne kırmaz
 		for h in rescue.men:
 			h.queue_free()
+		if rescue.has("bed"):
+			rescue.bed.queue_free()
+		if rescue.hurt:
+			_carry_off(rescue.hurt)
 		rescue = {}
 		a.crash = 0.0
 		if a.get("speaker"):
@@ -559,6 +570,9 @@ func _rescue(dt: float) -> void:
 	var side := Vector3(-f.z, 0, f.x) # kaldırım yanı
 	var back: Vector3 = a.pos - f * (a.car.half + 0.7)
 	var bed: Vector3 = back + side * maxf(2.6, 3.9 - maxf(a.side, 0.0)) - f * 0.6
+	if rescue.hurt and rescue.hurt.state != Savrul.GONE:
+		_stretcher(dt, a, back, side, f)
+		return
 	if rescue.men.is_empty():
 		for k in 2:
 			var h := Human.new().build(["y6", "y3"][k])
@@ -587,6 +601,104 @@ func _rescue(dt: float) -> void:
 				h.visible = false
 		h.position.y = world.ground(h.position)
 		h.step(dt)
+
+# --- Arabanın çarptığı insanlar ---
+var downs: Array[Savrul] = []
+## Oyuncunun arabasının kabuğu: savrulan insan buna çarpar. Boşsa araba yok.
+var hull := {}
+
+func knock(q: Dictionary, v: Vector3, spot: Vector3, stays: bool) -> Savrul:
+	var s := Savrul.new().start(q.man, world, q, v, spot)
+	s.stays = stays
+	q["down"] = s
+	q.man.talking = 0.0
+	downs.append(s)
+	return s
+
+func _fallen(dt: float, me: Vector3) -> void:
+	for s: Savrul in downs.duplicate():
+		if not s.q.has("down") or s.man == null or not is_instance_valid(s.man):
+			s.state = Savrul.GONE
+			downs.erase(s)
+			continue
+		s.step(dt, hull)
+		if s.state == Savrul.GONE:
+			s.q.erase("down")
+			downs.erase(s)
+		elif s.stays and s.state == Savrul.LIE and (s.spot().distance_to(me) > 55 or s.t > 100.0):
+			_carry_off(s)
+	hull = {} # süren her karede yeniden yazar
+
+## Yerde ambulans bekleyen en yakın yaralı.
+func victim(p: Vector3, reach: float) -> Savrul:
+	var best: Savrul = null
+	for s in downs:
+		if s.stays and s.state != Savrul.GONE and s.spot().distance_to(p) < reach:
+			reach = s.spot().distance_to(p)
+			best = s
+	return best
+
+func _carry_off(s: Savrul) -> void:
+	downs.erase(s)
+	if s.state == Savrul.GONE:
+		return
+	s.state = Savrul.GONE
+	if s.q.has("t"): # yürüyen: başka biri başka sokaktan gelir
+		_drop(s.q)
+		s.q.shift = Vector3.ZERO
+		_recycle(s.q, s.from, 60, 140)
+	else:
+		s.q["off"] = int(Game.s.day) + 3
+		_drop(s.q)
+
+## Görevli sedyeyle gelir, yaralıyı bindirir, arka kapıya götürür.
+func _stretcher(dt: float, a: Dictionary, back: Vector3, side: Vector3, f: Vector3) -> void:
+	var s: Savrul = rescue.hurt
+	if rescue.men.is_empty():
+		var h := Human.new().build("y6")
+		add_child(h)
+		h.position = back + side * 0.6
+		rescue.men.append(h)
+		var b := Node3D.new()
+		add_child(b)
+		Car.box(b, Vector3(0.62, 0.1, 1.95), Vector3(0, 0.62, 0), Car.mat(Color("d9632b"), 0.8))
+		Car.box(b, Vector3(0.56, 0.05, 0.5), Vector3(0, 0.69, 0.68), Car.mat(Color("e8e8e4"), 0.9))
+		for x in [-0.26, 0.26]:
+			for z in [-0.75, 0.75]:
+				Car.box(b, Vector3(0.04, 0.6, 0.04), Vector3(x, 0.3, z), Car.mat(Color("9aa0a4"), 0.4, 0.8))
+		b.position = h.position
+		rescue["bed"] = b
+	var h: Human = rescue.men[0]
+	var b: Node3D = rescue.bed
+	if not h.visible:
+		return
+	var load: bool = rescue.get("load", false)
+	var to: Vector3 = back - f * 0.4 if load else s.spot() + (h.position - s.spot()).normalized() * 0.5
+	var d := to - h.position
+	d.y = 0
+	if d.length() > 0.3:
+		rescue.t = minf(rescue.t, PICKUP - 3.0) # işi bitmeden ambulans kalkmaz
+		h.speed = 1.6 if load else 2.4
+		h.position += d.normalized() * minf(d.length(), h.speed * dt)
+		h.rotation.y = lerp_angle(h.rotation.y, atan2(d.x, d.z), minf(1, dt * 7))
+	elif load:
+		h.visible = false
+		b.visible = false
+		s.man.visible = false
+		rescue.t = maxf(rescue.t, PICKUP - 1.5)
+	else:
+		h.speed = 0.0
+		h.pose = "comel"
+		rescue["kneel"] = rescue.get("kneel", 0.0) + dt
+		if rescue.kneel > 2.6:
+			rescue["load"] = true
+			h.pose = ""
+	h.position.y = world.ground(h.position)
+	h.step(dt)
+	b.rotation.y = h.rotation.y
+	b.position = h.position + Vector3(sin(h.rotation.y), 0, cos(h.rotation.y)) * 1.35
+	if load:
+		s.lay(b.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.72, 0)))
 
 ## Sirenle gelen ambulans var mı? Hastayı alırken yol normal akar.
 func rushing() -> bool:
@@ -1603,13 +1715,13 @@ func around(p: Vector3, far: float) -> Array:
 				out.append(q)
 	return out
 
-static func touch(near: Array, p: Vector3) -> bool:
+static func touch(near: Array, p: Vector3, people := true) -> bool:
 	for q in near:
 		var car = q.get("car")
 		if car and in_box(p, q.pos, q.get("angle", 0.0), car.half, car.extent.z):
 			return true
 		var man = q.get("man")
-		if man and Vector2(p.x - man.position.x, p.z - man.position.z).length() < 0.3:
+		if people and man and not q.has("down") and Vector2(p.x - man.position.x, p.z - man.position.z).length() < 0.3:
 			return true
 	return false
 
@@ -1624,7 +1736,7 @@ func thing_at(p: Vector3, r: float, people := true) -> Dictionary:
 			return a
 	if people:
 		for a in folk + walkers:
-			if a.man and Vector2(p.x - a.man.position.x, p.z - a.man.position.z).length() < 0.25 + r:
+			if a.man and not a.has("down") and Vector2(p.x - a.man.position.x, p.z - a.man.position.z).length() < 0.25 + r:
 				return a
 	return {}
 

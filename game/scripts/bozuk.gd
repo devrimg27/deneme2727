@@ -4,6 +4,11 @@ extends Node3D
 
 const UP := 0.07 # kasisin yüksekliği
 const HALF := 0.46 # kasisin yarı eni
+## Yaya geçidinin önündeki kasis daha yüksek ve daha geniştir. Kavşağın ortasından ne kadar uzakta:
+const WALK_UP := 0.11
+const WALK_HALF := 0.6
+const WALK_AT := 10.7
+const BLOCK := 112.0
 ## Kasisler: sütun, satır, yol doğu batı mı, ortadan kayma. Okul, cami, park ve hastane önleri.
 const HUMPS := [[20, 13, false, 0.0], [25, 10, true, 0.0], [12, 19, true, 4.0], [33, 19, true, 0.0], [27, 23, true, 0.0], [33, 15, true, 0.0], [39, 15, true, 0.0],
 	[52, 11, true, 0.0], [64, 11, true, 0.0], [58, 15, true, 0.0], [70, 15, true, 0.0], [45, 19, true, 4.0], [64, 19, true, 0.0], [76, 19, true, 0.0], [39, 27, true, 0.0]]
@@ -14,14 +19,16 @@ const HOLES := [[19, 19, -3.0, 1.7, 0.62, 0.5, 0.06], [18, 19, 2.0, -2.4, 0.5, 0
 	[52, 19, 1.0, -1.7, 0.6, 0.5, 0.06], [57, 19, -2.0, 1.8, 0.7, 0.5, 0.065], [64, 23, 2.0, 1.6, 0.75, 0.55, 0.07], [66, 23, -1.0, -2.0, 0.55, 0.45, 0.055], [72, 23, 0.0, 1.5, 0.85, 0.6, 0.075], [73, 23, 1.5, 2.2, 0.45, 0.4, 0.05], [79, 17, 0.0, -1.6, 0.6, 0.5, 0.06], [61, 25, 0.0, 1.7, 0.7, 0.55, 0.07], [73, 13, 1.0, 1.5, 0.6, 0.5, 0.06]]
 
 static var _map := {}
-static var humps := [] # [yer, doğu batı mı, yolun yarısı]
+static var humps := [] # [yer, doğu batı mı, yolun yarısı, yükseklik, yarı en, yaya geçidi mi]
+static var walks := [] # yaya geçitleri: [kavşak, kol, kasisi var mı]
 static var holes := [] # [yer, yarı x, yarı z, derinlik]
 
 static func _fill(w: World) -> void:
 	for q in HUMPS:
 		var c := Vector2i(q[0], q[1])
 		if w.is_road(c):
-			humps.append([w.town_pos(c.x, c.y) + (Vector3(q[3], 0, 0) if q[2] else Vector3(0, 0, q[3])), q[2], _half(w, c, q[2], q[3])])
+			humps.append([w.town_pos(c.x, c.y) + (Vector3(q[3], 0, 0) if q[2] else Vector3(0, 0, q[3])), q[2], _half(w, c, q[2], q[3]), UP, HALF, false])
+	_walks(w)
 	for q in HOLES:
 		var c := Vector2i(q[0], q[1])
 		if w.is_road(c):
@@ -29,13 +36,31 @@ static func _fill(w: World) -> void:
 			holes.append([w.town_pos(c.x, c.y) + (Vector3(q[2], 0, q[3]) if ew else Vector3(q[3], 0, q[2])), q[4] if ew else q[5], q[5] if ew else q[4], q[6]])
 	# Pistteki deneme şeridi
 	for x in [1137.0, 1146.0]:
-		humps.append([Vector3(x, 0, 105), true, 3.8])
+		humps.append([Vector3(x, 0, 105), true, 3.8, UP, HALF, false])
 	for q in [[1155, 103.4, 0.7], [1159, 106.4, 0.6], [1163, 103.9, 0.85], [1168, 106.0, 0.75], [1172, 103.2, 0.6], [1176, 106.6, 0.9]]:
 		holes.append([Vector3(q[0], 0, q[1]), q[2], q[2] * 0.8, 0.075])
 	for q in humps:
 		_put(q[0], maxf(q[2], 1.0), [0, q])
 	for q in holes:
 		_put(q[0], 1.5, [1, q])
+
+## Çizgili geçitler kavşakların kollarındadır. Işıksız olanların önüne kasis konur: hem girerken hem çıkarken geçilir.
+static func _walks(w: World) -> void:
+	for y in World.ROWS:
+		for x in World.COLS:
+			var c := Vector2i(x, y)
+			if not w.is_road(c) or w.arms(c).size() < 3 or World.TOWN[y][x] == "=":
+				continue
+			for d in w.arms(c):
+				var n: Vector2i = c + World.DIRS[d]
+				var ew: bool = d % 2 == 0
+				var o := w.town_pos(x, y) + Vector3(World.DIRS[d].x, 0, World.DIRS[d].y) * WALK_AT
+				var bump: bool = not City.has_light(c) and w.arms(n).size() == 2 and World.TOWN[n.y][n.x] != "=" and o.x < 890.0
+				if bump and humps.any(func(q): return q[0].distance_to(o) < 9.0 and not q[5]):
+					bump = false
+				walks.append([c, d, bump])
+				if bump:
+					humps.append([o, ew, _half(w, n, ew, (WALK_AT - 14.0) * (World.DIRS[d].x + World.DIRS[d].y)), WALK_UP, WALK_HALF, true])
 
 static func _put(at: Vector3, r: float, q: Array) -> void:
 	for x in range(floori((at.x - r) / 4), floori((at.x + r) / 4) + 1):
@@ -62,8 +87,8 @@ static func at(p: Vector3) -> float:
 		var dz: float = p.z - q[0].z
 		if e[0] == 0:
 			var a := absf(dx if q[1] else dz)
-			if a < HALF and absf(dz if q[1] else dx) < q[2]:
-				h += UP * pow(cos(a / HALF * PI / 2), 1.4)
+			if a < q[4] and absf(dz if q[1] else dx) < q[2]:
+				h += q[3] * pow(cos(a / q[4] * PI / 2), 1.4)
 		else:
 			var d: float = (dx / q[1]) * (dx / q[1]) + (dz / q[2]) * (dz / q[2])
 			if d < 1.0:
@@ -93,11 +118,17 @@ func setup(w: World) -> Bozuk:
 
 ## Kauçuk kasis: sarı siyah parçalar, uçları yuvarlak.
 func _humps(w: World) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var parts := {} # 112 metrelik parçalar: uzaktakiler çizilmez
 	var sg := SurfaceTool.new()
 	sg.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for q in humps:
+		var key := Vector2i(floori(q[0].x / BLOCK), floori(q[0].z / BLOCK))
+		if not parts.has(key):
+			parts[key] = SurfaceTool.new()
+			parts[key].begin(Mesh.PRIMITIVE_TRIANGLES)
+		var st: SurfaceTool = parts[key]
+		var up: float = q[3]
+		var half: float = q[4]
 		var o: Vector3 = q[0]
 		var along_ := Vector3(1, 0, 0) if q[1] else Vector3(0, 0, 1)
 		var across := Vector3(0, 0, 1) if q[1] else Vector3(1, 0, 0)
@@ -107,11 +138,11 @@ func _humps(w: World) -> void:
 			var tone := Color("b8800c") if i % 2 == 0 else Color("0c0c0d")
 			var a: float = -q[2] + i * wide
 			for k in 8:
-				var x0 := -HALF + k * HALF / 4
-				var x1 := x0 + HALF / 4
+				var x0 := -half + k * half / 4
+				var x1 := x0 + half / 4
 				var pts := []
 				for v in [[a, x0], [a, x1], [a + wide - 0.012, x1], [a + wide - 0.012, x0]]:
-					pts.append(o + across * v[0] + along_ * v[1] + Vector3(0, 0.012 + UP * pow(cos(v[1] / HALF * PI / 2) if absf(v[1]) < HALF - 0.001 else 0.0, 1.4), 0))
+					pts.append(o + across * v[0] + along_ * v[1] + Vector3(0, 0.012 + up * pow(cos(v[1] / half * PI / 2) if absf(v[1]) < half - 0.001 else 0.0, 1.4), 0))
 				var nn: Vector3 = (pts[2] - pts[0]).cross(pts[1] - pts[0]).normalized()
 				var order := [0, 1, 2, 0, 2, 3]
 				if nn.y < 0:
@@ -121,6 +152,8 @@ func _humps(w: World) -> void:
 					st.set_color(tone)
 					st.set_normal(nn)
 					st.add_vertex(pts[j])
+		if q[5]: # yaya geçidinin levhasını Yon diker
+			continue
 		for s in [-1.0, 1.0]: # iki yönden gelene üçgen levha
 			var f: Vector3 = along_ * s
 			var side := Vector3(-f.z, 0, f.x)
@@ -129,14 +162,16 @@ func _humps(w: World) -> void:
 				continue
 			p.y = w.ground(p)
 			_sign(sg, p, -f)
-	var m := MeshInstance3D.new()
-	m.mesh = st.commit()
 	var mt := Car.mat(Color.WHITE, 0.85).duplicate()
 	mt.vertex_color_use_as_albedo = true
 	mt.vertex_color_is_srgb = true
-	m.material_override = mt
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(m)
+	for k in parts:
+		var m := MeshInstance3D.new()
+		m.mesh = parts[k].commit()
+		m.material_override = mt
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.visibility_range_end = 90.0 + BLOCK * 0.7
+		add_child(m)
 	var b := MeshInstance3D.new()
 	b.mesh = sg.commit()
 	b.material_override = w._skin("resim", {"tex": "dogu.jpg", "lit": 0.1, "lit_night": 0.55})

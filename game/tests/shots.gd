@@ -722,7 +722,7 @@ func _part_trade() -> void:
 	await snap("93_galeri_disari")
 	m.outside.pos = gate
 	await frames(10)
-	expect(m.outside.act.visible and "Usta Galeri" in m.outside.act.text, "galerinin kapısı açılır")
+	expect(m.outside.act.visible and Game.gallery_name() in m.outside.act.text, "galerinin kapısı açılır")
 	for i in 6:
 		m.outside.pos = gate + Vector3(0, 0, i * 1.5)
 		expect(not m.world.blocked(m.outside.pos, 0.28), "galerinin içine yürünür %d" % i)

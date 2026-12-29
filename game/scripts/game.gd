@@ -78,16 +78,24 @@ func book_sum(days: int) -> Dictionary:
 func place_name() -> String:
 	return s.place.name
 
+## Galerinin adını sahibi koyar; koyana kadar yalnız "Oto Galeri" yazar.
+func gallery_name() -> String:
+	var n: String = s.place.get("galeri", "")
+	return n if n != "" and int(s.gal) > 0 else Data.PLACES.gallery
+
+func name_of(id: String, other := "") -> String:
+	return gallery_name() if id == "gallery" else (other if other != "" else Data.PLACES[id])
+
 ## Tabela yazısı: Türkçe büyük harf.
 static func caps(t: String) -> String:
 	return t.replace("i", "İ").replace("ı", "I").to_upper()
 
 ## Boş ad kabul edilmez; satır sonu ve fazla boşluk atılır.
-func rename(t: String) -> bool:
+func rename(t: String, key := "name") -> bool:
 	var w := " ".join(t.replace("\n", " ").replace("\t", " ").strip_escapes().split(" ", false)).left(NAME_MAX).strip_edges()
 	if w == "":
 		return false
-	s.place.name = w
+	s.place[key] = w
 	commit()
 	return true
 
@@ -2039,7 +2047,7 @@ const COURT := {"avukat": [0.3, 0.45], "kendin": [0.08, 0.2]}
 
 ## Son on beş günde kaybedilen davalar: alıcılar duyar, güven düşer.
 func guilty() -> int:
-	return s.cases.filter(func(k): return k.stage == "kayip" and int(s.day) - int(k.day) < 15).size()
+	return s.cases.filter(func(k): return k.stage == "kayip" and k.get("kind", "") != "yaya" and int(s.day) - int(k.day) < 15).size()
 
 func open_cases() -> Array:
 	return s.cases.filter(func(k): return k.stage == "dava")
@@ -2079,8 +2087,9 @@ func make_peace(q: Dictionary) -> bool:
 	q.stage = "anlasma"
 	q.told = true
 	q.day = s.day
-	_review(q.who, q.car, 2)
-	s.rep = maxi(0, s.rep - 4)
+	if q.get("kind", "") != "yaya":
+		_review(q.who, q.car, 2)
+		s.rep = maxi(0, s.rep - 4)
 	commit()
 	return true
 
@@ -2092,13 +2101,44 @@ func hire_lawyer(q: Dictionary) -> bool:
 	commit()
 	return true
 
+# --- Yayaya çarpma ---
+const HIT_FINE := 8000
+const NAMES_HER := ["Fatma Hanım", "Ayşe Hanım", "Zehra Hanım", "Elif Hanım", "Hatice Hanım", "Derya Hanım"]
+const NAMES_HIM := ["Mehmet Bey", "Hasan Bey", "Orhan Bey", "Kadir Bey", "Yusuf Bey", "İsmail Bey"]
+
+## Bu hızla (km/sa) çarpılan insan ölür mü? 45'in altında ölmez.
+func hit_kills(kmh: float) -> bool:
+	return rng.randf() < clampf((kmh - 45.0) / 55.0, 0.0, 0.85)
+
+## İstenen para: hıza ve seviyeye göre. Varlığının yarısını geçmez, oyuncu batmasın.
+func hit_claim(kmh: float, dead: bool, fled: bool) -> int:
+	var n := (90000.0 + kmh * 1500.0 if dead else 6000.0 + kmh * 450.0) * (1.0 + level() * 0.12) * (1.6 if fled else 1.0)
+	var own := float(maxi(0, s.cash))
+	for c in s.garage:
+		own += float(c.get("paid", 0))
+	return _round(minf(n, maxf(own * 0.5, 45000.0 if dead else 15000.0)), 500)
+
+func sue_hit(who: String, kmh: float, dead: bool, fled: bool) -> Dictionary:
+	var q := {"id": -1, "kind": "yaya", "dead": dead, "who": who, "car": "", "price": 0, "claim": hit_claim(kmh, dead, fled), "found": [], "day": s.day + COURT_DAYS, "stage": "dava", "side": "kendin", "told": true, "paid": 0, "kmh": roundi(kmh)}
+	s.cases.push_front(q)
+	while s.cases.size() > 12:
+		s.cases.pop_back()
+	s.rep = maxi(0, s.rep - (14 if dead else 6) - (8 if fled else 0))
+	post("%s ailesi" % who if dead else who, ("Canımızı aldın. Dava açtık, kan parası istiyoruz: %s." if dead else "Bana çarptın, hastanelik oldum. Dava açtım, tazminat istiyorum: %s.") % Data.money(q.claim))
+	commit()
+	return q
+
 ## Duruşma günü: kazanılır, indirimle kapanır ya da kaybedilir (yüzde 10 mahkeme masrafıyla).
 func _judge(q: Dictionary, news: Array) -> void:
-	var odds: Array = COURT[q.side]
+	var hit: bool = q.get("kind", "") == "yaya"
+	var odds: Array = COURT[q.side] if not hit else {"avukat": [0.1, 0.6], "kendin": [0.03, 0.25]}[q.side]
 	var r := rng.randf()
 	q.told = false
 	if r < odds[0]:
 		q.stage = "kazandi"
+		if hit:
+			news.append("Mahkeme: %s davasında kusurun bulunmadı, para ödemiyorsun." % q.who)
+			return
 		_review(q.who, q.car, 2)
 		news.append("Mahkeme: %s davayı kaybetti, tazminat ödemiyorsun. Ama yorumunu yazdı." % q.who)
 		return
@@ -2106,6 +2146,10 @@ func _judge(q: Dictionary, news: Array) -> void:
 	var n := _round(q.claim * (0.6 if part else 1.1), 500)
 	_fine(q, n)
 	q.stage = "kayip"
+	if hit:
+		s.rep = maxi(0, s.rep - 4)
+		news.append("Mahkeme çarptığın %s davasında seni kusurlu buldu. Ödediğin %s: %s%s" % [q.who, "kan parası" if q.dead else "tazminat", Data.money(n), ", hâkim indirim yaptı." if part else ", masraflarla birlikte."])
+		return
 	_review(q.who, q.car, 1, true)
 	s.rep = maxi(0, s.rep - (10 if part else 16))
 	news.append("Mahkeme %s haklı buldu (%s). Ödediğin tazminat: %s%s" % [q.who, q.car, Data.money(n), ", hâkim indirim yaptı." if part else ", masraflarla birlikte."])

@@ -26,7 +26,7 @@ func _ready() -> void:
 			if a.wait > worst:
 				worst = a.wait
 				print("  bekleme ", snappedf(worst, 1), " araba ", i, " ", a.cell, " yön ", a.dir, a.out, " t ", snappedf(a.t, 0.01)) if worst > 60 and int(worst * 20) % 200 == 0 else null
-			if w.ground(a.pos) > 0.1 or w.blocked(a.pos):
+			if w.ground(a.pos) - Bozuk.at(a.pos) > 0.1 or w.blocked(a.pos):
 				off += 1
 			if a.cell != was[i] and City.has_light(a.cell) and c.light(a.cell, a.dir) == 0:
 				red += 1

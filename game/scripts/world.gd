@@ -489,6 +489,7 @@ func town() -> World:
 	add_child(city)
 	rules = Kural.new().setup(self)
 	add_child(rules)
+	add_child(Yon.new().setup(self))
 	front()
 	Cami.street(self)
 	Venue.street(self)
