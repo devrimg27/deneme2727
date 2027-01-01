@@ -159,6 +159,8 @@ func step(dt: float) -> void:
 	else:
 		_play(pose if pose != "" else idle)
 	ap.advance(dt)
+	if pose == "tavan" and speed < 0.1 and talking < 0.4:
+		_overhead()
 	if foot.is_valid():
 		_steps()
 	var hold := ap.current_animation in ["mesaj", "ara"]
@@ -282,6 +284,27 @@ func _leg(l: Array, up: float) -> void:
 	sk.set_bone_pose_rotation(l[0], (pel.inverse() * b0).get_rotation_quaternion())
 	sk.set_bone_pose_rotation(l[1], (b0.inverse() * b1).get_rotation_quaternion())
 	sk.set_bone_pose_rotation(l[2], (b1.inverse() * t2.basis).get_rotation_quaternion())
+
+## Liftteki arabanın altında çalışır: kollar yukarıda, baş arabaya bakar.
+func _overhead() -> void:
+	var w := sin(t * 2.6) * 0.5 + sin(t * 0.7)
+	for s in [["R", -0.16 + 0.03 * w, 0.16 + 0.05 * w], ["L", 0.2, 0.3]]:
+		_aim("Bip01 %s UpperArm" % s[0], "Bip01 %s Forearm" % s[0], Vector3(s[1] * 1.7, 0.75, 0.62))
+		_aim("Bip01 %s Forearm" % s[0], "Bip01 %s Hand" % s[0], Vector3(-s[1] * 0.5, 1.0, s[2]))
+	var g := sk.get_bone_global_pose(head)
+	sk.set_bone_pose_rotation(head, sk.get_bone_pose_rotation(head) * Quaternion((g.basis.orthonormalized().inverse() * Vector3.LEFT).normalized(), 0.55))
+
+## Kemiği, ucundaki kemik dir yönüne gelecek biçimde çevirir (iskelet uzayı).
+func _aim(a: String, b: String, dir: Vector3) -> void:
+	var i := sk.find_bone(a)
+	var k := sk.find_bone(b)
+	if i < 0 or k < 0:
+		return
+	var g := sk.get_bone_global_pose(i)
+	var now := (sk.get_bone_global_pose(k).origin - g.origin).normalized()
+	var to := Basis(Quaternion(now, dir.normalized())) * g.basis.orthonormalized()
+	var par := sk.get_bone_global_pose(sk.get_bone_parent(i)).basis.orthonormalized()
+	sk.set_bone_pose_rotation(i, (par.inverse() * to).get_rotation_quaternion())
 
 var handset: Node3D
 

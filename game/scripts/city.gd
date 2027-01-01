@@ -120,6 +120,27 @@ func _people() -> void:
 	var y := world.town_pos(World.WASH.x, World.WASH.y)
 	folk.append({"pos": y + Vector3(4.6, 0, -3.9), "turn": PI + 0.3, "look": "yikamaci", "pose": "bekle", "chat": -1, "car": null, "man": null})
 
+## Atölyede iş varken ustalar başında: liftin altında ya da açık kaputun önünde.
+const TAK := [preload("res://audio/ratchet.wav"), preload("res://audio/clunk.wav"), preload("res://audio/tak.wav")]
+var crew := ""
+
+func _ustalar() -> void:
+	var on: bool = Game.open("mechanic")
+	var list := Tamir.busy().filter(func(c): return on and int(c.tamir.bay) < 3)
+	var key := str(list.map(func(c): return [int(c.id), int(c.tamir.bay)]))
+	if key == crew:
+		return
+	crew = key
+	for q in folk.filter(func(x): return x.has("usta")):
+		_drop(q)
+		folk.erase(q)
+	for c in list:
+		var b: int = c.tamir.bay
+		var p: Vector3 = Vector3(c.out[0], Tamir.inside().y, c.out[1]) + [Vector3(0.1, 0, 0.55), Vector3(-0.35, 0, 2.62), Vector3(0.2, 0, 2.5)][b]
+		if b == 2:
+			p.y = world.ground(p)
+		folk.append({"pos": p, "turn": [0.35, PI - 0.1, PI][b], "look": "yikamaci" if c.tamir.cheap or b == 1 else "bekir", "pose": "tavan" if b == 0 else "calis", "chat": -1, "car": null, "man": null, "usta": true, "flat": b < 2})
+
 ## Yarış akşamı sahil yolunda toplanan arabalar ve seyirciler.
 var meeting := false
 
@@ -142,6 +163,22 @@ func _meet() -> void:
 	for i in 7:
 		folk.append({"pos": o + Vector3(-7.0 + i * 2.4, 0, -6.3 if i % 2 else 6.3), "turn": (0.0 if i % 2 else PI) + (i % 3 - 1) * 0.5, "look": extra(i), "pose": ["bekle", "", "mesaj"][i % 3], "chat": -1, "car": null, "man": null, "racer": true})
 
+## Tamir sesi atölyeden gelir, uzaklaştıkça kısılır.
+func _clank(man: Human) -> void:
+	var a := AudioStreamPlayer3D.new()
+	a.unit_size = 3.0
+	a.max_distance = 34.0
+	a.position = Vector3(0, 1.6, 0.4)
+	man.add_child(a)
+	var t := Timer.new()
+	man.add_child(t)
+	t.timeout.connect(func():
+		a.stream = TAK[randi() % TAK.size()]
+		a.pitch_scale = randf_range(0.9, 1.12)
+		a.play()
+		t.start(randf_range(2.5, 7.0)))
+	t.start(randf_range(0.5, 3.0))
+
 func _sit(p: Vector3, turn: float, n: int) -> void:
 	folk.append({"pos": p, "turn": turn, "look": extra(n * 5), "pose": "otur", "chat": -1, "car": null, "man": null})
 
@@ -161,6 +198,9 @@ func sync() -> void:
 	for c in Game.s.garage:
 		if c.has("out") and int(c.id) != skip:
 			want[int(c.id)] = {"c": c, "pos": Vector3(c.out[0], 0, c.out[1]), "angle": float(c.out[2]), "mine": true}
+			if Tamir.working(c) and int(c.tamir.bay) < 2:
+				want[int(c.id)].merge({"bay": int(c.tamir.bay), "pos": Vector3(c.out[0], Tamir.inside().y, c.out[1])}, true)
+	_ustalar()
 	var deal: Dictionary = Game.s.get("cafe", {}).get("deal", {})
 	if not deal.is_empty():
 		var at := Venue.car_spot()
@@ -220,6 +260,12 @@ func _body(q: Dictionary, far: bool) -> void:
 	add_child(q.car)
 	q.car.position = q.pos
 	q.car.rotation.y = q.angle
+	if q.has("bay"): # atölyenin içinde zemin düzdür; lifttekinin altına girilir
+		q.car.position.y = q.pos.y + (Tamir.LIFT if q.bay == 0 else 0.0)
+		if q.bay == 1 and not far:
+			q.car.split()
+			q.car.open_hood(true)
+		return
 	settle(q.car, q.angle)
 
 func _build(q: Dictionary, far := false) -> void:
@@ -293,6 +339,7 @@ func step(dt: float, me: Vector3, cars_only := false) -> void:
 		if q.man and not q.has("down"):
 			q.man.tick(dt, d, _seen(q.man))
 	_meet()
+	_ustalar()
 	var late := Game.night() > 0.5
 	for a in traffic:
 		if a.car and a.car.get_meta("far", false) != late:
@@ -325,11 +372,20 @@ func step(dt: float, me: Vector3, cars_only := false) -> void:
 			busy = true
 			q.man = Human.new().build(q.look)
 			add_child(q.man)
-			if q.pose != "otur":
+			if q.pose != "otur" and not q.get("flat", false):
 				q.man.floor_at = world.ground
 			q.man.position = q.pos
-			q.man.position.y = world.ground(q.pos)
+			q.man.position.y = q.pos.y if q.get("flat", false) else world.ground(q.pos)
 			q.man.rotation.y = q.turn
+			if q.has("usta"):
+				_clank(q.man)
+				if q.pose == "tavan": # liftin altı karanlık kalmasın: seyyar lamba
+					var o := OmniLight3D.new()
+					q.man.add_child(o)
+					o.position = Vector3(0.9, 0.9, 1.3)
+					o.omni_range = 3.2
+					o.light_energy = 1.3
+					o.light_color = Color("fff0d2")
 			q.man.pose = q.pose
 			live.append(q)
 	for i in range(live.size() - 1, -1, -1):

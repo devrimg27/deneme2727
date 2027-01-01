@@ -97,9 +97,9 @@ var styler: Style
 var outside: Outside
 ## "in": garajda, "out": sokakta.
 var where := "in"
-const OUT := ["walk", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "deals", "estate", "gallery", "reviews", "sevgili", "fiyat", "giyim", "tabela", "kart", "kartlar", "cokoyuncu", "hikaye", "dava"]
+const OUT := ["walk", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "deals", "estate", "gallery", "reviews", "sevgili", "fiyat", "giyim", "tabela", "kart", "kartlar", "cokoyuncu", "hikaye", "dava", "atolye"]
 ## Bu ekranlarda seviye atlama ve kapı haberleri araya girebilir.
-const CALM := ["room", "garage", "walk", "apps", "market", "buyers", "msgs", "mechanic"]
+const CALM := ["room", "garage", "walk", "apps", "market", "buyers", "msgs", "mechanic", "atolye"]
 var town: World
 var squeal: AudioStreamPlayer
 var screech: AudioStreamPlayer
@@ -1055,6 +1055,8 @@ func back() -> void:
 			car_node.night_lights(false)
 			car_node.refresh(cur)
 		go("work")
+	elif screen == "atolye":
+		go("walk")
 	elif screen in ["apps", "tools"]:
 		home()
 	elif screen in ["msgs", "bankapp", "road", "raceapp", "deals", "estate", "reviews", "sevgili", "hikaye", "dava"] or screen == "gallery" and get_meta("gal_from", "") == "apps":
@@ -1368,6 +1370,8 @@ func _clock(dt: float) -> void:
 		_story(Story.due())
 	elif screen in CALM and not Game.open_cases().is_empty() and Game.open_cases().any(func(q): return not q.told):
 		_sued(Game.open_cases().filter(func(q): return not q.told)[0])
+	elif screen in CALM and not Tamir.call_due().is_empty():
+		_usta_call(Tamir.call_due())
 	elif screen in CALM and not guide.active() and Story.call_due() >= 0: # önce ilk günün görevleri bitsin
 		_saga_call(Story.call_due())
 	elif Game.s.time >= Game.LATE and screen in CALM + ["drive"] and not visit.busy() and takla == null:
@@ -1417,6 +1421,57 @@ func _saga_call(i: int) -> void:
 	play("mesaj")
 	ask(c.title, c.call, [["Yol tarifi ver", func(): harita.show_place("hikaye")], ["Sonra giderim", Callable()]])
 
+## Usta arar: iş bitti, yeni arıza çıktı ya da kalfanın işi geri tepti.
+func _usta_call(q: Array) -> void:
+	var c: Dictionary = q[0]
+	var n: String = Data.MODELS[c.model].name
+	play("mesaj")
+	forget(c)
+	if town:
+		town.city.sync()
+	match q[1]:
+		"geri":
+			var d: String = c.geri
+			c.erase("geri")
+			Game.commit()
+			ask(n, "%s yine başladı! Kalfanın işi tutmamış." % Data.DEFECTS[d].name, [["Tüh be", Callable()]])
+		"soru":
+			var d: String = c.tamir.extra
+			var n_cost := Tamir.price(c, [d], "kalfa" if c.tamir.cheap else "normal")
+			var t := "Alo evlat, %s elimde. Açınca bir arıza daha gördüm: %s. Yapayım mı?" % [n, Data.DEFECTS[d].name.to_lower()]
+			ask("Necati Usta arıyor", t, [["Yap usta: %s, %s biter" % [Data.money(n_cost), Tamir.when(maxf(c.tamir.ready, Tamir.finish_at([d], Game.now())))], func():
+				if Tamir.answer(c, true):
+					play("cash")
+					toast("Tamam, onu da hallediyor.", 3)
+				else:
+					Tamir.answer(c, false)
+					toast("Paran yetmedi, usta ona dokunmadı.", 3)
+				], ["Kalsın", func(): Tamir.answer(c, false)]])
+			Konus.say(t, "necati", "telefon")
+		_:
+			var bad: Array = c.tamir.get("bad", [])
+			c.tamir.call = ""
+			Game.commit()
+			var t := "Alo evlat! %s hazır, kapının önünde seni bekliyor." % n + (" Yalnız çıkma parça bozuk çıktı, %s duruyor." % Game.names(bad).to_lower() if not bad.is_empty() else "")
+			ask("Necati Usta arıyor", t, [["Yol tarifi ver", func(): harita.show_place("mechanic")], ["Çekici eve getirsin: %s" % Data.money(Game.tow_cost(c)), func():
+				if Game.full() and not c in Game.housed():
+					toast("Garajda yer yok.")
+				elif Game.pay(Game.tow_cost(c), "yol"):
+					_from_usta(c)
+					_towed(c)
+				else:
+					toast("Paran yetmiyor.")], ["Sonra alırım", Callable()]])
+			Konus.say(t, "necati", "telefon")
+
+## Araba ustadan alınırken emanet geri verilir, çiziğinin parası kesilir.
+func _from_usta(c: Dictionary) -> void:
+	var lent := not Tamir.loaner().is_empty() and Tamir.ready(c)
+	var n := Tamir.collect(c)
+	if lent:
+		toast("Emanet arabayı geri verdin." + (" Çizikleri için %s ödedin." % Data.money(n) if n > 0 else ""), 3.5)
+	if town:
+		town.city.sync()
+
 ## Hikâyedeki kişi durağında bekler; yanına varınca konuşur.
 var actor := {}
 func story_stop(p: Vector3, near := 7.5) -> void:
@@ -1429,7 +1484,7 @@ func story_stop(p: Vector3, near := 7.5) -> void:
 		_actor_off()
 		var at: Vector3 = q.pos
 		for d in [Vector3(0, 0, -1.6), Vector3(1.6, 0, -1.2), Vector3(-1.6, 0, -1.2), Vector3(0, 0, 1.6), Vector3(2.8, 0, 0), Vector3(-2.8, 0, 0), Vector3(0, 0, -5), Vector3(0, 0, 5)]:
-			if not world.blocked(q.pos + d, 0.5) and world.ground(q.pos + d) > 0.1:
+			if not world.blocked(q.pos + d, 0.5) and world.ground(q.pos + d) > 0.1 and city.thing_at(q.pos + d, 0.4, false).is_empty():
 				at = q.pos + d
 				break
 		var man := {"pos": at, "turn": atan2(q.pos.x - at.x, q.pos.z - at.z), "look": c.look, "pose": "bekle", "chat": -1, "car": null, "man": null}
@@ -1521,7 +1576,7 @@ func toast(t: String, secs := 2.2) -> void:
 
 ## Konuşulan yerden ayrılınca söz yarıda kesilir.
 func hears(place: String) -> bool:
-	if place == "usta":
+	if place in ["usta", "telefon"]:
 		return modal.visible
 	return screen == place or (place == "visit" and screen == "deal")
 
@@ -1752,6 +1807,9 @@ func _s_bank() -> void:
 func _s_mechanic() -> void:
 	places.mechanic()
 
+func _s_atolye() -> void:
+	places.workshop()
+
 func _s_report() -> void:
 	places.draw_report()
 
@@ -1936,6 +1994,8 @@ func make_offer() -> void:
 
 ## Çekici arabayı garaja bıraktı (parası ya da hakkı kullanıldı).
 func _towed(c: Dictionary) -> void:
+	if Tamir.ready(c):
+		_from_usta(c)
 	Game.tick(30)
 	c.erase("out")
 	c.erase("gal")
@@ -1982,7 +2042,12 @@ func _s_garage() -> void:
 		show_car({})
 		_tabs(g, c)
 		body.add_child(label(model_name(c), 44, INK, true))
-		body.add_child(label("Bu araban galeride sergileniyor." if c.has("gal") else "Bu araban dışarıda, bıraktığın yerde duruyor. Haritada yeşil görünür.", 34))
+		if Tamir.working(c) or c.get("emanet", false):
+			body.add_child(label("Necati Usta'nın emanet arabası. Kendi arabanı alınca geri verirsin." if c.get("emanet", false) else "Necati Usta'nın atölyesinde: %s. %s hazır." % [Game.names(c.tamir.jobs), places._cap(Tamir.when(c.tamir.ready))], 34))
+			body.add_child(button("Haritada göster", func(): harita.show_place("mechanic" if c.has("tamir") else "araba"), YELLOW))
+			nav("garage")
+			return
+		body.add_child(label("Bu araban galeride sergileniyor." if c.has("gal") else "Tamiri bitti! Necati Usta'nın kapısında seni bekliyor." if c.has("tamir") else "Bu araban dışarıda, bıraktığın yerde duruyor. Haritada yeşil görünür.", 34))
 		if c.has("gal"):
 			body.add_child(button("Galeriyi aç", func():
 				set_meta("gal_from", "")
@@ -2071,6 +2136,7 @@ func _cure(c: Dictionary, d: String) -> Button:
 
 # --- Tamirci ---
 var towed := false
+var tow_from := "in" # çekici çağrıldığında oyuncu garajda mıydı, sokakta mı
 
 func _to_mech(c: Dictionary) -> void:
 	ask("Necati Usta Tamirhane", "%s.%s" % [Game.hours("mechanic"), "" if Game.open("mechanic") else " Şu an kapalı!"], [
@@ -2078,7 +2144,7 @@ func _to_mech(c: Dictionary) -> void:
 			enter_car(func():
 				start_drive(c)
 				outside.set_goal(outside.place_at("mechanic"), Data.PLACES.mechanic))],
-		["Çekici götürüp getirsin: %s" % Data.money(Game.tow_cost(c)), func():
+		["Çekici götürsün: %s" % Data.money(Game.tow_cost(c)), func():
 			if not Game.open("mechanic"):
 				toast("Tamirci kapalı. " + Game.hours("mechanic"))
 			elif not Game.pay(Game.tow_cost(c), "yol"):
@@ -2088,6 +2154,8 @@ func _to_mech(c: Dictionary) -> void:
 		["Kalsın", Callable()]])
 
 func tow_to_mech(c: Dictionary) -> void:
+	tow_from = "out" if where == "out" else "in"
+	c.erase("out")
 	Game.tick(30)
 	curtain("Çekici yolda", func():
 		towed = true
@@ -2100,6 +2168,12 @@ func drive_to_mech() -> void:
 	where = "mech"
 	yaw = 1.5
 	outside.set_goal(null)
+	if cur.get("emanet", false):
+		var n := Tamir.give_back()
+		cur = {}
+		outside.enter(outside.place_at("mechanic") + Vector3(0, 0, 1.4), PI)
+		toast("Emanet arabayı geri verdin." + (" Çizikleri için %s ödedin." % Data.money(n) if n > 0 else ""), 3.5)
+		return
 	cur.erase("out")
 	go("mechanic", cur)
 
@@ -2120,11 +2194,14 @@ func in_bay(c: Dictionary) -> void:
 		places.clerk("yikamaci", Vector3(-0.6, 0, 2.0), 2.6)
 		places.folk.pose = "bekle"
 
-func leave_bay() -> void:
+## Araba hep tamirhanenin kapısından sürülerek çıkar; eve çekiciyle dönmek de olur.
+func leave_bay(by_tow := false) -> void:
 	var c := cur
 	if town:
 		town.city.skip = -1
-	if towed:
+	var dead: bool = "olu" in c.defects or float(c.fuel) <= 1
+	if towed and (by_tow or dead):
+		towed = false
 		go("garage", c)
 		toast("Çekici arabayı garaja getirdi.")
 		return
@@ -2227,7 +2304,9 @@ func _home() -> bool:
 func _lack(tool: String) -> String:
 	if not _home() or tool == "":
 		return ""
-	for k in ["anahtar", tool] if tool in ["kriko", "vinc"] else [tool]:
+	if tool == "usta":
+		return tool
+	for k in ["anahtar", tool] if tool == "kriko" else [tool]:
 		if not Game.has(k):
 			return k
 	return ""
@@ -2240,8 +2319,10 @@ func _buy_b(lv: int, tool: String, cost: float, cb: Callable) -> Button:
 	if Game.level() < lv:
 		return button("Seviye %d" % lv, Callable(), PETROL, false)
 	var no := _lack(tool)
+	if no == "usta":
+		return button("Ustanın işi", func(): toast("Motor ağır iştir, garajda olmaz. Arabayı Necati Usta'ya götür, orada takar.", 3.4), Color("e6d9b8"))
 	if no != "":
-		return button("%s lazım" % {"obd": "OBD cihazı", "anahtar": "Anahtar takımı", "kriko": "Kriko", "vinc": "Motor vinci", "tabanca": "Boya tabancası"}[no], func(): toast("%s: oto yedek parçacıda satılıyor. Ya da arabayı tamirciye götür, orada takarlar." % Data.ITEMS[no].name, 3.4), Color("e6d9b8"))
+		return button("%s lazım" % {"obd": "OBD cihazı", "anahtar": "Anahtar takımı", "kriko": "Kriko", "tabanca": "Boya tabancası"}[no], func(): toast("%s: oto yedek parçacıda satılıyor. Ya da arabayı tamirciye götür, orada takarlar." % Data.ITEMS[no].name, 3.4), Color("e6d9b8"))
 	return button(Data.money(_price(cost)), cb, PETROL)
 
 ## İşçiliği olmayan parça: tamircide de yazan fiyat, kasadan düşen fiyattır.
@@ -2359,7 +2440,7 @@ func _s_engines() -> void:
 		x["engine"] = id
 		x.get("ozel", {}).erase("engine")
 		var hear := button("Dinle", func(): voice.demo(x), Color("e6d9b8"))
-		var b := button("✓ Takılı", Callable(), GREEN, false) if mine else button("Altta duruyor", Callable(), PETROL, false) if id == c.get("engine", "stok") else _buy_b(q.level, "vinc", q.price, _set_engine.bind(id))
+		var b := button("✓ Takılı", Callable(), GREEN, false) if mine else button("Altta duruyor", Callable(), PETROL, false) if id == c.get("engine", "stok") else _buy_b(q.level, "usta", q.price, _set_engine.bind(id))
 		body.add_child(card([row([label(("✓ " if mine else "○ ") + q.name, 40, GREEN if mine else INK, true), _right(label("%d beygir" % q.hp, 34, RED, true))]), label(q.about, 29, MUTED)] + _swap(id, "engine", id) + [row([hear, b])], Color("e3f0de") if mine else Color("fffdf7")))
 	if list.is_empty():
 		body.add_child(label("Bu arabaya parçacıdaki motorlardan daha güçlüsü sığmaz.", 34))

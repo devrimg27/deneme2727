@@ -26,7 +26,7 @@ func _ready() -> void:
 		new_game()
 
 ## Sonradan eklenen alanlar: eski kayıtlara da aynen eklenir.
-const FRESH := {"ilk": [], "time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "pist": 0.0, "level_seen": 1, "bank_bad": 0, "gifts": {}, "friends": [], "deals": [], "park": -1, "gal": 0, "trend": {}, "gal_day": 0, "staff": {}, "reviews": [], "soon": [], "votes": 0, "faith": {"day": 0, "done": [], "wudu": 0, "respect": 0, "streak": 0, "last": 0, "seen": 0}, "place": {"name": "Usta Garaj", "shut": false}, "book": {"last": null, "days": []}, "fiyat": {"until": 0, "renew": false, "plan": 0}, "story": {"at": 0, "day": 0, "picks": []}, "yol": Story.YOL, "cases": [], "guide": -1, "love": Bonds.LOVE, "cafe": Bonds.CAFE, "vault": {}, "pack_wait": {}, "pack_on": [], "me": {"on": {}, "own": []}, "sign": {"zemin": "stok", "yazi": "stok", "neon": false, "slogan": ""}, "card": {"theme": "petrol", "car": 0, "friends": []}}
+const FRESH := {"ilk": [], "time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "pist": 0.0, "level_seen": 1, "bank_bad": 0, "gifts": {}, "friends": [], "deals": [], "park": -1, "gal": 0, "trend": {}, "gal_day": 0, "staff": {}, "reviews": [], "soon": [], "votes": 0, "faith": {"day": 0, "done": [], "wudu": 0, "respect": 0, "streak": 0, "last": 0, "seen": 0}, "place": {"name": "Usta Garaj", "shut": false}, "book": {"last": null, "days": []}, "fiyat": {"until": 0, "renew": false, "plan": 0}, "story": {"at": 0, "day": 0, "picks": []}, "yol": Story.YOL, "shop": Tamir.SHOP, "cases": [], "guide": -1, "love": Bonds.LOVE, "cafe": Bonds.CAFE, "vault": {}, "pack_wait": {}, "pack_on": [], "me": {"on": {}, "own": []}, "sign": {"zemin": "stok", "yazi": "stok", "neon": false, "slogan": ""}, "card": {"theme": "petrol", "car": 0, "friends": []}}
 
 func new_game() -> void:
 	s = {"cash": START_CASH, "day": 1, "xp": 0, "rep": 50, "next_id": 1, "debt": 0, "sold": 0,
@@ -161,7 +161,7 @@ func _old_park() -> int:
 
 ## Garajda yer tutanlar: galeride sergilenenler sayılmaz.
 func housed() -> Array:
-	return s.garage.filter(func(c): return not c.has("gal"))
+	return s.garage.filter(func(c): return not c.has("gal") and not c.get("emanet", false))
 
 func full() -> bool:
 	return housed().size() >= slots()
@@ -437,6 +437,7 @@ func tick(mins: float) -> void:
 		mins -= d
 		s.time = minf(s.time + d, LATE)
 		_threads()
+		Tamir.step()
 
 # --- Alet çantası ---
 func has(id: String) -> bool:
@@ -466,6 +467,8 @@ func use_kit(id: String) -> bool:
 
 ## Bu işi garajda yapmak için eksik olan alet, yoksa "".
 func missing(job: String) -> String:
+	if job in Data.KIT_JOBS and has("tamir_kit"):
+		return ""
 	for k in Data.TOOLS.get(job, []):
 		if not has(k):
 			return k
@@ -529,7 +532,7 @@ func _instalment(news: Array) -> void:
 		return
 	var best := {}
 	for c in s.garage:
-		if gifted(c):
+		if gifted(c) or c.has("tamir"):
 			continue
 		if best.is_empty() or real_value(c) > real_value(best):
 			best = c
@@ -1221,8 +1224,6 @@ func clean(c: Dictionary, d: String) -> void:
 	s.xp += 5
 	commit()
 
-const FIX_MINS := {"bumper_off": 90, "cam": 60, "radiator": 120, "olu": 300, "renk": 60, "brakes": 60, "tires": 45, "dent": 120, "lamp": 45, "bumper": 60, "rust": 150, "oil": 240, "gasket": 210, "gearbox": 240, "electric": 90, "fog": 30, "rims": 40, "lien": 30}
-
 func repair(c: Dictionary, d: String) -> bool:
 	var cost := fix_cost(c, d)
 	if not d in c.defects or not d in c.known or Data.DEFECTS[d].fix <= 0 or s.cash < cost:
@@ -1230,6 +1231,12 @@ func repair(c: Dictionary, d: String) -> bool:
 	s.cash -= cost
 	_log("tamir")
 	c.spent += cost
+	mend(c, d)
+	commit()
+	return true
+
+## Kusur gerçekten giderilir; parası ayrıca ödenmiştir.
+func mend(c: Dictionary, d: String) -> void:
 	if d == "dent" and scarred(c) and not "hood" in c.defects:
 		c.defects.append("hood")
 		c.known.append("hood")
@@ -1244,8 +1251,6 @@ func repair(c: Dictionary, d: String) -> bool:
 	if d in ["bumper", "bumper_off"] and "dent" in c.defects:
 		c["burun"] = true
 	s.xp += 5
-	commit()
-	return true
 
 ## Kendi elinle takınca işçilik ödemezsin. Çıkma parça ucuz ama her dört parçadan biri bozuk çıkar.
 const BY_HAND := 0.6
@@ -1272,8 +1277,12 @@ func buy_part(c: Dictionary, d: String, used: bool) -> bool:
 func hand_fix(c: Dictionary, d: String) -> String:
 	if not d in c.defects or not c.get("parts", {}).has(d):
 		return "part"
-	if missing(Data.DEFECTS[d].get("job", "")) != "":
+	var job: String = Data.DEFECTS[d].get("job", "")
+	if missing(job) != "":
 		return "tool"
+	# Alet takımı yoksa tamir çantasından bir kullanım gider.
+	if Data.TOOLS.get(job, []).any(func(k): return not has(k)):
+		use_kit("tamir_kit")
 	return "ok" if _put(c, d) else "bad"
 
 ## Parçayı takar; çıkma mekanik parça bozuk çıkabilir, kaporta parçası gözle görülür, bozuk çıkmaz.
@@ -1473,7 +1482,7 @@ static func gifted(c: Dictionary) -> bool:
 
 func gift_of(model: String) -> Dictionary:
 	for c in s.garage:
-		if gifted(c) and c.model == model:
+		if gifted(c) and c.model == model and not c.get("emanet", false):
 			return c
 	return {}
 
@@ -1510,7 +1519,7 @@ func bring(model: String) -> String:
 
 ## Garajda yer açar: araba olduğu gibi koleksiyonda bekler.
 func put_away(c: Dictionary) -> bool:
-	if not gifted(c) or not c in s.garage or c.get("yadigar", false):
+	if not gifted(c) or not c in s.garage or c.get("yadigar", false) or c.get("emanet", false) or c.has("tamir"):
 		return false
 	for k in ["out", "gal", "bay", "show"]:
 		c.erase(k)
@@ -1521,7 +1530,7 @@ func put_away(c: Dictionary) -> bool:
 
 ## İade edilen paketin arabası koleksiyona kalkar, bedava takılmış parçaları sökülür; paket geri gelirse yine takılır.
 func check_gifts() -> bool:
-	var gone: Array = s.garage.filter(func(c): return gifted(c) and not c.get("yadigar", false) and not Store.has(Data.MODELS[c.model].pack))
+	var gone: Array = s.garage.filter(func(c): return gifted(c) and not c.get("yadigar", false) and not c.get("emanet", false) and not Store.has(Data.MODELS[c.model].pack))
 	for c in gone:
 		put_away(c)
 	for c in s.garage:
@@ -2633,6 +2642,7 @@ func next_day() -> Array:
 	_fill_market()
 	_make_lots()
 	_make_wrecks()
+	Tamir.morning(news)
 	if not s.lots.is_empty():
 		news.append("Bugün depo mezadı var! %d depo açılacak, %s." % [s.lots.size(), hours("depot")])
 	if weekday() in Data.RACE_DAYS and unlocked("race"):
@@ -2870,6 +2880,12 @@ func _open(d: Dictionary) -> void:
 				c.buyers[k] = q.b
 	s.merge({"lots": []})
 	_fill(s, FRESH.duplicate(true))
+	# Motor vinci artık yok: motor işini yalnız usta yapar, alanın parası geri verilir.
+	if s.tools.has("vinc"):
+		if int(s.tools.vinc) > 0:
+			s.cash += 85000
+			post("Yedek Parçacı", "Motor indirme işini artık yalnız usta yapıyor. Aldığın motor vincinin parası (85.000 TL) kasana geri yatırıldı.")
+		s.tools.erase("vinc")
 	if s.has("inbox9"):
 		s.erase("inbox9")
 		post("Mahkeme", "Açık davan düştü. Kusurunu yazan satıcıya yanlışlıkla dava açılıyordu, düzeltildi. Artık dürüst satana dava yok.")

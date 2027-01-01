@@ -241,6 +241,75 @@ func _court() -> void:
 	check(Game.s.cash == cash - 5000 and Game.s.book[0].size() > 0 if Game.s.has("book") and Game.s.book is Array and not Game.s.book.is_empty() else Game.s.cash == cash - 5000, "trafik cezası kesilir")
 
 ## Büyük hikâye: haber, durak, cevap, parça, son araba.
+## Atölye: süre, yer, telefon, kalfa, ekspres, emanet.
+func _tamir() -> void:
+	var was: Dictionary = Game.s.duplicate(true)
+	Game.s.cash = 5000000
+	Game.s.day = 40
+	Game.s.time = 600.0
+	Game.s.garage = []
+	Game.s.shop = {"lv": 0}
+	var cars := []
+	for d in [["lamp"], ["oil", "brakes"], ["dent"]]:
+		var c := Game.make_car("ruzgar")
+		c.defects = d.duplicate()
+		c.known = d.duplicate()
+		c["paid"] = 100000
+		Game.s.garage.append(c)
+		cars.append(c)
+	var n0 := Tamir.price(cars[1], ["oil", "brakes"])
+	check(Tamir.price(cars[1], ["oil", "brakes"], "ekspres") > n0 * 2.5 and Tamir.price(cars[1], ["oil", "brakes"], "kalfa") < n0 * 0.75, "ekspres çok pahalı, kalfa ucuz: %d, %d" % [n0, Tamir.price(cars[1], ["oil", "brakes"], "ekspres")])
+	check(Tamir.drop(cars[0], ["lamp"]) == "" and Tamir.when(cars[0].tamir.ready) == "bugün 11:00", "far bir saatte biter: " + Tamir.when(cars[0].tamir.ready))
+	check(Tamir.drop(cars[1], ["oil", "brakes"]) == "" and cars[1].tamir.ready == 42 * 1440.0 + 480, "motor iki gün sonra sabah sekizde")
+	check(Tamir.drop(cars[2], ["dent"]) == "dolu" and not cars[2].has("tamir"), "iki usta varken üçüncü araba bekler")
+	Game.list_car(cars[2], 200000, true)
+	check(Tamir.after(40 * 1440.0 + 1050, 60) == 41 * 1440.0 + 510, "akşam kalan iş sabah sürer")
+	Game.tick(70)
+	check(Tamir.ready(cars[0]) and not "lamp" in cars[0].defects and Tamir.call_due() == [cars[0], "hazir"] and Tamir.working(cars[1]), "biten iş için usta arar")
+	check(Tamir.drop(cars[2], ["dent"]) == "" and cars[2].listed == 0, "tamirdeki arabanın ilanı durur")
+	Game.next_day()
+	check(Tamir.ready(cars[2]) and Tamir.working(cars[1]), "kaporta ertesi sabah hazır")
+	Tamir.collect(cars[2])
+	check(cars[2].listed == 200000 and not cars[2].has("tamir"), "alınca ilan geri açılır")
+	check(Game.import_save(JSON.parse_string(JSON.stringify(Game.s))) and Tamir.working(Game.find(cars[1].id, "garage")), "tamirdeki araba kayıttan sonra da tamirde")
+	var c := Game.find(cars[1].id, "garage")
+	Tamir.lend()
+	var cash: int = Game.s.cash
+	Tamir.loaner().defects.append("lamp")
+	check(Game.housed().size() == 3 and Tamir.rush(c) and "oil" not in c.defects and Tamir.collect(c) > 0 and Tamir.loaner().is_empty() and Game.s.cash < cash, "emanet geri verilir, çiziği ödenir")
+	# Usta açınca gizli arıza bulabilir; onay verilirse iş uzar.
+	var asked := 0
+	for i in 20:
+		c.defects = ["brakes", "gearbox"]
+		c.known = ["brakes"]
+		Game.s.time = 600.0
+		Tamir.drop(c, ["brakes"])
+		Game.tick(60)
+		if c.tamir.call == "soru":
+			asked += 1
+			check(Tamir.answer(c, true) and "gearbox" in c.tamir.jobs and c.tamir.ready > Game.now() + 600, "onay verilen arıza da yapılır") if asked == 1 else null
+		Tamir.rush(c)
+		Tamir.collect(c)
+	check(asked > 5 and asked < 20, "usta gizli arızayı çoğu zaman sorar: %d/20" % asked)
+	var back := 0
+	for i in 60:
+		c.defects = ["brakes"]
+		c.known = ["brakes"]
+		Tamir._mend(c, ["brakes"], true)
+		back += c.get("kotu", []).size()
+		c.erase("kotu")
+	check(back > 5 and back < 32, "kalfanın işi bazen tutmaz: %d/60" % back)
+	c["kotu"] = [["brakes", int(Game.s.day)]]
+	Tamir.step()
+	check("brakes" in c.defects and c.get("geri") == "brakes", "kötü iş geri teper")
+	c.erase("geri")
+	check(Tamir.grow() and Tamir.slots() == 3 and Tamir.grow() and Tamir.finish_at(["oil"], 40 * 1440.0 + 600) == 41 * 1440.0 + 480, "büyüyen atölye daha çok ve daha hızlı iş alır")
+	Game.s.tools["vinc"] = 1
+	cash = Game.s.cash
+	Game.import_save(JSON.parse_string(JSON.stringify(Game.s)))
+	check(Game.s.cash == cash + 85000 and not Game.s.tools.has("vinc"), "eski motor vincinin parası geri verilir")
+	Game.s = was
+
 func _yadigar() -> void:
 	for pick in 2:
 		Game.new_game()
@@ -1280,7 +1349,8 @@ func _rules() -> void:
 	check(Game.close_loan() and Game.s.loan.is_empty(), "kredi erken kapanır")
 	# Kitler ve aletler
 	check(Game.buy_item("far_kit") == "ok" and Game.use_kit("far_kit") and Game.use_kit("far_kit") and Game.use_kit("far_kit") and not Game.use_kit("far_kit"), "far kiti üç kullanımlık")
-	check(Game.buy_item("vinc") == "ok" and Game.buy_item("vinc") == "have" and Game.missing("engine") == "anahtar", "vinç anahtar takımı da ister")
+	check(Game.missing("lamp") == "anahtar" and Game.buy_item("tamir_kit") == "ok" and Game.missing("lamp") == "" and Game.missing("engine") == "usta", "tamir çantası küçük işe yeter, motoru yalnız usta indirir")
+	_tamir()
 	# Motorlar
 	c = {"model": "karayel", "defects": ["oil"], "known": ["oil"], "mods": {}, "year": 2005, "km": 100000, "spent": 0, "color": "Beyaz", "plate": "34 A 1", "id": 5}
 	var f0 := Game.figures(c)

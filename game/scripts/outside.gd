@@ -100,15 +100,7 @@ func _visit_place(id: String) -> void:
 	else:
 		match id:
 			"mechanic":
-				var bs := []
-				for c in Game.s.garage:
-					if not c.has("out") and bs.size() < 4:
-						bs.append(["%s: çekici getirsin, %s" % [Data.MODELS[c.model].name, Data.money(Game.tow_cost(c))], func():
-							if Game.pay(Game.tow_cost(c), "yol"):
-								m.tow_to_mech(c)
-							else:
-								m.toast("Paran yetmiyor.")])
-				m.ask("Necati Usta", "Hoş geldin evlat! Arabayı getir de bir bakalım." if not bs.is_empty() else "Hoş geldin evlat! Bir araba al, getir, elden geçirelim.", bs + [["Sonra gelirim", Callable()]])
+				m.go("atolye")
 			"expert":
 				m.ask("Oto Ekspertiz", "Arabanı buraya sür, içeri sok: 2.500 TL'ye her şeyini söyleriz.\n\nBaşkasından alacaksan satıcıyla konuş, ekspertize birlikte gelin.", [["Anladım", Callable()]])
 			"race":
@@ -272,6 +264,12 @@ func _camera(dt: float) -> void:
 		to = Transform3D(Basis.IDENTITY, h + d * 2.1 + side * 0.25 + Vector3(0, 0.05, 0)).looking_at(h + side * 0.21 + Vector3(0, -0.5, 0))
 		me.visible = false
 		m.frame(2.1)
+	elif m.screen == "atolye":
+		# Atölyenin içi: lift, arabalar ve çalışan ustalar karşıda.
+		var a := Tamir.inside()
+		to = Transform3D(Basis.IDENTITY, a + Vector3(0.9, 1.75, 7.2)).looking_at(a + Vector3(0.6, 1.5, -1.0))
+		me.visible = false
+		m.frame(7.6)
 	else:
 		var h := pos + Vector3(0, 1.6, 0)
 		var back := Vector3(-sin(cyaw) * cos(cpitch), sin(cpitch), -cos(cyaw) * cos(cpitch))
@@ -303,7 +301,7 @@ func _context() -> void:
 		t = "Satıcıyla konuş"
 		act_do = func(): start_talk(near)
 	elif not near.is_empty() and near.mine and city().nearest(pos, 1.6) == near:
-		t = "Arabaya bin"
+		t = "Arabaya bin" if not Tamir.working(near.c) else "Tamirde: %s" % Tamir.when(near.c.tamir.ready)
 		var c: Dictionary = near.c
 		act_do = func(): ride_from(c)
 	elif pos.distance_to(at_garage()) < 3.5:
@@ -537,6 +535,11 @@ func draw_talk() -> void:
 
 # --- Arabaya binme ve inme ---
 func ride_from(c: Dictionary, why := "free") -> void:
+	if Tamir.working(c):
+		m.toast("Araba tamirde. %s hazır olacak." % m.places._cap(Tamir.when(c.tamir.ready)), 3)
+		return
+	if Tamir.ready(c):
+		m._from_usta(c)
 	if why == "free" and float(c.fuel) <= 1:
 		m.ask("Depo boş", "Bu arabada benzin yok. Çekici garaja götürüp deposunu doldursun mu?", [["Olur: %s" % Data.money(Game.tow_cost(c)), func():
 			Game.tow(c)

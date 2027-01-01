@@ -45,13 +45,14 @@ static func item(n: Node3D, id: String) -> void:
 			for x in [-0.24, 0.24]:
 				for z in [-0.14, 0.14]:
 					Car.cyl(n, 0.045, 0.04, Vector3(x, 0.045, z), steel).rotation.x = PI / 2
-		"vinc":
-			Car.box(n, Vector3(0.09, 0.62, 0.09), Vector3(-0.22, 0.34, 0), yellow)
-			Car.box(n, Vector3(0.6, 0.08, 0.08), Vector3(0.04, 0.64, 0), yellow).rotation.z = 0.12
-			for z in [-0.14, 0.14]:
-				Car.box(n, Vector3(0.62, 0.05, 0.05), Vector3(0.02, 0.05, z), yellow)
-			Car.box(n, Vector3(0.012, 0.2, 0.012), Vector3(0.31, 0.56, 0), steel)
-			Car.box(n, Vector3(0.2, 0.16, 0.16), Vector3(0.31, 0.38, 0), Car.mat(Color("7d8487"), 0.4, 0.7))
+		"tamir_kit":
+			Car.box(n, Vector3(0.4, 0.17, 0.2), Vector3(0, 0.1, 0), red)
+			Car.box(n, Vector3(0.41, 0.03, 0.21), Vector3(0, 0.19, 0), dark)
+			for x in [-0.09, 0.09]:
+				Car.box(n, Vector3(0.02, 0.07, 0.02), Vector3(x, 0.235, 0), steel)
+				Car.box(n, Vector3(0.035, 0.05, 0.012), Vector3(x * 1.3, 0.17, 0.105), steel)
+			Car.box(n, Vector3(0.22, 0.025, 0.03), Vector3(0, 0.275, 0), dark)
+			_name(n, "TAMİR ÇANTASI", Vector3(0, 0.1, 0.104), 0.0005, Color.WHITE)
 		"tabanca":
 			Car.box(n, Vector3(0.36, 0.2, 0.22), Vector3(-0.1, 0.16, 0), blue)
 			for x in [-0.22, 0.02]:

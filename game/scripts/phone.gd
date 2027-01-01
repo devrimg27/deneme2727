@@ -926,7 +926,9 @@ func _mine() -> void:
 			m.label("İlanda: " + Data.money(c.listed) if c.listed > 0 else "İlanda değil", 34, m.GREEN if c.listed > 0 else m.MUTED, true)])
 		var b: Button
 		if Game.gifted(c):
-			b = m.button("Hediye araban, satılmaz", Callable(), m.PETROL, false)
+			b = m.button("Emanet araba, ustanın" if c.get("emanet", false) else "Hediye araban, satılmaz", Callable(), m.PETROL, false)
+		elif c.has("tamir"):
+			b = m.button("Necati Usta'da, önce onu al", Callable(), m.PETROL, false)
 		elif c.listed > 0:
 			b = m.button("%d alıcı geliyor" % c.buyers.size() if c.buyers.size() > 0 else "İlanda, bekleniyor", func(): m.go("buyers", c), m.GREEN)
 		else:

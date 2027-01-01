@@ -1800,7 +1800,7 @@ func _part_places() -> void:
 	await wait_veil()
 	expect("gasket" in a.known, "usta gizli kusuru bulur")
 	close()
-	m.places._fix(a, "gasket")
+	await press("Ekspres")
 	await wait_veil()
 	expect(not "gasket" in a.defects, "usta tamir eder")
 	await press("Modifiye")
@@ -1817,8 +1817,43 @@ func _part_places() -> void:
 	m.go("work")
 	await press("Geri")
 	expect(m.screen == "mechanic", "modifiyeden tamirciye dönülür")
-	await press("Arabayı al")
+	await press("Çekici eve")
 	expect(m.screen == "garage", "çekici geri getirir")
+	# Arabayı bırak: atölyede kalır, usta arar, kapıdan alınır.
+	a.defects.append("lamp"); a.known.append("lamp")
+	Game.s.time = 660.0
+	m.tow_to_mech(a)
+	await wait_veil()
+	close()
+	await snap("75_birak")
+	await press("Bırak")
+	await frames(10)
+	expect(a.has("tamir") and m.screen == "room" and m.modal.visible, "araba ustada kalır, sen evdesin")
+	await press("Emanet araba")
+	close()
+	expect(not Tamir.loaner().is_empty(), "usta emanet araba verir")
+	m.outside.enter(m.outside.place_at("mechanic") + Vector3(0, 0, 1.0), PI)
+	await frames(60)
+	m.outside._visit_place("mechanic")
+	close()
+	await frames(50)
+	expect(m.screen == "atolye" and not m.world.city.folk.filter(func(q): return q.has("usta")).is_empty(), "usta arabanın başında çalışır")
+	await snap("75_atolye")
+	Game.tick(90)
+	await frames(6)
+	expect(Tamir.ready(a) and find_label("hazır, kapının önünde"), "iş bitince usta arar")
+	await snap("75_telefon")
+	close()
+	m.go("atolye")
+	await press("Arabamı al")
+	for i in 260:
+		await frames(1)
+		if m.screen == "drive":
+			break
+	expect(m.screen == "drive" and not a.has("tamir") and Tamir.loaner().is_empty(), "araba tamirhaneden sürülerek alınır")
+	m._drive_quit()
+	await frames(5)
+	close()
 	Game.s.time = 660.0
 	# Kendin sürüp girme
 	m.start_drive(a)
@@ -2440,7 +2475,7 @@ func _part_crash() -> void:
 	await wait_veil()
 	close()
 	await frames(6)
-	expect(m.screen == "mechanic" and find_button(m.ui, "Sıfır parçayla") != null, "çekici tamirciye götürür")
+	expect(m.screen == "mechanic" and find_button(m.ui, "Ekspres") != null, "çekici tamirciye götürür")
 	await snap("74_usta")
 	m.cur = c
 	# Hurdacı: aynı model varsa sökülür, yoksa yarına kalır.
@@ -2458,7 +2493,9 @@ func _part_crash() -> void:
 	m.go("mechanic", c)
 	await frames(6)
 	close()
-	await press("Taktır")
+	m.places.picked = ["bumper_off"]
+	m.draw_screen()
+	await press("Ekspres")
 	await wait_veil()
 	await frames(6)
 	expect(not "bumper_off" in c.defects and m.car_node.parts.bumperf.visible, "çıkma tampon takılır")

@@ -85,7 +85,7 @@ const ASKS := {
 const TUNES := {
 	"ecu": {"name": "Motor beyni yazılımı", "steps": ["Sokak yazılımı", "Yarış yazılımı"], "cost": [0.03, 0.05], "power": [0.08, 0.16], "level": [6, 13], "tool": "obd",
 		"ozel": {"name": "Usta yazılımı", "about": "Her silindire ayrı ayar", "worth": 0.06, "power": 0.26}},
-	"turbo": {"name": "Turbo", "steps": ["T25 küçük turbo", "GT35 büyük turbo"], "cost": [0.08, 0.13], "power": [0.2, 0.4], "level": [9, 20], "tool": "vinc",
+	"turbo": {"name": "Turbo", "steps": ["T25 küçük turbo", "GT35 büyük turbo"], "cost": [0.08, 0.13], "power": [0.2, 0.4], "level": [9, 20], "tool": "usta",
 		"ozel": {"name": "Kartal çift turbo", "about": "Beklemeden basar, ıslığı uzaktan duyulur", "worth": 0.08, "power": 0.6}},
 	"susp": {"name": "Süspansiyon", "steps": ["Spor yay", "Basık coilover"], "cost": [0.02, 0.035], "level": [6, 10], "tool": "kriko",
 		"ozel": {"name": "Pist amortisörü", "about": "Virajda yatmaz, direksiyonu bıçak gibi", "worth": 0.04}},
@@ -131,16 +131,18 @@ const EXHAUSTS := {
 const ITEMS := {
 	"far_kit": {"name": "Far parlatma kiti", "about": "Sararmış farı garajda parlatırsın. 3 kullanımlık.", "price": 1800, "level": 2, "uses": 3},
 	"jant_kit": {"name": "Jant parlatma kiti", "about": "Mat jantları garajda parlatırsın. 3 kullanımlık.", "price": 1500, "level": 2, "uses": 3},
+	"tamir_kit": {"name": "Tamir çantası", "about": "Far, tampon, balata, lastik: parçasını al, garajda kendin tak. 3 iş görür.", "price": 3500, "level": 2, "uses": 3},
 	"boyaolcer": {"name": "Boya ölçüm cihazı", "about": "Kaput ve kapı boyalı mı, satıcının yanında ölçersin.", "price": 9500, "level": 4},
 	"pompa": {"name": "Yıkama pompası", "about": "Arabayı kendi garajında bedava yıkarsın.", "price": 16000, "level": 4},
 	"obd": {"name": "OBD arıza cihazı", "about": "Beyin arızasını ve düşürülmüş kilometreyi bulur. Yazılım da atar.", "price": 14000, "level": 7},
 	"anahtar": {"name": "Anahtar ve lokma takımı", "about": "Far, tampon ve ufak tefek işleri garajda kendin yaparsın.", "price": 24000, "level": 8},
 	"kriko": {"name": "Hidrolik kriko", "about": "Teker, balata, lastik, süspansiyon. Anahtar takımı da lazım.", "price": 15000, "level": 8},
-	"vinc": {"name": "Motor vinci", "about": "Motoru garajda söker takarsın. Anahtar takımı da lazım.", "price": 85000, "level": 12},
 	"tabanca": {"name": "Boya tabancası ve kompresör", "about": "Garajda boya ve sticker. İşçilik cebinde kalır.", "price": 48000, "level": 13},
 }
 ## İş -> garajda gereken aletler.
-const TOOLS := {"wheel": ["anahtar", "kriko"], "lamp": ["anahtar"], "bumper": ["anahtar"], "engine": ["anahtar", "vinc"]}
+const TOOLS := {"wheel": ["anahtar", "kriko"], "lamp": ["anahtar"], "bumper": ["anahtar"], "engine": ["usta"]}
+## Tamir çantasının yettiği işler. Motor ve şanzıman yalnız ustanın işidir.
+const KIT_JOBS := ["wheel", "lamp", "bumper"]
 ## Kontrol noktası -> gereken cihaz.
 const NEEDS := {"hood": "boyaolcer", "door": "boyaolcer", "obd": "obd"}
 
