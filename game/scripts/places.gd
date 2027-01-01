@@ -815,7 +815,11 @@ func tools() -> void:
 		var t: String = ("Var" if not q.has("uses") else "%d kullanım" % Game.s.tools[id]) if on else ("Seviye %d" % q.level if Game.level() < q.level else Data.money(q.price))
 		m.body.add_child(m.card([m.row([m.phone._lines([m.label(q.name, 35, m.INK if on else m.MUTED, true), m.label(q.about, 28, m.MUTED)]), _tag(t, m.GREEN if on else m.MUTED)])], Color("fffdf7") if on else Color("efe6d2")))
 	note("Eksikleri oto yedek parçacıdan alırsın, yerini haritada görürsün.", m.MUTED, 29)
-	m.foot.add_child(m.button("Geri", func(): m.go("apps"), m.PETROL))
+	# Garajdaki dolaptan açıldıysa garaja, telefondan açıldıysa telefona döner.
+	if m.prev == "room":
+		m.foot.add_child(m.button("Kapat", m.home, m.PETROL))
+	else:
+		m.foot.add_child(m.button("Geri", func(): m.go("apps"), m.PETROL))
 
 func _tag(t: String, c: Color) -> Label:
 	var l: Label = m._right(m.label(t, 30, c, true))
