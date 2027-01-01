@@ -200,6 +200,7 @@ func drive() -> void:
 
 ## Bir yerin kapısında belirir; yakında düğme çıkarsa basılır.
 func visit_place() -> void:
+	m.harita.close() # gerçek oyunda harita açıkken yer değişmez
 	m.harita._gather()
 	var q: Dictionary = m.harita.spots[rng.randi() % m.harita.spots.size()]
 	for h in Game.s.market:

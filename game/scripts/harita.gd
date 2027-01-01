@@ -282,11 +282,13 @@ func _side(warn := "") -> void:
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.add_theme_constant_override("separation", 10)
 	sc.add_child(l)
+	var any := false
 	for g in [["Hikâyede sırada", ["hikaye"]], ["Garajın ve arabaların", ["ev", "araba"]], ["Satıcılar", ["satici"]], ["Dükkânlar", ["yer", "kapali"]], ["Gezilecek yerler", ["semt"]]]:
 		var some := spots.filter(func(q): return q.kind in g[1] and seen(q))
 		some.sort_custom(func(a, b): return Game.far_of(me(), a.pos) < Game.far_of(me(), b.pos))
 		if some.is_empty():
 			continue
+		any = true
 		l.add_child(m.label(g[0], 30, m.MUTED, true))
 		for q in some:
 			var b: Button = m.button(q.name, choose.bind(q, true), INKS[q.kind] if is_same(q, sel) else Color("fffdf7"))
@@ -313,6 +315,8 @@ func _side(warn := "") -> void:
 			d.offset_right = -18
 			b.add_child(d)
 			l.add_child(b)
+	if not any:
+		l.add_child(m.label({"hikaye": "Şu an gidilecek görev yok. Yeni haber gelince burada çıkar.", "satici": "Konumunu aldığın satıcı yok. İlanlardan birine mesaj at, konumunu iste."}.get((TABS[tab][2] + [""])[0], "Burada bir şey yok."), 28, m.MUTED))
 
 func _pick(i: int) -> void:
 	m.play("click")

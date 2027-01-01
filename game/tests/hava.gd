@@ -79,6 +79,7 @@ func _road() -> void:
 
 func _stop(yol: float, model := "sahin", mode := 0, zincir := 0.0) -> float:
 	var c := Game.make_car(model)
+	c.year = Data.MODELS[model].years[1] # ABS yıla göre: iki deneme aynı arabayla
 	c.defects = []
 	c["cekis"] = mode
 	var p := CarPhysics.new().setup(c)
