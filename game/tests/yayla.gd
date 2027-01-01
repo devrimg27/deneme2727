@@ -293,6 +293,7 @@ func _climb() -> void:
 				c.gergi[str(i)] = 1.0
 		Game.s.garage = [c]
 		Yayla.data().kurtar = {"day": Game.s.day, "done": [0, 1]}
+		Zirve.data().merge({"day": Game.s.day, "done": [0, 1]}, true)
 		m.start_drive(c, [827.9, -178.0, PI / 2] if north else [-247.0, -26.2, PI])
 		m.modal.visible = false
 		m.pad.set_process(false)

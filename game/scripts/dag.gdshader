@@ -76,7 +76,7 @@ void fragment() {
 			c = mix(c, texture(col, vec3(wp.xz / 4.3, 2.0)).rgb * TOP, smoothstep(3.55, 3.95, abs(u) + 0.5 * (p - 0.3)));
 		} else {
 			c *= 0.75 + 0.7 * macro;
-			if (k.x < 1.5) c = mix(c, texture(col, vec3(wp.xz / 3.1, 0.0)).rgb * vec3(0.7, 0.85, 0.5), smoothstep(0.55, 0.95, n.y) * 0.55); // kayanın üstü yosunlu
+			if (k.x < 1.5 && k.y < 7.5) c = mix(c, texture(col, vec3(wp.xz / 3.1, 0.0)).rgb * vec3(0.7, 0.85, 0.5), smoothstep(0.55, 0.95, n.y) * 0.55); // kayanın üstü yosunlu
 			if (ince > 0.5) m = texture(nor, vec3(UV, k.x)).rgb * 2.0 - 1.0;
 		}
 	}

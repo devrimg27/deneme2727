@@ -121,6 +121,11 @@ func _gather() -> void:
 	var stop := Story.stop()
 	if not stop.is_empty():
 		spots.append({"id": "hikaye", "name": stop.name, "pos": stop.pos, "kind": "hikaye", "about": stop.about})
+	var z := Zirve.stop()
+	if not z.is_empty():
+		spots.append({"id": "zirve", "name": z.name, "pos": z.pos, "kind": "hikaye", "about": z.about})
+	if z.is_empty() or z.pos != Zirve.station():
+		spots.append({"id": "karakol", "name": "Arama Kurtarma", "pos": Zirve.station(), "kind": "yer", "about": "Doruk yolundaki karakol"})
 	for id in ["kuafor", "kafe", "parts", "mechanic", "bank", "expert", "scrap", "gallery", "cami", "kilise", "depot", "race"]:
 		var on := Game.unlocked(id) and Game.open(id)
 		var about := "Şu an açık" if on else ("Seviye %d olunca açılır" % Data.PLACE_LEVEL[id] if not Game.unlocked(id) else ("Çarşamba, Cuma ve Pazar akşamı" if id == "race" else ("Bugün mezat yok" if id == "depot" and Game.s.lots.is_empty() else "Şu an kapalı. %s" % Game.hours(id))))

@@ -329,6 +329,10 @@ func _context() -> void:
 		t = "Arabaya bin" if not Tamir.working(near.c) else "Tamirde: %s" % Tamir.when(near.c.tamir.ready)
 		var c: Dictionary = near.c
 		act_do = func(): ride_from(c)
+	elif not Zirve.near(pos).is_empty():
+		var h := Zirve.near(pos)
+		t = Zirve.label(h)
+		act_do = func(): Zirve.talk(m, h)
 	elif pos.distance_to(at_garage()) < 3.5:
 		t = "Garaja gir"
 		act_do = func(): m.go("room")

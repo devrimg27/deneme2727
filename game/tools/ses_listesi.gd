@@ -78,6 +78,14 @@ static func lines() -> Array:
 	for s in Yayla.STUCK + [Yayla.THANKS]:
 		for v in ["kemal", "mert"]:
 			l.append([v, s])
+	for q in Zirve.STEPS:
+		if q.voice != "":
+			l.append([Sesli.voice_of(q.voice), q.text])
+	for s in Zirve.SAY:
+		l.append(["haydar", s])
+	for s in Yayla.STUCK + [Zirve.THANKS]:
+		for v in ["nurten", "mert"]:
+			l.append([v, s])
 	for q in Bonds.TALKS:
 		l.append(["elif", q[0]])
 		for a in q[1]:

@@ -101,7 +101,7 @@ var styler: Style
 var outside: Outside
 ## "in": garajda, "out": sokakta.
 var where := "in"
-const OUT := ["walk", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "deals", "estate", "gallery", "reviews", "sevgili", "fiyat", "giyim", "tabela", "kart", "kartlar", "cokoyuncu", "hikaye", "dava", "atolye", "hurda", "hesap", "evrak", "hava", "zincir"]
+const OUT := ["walk", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "zirve", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "deals", "estate", "gallery", "reviews", "sevgili", "fiyat", "giyim", "tabela", "kart", "kartlar", "cokoyuncu", "hikaye", "dava", "atolye", "hurda", "hesap", "evrak", "hava", "zincir"]
 ## Bu ekranlarda seviye atlama ve kapı haberleri araya girebilir.
 const CALM := ["room", "garage", "walk", "apps", "market", "buyers", "msgs", "mechanic", "atolye"]
 var town: World
@@ -1091,7 +1091,7 @@ func back() -> void:
 		go("walk")
 	elif screen in ["apps", "tools"]:
 		home()
-	elif screen in ["msgs", "bankapp", "road", "raceapp", "deals", "estate", "reviews", "sevgili", "hikaye", "dava", "hesap", "evrak", "hava"] or screen == "gallery" and get_meta("gal_from", "") == "apps":
+	elif screen in ["msgs", "bankapp", "road", "raceapp", "deals", "estate", "reviews", "sevgili", "hikaye", "zirve", "dava", "hesap", "evrak", "hava"] or screen == "gallery" and get_meta("gal_from", "") == "apps":
 		go("apps")
 	elif screen == "fiyat":
 		phone.leave_price()
@@ -1841,6 +1841,9 @@ func _s_estate() -> void:
 func _s_hikaye() -> void:
 	phone.saga()
 
+func _s_zirve() -> void:
+	phone.summit()
+
 func _s_hava() -> void:
 	phone.weather()
 
@@ -2148,7 +2151,7 @@ func _s_garage() -> void:
 	body.add_child(row([button("Arabaya bin", func(): enter_car(func(): start_drive(c)), PETROL), button("Özelleştir", func(): go("work"), PETROL)]))
 	_air_row(c)
 	if Game.gifted(c):
-		body.add_child(row([label("★ Yadigâr: dedenin arabası. Satılmaz, hep senin." if c.get("yadigar", false) else "★ Hediye araban, hep senin kalır. Alıp satacağın eşleri ilanlarda.", 31, Color("9a6a0c"), true), label("") if c.get("yadigar", false) else _fit(button("Koleksiyona kaldır", func():
+		body.add_child(row([label("★ Yadigâr: dedenin arabası. Satılmaz, hep senin." if c.get("yadigar", false) else "★ Zirve: dağda kazandın. Satılmaz, hep senin." if c.has("kazanc") else "★ Hediye araban, hep senin kalır. Alıp satacağın eşleri ilanlarda.", 31, Color("9a6a0c"), true), label("") if Game.earned(c) else _fit(button("Koleksiyona kaldır", func():
 			Game.put_away(c)
 			toast("%s koleksiyonda. Mağazadaki paketinden geri getirirsin." % Data.MODELS[c.model].name, 3)
 			go("garage"), Color("e6d9b8")))]))
@@ -3195,6 +3198,7 @@ func _drive_step(dt: float) -> void:
 		toast("Geldin: " + outside.goal_name)
 		outside.set_goal(null)
 		draw_screen()
+	_climb(dt)
 	if Dag.on_road(car_node.position):
 		town.rules.limit = 50
 	elif Dogu.on_road(car_node.position):
@@ -3395,26 +3399,44 @@ func _track(v: float, dt: float) -> void:
 			said += " 0-100: %s sn." % _sec(d.quick)
 		toast(said + " En yüksek hız %d km/s." % roundi(d.top_speed), 6)
 	if d.on and Dogu.in_track(car_node.position):
-		if track_l == null or not is_instance_valid(track_l):
-			track_l = label("", 30, Color.WHITE, true)
-			var b := StyleBoxFlat.new()
-			b.bg_color = Color(INK, 0.86)
-			b.set_corner_radius_all(16)
-			b.content_margin_left = 24
-			b.content_margin_right = 24
-			b.content_margin_top = 6
-			b.content_margin_bottom = 6
-			track_l.add_theme_stylebox_override("normal", b)
-			track_l.autowrap_mode = TextServer.AUTOWRAP_OFF
-			track_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			ui.add_child(track_l)
 		var rec: float = Game.s.get("pist", 0.0)
-		track_l.visible = true
-		track_l.text = "Tur %s   En iyi %s   0-100 %s   En hızlı %d" % [Dogu.clock(d.lap), Dogu.clock(d.best if d.best > 0 else rec), (_sec(d.quick) + " sn") if d.quick > 0 else ((_sec(d.run) + " sn") if d.run > 0.05 else "-"), roundi(d.top_speed)]
-		track_l.reset_size()
-		track_l.position = Vector2((ui.size.x - track_l.size.x) / 2, 26)
+		_track_text("Tur %s   En iyi %s   0-100 %s   En hızlı %d" % [Dogu.clock(d.lap), Dogu.clock(d.best if d.best > 0 else rec), (_sec(d.quick) + " sn") if d.quick > 0 else ((_sec(d.run) + " sn") if d.run > 0.05 else "-"), roundi(d.top_speed)])
 	else:
 		_track_off()
+
+## Zirve'nin son tırmanışı: süre yukarıda sayar.
+func _climb(dt: float) -> void:
+	match Zirve.drive(cur, car_node.position, dt):
+		"vardi":
+			play("good")
+			ask("Yetiştin!", "Dağcı kurtuldu, hastaneye götürülüyor. Zirve on iki yıl sonra ilk görevini seninle yaptı.\n\nKarakola dön, Kâzım Ağabey seni bekliyor.", [["Devam", Callable()]])
+		"gec":
+			play("bad")
+			ask("Süre doldu", "Dağcıyı helikopter aldı, merak etme. Karakola dön, kar varken yeniden deneyebilirsin.", [["Tamam", Callable()]])
+	var t := Zirve.left()
+	if t >= 0.0 and cur.has("kazanc"):
+		_track_text("Dağ evine yetiş   Kalan %s" % Dogu.clock(t))
+	elif not Dogu.on_road(car_node.position):
+		_track_off()
+
+func _track_text(text: String) -> void:
+	if track_l == null or not is_instance_valid(track_l):
+		track_l = label("", 30, Color.WHITE, true)
+		var b := StyleBoxFlat.new()
+		b.bg_color = Color(INK, 0.86)
+		b.set_corner_radius_all(16)
+		b.content_margin_left = 24
+		b.content_margin_right = 24
+		b.content_margin_top = 6
+		b.content_margin_bottom = 6
+		track_l.add_theme_stylebox_override("normal", b)
+		track_l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		track_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ui.add_child(track_l)
+	track_l.visible = true
+	track_l.text = text
+	track_l.reset_size()
+	track_l.position = Vector2((ui.size.x - track_l.size.x) / 2, 26)
 
 func _track_off() -> void:
 	if track_l and is_instance_valid(track_l):

@@ -45,7 +45,7 @@ func apps() -> void:
 		["harita", "Harita", Color("1f8a8f"), func(): m.harita.open()], ["banka", "Banka", Color("123a6b"), func(): m.go("bankapp")], ["yol", "Seviye yolu", Color("c4402c"), func(): m.go("road")],
 		["alet", "Aletlerim", Color("7a4d2a"), func(): m.go("tools")], ["bayrak", "Yarışlar", Color("5b2a9c"), func(): m.go("raceapp")], ["ayar", "Ayarlar", Color("5a6468"), m.settings], ["fiyat", "Kaç Eder?", Color("0f8a5f"), open_price],
 		["giysi", "Gardırop", Color("b0417c"), m.styler.open_wear], ["dunya", "Çok oyunculu", Color("3a1d6e"), func(): m.go("cokoyuncu")],
-		["kitap", "Yadigâr", Color("8d1c22"), func(): m.go("hikaye")], ["ruhsat", "Evrak" + (" (!)" if Bakim.on() and Game.s.garage.any(func(c): return not c.get("emanet", false) and not Bakim.missing(c).is_empty()) else ""), Color("1b6b5a"), func(): m.go("evrak")], ["terazi", "Mahkeme" + (" (%d)" % Game.open_cases().size() if not Game.open_cases().is_empty() else ""), Color("4b3a5e"), func(): m.go("dava")],
+		["kitap", "Yadigâr", Color("8d1c22"), func(): m.go("hikaye")], ["dag", "Zirve", Color("2c5d7a"), func(): m.go("zirve")], ["ruhsat", "Evrak" + (" (!)" if Bakim.on() and Game.s.garage.any(func(c): return not c.get("emanet", false) and not Bakim.missing(c).is_empty()) else ""), Color("1b6b5a"), func(): m.go("evrak")], ["terazi", "Mahkeme" + (" (%d)" % Game.open_cases().size() if not Game.open_cases().is_empty() else ""), Color("4b3a5e"), func(): m.go("dava")],
 		["h_" + Hava.now_kind(), "Hava %d°" % roundi(Hava.degrees()), Color("3f7fb0"), func(): m.go("hava")], ["mesaj", "Bize yaz", Color("c4402c"), Bildir.open.bind(m)]]
 	m.body.add_child(m.gold("Mağaza: özel motorlar ve paketler", func():
 		m.set_meta("store_from", "apps")
@@ -293,6 +293,29 @@ func saga() -> void:
 		m.body.add_child(m.card([m.label("%d. %s" % [i + 1, c.title], 36, m.INK, true), m.label(Story.text(i), 29), m.label("Sen: “%s”" % c.picks[k][0], 29, Color("2f6fd0"), true), m.label(c.picks[k][1], 29)]))
 	m.foot.add_child(m.button("Geri", func(): m.go("apps"), m.PETROL))
 
+## Zirve: dağdaki arabanın defteri.
+func summit() -> void:
+	_app("Zirve", "Doruk'un tepesindeki araba")
+	var at := Zirve.step()
+	if Game.level() < Zirve.OPEN:
+		m.body.add_child(m.card([m.label("Dağın tepesinde bir araba", 38, m.INK, true), m.label("Doruk'un tepesinde, karın altında yıllardır bekleyen bir arazi arabası var. Satılık değil, parayla alınmıyor: kazanılıyor. Hikâyesi seviye %d olunca başlar. Şimdi seviye %d'desin." % [Zirve.OPEN, Game.level()], 31)], Color("e6f0fb")))
+	elif Zirve.done():
+		m.body.add_child(m.card([m.label("Zirve senin", 38, m.INK, true), m.label("On iki adımın hepsi bitti. Bu arabadan şehirde bir tane var, o da sende.", 31)], Color("eef6ea")))
+	else:
+		var q: Dictionary = Zirve.STEPS[at]
+		var no := Zirve.block()
+		var rows := [m.label("%d / %d   %s" % [at + 1, Zirve.STEPS.size(), q.title], 38, m.INK, true), m.label(q.hint, 31)]
+		if q.has("cost"):
+			rows.append(m.label("Tutarı: " + Data.money(q.cost), 31, m.INK, true))
+		if no != "" and not no.begins_with("Bunun için") and at != 2:
+			rows.append(m.label(no, 31, Color("a8452c"), true))
+		if not Zirve.stop().is_empty():
+			rows.append(m.button("Yol tarifi", func(): m.harita.show_place("zirve"), m.YELLOW))
+		m.body.add_child(m.card(rows, Color("fff3cf")))
+	for i in range(at - 1, -1, -1):
+		m.body.add_child(m.card([m.label("✓ %d. %s" % [i + 1, Zirve.STEPS[i].title], 34, m.INK, true), m.label(Zirve.STEPS[i].text, 28)]))
+	m.foot.add_child(m.button("Geri", func(): m.go("apps"), m.PETROL))
+
 ## Alıcıların yazdıkları.
 func reviews() -> void:
 	_app("Müşteri yorumları", "%d yorum" % Game.s.votes)
@@ -437,6 +460,9 @@ class Glyph extends Control:
 					draw_colored_polygon(PackedVector2Array([c + Vector2(x * 3, -30), c + Vector2(x * 56, -42), c + Vector2(x * 56, 34), c + Vector2(x * 3, 46)]), w)
 					for i in 3:
 						draw_line(c + Vector2(x * 14, -16 + i * 18), c + Vector2(x * 44, -23 + i * 18), Color("8d1c22"), 5)
+			"dag":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-58, 42), c + Vector2(-8, -44), c + Vector2(20, 2), c + Vector2(30, -12), c + Vector2(60, 42)]), w)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-28, -10), c + Vector2(-8, -44), c + Vector2(12, -11), c + Vector2(2, -2), c + Vector2(-8, -14), c + Vector2(-18, 0)]), Color("8fc4e6"))
 			"ruhsat":
 				r.call(-34, -46, 68, 92, w, 8)
 				for y in [-28, -12, 4]:

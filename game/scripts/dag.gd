@@ -200,6 +200,22 @@ func bring() -> void:
 	_step = 2
 	_dress((ResourceLoader.load_threaded_get(NEAR) if ResourceLoader.load_threaded_get_status(NEAR) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE else load(NEAR)).instantiate())
 
+## Hikâyede yola düşen kayalar: yalnız o adımda görünür ve çarpılır.
+var heaps := []
+func rocks() -> void:
+	heaps.clear()
+	var on := Zirve.rocky()
+	var l := Zirve.rocks()
+	for i in l.size():
+		var up: bool = on and not i in Zirve._ints(Zirve.data().tas)
+		for n in find_children("tas_%d" % i, "MeshInstance3D", true, false):
+			n.visible = up
+		if up:
+			var k := Hurda.Kutu.new()
+			k.half = 2.1
+			k.extent = Vector3(2.1, 1.2, 2.1)
+			heaps.append({"pos": l[i][0], "angle": l[i][1], "car": k, "man": null})
+
 func _dress(all: Node3D) -> void:
 	add_child(all)
 	for m: MeshInstance3D in all.find_children("*", "MeshInstance3D", true, false):
@@ -222,7 +238,8 @@ func _dress(all: Node3D) -> void:
 				else:
 					m.visibility_range_begin = 300.0
 			_:
-				m.visibility_range_end = {"yol": 420.0, "ray": 150.0, "direk": 130.0, "kaya": 170.0, "koy": 330.0}.get(id, 300.0) + half
+				m.visibility_range_end = {"yol": 420.0, "ray": 150.0, "direk": 130.0, "kaya": 170.0, "tas": 400.0, "koy": 330.0}.get(id, 300.0) + half
+	rocks()
 
 ## Şehirden dağa çıkan yolun iki yanında çelik korkuluk: orada yoldan çıkılmaz, sebebi görünsün.
 func _gate() -> void:

@@ -118,19 +118,24 @@ static func stuck() -> Array:
 	var g := RandomNumberGenerator.new()
 	g.seed = int(Game.s.day) * 977 + 5
 	for i in 2:
-		var at := 30 + g.randi_range(0, 40) + i * 85
-		var m: String = ["fistik", "cekirge", "yoruk", "poyraz", "sahin", "toros"][g.randi() % 6]
-		var side := 1.0 if g.randf() < 0.5 else -1.0
+		var s := place_stuck(Dag.road, 30 + g.randi_range(0, 40) + i * 85, g)
 		if i in Array(q.done).map(func(x): return int(x)):
 			continue
-		var p: Vector3 = Dag.road[at]
-		var f: Vector3 = (Dag.road[at + 1] - p)
-		f.y = 0
-		f = f.normalized()
-		p += Vector3(-f.z, 0, f.x) * 2.6 * side
-		p.y = Dag.height(p)
-		out.append({"i": i, "model": m, "pos": p, "angle": atan2(-f.z, f.x) + 0.35 * side, "side": Vector3(-f.z, 0, f.x) * side, "look": ["kemal", "mert"][i]})
+		s.merge({"i": i, "look": ["kemal", "mert"][i]})
+		out.append(s)
 	return out
+
+## Yolun at. noktasında, kenara kaymış bir araba.
+static func place_stuck(r: PackedVector3Array, at: int, g: RandomNumberGenerator) -> Dictionary:
+	var m: String = ["fistik", "cekirge", "yoruk", "poyraz", "sahin", "toros"][g.randi() % 6]
+	var side := 1.0 if g.randf() < 0.5 else -1.0
+	var p := r[at]
+	var f := r[at + 1] - p
+	f.y = 0
+	f = f.normalized()
+	p += Vector3(-f.z, 0, f.x) * 2.6 * side
+	p.y = Dag.height(p)
+	return {"model": m, "pos": p, "angle": atan2(-f.z, f.x) + 0.35 * side, "side": Vector3(-f.z, 0, f.x) * side}
 
 static func pay() -> int:
 	return 1500 + Game.level() * 300

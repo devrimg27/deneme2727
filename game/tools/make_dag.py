@@ -290,6 +290,16 @@ def rock(x, z, r, cur):
     y = float(hat(x, z)) - r * .25; n, mm = 9, 5; jit = NR.rand(mm + 1, n) * .38 + .8; f = lambda i, j: (lambda a, e, k: V(x + math.cos(a) * math.cos(e) * r * k, y + math.sin(e) * r * .8 * k, z + math.sin(a) * math.cos(e) * r * k))(i * math.tau / n, j / mm * math.pi / 2, jit[j][i % n])
     for j in range(mm):
         for i in range(n): p = [f(i, j), f(i, j + 1), f(i + 1, j + 1), f(i + 1, j)]; quad(cur, p if j < mm - 1 else [p[0], p[1], p[3]], [(i * .25 * r, -j * .2 * r), (i * .25 * r, -(j + 1) * .2 * r), ((i + 1) * .25 * r, -(j + 1) * .2 * r), ((i + 1) * .25 * r, -j * .2 * r)][:4 if j < mm - 1 else 3], KAYA, 0, .42 + .2 * j / mm)
+def boulder(x, z, r, cur, gr):
+    """Kırık kaya: rastgele düzlemlerle kesilmiş gövde, yüzeyi pürüzlü."""
+    pl = [(lambda v: v / np.linalg.norm(v))(gr.normal(size=3)) for _ in range(13)]; dd = gr.uniform(.72, 1.0, 13); fl = V(*gr.uniform(.8, 1.2, 3)) * (1, .82, 1); tw = gr.uniform(0, 6.28); n, mm = 16, 10; y = float(hat(x, z)) + r * .38; g = {}
+    for j in range(mm + 1):
+        for i in range(n):
+            e = -math.pi / 2 + j * math.pi / mm; a = i * math.tau / n + tw; u = V(math.cos(a) * math.cos(e), math.sin(e), math.sin(a) * math.cos(e)); k = min([d / max(u @ p, .05) for p, d in zip(pl, dd)] + [1.15]); k *= 1 + .025 * (math.sin(i * 12.9 + j * 78.2 + tw) if 0 < j < mm else 0); g[i, j] = V(x, y, z) + u * k * r * fl
+    for j in range(mm):
+        for i in range(n):
+            q = [g[i, j], g[i, j + 1], g[(i + 1) % n, j + 1], g[(i + 1) % n, j]]; c = sum(q) / 4; m = np.cross(q[1] - q[3], q[2] - q[0]); m = m / max(np.linalg.norm(m), 1e-9); m = m if m @ (c - V(x, y, z)) > 0 else -m; ax = np.abs(m); pr = (lambda p: (p[0] / 1.6, p[2] / 1.6)) if ax[1] > max(ax[0], ax[2]) else ((lambda p: (p[2] / 1.6, p[1] / 1.6)) if ax[0] > ax[2] else (lambda p: (p[0] / 1.6, p[1] / 1.6)))
+            if c[1] > float(hat(c[0], c[2])) - .2: quad(cur, q, [pr(p) for p in q], KAYA, 8, (.44 + .2 * m[1]) * (.55 + .45 * min(1, max(0, (c[1] - y + r * .4) / (r * .7)))), m)
 for t in range(900):
     i = R.randrange(60, N - 20); sg = R.choice((-1, 1)); o = R.uniform(7.5, 26); x, z = P[i] + RT[i] * sg * o; r = R.uniform(.5, 1.9)
     a, b = int((z - Z0)), int((x - X0))
@@ -309,6 +319,11 @@ for t in range(60000):
     if x > (-314 if DORUK else -340) and R.random() < .5: continue
     q = (round(x, 1), round(float(h0) - .15, 2), round(z, 1), round(R.random() * 6.28, 2), round(R.uniform(.72, 1.35), 2)); cell.setdefault((kx, kz), []).append(q); trees.append(q)
     if len(trees) >= (2400 if DORUK else 2600): break
+TASLAR = []
+if DORUK:   # hikâyede yola düşen üç yığın: sağ şeridi kapatır, soldan geçilir
+    for k, (i, sg) in enumerate(((66 * 4, 1), (112 * 4, 1), (158 * 4, 1))):
+        cx, cz = P[i] + RT[i] * sg * 2.5; TASLAR.append((cx, cz, math.atan2(T[i][1], T[i][0])))
+        for a, d, r in ((0, 0, 1.25), (.6, 1.25, .8), (2.1, 1.35, .95), (3.3, 1.2, .7), (4.4, 1.4, .85), (5.4, 1.3, .6), (1.3, 2.0, .35), (3.9, 2.1, .3), (5.9, 1.9, .4)): boulder(cx + math.cos(a) * d, cz + math.sin(a) * d, r, "tas_%d" % k, np.random.default_rng(int(a * 10) + k * 97 + 3))
 print("ağaç", len(trees), "kaya", sum(len(v) for k, v in chunks.items() if k.startswith("kaya")))
 for k in ("koy",): relight(k)
 
@@ -396,7 +411,7 @@ const SHOP := Vector3(%.2f, %.2f, %.3f) # x, z, yön
 ## Cepler: yol noktası (x, z), yönü (x, z), yan
 const CEP := %s
 const TREES := %s
-%s""" % (AD.capitalize(), *ALAN, PX, LEN, TOP, fmt(PR[::4, 0]), fmt(PR[::4, 1]), fmt(hR[::4]), *MV, *MD, *MS, json.dumps([[round(float(v), 2) for v in c[:5]] + [c[5]] for c in cep]), json.dumps(MT), "const ARAC := %.3f # barınağın baktığı yön\n" % (AY - math.pi / 2) if DORUK else ""))
+%s""" % (AD.capitalize(), *ALAN, PX, LEN, TOP, fmt(PR[::4, 0]), fmt(PR[::4, 1]), fmt(hR[::4]), *MV, *MD, *MS, json.dumps([[round(float(v), 2) for v in c[:5]] + [c[5]] for c in cep]), json.dumps(MT), "const TAS := %s # düşen kayalar: x, z, yön\nconst ARAC := %.3f # barınağın baktığı yön\n" % (json.dumps([[round(float(AX - z), 2), round(float(x), 2), round(-a - math.pi / 2, 3)] for x, z, a in TASLAR]), AY - math.pi / 2) if DORUK else ""))
 
 # --- Dokular: dokuz kat ---
 if len(sys.argv) > 1 and not DORUK:

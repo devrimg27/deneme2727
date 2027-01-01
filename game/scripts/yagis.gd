@@ -73,6 +73,7 @@ func step(dt: float) -> void:
 			m.town.city.sync()
 		else:
 			Yayla.scene(m.town.city)
+			Zirve.scene(m.town.city)
 	var l := Hava.look()
 	var out: bool = m.world_kind == "town" and not m.screen in ["tanit"]
 	# Sokağın tonu: hava, ıslaklık ya da kar gözle görülür kadar değişince yenilenir.

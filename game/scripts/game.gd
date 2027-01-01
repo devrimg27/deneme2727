@@ -1477,6 +1477,10 @@ func set_kit(c: Dictionary, id: String, fit: bool) -> bool:
 func model_open(k: String) -> bool:
 	return not Data.MODELS[k].has("pack") or Store.has(Data.MODELS[k].pack)
 
+## Hikâyede kazanılan araba: pakete bağlı değildir, koleksiyona kalkmaz.
+static func earned(c: Dictionary) -> bool:
+	return c.has("yadigar") or c.has("emanet") or c.has("kazanc")
+
 ## Paketle gelen araba oyuncunundur: satılmaz, hurdaya verilmez, kaybedilmez.
 static func gifted(c: Dictionary) -> bool:
 	return c.get("gift", false)
@@ -1520,7 +1524,7 @@ func bring(model: String) -> String:
 
 ## Garajda yer açar: araba olduğu gibi koleksiyonda bekler.
 func put_away(c: Dictionary) -> bool:
-	if not gifted(c) or not c in s.garage or c.get("yadigar", false) or c.get("emanet", false) or c.has("tamir"):
+	if not gifted(c) or not c in s.garage or earned(c) or c.has("tamir"):
 		return false
 	for k in ["out", "gal", "bay", "show"]:
 		c.erase(k)
@@ -1531,7 +1535,7 @@ func put_away(c: Dictionary) -> bool:
 
 ## İade edilen paketin arabası koleksiyona kalkar, bedava takılmış parçaları sökülür; paket geri gelirse yine takılır.
 func check_gifts() -> bool:
-	var gone: Array = s.garage.filter(func(c): return gifted(c) and not c.get("yadigar", false) and not c.get("emanet", false) and not Store.has(Data.MODELS[c.model].pack))
+	var gone: Array = s.garage.filter(func(c): return gifted(c) and not earned(c) and not Store.has(Data.MODELS[c.model].pack))
 	for c in gone:
 		put_away(c)
 	for c in s.garage:
@@ -2682,6 +2686,7 @@ func next_day() -> Array:
 	_market_day()
 	_aging(news)
 	Bakim.morning(news)
+	Zirve.morning(news)
 	_instalment(news)
 	for k in s.complaints.duplicate():
 		if k.day <= s.day:

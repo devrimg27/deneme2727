@@ -15,6 +15,7 @@ var stands := {} # araba no -> {c, pos, angle, mine, car, man}
 var traffic := []
 var walkers := []
 var skip := -1
+var summit := "" # Doruk'taki sahnenin son hâli (Zirve.scene)
 var hill := "" # dağdaki köyün son hâli (Yayla.scene)
 var rng := RandomNumberGenerator.new()
 
@@ -209,6 +210,7 @@ func sync() -> void:
 				want[int(c.id)].merge({"bay": int(c.tamir.bay), "pos": Vector3(c.out[0], Tamir.inside().y, c.out[1])}, true)
 	_ustalar()
 	Yayla.scene(self)
+	Zirve.scene(self)
 	var deal: Dictionary = Game.s.get("cafe", {}).get("deal", {})
 	if not deal.is_empty():
 		var at := Venue.car_spot()
@@ -1784,7 +1786,7 @@ static func in_box(p: Vector3, at: Vector3, angle: float, hx: float, hz: float) 
 ## Çarpışma için: noktanın çevresinde duran her şey. Sekiz köşe tek tek bütün mahalleye bakmasın.
 func around(p: Vector3, far: float) -> Array:
 	var out := []
-	for list in [stands.values(), traffic, parked, folk, walkers] + ([world.yard.things, world.yard.heaps] if world.yard else []):
+	for list in [stands.values(), traffic, parked, folk, walkers] + ([world.yard.things, world.yard.heaps] if world.yard else []) + ([world.doruk.heaps] if world.doruk else []):
 		for q in list:
 			if (q.get("car") or q.get("man")) and absf(q.pos.x - p.x) < far and absf(q.pos.z - p.z) < far:
 				out.append(q)
@@ -1806,7 +1808,7 @@ func thing_at(p: Vector3, r: float, people := true) -> Dictionary:
 			return q
 		if people and q.man and Vector2(p.x - q.man.position.x, p.z - q.man.position.z).length() < 0.3 + r:
 			return q
-	for a in traffic + parked + (world.yard.things + world.yard.heaps if world.yard else []):
+	for a in traffic + parked + (world.yard.things + world.yard.heaps if world.yard else []) + (world.doruk.heaps if world.doruk else []):
 		if a.car and in_box(p, a.pos, a.get("angle", 0.0), a.car.half + r, a.car.extent.z + r):
 			return a
 	if people:
