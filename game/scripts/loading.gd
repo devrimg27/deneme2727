@@ -81,6 +81,9 @@ func build(m: Node, art: String, head := "", progress := false) -> Loading:
 		logo.anchor_top = 0.04
 		logo.anchor_right = 0.43
 		logo.anchor_bottom = 0.56
+		# Çentik ya da kamera adası logoya değmesin.
+		logo.offset_left = maxf(0, m.edge - 50)
+		logo.offset_right = logo.offset_left
 		add_child(logo)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 16)
