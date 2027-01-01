@@ -3369,6 +3369,7 @@ func _s_plate() -> void:
 			toast("Paran yetmiyor."), GREEN))
 
 # --- Sürüş ---
+const PUMP := Vector3(0, 0, -0.6) # iki pompa adasının arası, burun yola dönük
 func start_drive(c: Dictionary, from := [], why := "free") -> void:
 	if "olu" in c.defects and why == "free":
 		dead_car(c)
@@ -3383,9 +3384,9 @@ func start_drive(c: Dictionary, from := [], why := "free") -> void:
 			draw_screen()], ["Kalsın", Callable()]])
 		return
 	if float(c.fuel) <= 1:
-		ask("Depo boş", "Bu arabada benzin yok. Çekici benzinliğe götürüp doldursun mu?", [["Olur: %s" % Data.money(Game.tow_cost(c)), func():
+		ask("Depo boş", "Bu arabada benzin yok. Çekici benzinliğe götürüp doldursun mu?", [["Olur, benzin dahil: %s" % Data.money(Game.rescue_gas(c)), func():
 			Game.tow(c)
-			Game.refuel(c)
+			Game.pump(c)
 			play("cash")
 			draw_screen()]] + gift("fuel", "depo bedava dolsun", func():
 			Game.refuel(c, true)
@@ -3679,11 +3680,30 @@ func _drive_step(dt: float) -> void:
 	if c.fuel <= 0 and v < 1 and not modal.visible and trip == "test":
 		outside.end_test()
 		toast("Benzin bitti, satıcı arabayı geri aldı.")
-	elif c.fuel <= 0 and v < 1 and not modal.visible:
+	elif c.fuel <= 0 and v < 1 and not modal.visible and veil == null:
 		play("bad")
-		ask("Benzin bitti!", "Yolda kaldın. Çekici seni garaja götürür.", [["Çekici çağır: %s" % Data.money(Game.tow_cost(c)), func():
-			Game.tow(c)
-			go("garage", c)]] + gift("tow", "çekici bedava", func(): go("garage", c)))
+		_no_gas(c)
+
+## Benzin yolda bitti: çekici benzinliğe mi götürsün, garaja mı? free: çekici reklamdan bedava.
+func _no_gas(c: Dictionary, free := false) -> void:
+	ask("Çekici geldi" if free else "Benzin bitti!", ("Çekici bedava. " if free else "Yolda kaldın. ") + "Nereye götürsün? Benzinlikte depon dolar, yoluna devam edersin. Garajda deposu boş kalır.", [
+		["Benzinliğe, depo dolsun:\n%s" % Data.money(Game.rescue_gas(c, free)), _to_station.bind(c, free)],
+		["Garaja:\n%s" % ("bedava" if free else Data.money(Game.tow_cost(c))), _tow_home.bind(c, free)]] + ([] if free else gift("tow", "çekici bedava", _no_gas.bind(c, true))))
+
+## Çekici arabayı pompanın önüne bırakır, depo dolar, oradan sürülür.
+func _to_station(c: Dictionary, free := false) -> void:
+	if not free:
+		Game.tow(c)
+	curtain("Çekici benzinliğe götürüyor", func():
+		Game.tick(30)
+		var paid := Game.pump(c)
+		c.erase("out")
+		outside.talk = {}
+		outside.hide()
+		var p := World.new_pos(World.STATION.x, World.STATION.y) + PUMP
+		start_drive(c, [p.x, p.z, PI / 2])
+		play("cash")
+		toast("Depo doldu: %s. Yolun açık olsun!" % Data.money(paid) if c.fuel > 99.0 else "Paran yettiği kadar benzin kondu: %s." % Data.money(paid) if Game.s.cash >= 0 else "Kasan boş! Pompacı biraz benzini veresiye yazdı: %s." % Data.money(paid), 3.5))
 
 ## Yağ, lastik ya da balata azaldı ya da yolda bitti.
 func _worn(k: String, c: Dictionary) -> void:
@@ -3723,8 +3743,9 @@ func _dry(c: Dictionary) -> void:
 		_rewear(c)
 		toast("Motordan takırtı geliyor, mavi duman çıkıyor. Motor yağ yakıyor artık!", 4)]])
 
-func _tow_home(c: Dictionary) -> void:
-	Game.tow(c)
+func _tow_home(c: Dictionary, free := false) -> void:
+	if not free:
+		Game.tow(c)
 	Game.tick(30)
 	go("garage", c)
 

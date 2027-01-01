@@ -1872,6 +1872,23 @@ func gift_left(id: String) -> bool:
 func use_gift(id: String) -> void:
 	s.gifts[id] = int(s.day)
 
+## Çekicinin benzinliğe götürüp depoyu doldurması kaça gelir.
+func rescue_gas(c: Dictionary, free_tow := false) -> int:
+	return (0 if free_tow else tow_cost(c)) + int(ceilf((100.0 - float(c.fuel)) * FULL_TANK / 100.0))
+
+## Çekicili araba pompada: para yetmezse beşte bir depo veresiye yazılır, kimse benzinlikte mahsur kalmaz.
+func pump(c: Dictionary) -> int:
+	var cost := refuel(c)
+	if c.fuel < 20.0:
+		var due := int(ceilf((20.0 - c.fuel) * FULL_TANK / 100.0))
+		s.cash -= due
+		c.spent += due
+		_log("yol")
+		c["fuel"] = 20.0
+		commit()
+		cost += due
+	return cost
+
 func refuel(c: Dictionary, gift := false) -> int:
 	c["fuel"] = clampf(float(c.get("fuel", 30)), 0.0, 100.0)
 	var need: float = 100.0 - c.fuel

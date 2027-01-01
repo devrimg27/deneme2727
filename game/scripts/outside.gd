@@ -738,12 +738,9 @@ func ride_from(c: Dictionary, why := "free") -> void:
 	if Tamir.ready(c):
 		m._from_usta(c)
 	if why == "free" and float(c.fuel) <= 1:
-		m.ask("Depo boş", "Bu arabada benzin yok. Çekici garaja götürüp deposunu doldursun mu?", [["Olur: %s" % Data.money(Game.tow_cost(c)), func():
-			Game.tow(c)
-			Game.tick(30)
-			Game.refuel(c)
+		m.ask("Depo boş", "Bu arabada benzin yok. Çekici nereye götürsün?", [["Benzinliğe, depo dolsun:\n%s" % Data.money(Game.rescue_gas(c)), m._to_station.bind(c)], ["Garaja:\n%s" % Data.money(Game.tow_cost(c)), func():
 			c.erase("out")
-			m.go("garage", c)]] + m.gift("fuel", "gidip deposu bedava dolsun", func():
+			m._tow_home(c)]] + m.gift("fuel", "gidip deposu bedava dolsun", func():
 			Game.refuel(c, true)
 			c.erase("out")
 			Game.commit()

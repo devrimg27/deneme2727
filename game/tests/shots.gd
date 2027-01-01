@@ -1317,6 +1317,49 @@ func _part_buy_drive() -> void:
 	await snap("23_benzinlik")
 	await press("Benzin doldur")
 	expect(c.fuel == 100, "benzin dolar")
+	# Benzin yolda biter: benzinlik mi, garaj mı?
+	Store.owned = []
+	for free in [false, true]:
+		at = m.world.town_pos(24, 22)
+		m.drive.pos = Vector2(at.x, at.z + 1.75)
+		m.drive.set_velocity(Vector2.ZERO)
+		Game.s.cash = 50000 if not free else -100
+		c.fuel = 0.0
+		await frames(6)
+		if free:
+			m._no_gas(c, true)
+			await frames(3)
+		await snap("23_benzin_bitti" + ("_bedava" if free else ""))
+		await press("Benzinliğe")
+		await frames(120)
+		var left: int = Game.s.cash
+		expect(m.screen == "drive" and not m.modal.visible and m._drive_near() == "fuel", "çekici benzinliğe bırakır")
+		expect(c.fuel == (20.0 if free else 100.0) and left == (-600 if free else 50000 - Game.tow_cost(c) - 2500), "benzinlikte depo dolar: %d%%, kasa %d" % [c.fuel, left])
+		await snap("23_pompada")
+	Game.s.cash = 50000
+	m.drive.set_velocity(Vector2.ZERO)
+	var start: Vector2 = m.drive.pos
+	m.ctl.on = true
+	m.pad.set_process(false); m.pad.set_process_input(false)
+	m.pad.sel = "D"
+	m.pad.gas = 0.6
+	await frames(240)
+	m.pad.gas = 0.0
+	m.pad.set_process(true); m.pad.set_process_input(true)
+	expect(m.drive.pos.distance_to(start) > 4.0, "pompadan yola çıkılır")
+	c.fuel = 0.0
+	m.drive.set_velocity(Vector2.ZERO)
+	await frames(6)
+	await press("Garaja")
+	await frames(20)
+	expect(m.screen in ["garage", "room"] and c.fuel == 0.0 and Game.s.cash == 50000 - Game.tow_cost(c), "istersen garaja çeker")
+	m.start_drive(c)
+	await frames(4)
+	await press("Olur")
+	expect(c.fuel == 100.0, "garajda boş depo çekiciyle dolar")
+	c.fuel = 100.0
+	m.start_drive(c)
+	await frames(30)
 	at = m.world.town_pos(World.GARAGE.x, World.GARAGE.y + 1)
 	m.drive.pos = Vector2(at.x, at.z)
 	await frames(10)
