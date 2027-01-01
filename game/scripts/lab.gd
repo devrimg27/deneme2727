@@ -168,6 +168,7 @@ func run(main: Node) -> void:
 	while is_instance_valid(o):
 		await get_tree().process_frame
 	say(Olcum.last)
+	say("Önceki kapanma: " + Kit.last_end())
 	say("BITTI")
 	await get_tree().create_timer(2.0 * quick).timeout
 	get_tree().quit()

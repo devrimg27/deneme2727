@@ -175,6 +175,8 @@ func _ready() -> void:
 			draw_screen())
 	Engine.max_fps = cap()
 	crashed = OS.has_feature("mobile") and FileAccess.file_exists(MARK)
+	if crashed:
+		crash_at = FileAccess.get_file_as_string(MARK).left(120)
 	var ram: float = Kit.memory()[0] if OS.has_feature("mobile") else float(OS.get_environment("LAB_RAM")) if OS.has_environment("LAB_RAM") else 16.0
 	if OS.get_name() == "iOS" and ram <= 0.0:
 		ram = 5.5 # okunamadı: iOS 15 ve üstü telefon orta kademeyi kaldırır
@@ -188,7 +190,7 @@ func _ready() -> void:
 	quality({"guzel": 0, "orta": 2, "hizli": 3}.get(Game.s.get("gfx", "oto"), at[0]))
 	if level == LEVELS.size() - 1 and Game.s.get("kare30", false) and Game.s.get("gfx", "oto") == "oto":
 		Engine.max_fps = 30
-	_mark(true)
+	_mark(true, "açılış, başlangıç")
 	_hud()
 	go("room")
 	if Game.autosave or OS.get_environment("BOOT") != "":
@@ -271,10 +273,12 @@ func _boot() -> void:
 				open.erase(k)
 		pb.value = 82.0 * (i - open.size()) / all.size()
 		await get_tree().process_frame
+	_mark(true, "açılış, modeller yüklendi")
 	Konus.list()
 	boot_at = [Time.get_ticks_msec()]
 	# Isınma turu: iki dünyada da birer araba, insan ve duman çizilir.
 	for kind in ["garage", "town"]:
+		_mark(true, "açılış, " + kind)
 		set_world(kind)
 		_kucuk()
 		await get_tree().process_frame
@@ -306,6 +310,7 @@ func _boot() -> void:
 		boot_at.append(Time.get_ticks_msec())
 		stand.queue_free()
 	booting = false
+	_mark(true)
 	var f := FileAccess.open(hazir, FileAccess.WRITE)
 	if f:
 		f.close()
@@ -550,6 +555,7 @@ func _keep_level() -> void:
 	Game.s["gfx_kademe"] = [level, best]
 
 var crashed := false # geçen sefer düzgün kapanmadı
+var crash_at := "" # kapanmadan önce nerede ve kaçıncı dakikadaydı
 var MARK := Kilit.at("acik2")
 ## Açılışta hangi kademe? Oyun geçen sefer düzgün kapanmadıysa (telefon dondu, sistem kapattı) bir kademe hafif açılır.
 static func first_level(kept, ram_gb: float, crashed: bool) -> Array:
@@ -569,16 +575,23 @@ static func first_level(kept, ram_gb: float, crashed: bool) -> Array:
 		top = maxi(top, at)
 	return [at, top]
 
-func _mark(on: bool) -> void:
+## Arka plandayken ve açılışta yazmaz: dosya yoksa oyun zaten düzgün bırakılmıştır.
+func _mark_here() -> void:
+	if not booting and FileAccess.file_exists(MARK):
+		_mark(true)
+
+## Dosya oyun açıkken durur; içinde son görülen yer yazar. Oyun kendiliğinden kapanırsa sonraki açılışta okunur.
+func _mark(on: bool, at := "") -> void:
 	if not Game.autosave or not OS.has_feature("mobile"):
 		return
 	if on:
 		var f := FileAccess.open(MARK, FileAccess.WRITE)
 		if f:
-			f.store_string("1")
+			f.store_string("%s, %d. dk, kademe %d%s" % [at if at != "" else "%s/%s" % [screen, world_kind], Time.get_ticks_msec() / 60000, level + 1, ", hafıza uyarısı %d" % warned if warned else ""])
 	elif FileAccess.file_exists(MARK):
 		DirAccess.remove_absolute(MARK)
 
+var warned := 0 # telefon kaç kere "hafızam doluyor" dedi
 var adapt_at := ""
 var low := 0
 ## Otomatik ayarın çıkabileceği en güzel kademe.
@@ -1254,6 +1267,8 @@ func _notification(what: int) -> void:
 		slow_n = 0
 	elif what == NOTIFICATION_OS_MEMORY_WARNING and is_node_ready() and Game.autosave:
 		# Telefonun hafızası doluyor: resimler atılır, görüntü bir kademe hafifler.
+		warned += 1
+		_mark_here()
 		thumbs.clear()
 		if level < LEVELS.size() - 1 and Game.s.get("gfx", "oto") == "oto":
 			best = level + 1
@@ -1928,6 +1943,8 @@ func tip(id: String, title: String, text: String) -> void:
 func go(name: String, c := {}) -> void:
 	prev = screen
 	screen = name
+	if name != prev:
+		_mark_here.call_deferred()
 	if not name in Style.STUDIO and styler.kind != "":
 		styler.leave_studio()
 	if not c.is_empty():

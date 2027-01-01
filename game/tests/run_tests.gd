@@ -2231,6 +2231,7 @@ func _smooth() -> void:
 	check(M.first_level(null, 0.0, false) == [3, 2], "hafızası okunamayan telefon zayıf sayılır")
 	check(Kit.aa(Viewport.MSAA_4X, true) == Viewport.MSAA_DISABLED and Kit.aa(Viewport.MSAA_2X, false) == Viewport.MSAA_2X, "telefonda kenar yumuşatma kapalı")
 	check(Kit.parse_memory("MemTotal:        3843212 kB\nMemFree: 100 kB\nMemAvailable:    1000000 kB\nVmRSS:\t  500000 kB\n") == [3843212 * 1024 / 1e9, 1.024, 0.512] and Kit.parse_memory("") == [0.0, 0.0, 0.0], "hafıza okunur")
+	check(Kit.end_text(3, 0, 100, 1000000, "<null>") == "hafıza yetmedi (3/0), öndeyken, oyun 1.02 GB" and Kit.end_text(99, 1, 400, 0, "x") == "başka sebep (99/1), arkadayken, oyun 0.00 GB, x" and Kit.last_end() == "" and Kit.bad_end(3, 100) and not Kit.bad_end(3, 400) and not Kit.bad_end(10, 100) and Kit.bad_end(5, 400), "kapanma sebebi yazıya dökülür")
 	for f in DirAccess.get_files_at("res://scripts"):
 		if f.ends_with(".gd"):
 			for l in FileAccess.get_file_as_string("res://scripts/" + f).split("\n"):

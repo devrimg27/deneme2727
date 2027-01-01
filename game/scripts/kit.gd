@@ -19,6 +19,33 @@ static func memory() -> Array:
 	OS.execute("cat", ["/proc/meminfo", "/proc/%d/status" % OS.get_process_id()], out)
 	return parse_memory("".join(out))
 
+## Android'in kendi kapanma kaydı: oyun öndeyken en son neden kendiliğinden kapandı? Güncelleme ve elle kapatma atlanır.
+## Android 11'den eskisinde ve başka cihazda boş döner.
+const ENDS := {1: "oyun kendi kapandı", 2: "sistem durdurdu", 3: "hafıza yetmedi", 4: "oyun hatası", 5: "motor hatası", 6: "dondu", 9: "çok kaynak harcadı", 10: "kullanıcı kapattı", 11: "kullanıcı kapattı"}
+
+static func last_end() -> String:
+	if OS.get_name() != "Android" or not Engine.has_singleton("AndroidRuntime"):
+		return ""
+	var ctx = Engine.get_singleton("AndroidRuntime").getApplicationContext()
+	var sdk = JavaClassWrapper.wrap("android.os.Build$VERSION")
+	if ctx == null or sdk == null or int(sdk.SDK_INT) < 30:
+		return ""
+	var man = ctx.getSystemService("activity")
+	var l = man.getHistoricalProcessExitReasons(ctx.getPackageName(), 0, 10) if man else null
+	if l == null or int(l.size()) == 0:
+		return "kayıt yok"
+	for i in int(l.size()):
+		var q = l.get(i)
+		if bad_end(int(q.getReason()), int(q.getImportance())):
+			return "%s, %d saat önce" % [end_text(int(q.getReason()), int(q.getStatus()), int(q.getImportance()), int(q.getRss()), str(q.getDescription())), int((Time.get_unix_time_from_system() - int(q.getTimestamp()) / 1000.0) / 3600)]
+	return "kötü kayıt yok"
+
+static func bad_end(why: int, rank: int) -> bool:
+	return why in [4, 5, 6] or (why in [0, 2, 3, 9, 13] and rank <= 125)
+
+static func end_text(why: int, status: int, rank: int, rss_kb: int, more: String) -> String:
+	return "%s (%d/%d), %s, oyun %.2f GB%s" % [ENDS.get(why, "başka sebep"), why, status, "öndeyken" if rank <= 125 else "arkadayken", rss_kb * 1024 / 1e9, "" if more in ["", "<null>", "null"] else ", " + more.left(90)]
+
 static func parse_memory(text: String) -> Array:
 	var r := [0.0, 0.0, 0.0]
 	for l in text.split("\n"):

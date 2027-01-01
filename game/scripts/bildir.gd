@@ -28,7 +28,10 @@ static func about(m: Node) -> String:
 		"Görüntü: kademe %d (%s), %d kare" % [m.level + 1, Game.s.get("gfx", "oto"), int(Engine.get_frames_per_second())],
 		"Oyunda: %d. gün, seviye %d, ekran %s" % [int(Game.s.day), Game.level(), m.screen]]
 	if m.crashed:
-		l.append("Önceki oyun yarıda kapanmış")
+		l.append("Önceki oyun yarıda kapanmış" + (": " + m.crash_at if m.crash_at != "" else ""))
+	var why := Kit.last_end()
+	if why != "" and (m.crashed or not why in ["kayıt yok", "kötü kayıt yok"]):
+		l.append("Son kapanma: " + why)
 	return "\n".join(l)
 
 static func mail(m: Node) -> String:
