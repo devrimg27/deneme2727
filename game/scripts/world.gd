@@ -234,7 +234,8 @@ func blocked(p: Vector3, r := 0.0) -> bool:
 		return true
 	if r > 0:
 		for d in [Vector3(r, 0, 0), Vector3(-r, 0, 0), Vector3(0, 0, r), Vector3(0, 0, -r)]:
-			if _val(p + d) == 2:
+			# Yarısına da bakılır: 25 santimlik duvar iki noktanın arasında kaybolmasın.
+			if _val(p + d) == 2 or _val(p + d * 0.5) == 2:
 				return true
 	for l: Vector3 in posts_at(p):
 		var dx := l.x - p.x

@@ -544,15 +544,20 @@ func _yard_open() -> bool:
 	m.toast("Şeref ortada yok. %s." % Game.hours("scrap") if Game.unlocked("scrap") else "Şeref seni daha tanımıyor. Seviye %d olunca gel." % Data.PLACE_LEVEL.scrap, 3)
 	return false
 
+func leave_wreck() -> void:
+	var q: Dictionary = m.world.yard.focus if m.world.yard else {}
+	if not q.is_empty() and is_instance_valid(q.car):
+		q.car.close_all()
+	if m.world.yard:
+		m.world.yard.focus = {}
+	m.go("walk")
+
 func wreck_sheet() -> void:
 	var q: Dictionary = m.world.yard.focus
 	var w: Dictionary = q.w
 	var n: Car = q.car
 	head(Data.MODELS[w.model].name, Data.money(Game.s.cash))
-	m.foot.add_child(m.button("Geri", func():
-		n.close_all()
-		m.world.yard.focus = {}
-		m.go("walk"), m.PETROL))
+	m.foot.add_child(m.button("Geri", leave_wreck, m.PETROL))
 	if q.whole:
 		note("%s, %s. Pert kayıtlı, komple satılık." % [m.model_name(w), m.km(w)], m.MUTED, 30)
 		note(Game.names(w.known.filter(func(d): return d != "heavy")), m.RED, 30)
@@ -799,8 +804,11 @@ func _wreck(c: Dictionary) -> void:
 	match Game.buy_wreck(c):
 		"ok":
 			m.play("cash")
+			if m.screen == "hurda":
+				leave_wreck()
+			else:
+				m.draw_screen()
 			m.toast("%s garajında. Epey işi var!" % m.model_name(c), 3)
-			m.draw_screen()
 		"full":
 			m.toast("Garaj dolu.")
 		"cash":

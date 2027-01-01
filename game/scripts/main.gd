@@ -1234,11 +1234,18 @@ func enter_car(then: Callable) -> void:
 	car_node.open_part("doorl", true)
 	play("door_open")
 	sheet.visible = false
+	# Binerken başka bir şeye basılamaz; yoksa araba ekrandan gider, biniş yarıda kalır.
+	hud.visible = false
+	note_b.visible = false
 	outside.hide()
 	pin_clear()
 	ride = {"t": 0.0, "from": cam.global_transform, "then": then, "shut": false}
 
 func _ride_step(dt: float) -> void:
+	if not is_instance_valid(car_node):
+		ride = {}
+		home()
+		return
 	ride.t += dt
 	var s := car_node.eye()
 	var door := Transform3D(Basis.IDENTITY, Vector3(s.x - 0.35, s.y + 0.3, -car_node.extent.z - 1.5)).looking_at(s + Vector3(0.3, -0.3, 0))
@@ -1317,6 +1324,15 @@ func back() -> void:
 		home()
 	elif screen in ["msgs", "bankapp", "road", "raceapp", "deals", "estate", "reviews", "sevgili", "hikaye", "zirve", "dava", "hesap", "evrak", "hava"] or screen == "gallery" and get_meta("gal_from", "") == "apps":
 		go("apps")
+	elif screen == "gallery":
+		home()
+	elif screen == "hurda":
+		places.leave_wreck()
+	elif screen == "zincir":
+		if is_instance_valid(outside.work):
+			outside.work.close()
+		else:
+			go("walk")
 	elif screen == "fiyat":
 		phone.leave_price()
 	elif screen == "store":
@@ -1741,7 +1757,9 @@ func _usta_call(q: Array) -> void:
 			c.tamir.call = ""
 			Game.commit()
 			var t := "Alo evlat! %s hazır, kapının önünde seni bekliyor." % n + (" Yalnız çıkma parça bozuk çıktı, %s duruyor." % Game.names(bad).to_lower() if not bad.is_empty() else "")
-			ask("Necati Usta arıyor", t, [["Yol tarifi ver", func(): harita.show_place("mechanic")], ["Çekici eve getirsin: %s" % Data.money(Game.tow_cost(c)), func():
+			# Emanetin çiziği parayı şaşırtmasın, önceden söylenir.
+			var due := Tamir.owed() if Tamir.ready(c) else 0
+			ask("Necati Usta arıyor", t + ("\n\nEmanet arabada çizik var, alırken %s ödersin." % Data.money(due) if due > 0 else ""), [["Yol tarifi ver", func(): harita.show_place("mechanic")], ["Çekici eve getirsin: %s" % Data.money(Game.tow_cost(c)), func():
 				if Game.full() and not c in Game.housed():
 					toast("Garajda yer yok.")
 				elif Game.pay(Game.tow_cost(c), "yol"):
@@ -2413,7 +2431,9 @@ func _s_garage() -> void:
 	_tabs(g, c)
 	body.add_child(row([label(model_name(c), 44, INK, true), _fit(phone.ask_price(c))]))
 	body.add_child(label("%s   %d beygir   Benzin %%%d   Maliyetin: %s" % [km(c), roundi(Game.power(c)), roundi(c.fuel), Data.money(c.paid + c.spent)], 31, MUTED))
-	body.add_child(row([button("Arabaya bin", func(): enter_car(func(): start_drive(c)), PETROL), button("Özelleştir", func(): go("work"), PETROL)]))
+	body.add_child(row([button("Arabaya bin", func():
+		if not refuse(c):
+			enter_car(func(): start_drive(c)), PETROL), button("Özelleştir", func(): go("work"), PETROL)]))
 	_air_row(c)
 	if Game.gifted(c):
 		body.add_child(row([label("★ Yadigâr: dedenin arabası. Satılmaz, hep senin." if c.get("yadigar", false) else "★ Zirve: dağda kazandın. Satılmaz, hep senin." if c.has("kazanc") else "★ Hediye araban, hep senin kalır. Alıp satacağın eşleri ilanlarda.", 31, Color("9a6a0c"), true), label("") if Game.earned(c) else _fit(button("Koleksiyona kaldır", func():
@@ -2514,6 +2534,8 @@ var tow_from := "in" # çekici çağrıldığında oyuncu garajda mıydı, sokak
 func _to_mech(c: Dictionary) -> void:
 	ask("Necati Usta Tamirhane", "%s.%s" % [Game.hours("mechanic"), "" if Game.open("mechanic") else " Şu an kapalı!"], [
 		["Kendim süreyim", func():
+			if refuse(c):
+				return
 			enter_car(func():
 				start_drive(c)
 				outside.set_goal(outside.place_at("mechanic"), Data.PLACES.mechanic))],
@@ -2579,13 +2601,15 @@ func leave_bay(by_tow := false) -> void:
 		go("garage", c)
 		toast("Çekici arabayı garaja getirdi.")
 		return
-	var p := town.town_pos(World.MECHANIC.x, World.MECHANIC.y) + Vector3(3.3, 0, 7.5)
+	var p := World.new_pos(World.MECHANIC.x, World.MECHANIC.y) + Vector3(3.3, 0, 7.5)
 	start_drive(c, [p.x, p.z, -PI / 2])
 
 # --- Oto yıkama ---
 func _to_wash(c: Dictionary) -> void:
 	ask("Oto yıkama", "Yıkama yeri sanayide, ekspertizin orada. Kendin götürüp yıkarsan jeton %s. İstersen yıkamacı gelip alır, yıkayıp getirir." % Data.money(Game.JETON), [
 		["Kendim götüreyim", func():
+			if refuse(c):
+				return
 			enter_car(func():
 				start_drive(c)
 				outside.set_goal(wash_at(), "Oto Yıkama"))],
@@ -3370,20 +3394,26 @@ func _s_plate() -> void:
 
 # --- Sürüş ---
 const PUMP := Vector3(0, 0, -0.6) # iki pompa adasının arası, burun yola dönük
-func start_drive(c: Dictionary, from := [], why := "free") -> void:
+
+## Araba yürümeyecekse nedenini söyler. Binmeden önce sorulur: yoksa kapıda kalan araba yerinden kaybolur, düğmeler gizli kalır.
+func refuse(c: Dictionary, why := "free") -> bool:
 	if "olu" in c.defects and why == "free":
 		dead_car(c)
-		return
-	trip = why
-	trip_m = 0.0
-	if why == "test":
-		c.fuel = maxf(float(c.fuel), 15)
+		return true
 	if why != "test" and Bakim.of(c).yag <= 0 and not Game.sick(c, "oil") and not Game.sick(c, "gasket"):
 		ask("Motorda yağ yok", "Böyle çalıştırırsan motor yanar. Usta gelip yağını koysun mu?", [["Olur: %s" % Data.money(Bakim.rescue_cost(c)), func():
 			toast("Yağ kondu, binebilirsin." if Bakim.rescue(c) else "Paran yetmiyor.")
 			draw_screen()], ["Kalsın", Callable()]])
-		return
-	if float(c.fuel) <= 1:
+		return true
+	if why != "test" and float(c.fuel) <= 1:
+		if c.has("out"):
+			ask("Depo boş", "Bu arabada benzin yok. Çekici nereye götürsün?", [["Benzinliğe, depo dolsun:\n%s" % Data.money(Game.rescue_gas(c)), _to_station.bind(c)], ["Garaja:\n%s" % Data.money(Game.tow_cost(c)), func():
+				c.erase("out")
+				_tow_home(c)]] + gift("fuel", "depo bedava dolsun", func():
+				Game.refuel(c, true)
+				toast("Depo doldu, binebilirsin.")
+				draw_screen()) + [["Kalsın", Callable()]])
+			return true
 		ask("Depo boş", "Bu arabada benzin yok. Çekici benzinliğe götürüp doldursun mu?", [["Olur, benzin dahil: %s" % Data.money(Game.rescue_gas(c)), func():
 			Game.tow(c)
 			Game.pump(c)
@@ -3391,7 +3421,18 @@ func start_drive(c: Dictionary, from := [], why := "free") -> void:
 			draw_screen()]] + gift("fuel", "depo bedava dolsun", func():
 			Game.refuel(c, true)
 			draw_screen()) + [["Kalsın", Callable()]])
+		return true
+	return false
+
+func start_drive(c: Dictionary, from := [], why := "free") -> void:
+	if refuse(c, why):
+		hud.visible = true
+		draw_screen()
 		return
+	trip = why
+	trip_m = 0.0
+	if why == "test":
+		c.fuel = maxf(float(c.fuel), 15)
 	cur = c
 	where = "out"
 	set_world("town")
@@ -4071,9 +4112,20 @@ func _collide(old: Vector2, turn: float) -> void:
 	var r := Vector2(-f.y, f.x)
 	var a := car_node.half
 	var b: float = car_node.extent.z
-	for q in [Vector2(a, b), Vector2(a, -b), Vector2(a, 0), Vector2(-a, b), Vector2(-a, -b), Vector2(-a, 0), Vector2(0, b), Vector2(0, -b)]:
+	# İnce direk ve ayak, köşelerin arasından gövdeye girmesin.
+	var posts := {}
+	for x in [a, 0.0, -a]:
+		var w: Vector2 = drive.pos + f * x
+		for l: Vector3 in world.posts_at(Vector3(w.x, 0, w.y)):
+			var d := Vector2(l.x, l.y) - drive.pos
+			var q := Vector2(d.dot(f), d.dot(r))
+			if absf(q.x) < a + l.z - 0.05 and absf(q.y) < b + l.z - 0.05:
+				posts[Vector2(clampf(q.x, -a, a), clampf(q.y, -b, b))] = (f * -signf(q.x)) if a + l.z - absf(q.x) < b + l.z - absf(q.y) else (r * -signf(q.y))
+	for q: Vector2 in [Vector2(a, b), Vector2(a, -b), Vector2(a, 0), Vector2(-a, b), Vector2(-a, -b), Vector2(-a, 0), Vector2(0, b), Vector2(0, -b),
+			Vector2(a, b * 0.5), Vector2(a, b * -0.5), Vector2(-a, b * 0.5), Vector2(-a, b * -0.5), Vector2(a * 0.5, b), Vector2(a * 0.5, -b), Vector2(a * -0.5, b), Vector2(a * -0.5, -b)] + posts.keys():
 		var at: Vector2 = drive.pos + f * q.x + r * q.y
-		if not _hit(at):
+		var thin: bool = absf(q.x) == a * 0.5 or absf(q.y) == b * 0.5
+		if not posts.has(q) and not (world.wall_at(Vector3(at.x, car_node.position.y, at.y)) if thin else _hit(at)):
 			continue
 		# Yüzeyin yönü: çevredeki boş noktaların ortalaması.
 		var n := Vector2.ZERO
@@ -4081,6 +4133,8 @@ func _collide(old: Vector2, turn: float) -> void:
 			var d := Vector2.from_angle(i * TAU / 12)
 			if not _hit(at + d * 0.7):
 				n += d
+		if posts.has(q):
+			n = posts[q]
 		if n.length() < 0.5:
 			n = old - at
 		n = n.normalized()
@@ -4326,7 +4380,7 @@ func _aftermath(dt: float, c: Dictionary) -> void:
 
 ## Motoru dağılmış araba sürülmez, çekiciyle tamire gider.
 func dead_car(c: Dictionary) -> void:
-	var here := screen == "drive"
+	var here := screen == "drive" or c.has("out")
 	ask("Motor çalışmıyor!", "Kaza motoru dağıttı, bu araba kendi yürümez. Çekici Necati Usta'ya götürsün mü?%s" % ("" if Game.open("mechanic") else "\n\nTamirci şu an kapalı: " + Game.hours("mechanic")),
 		([["Tamirciye çeksin: %s" % Data.money(Game.tow_cost(c)), func():
 			Game.tow(c)
@@ -4492,7 +4546,7 @@ func _hurt_step(dt: float) -> bool:
 func _hurt_help() -> void:
 	if town.city.siren.is_empty():
 		town.city.call_out("ambulans", hurt.s.spot(), true, 55.0, 140.0)
-	toast("Ambulans yolda. Başında bekle.", 4)
+	toast("Ambulans yolda. Başında bekle." + (" Kusurlusun: %s ceza yazıldı." % Data.money(Game.HIT_FINE) if hurt.fault else ""), 4)
 	if hurt.fault:
 		Game.ticket("yaya", Game.HIT_FINE, "Yayaya çarptın. %s" % hurt.why)
 

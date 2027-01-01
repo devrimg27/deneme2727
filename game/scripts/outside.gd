@@ -67,18 +67,25 @@ func enter(at = null, yaw := 0.0) -> void:
 		cyaw = yaw
 	elif pos == Vector3.ZERO:
 		door()
+	# Duvarın ya da bir arabanın içinde başlanmaz.
+	city().sync()
+	if not free_at(pos) or not m.world.inside(pos):
+		pos = landing(pos)
 	m.where = "out"
 	m._shadow(70)
-	if me == null:
-		me = Dress.me()
-		m.add_child(me)
-	me.floor_at = m.world.ground
+	_body()
 	me.brolly = 0
 	m.show_car({})
 	city().skip = -1
 	city().sync()
 	m.go("walk")
 	m.tip("walk", "Necati Usta", "Sol alttaki yuvarlakla yürü, ekranı kaydırıp etrafına bak.\n\nTelefonunu aç, ilanlara bak, satıcıya mesaj atıp konumunu iste. Haritadaki mavi yol seni oraya götürür.")
+
+func _body() -> void:
+	if me == null:
+		me = Dress.me()
+		m.add_child(me)
+	me.floor_at = m.world.ground
 
 func door() -> void:
 	pos = m.world.town_pos(World.GARAGE.x, World.GARAGE.y) + Vector3(0, 0, 7.3)
@@ -182,6 +189,8 @@ func free_at(p: Vector3) -> bool:
 
 func step(dt: float) -> void:
 	dt = minf(dt, 0.05)
+	if me == null: # telefondan karakter değişti
+		_body()
 	me.visible = true
 	stick.visible = m.screen == "walk"
 	var walking: bool = m.screen == "walk" and not m.modal.visible and peek.is_empty()
@@ -195,10 +204,13 @@ func step(dt: float) -> void:
 		var d := Vector3(v.x, 0, v.y).normalized().rotated(Vector3.UP, cyaw + PI)
 		face = lerp_angle(face, atan2(d.x, d.z), minf(1, dt * 10))
 		var go := d * walk_v * dt
-		# Sıkışmışsa çıkabilsin: zaten engelin içindeyse serbest bırak.
+		# Arabayla insan arasında sıkışan çıkabilsin, ama duvardan geçemesin.
 		var stuck := not free_at(pos)
+		if stuck and m.world.blocked(pos, 0.3):
+			pos = landing(pos)
+			stuck = false
 		for q in [Vector3(go.x, 0, 0), Vector3(0, 0, go.z)]:
-			if stuck or free_at(pos + q):
+			if stuck and not m.world.blocked(pos + q, 0.3) or free_at(pos + q):
 				pos += q
 		if not m.world.inside(pos):
 			pos -= go
@@ -737,14 +749,7 @@ func ride_from(c: Dictionary, why := "free") -> void:
 		return
 	if Tamir.ready(c):
 		m._from_usta(c)
-	if why == "free" and float(c.fuel) <= 1:
-		m.ask("Depo boş", "Bu arabada benzin yok. Çekici nereye götürsün?", [["Benzinliğe, depo dolsun:\n%s" % Data.money(Game.rescue_gas(c)), m._to_station.bind(c)], ["Garaja:\n%s" % Data.money(Game.tow_cost(c)), func():
-			c.erase("out")
-			m._tow_home(c)]] + m.gift("fuel", "gidip deposu bedava dolsun", func():
-			Game.refuel(c, true)
-			c.erase("out")
-			Game.commit()
-			m.go("garage", c)) + [["Kalsın", Callable()]])
+	if m.refuse(c, why):
 		return
 	var q: Dictionary = city().stands.get(int(c.id), {})
 	var at := [pos.x, pos.z, 0.0]
@@ -760,6 +765,14 @@ func ride_from(c: Dictionary, why := "free") -> void:
 func get_out() -> void:
 	var c: Dictionary = m.cur
 	var d: CarPhysics = m.drive
+	# Garajın içinde inince araba yerinde kalır; kapanan kepengin dibinde kilitli kalmasın.
+	var g := Vector3(d.pos.x, 0, d.pos.y) - Salon.AT
+	if absf(d.pos.x) < 7.5 and g.z < Salon.FRONT + 1.0 and g.z > -15.0 and m.trip != "test":
+		m.play("door_close")
+		c.erase("gal")
+		Game.commit()
+		m.go("garage", c)
+		return
 	c["out"] = [d.pos.x, d.pos.y, d.angle]
 	c.erase("gal")
 	var n: Car = m.car_node
@@ -767,8 +780,11 @@ func get_out() -> void:
 	var spot := p
 	for off in [Vector3(0.2, 0, -1.6), Vector3(0.2, 0, 1.6), Vector3(-3.4, 0, 0), Vector3(3.4, 0, 0)]:
 		spot = p + off.rotated(Vector3.UP, d.angle)
-		if not m.world.blocked(spot, 0.3):
+		if free_at(spot) and m.world.inside(spot) and clear_way(p, spot):
 			break
+		spot = Vector3.INF
+	if spot == Vector3.INF:
+		spot = landing(p, 2.0)
 	m.play("door_close")
 	city().give(c, n, p, d.angle, true)
 	m.car_node = null
@@ -803,12 +819,35 @@ func taxi(p: Vector3, name_: String) -> void:
 	Game.tick(15)
 	set_goal(null)
 	m.set_world("town")
-	# Hedefin yanındaki ilk boş kaldırım.
-	for r in [5.0, 6.5, 8.0]:
-		for i in 12:
-			var q: Vector3 = p + Vector3(cos(i * TAU / 12), 0, sin(i * TAU / 12)) * r
-			if m.world.inside(q) and m.world.ground(q) > 0.1 and not m.world.blocked(q, 0.4) and city().thing_at(q, 0.6).is_empty():
-				enter(q, atan2(p.x - q.x, p.z - q.z))
-				m.toast("Taksi bıraktı: " + name_)
-				return
-	enter(p + Vector3(0, 0, 5))
+	var q := landing(p, 4.5)
+	enter(q, atan2(p.x - q.x, p.z - q.z))
+	m.toast("Taksi bıraktı: " + name_)
+
+## Ayak basılacak en yakın boş yer. Kaldırım asfalttan, hedefle arasında duvar olmayan yer de duvarın ardından önce gelir.
+func landing(p: Vector3, near := 0.0) -> Vector3:
+	var best := p
+	var low := INF
+	var r := near
+	while r < 90.0 and r < low:
+		var n := maxi(1, int(r * 4.0))
+		for i in n:
+			var q := p + Vector3(cos(i * TAU / n), 0, sin(i * TAU / n)) * r
+			if not m.world.inside(q) or m.world.blocked(q, 0.4) or m.world.blocked(q, 0.3) or not city().thing_at(q, 0.5).is_empty():
+				continue
+			var cost := r + (0.0 if m.world._val(q) != 0 else 3.0) + (0.0 if clear_way(p, q) else 20.0)
+			if cost < low:
+				low = cost
+				best = q
+		r += 0.7
+	return best
+
+## İki nokta arasında bina duvarı yok mu? Başlangıç duvarın içindeyse (dükkân kapısı) çıktığı yerden sayılır.
+func clear_way(a: Vector3, b: Vector3) -> bool:
+	var n := maxi(1, int(a.distance_to(b) / 0.2))
+	var out := false
+	for i in n + 1:
+		var wall: bool = m.world.wall_at(a.lerp(b, float(i) / n))
+		if out and wall:
+			return false
+		out = out or not wall
+	return out

@@ -2852,6 +2852,8 @@ func _make_wrecks() -> void:
 		s.wrecks.append(c)
 
 func buy_wreck(c: Dictionary) -> String:
+	if not c in s.wrecks: # aynı hurda iki kez alınmaz
+		return "yok"
 	if full():
 		return "full"
 	if s.cash < c.ask:

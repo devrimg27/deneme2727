@@ -832,11 +832,13 @@ func gallery() -> void:
 		var v := _lines([m.label(m.model_name(c), 36, m.INK, true), m.label("Maliyetin %s" % Data.money(c.paid + c.spent), 28, m.MUTED), m.label("Fiyatı: " + Data.money(c.listed) if c.listed > 0 else "Fiyat vermedin, satılmaz!", 32, m.GREEN if c.listed > 0 else m.RED, true)])
 		m.body.add_child(m.card([m.row([photo(c, Vector2(250, 160)), v], 20), m.row([m.button("Fiyat ver" if c.listed <= 0 else "Fiyatı değiştir", func():
 			m.offer_val = int(c.listed)
-			m.go("sell", c), m.YELLOW), m.button("Galeriden al", func():
+			m.go("sell", c), m.YELLOW), m.button("Garaja getirt: %s" % Data.money(Game.tow_cost(c)), func():
 			if Game.full():
 				m.toast("Garajda yer yok.")
 			elif Game.pay(Game.tow_cost(c), "yol"):
-				m.send_home(c), BEIGE)])]))
+				m.send_home(c)
+			else:
+				m.toast("Çekiciye paran yetmiyor."), BEIGE)])]))
 	if g > 0:
 		var e := LineEdit.new()
 		e.text = Game.s.place.get("galeri", "")

@@ -292,14 +292,20 @@ static func lend() -> Dictionary:
 	Game.commit()
 	return c
 
+## Emanet arabadaki çiziklerin parası.
+static func owed() -> int:
+	var c := loaner()
+	var n := 0
+	for d in c.get("defects", []):
+		if d != "dirt" and Data.DEFECTS[d].fix > 0:
+			n += Game.fix_cost(c, d)
+	return n
+
 static func give_back() -> int:
 	var c := loaner()
 	if c.is_empty():
 		return 0
-	var n := 0
-	for d in c.defects:
-		if d != "dirt" and Data.DEFECTS[d].fix > 0:
-			n += Game.fix_cost(c, d)
+	var n := owed()
 	Game.s.cash -= n
 	if n > 0:
 		Game._log("tamir")
