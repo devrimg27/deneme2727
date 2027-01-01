@@ -215,7 +215,7 @@ const SKINS := {
 	"yaris": {"name": "Yarış takımı", "cost": 0.025, "level": 12},
 	"simsek": {"name": "Yıldırım", "cost": 0.022, "level": 14, "eski": true},
 	"kamuflaj": {"name": "Kamuflaj", "cost": 0.02, "level": 16},
-	"cini": {"name": "İznik çini", "cost": 0.03, "level": 18},
+	"cini": {"name": "İznik çini", "cost": 0.03, "level": 18, "eski": true},
 	"neon": {"name": "Neon şehir", "cost": 0.03, "level": 21, "eski": true},
 	"kaplan": {"name": "Kaplan", "cost": 0.03, "level": 26, "eski": true},
 	"ejder": {"name": "Ejder pulu", "cost": 0.035, "level": 26, "eski": true},

@@ -55,13 +55,13 @@ static func read_end(t: String) -> Dictionary:
 	var why: String = of.call("reason")
 	var more: String = of.call("description")
 	return {"text": t, "why": why.get_slice(" ", 0).to_int() if why != "" and why[0].is_valid_int() else -1, "status": of.call("status").get_slice(" ", 0).to_int(), "rank": of.call("importance").get_slice(" ", 0).to_int(),
-		"rss": of.call("rss").get_slice(" ", 0), "at": of.call("timestamp").left(16), "more": more.get_slice(" state=", 0).trim_suffix(")")}
+		"rss": of.call("rss").get_slice(" ", 0), "at": of.call("timestamp").left(16).strip_edges(), "more": more.get_slice(" state=", 0).trim_suffix(")")}
 
 static func bad_end(why: int, rank: int) -> bool:
 	return why in [4, 5, 6] or (why in [0, 2, 3, 9, 13] and rank <= 125)
 
 static func end_text(why: int, status: int, rank: int, rss: String, more: String) -> String:
-	return "%s (%d/%d), %s, oyun %s%s" % [ENDS.get(why, "başka sebep"), why, status, "öndeyken" if rank <= 125 else "arkadayken", rss, "" if more in ["", "<null>", "null"] else ", " + more.left(90)]
+	return "%s (%d/%d), %s%s%s" % [ENDS.get(why, "başka sebep"), why, status, "öndeyken" if rank <= 125 else "arkadayken", "" if rss.lstrip("0.,") == "" else ", oyun " + rss, "" if more in ["", "<null>", "null"] else ", " + more.left(90)]
 
 static func parse_memory(text: String) -> Array:
 	var r := [0.0, 0.0, 0.0]

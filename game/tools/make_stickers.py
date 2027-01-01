@@ -41,16 +41,16 @@ save("serit", (band(V, .2, .29), band(V, .31, .33) + band(V, .16, .18)), (band(a
 def chk(n): return ((np.floor(U * n) + np.floor(V * n * .4)) % 2)
 def fade(k): return (fbm(38, 16, 1) < k)
 save("dama", (chk(34) * (V < .52 + .1 * U) * fade(1.25 - U * 1.35), band(V, .52, .54) * (U < .8)), (chk(34) * (abs(V - .5) < .3) * fade(1.3 - U * 1.2), band(abs(V - .5), .3, .32)))
-# Alev
-def flames(rows, seed):
-    r = np.random.default_rng(seed); o, i = new(), new(); do, di = ImageDraw.Draw(o), ImageDraw.Draw(i)
-    for y, L, w in rows:
-        e = y + r.uniform(-.05, .08); b = r.uniform(.05, .1) * r.choice([-1, 1]); q = [(1.02, y), (1 - L * .35, y + b), (1 - L * .7, y - b), (1 - L, e)]
-        blade(do, q, w * .9, 0, w * 1.05); blade(di, [(p[0] + L * .07, p[1]) for p in q], w * .5, 0, w * .55)
-        h = 1 - L * r.uniform(.35, .55); blade(do, [(h + .14, y), (h + .02, y + .02), (h - .08, y + b * 1.6)], w * .55, 0); blade(di, [(h + .14, y), (h + .04, y + .015), (h - .04, y + b * 1.3)], w * .26, 0)
-    return arr(o), arr(i)
-sd = [(.14, .5, .05), (.24, .72, .055), (.34, .56, .05), (.44, .8, .06), (.55, .6, .05), (.64, .42, .04)]
-save("alev", flames(sd, 3), flames([(.1, .45, .05), (.22, .6, .05), (.36, .5, .055), (.5, .7, .06), (.64, .5, .055), (.78, .6, .05), (.9, .45, .05)], 5))
+# Klasik alev: burundan geriye yalayan diller, dipleri damla gibi yuvarlak, kenarı ikinci renkle çekili
+def flames(rows, front, tall):
+    m = new(); d = ImageDraw.Draw(m); d.rectangle([front * W, (1 - tall[1]) * H, W, (1 - tall[0]) * H], fill=255)
+    for y, tip, w, s in rows:
+        L = front + .05 - tip; q = [(front + .05, y), (front - L * .25, y - s * .5), (front - L * .6, y + s * 1.6), (tip, y + s * .7)]
+        blade(d, q, w, 0)
+    f = arr(m.filter(ImageFilter.GaussianBlur(20))); f = np.clip((f - .44) / .03, 0, 1)
+    k = arr(grow(Image.fromarray((f * 255).astype("u1")), 9)); return f, np.clip(k - f, 0, 1)
+save("alev", flames([(.14, .60, .05, .02), (.26, .40, .06, .035), (.38, .55, .055, .03), (.5, .30, .06, .04), (.61, .58, .05, .03)], .83, (.05, .68)),
+     flames([(.1, .62, .055, -.02), (.23, .48, .06, -.03), (.37, .58, .055, -.02), (.5, .42, .06, .0), (.63, .58, .055, .02), (.77, .48, .06, .03), (.9, .62, .055, .02)], .88, (.02, .98)))
 # Dövme: kıvrık bıçaklar
 def tribal(cx, cy, s, d, m=1):
     for k in range(6):

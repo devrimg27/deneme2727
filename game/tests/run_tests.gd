@@ -2288,7 +2288,7 @@ func _smooth() -> void:
 	check(M.first_level(null, 0.0, false) == [3, 2], "hafızası okunamayan telefon zayıf sayılır")
 	check(Kit.aa(Viewport.MSAA_4X, true) == Viewport.MSAA_DISABLED and Kit.aa(Viewport.MSAA_2X, false) == Viewport.MSAA_2X, "telefonda kenar yumuşatma kapalı")
 	check(Kit.parse_memory("MemTotal:        3843212 kB\nMemFree: 100 kB\nMemAvailable:    1000000 kB\nVmRSS:\t  500000 kB\n") == [3843212 * 1024 / 1e9, 1.024, 0.512] and Kit.parse_memory("") == [0.0, 0.0, 0.0], "hafıza okunur")
-	check(Kit.end_text(3, 0, 100, "1.02GB", "<null>") == "hafıza yetmedi (3/0), öndeyken, oyun 1.02GB" and Kit.end_text(99, 1, 400, "0", "x") == "başka sebep (99/1), arkadayken, oyun 0, x" and Kit.last_end() == "" and Kit.bad_end(3, 100) and not Kit.bad_end(3, 400) and not Kit.bad_end(10, 100) and Kit.bad_end(5, 400), "kapanma sebebi yazıya dökülür")
+	check(Kit.end_text(3, 0, 100, "1.02GB", "<null>") == "hafıza yetmedi (3/0), öndeyken, oyun 1.02GB" and Kit.end_text(99, 1, 400, "0", "x") == "başka sebep (99/1), arkadayken, x" and Kit.last_end() == "" and Kit.bad_end(3, 100) and not Kit.bad_end(3, 400) and not Kit.bad_end(10, 100) and Kit.bad_end(5, 400), "kapanma sebebi yazıya dökülür")
 	var end := Kit.read_end("ApplicationExitInfo(timestamp=2027-01-01 20:11:12.345 pid=991 realUid=10 process=a.b reason=5 (APP CRASH(NATIVE)) subreason=0 (UNKNOWN) status=11 importance=100 pss=0.00 rss=1.2GB description=crash here state=empty trace=null")
 	check(end.why == 5 and end.status == 11 and end.rank == 100 and end.rss == "1.2GB" and end.at == "2027-01-01 20:11" and end.more == "crash here" and Kit.read_end("<null>").why == -1, "Android'in kapanma yazısı okunur")
 	for f in DirAccess.get_files_at("res://scripts"):
