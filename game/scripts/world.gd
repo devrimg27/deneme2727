@@ -101,6 +101,7 @@ const PARK := [[18, 16, 0, -1, "Fırın Sokak"], [22, 16, 0, 1, "Çarşı Caddes
 ## İlk 22 yer eski mahallededir; Yeni Şehir'deki satıcılar sonradan açılır.
 const OLD_SPOTS := 22
 ## Haritadaki gezilecek yerler: ad, sütun, satır, ne olduğu.
+var park: Lunapark
 const SIGHTS := {"kule": ["Saat Kulesi", 64, 18.5, "Yeni Şehir'in meydanı"], "stadyum": ["Stadyum", 76, 11.6, "Yeni Şehir Stadı"], "okul": ["Çınar Ortaokulu", 57, 15.6, "Bahçesi yola bakar"], "hastane": ["Devlet Hastanesi", 57, 11.6, "Acil girişi yandadır"],
 	"liman": ["Liman", 74, 27.6, "Gemiler buraya yanaşır"], "fener": ["Deniz Feneri", 83, 27.6, "Dalgakıranın ucunda"], "tayfun": ["Tayfun Motors", 69, 19.5, "Yeni Şehir'in galerisi"], "tepe": ["Tepe Villaları", 67, 4.5, "Yukarıdaki sakin sokak"],
 	"plaza": ["İş Merkezi", 36, 15.5, "Cam kuleler"], "halisaha": ["Halı Saha", 20, 13.5, "Mahalle maçları burada"], "pist": ["Test Pisti", 91, 19.13, "Giriş ücretli: arabanı burada dene"], "kopru": ["Köprü Yolu", 85.5, 15, "Yapımı sürüyor, yakında açılacak"],
@@ -165,6 +166,8 @@ func ground(p: Vector3) -> float:
 		var e := Dogu.deck(p)
 		if e > Dogu.NONE:
 			return e
+	elif p.z < -147.4 and (Lunapark.inside(p.x, p.z) or absf(p.x - Lunapark.AT.x) < 6.0 and p.z > -151.0):
+		return 0.0
 	var h := 0.0
 	for d in [Vector3(0.1, 0, 0.1), Vector3(-0.1, 0, 0.1), Vector3(0.1, 0, -0.1), Vector3(-0.1, 0, -0.1)]:
 		var v := _val(p + d)
@@ -197,6 +200,8 @@ func _rise(p: Vector3) -> float:
 func surface(p: Vector3) -> String:
 	if _val(p) == 0:
 		return "asfalt"
+	if Lunapark.inside(p.x, p.z):
+		return "asfalt"
 	if Dag.here(p) or p.x > 945.0:
 		return "cim"
 	var c := int(floorf(p.x / T + ORIGIN.x + 0.5))
@@ -206,6 +211,8 @@ func surface(p: Vector3) -> String:
 ## Araba için yumuşak zemin mi? Kır, tarla, kumsal ve parkların çimi.
 func is_soft(p: Vector3) -> bool:
 	var v := _val(p)
+	if Lunapark.inside(p.x, p.z):
+		return false
 	if v != 1:
 		return v == 3
 	var c := int(floorf(p.x / T + ORIGIN.x + 0.5))
@@ -468,7 +475,7 @@ func read_grid() -> void:
 func town() -> World:
 	read_grid()
 	for p in TownData.POSTS:
-		if Venue.clears(p[0], p[1]) or Dogu.clears(p[0], p[1]) or Dag.clears(p[0], p[1]) or absf(p[0] + 6.0) < 0.5 and absf(p[1] + 38.05) < 0.1: # garajın önündeki eski lastikler kalktı
+		if Lunapark.inside(p[0], p[1], 1.5) or Venue.clears(p[0], p[1]) or Dogu.clears(p[0], p[1]) or Dag.clears(p[0], p[1]) or absf(p[0] + 6.0) < 0.5 and absf(p[1] + 38.05) < 0.1: # garajın önündeki eski lastikler kalktı
 			continue
 		_post(Vector3(p[0], p[1], p[2]))
 	var top := {"col": "yuzey.jpg", "nor": "yuzey_n.jpg", "glow": "isik.jpg", "shade": "golge.jpg", "leke": "leke.jpg", "yollar": _ways()}
@@ -591,6 +598,9 @@ func town() -> World:
 	yard = Hurda.new()
 	add_child(yard)
 	yard.setup(self)
+	park = Lunapark.new()
+	add_child(park)
+	park.setup(self)
 	return self
 
 ## Binaların arkasında kalan hiçbir şey çizilmez: görüntü aynı kalır, telefon rahatlar.
@@ -705,7 +715,7 @@ func _props() -> void:
 		var i := 0
 		for p in TownData.PLACES[kind]:
 			i += 1
-			if Venue.clears(p[0], p[2]) or Dogu.clears(p[0], p[2]) or Dag.clears(p[0], p[2]) or kind == "lastik" and absf(p[0]) < 7 and p[2] < -36 and p[2] > -39:
+			if Lunapark.inside(p[0], p[2], 3.0) or Venue.clears(p[0], p[2]) or Dogu.clears(p[0], p[2]) or Dag.clears(p[0], p[2]) or kind == "lastik" and absf(p[0]) < 7 and p[2] < -36 and p[2] > -39:
 				continue
 			var id: String = kind + ("2" if kind == "agac" and i % 3 == 0 else "")
 			var size := 56.0 if id in TREES else _tile(id)

@@ -228,6 +228,7 @@ func step(dt: float) -> void:
 	if not me.foot.is_valid():
 		me.foot = func(_i): m.steps.hit(m.world.surface(me.global_position) if m.world_kind == "town" else "ic", me.speed)
 	me.step(dt)
+	m.world.park.hold(me, dt)
 	m.social.follow(dt, pos)
 	city().hazards = [pos]
 	city().hazard_car = false
@@ -281,6 +282,13 @@ func _camera(dt: float) -> void:
 		to = Transform3D(Basis.IDENTITY, w + o * 1.15 + Vector3(0, 0.42, 0)).looking_at(w + Vector3(0, -0.06, 0))
 		me.visible = false
 		m.frame(1.2)
+	elif m.screen == "lunapark" and m.world.park.ride != "":
+		# Lunaparkta bindiğin alet neredeyse kamera da oradadır.
+		me.visible = false
+		cam.near = 0.05
+		cam.global_transform = m.world.park.eye()
+		cam.fov = m.world.park.fov()
+		return
 	elif m.screen == "atolye":
 		# Atölyenin içi: lift, arabalar ve çalışan ustalar karşıda.
 		var a := Tamir.inside()
@@ -344,6 +352,10 @@ func _context() -> void:
 		var q: Dictionary = m.world.yard.near(pos)
 		t = ("%s: satılık" if q.whole else "%s: bak") % Data.MODELS[q.w.model].name
 		act_do = func(): m.places.look_wreck(q)
+	elif m.world.park.near(pos) != "":
+		var id: String = m.world.park.near(pos)
+		t = "%s: %s" % [Lunapark.NAME[id], Data.money(Lunapark.PRICE[id])] if Lunapark.open() else "Lunapark 12:00'de açılır"
+		act_do = func(): m.world.park.talk(m, id)
 	elif Dag.here(pos) and _hill() != "":
 		t = _hill()
 		act_do = _hill_do

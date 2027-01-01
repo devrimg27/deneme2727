@@ -327,6 +327,8 @@ func step(dt: float, me: Vector3, cars_only := false) -> void:
 	busy = false
 	if world.yard:
 		world.yard.step(me)
+	if world.park:
+		world.park.step(dt, me)
 	eye = get_viewport().get_camera_3d() if is_inside_tree() else null
 	for q in stands.values():
 		var d: float = q.pos.distance_to(me)
@@ -1786,7 +1788,7 @@ static func in_box(p: Vector3, at: Vector3, angle: float, hx: float, hz: float) 
 ## Çarpışma için: noktanın çevresinde duran her şey. Sekiz köşe tek tek bütün mahalleye bakmasın.
 func around(p: Vector3, far: float) -> Array:
 	var out := []
-	for list in [stands.values(), traffic, parked, folk, walkers] + ([world.yard.things, world.yard.heaps] if world.yard else []) + ([world.doruk.heaps] if world.doruk else []):
+	for list in [stands.values(), traffic, parked, folk, walkers] + ([world.yard.things, world.yard.heaps] if world.yard else []) + ([world.doruk.heaps] if world.doruk else []) + ([world.park.things] if world.park else []):
 		for q in list:
 			if (q.get("car") or q.get("man")) and absf(q.pos.x - p.x) < far and absf(q.pos.z - p.z) < far:
 				out.append(q)
@@ -1808,7 +1810,7 @@ func thing_at(p: Vector3, r: float, people := true) -> Dictionary:
 			return q
 		if people and q.man and Vector2(p.x - q.man.position.x, p.z - q.man.position.z).length() < 0.3 + r:
 			return q
-	for a in traffic + parked + (world.yard.things + world.yard.heaps if world.yard else []) + (world.doruk.heaps if world.doruk else []):
+	for a in traffic + parked + (world.yard.things + world.yard.heaps if world.yard else []) + (world.doruk.heaps if world.doruk else []) + (world.park.things if world.park else []):
 		if a.car and in_box(p, a.pos, a.get("angle", 0.0), a.car.half + r, a.car.extent.z + r):
 			return a
 	if people:

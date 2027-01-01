@@ -32,6 +32,8 @@ func pace() -> float:
 	return minf(1.0, SPAN / length()) if playing() else 1.0
 
 func step(dt: float) -> void:
+	if m.town and m.town.park:
+		m.town.park.quiet = playing()
 	var now: float = Game.s.time
 	quiet = maxf(0.0, quiet - dt)
 	# Yeni kayıt, yeni gün ya da zaman atlaması: geçmiş vakitler okunmaz.

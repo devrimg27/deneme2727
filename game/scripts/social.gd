@@ -82,6 +82,8 @@ func follow(dt: float, me: Vector3) -> void:
 		return
 	_own(m)
 	gf.visible = true
+	if m.town and m.town.park and m.town.park.ride in ["dolap", "gemi", "fincan"]:
+		return # lunaparkta karşında oturuyor
 	gf.floor_at = m.world.ground
 	gf.sk.position = Vector3.ZERO
 	if trail.is_empty():
@@ -165,6 +167,10 @@ func menu() -> void:
 			bs.append(["Gidelim: " + Bonds.SPOTS[id], func():
 				m.outside.set_goal(spot_at(id), Bonds.SPOTS[id])
 				m.toast("%s: Harika, gidelim!" % title())])
+	if Lunapark.open() and not "lunapark" in Bonds.love().done:
+		bs.append(["Gidelim: Lunapark", func():
+			m.outside.set_goal(Lunapark.gate(), "Lunapark")
+			m.toast("%s: Aaa, lunapark! Hadi!" % title())])
 	bs.append(["Evine bırak", home])
 	bs.append(["Gezmeye devam", Callable()])
 	m.ask(title(), "Nereye gidelim? İstersen arabayla da gideriz, yanına otururum." if bs.size() > 2 else "Bugün çok güzeldi. Artık eve geçeyim mi?", bs)

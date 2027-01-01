@@ -113,6 +113,21 @@ static func room(w: World, p: int) -> void:
 			it.position = Vector3(w.hi.x - 0.45, 0.94, 1.45 + (j % 4) * 0.6) if j < 4 else Vector3(w.hi.x - 0.9, 0, -0.2 - (j - 4) * 0.8)
 			it.rotation.y = -PI / 2
 			j += 1
+	# Lunaparkta kazanılan ayılar duvardaki rafta oturur.
+	if int(Lunapark.data().ayi) > 0:
+		Car.box(w, Vector3(0.34, 0.035, 1.55), Vector3(w.hi.x - 0.19, 1.5, 4.8), clad("ahsap", Color("d8b184"), 1.2))
+		for z in [4.25, 5.35]:
+			Car.box(w, Vector3(0.28, 0.04, 0.03), Vector3(w.hi.x - 0.16, 1.465, z), _flat(Color("2b2f31"), 0.5))
+	for i in mini(int(Lunapark.data().ayi), 3):
+		var bear := MeshInstance3D.new()
+		bear.mesh = Lunapark.meshes().ayi
+		for k in bear.mesh.get_surface_count():
+			var m := _flat(Color(["ffffff", "fff0d8", "ffc8d8"][i]) * 1.6, 0.95)
+			m.vertex_color_use_as_albedo = true
+			bear.set_surface_override_material(k, m)
+		w.add_child(bear)
+		bear.position = Vector3(w.hi.x - 0.2, 1.52, 4.8 + [0.0, -0.5, 0.5][i])
+		bear.rotation.y = -PI / 2 + [0.1, -0.15, 0.25][i]
 	if p >= 3:
 		poster(w, Vector3(-2.0, 2.7, w.lo.z + 0.03), 0, Vector2(1.5, 0.9), 2)
 		poster(w, Vector3(LEFT + 0.03, 2.3, 5.3), PI / 2, Vector2(1.5, 0.9), 4)

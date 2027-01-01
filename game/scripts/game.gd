@@ -2728,6 +2728,7 @@ func next_day() -> Array:
 	_make_lots()
 	_make_wrecks()
 	Hurda.morning(news)
+	Lunapark.morning(news)
 	Satici.morning(news)
 	Tamir.morning(news)
 	if not s.lots.is_empty():

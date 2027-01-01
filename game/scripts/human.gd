@@ -152,7 +152,7 @@ func step(dt: float) -> void:
 		_play("kos", speed / PACE.kos[int(girl)])
 	elif speed > 0.12:
 		_play(walk, clampf(speed / PACE[walk][int(girl)], 0.6, 1.7))
-	elif talking > 0.4 and pose != "otur":
+	elif talking > 0.4 and not pose.ends_with("otur"):
 		_play("kiz" if pose == "sinir" else talk_as)
 	elif phone:
 		_play("mesaj")
@@ -312,7 +312,7 @@ static var rain := false
 var brolly := -1
 var _umb: Node3D
 func _brolly() -> void:
-	var on := rain and brolly >= 0 and pose != "otur" and not phone and once == ""
+	var on := rain and brolly >= 0 and not pose.ends_with("otur") and not phone and once == ""
 	if _umb:
 		_umb.visible = on
 	if not on:

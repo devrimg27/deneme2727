@@ -49,6 +49,7 @@ func _hills(all: Node) -> void:
 		m.mesh = me
 
 ## Batıda yayla dağının yeri açılır: oradaki uzak binalar ve ufuk tepeleri kalkar, yolun ağzındaki tepecik yarılır (Dag.hill).
+const FAIR := AABB(Vector3(256.0, 0.01, -215.5), Vector3(62.0, 4.0, 65.0))
 func _west(all: Node) -> void:
 	# Ufuk tepeleri kesilmez, dağa yaklaştıkça ovaya iner: kesik uçları gökte durmaz.
 	var box := [Rect2(-886, -415, 600, 520), Rect2(DorukData.X0 - 12, DorukData.Z0 - 12, DorukData.W + 24, DorukData.H + 12)]
@@ -98,7 +99,7 @@ func _west(all: Node) -> void:
 	var hit := 0
 	for m: MeshInstance3D in all.find_children("p_*", "MeshInstance3D", true, false):
 		var b := m.transform * m.get_aabb()
-		if (b.position.x > -257.0 or b.position.z > -8.0 or b.end.z < -48.0) and (b.position.z > -186.0 or b.position.x > Dag.AX + 34 or b.end.x < Dag.AX - 34) or String(m.name).begins_with("p_uzak") or String(m.name).begins_with("p_tepe"):
+		if (b.position.x > -257.0 or b.position.z > -8.0 or b.end.z < -48.0) and (b.position.z > -186.0 or b.position.x > Dag.AX + 34 or b.end.x < Dag.AX - 34) and not b.intersects(FAIR) or String(m.name).begins_with("p_uzak") or String(m.name).begins_with("p_tepe"):
 			continue
 		var me := ArrayMesh.new()
 		for s in m.mesh.get_surface_count():
@@ -108,6 +109,8 @@ func _west(all: Node) -> void:
 				var p := m.transform * v[j]
 				if p.y > 0.0 and p.y < 0.2 and absf(p.x - Dag.AX) < 7.3 and p.z < -186.5 and p.z > -190.3: # Doruk yolunun ağzındaki bordür
 					v[j].y -= p.y + 0.06
+				elif FAIR.has_point(p): # Panayır Alanı: tarlanın balyaları kalktı
+					v[j].y -= p.y + 0.3
 				elif p.y > 0.0 and Dag.hill(p.x, p.z) < 1.0:
 					v[j].y -= p.y * (1.0 - Dag.hill(p.x, p.z)) + 0.1 * (1.0 - Dag.hill(p.x, p.z))
 					hit += 1

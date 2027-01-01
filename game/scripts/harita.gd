@@ -133,6 +133,7 @@ func _gather() -> void:
 			about = Data.PLACES[id]
 		spots.append({"id": id, "name": Game.name_of(id, SHORT[id]), "pos": o.place_at(id), "kind": "yer" if on or id in ["cami", "kilise"] else "kapali", "about": about})
 	spots.append({"id": "yayla", "name": "Yayla Köyü", "pos": Yayla.spot().pos, "kind": "yer", "about": "Dede bugün araba satıyor" if not Yayla.car().is_empty() else ("Kar yağınca Dede nadir araba satar" if Game.level() >= Yayla.OPEN else "Dağın tepesindeki köy")})
+	spots.append({"id": "lunapark", "name": "Lunapark" if Lunapark.here() else "Panayır Alanı", "pos": Lunapark.gate(), "kind": "yer" if Lunapark.here() else "kapali", "about": Lunapark.about()})
 	spots.append({"id": "zincirci", "name": "Zincirci", "pos": Zincir.shop(), "kind": "yer", "about": "Kar zinciri satar"})
 	spots.append({"id": "istasyon", "name": "Benzinlik", "pos": World.new_pos(World.STATION.x, World.STATION.y - 0.5), "kind": "yer", "about": "Benzin al"})
 	spots.append({"id": "yikama", "name": "Oto Yıkama", "pos": World.new_pos(World.WASH.x, World.WASH.y - 0.5), "kind": "yer", "about": "Kirli arabanı yıka"})

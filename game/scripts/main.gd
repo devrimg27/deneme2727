@@ -101,7 +101,7 @@ var styler: Style
 var outside: Outside
 ## "in": garajda, "out": sokakta.
 var where := "in"
-const OUT := ["walk", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "zirve", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "deals", "estate", "gallery", "reviews", "sevgili", "fiyat", "giyim", "tabela", "kart", "kartlar", "cokoyuncu", "hikaye", "dava", "atolye", "hurda", "hesap", "evrak", "hava", "zincir"]
+const OUT := ["walk", "lunapark", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "zirve", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "deals", "estate", "gallery", "reviews", "sevgili", "fiyat", "giyim", "tabela", "kart", "kartlar", "cokoyuncu", "hikaye", "dava", "atolye", "hurda", "hesap", "evrak", "hava", "zincir"]
 ## Bu ekranlarda seviye atlama ve kapı haberleri araya girebilir.
 const CALM := ["room", "garage", "walk", "apps", "market", "buyers", "msgs", "mechanic", "atolye"]
 var town: World
@@ -1124,6 +1124,8 @@ func back() -> void:
 		cami.leave()
 	elif screen == "kilise":
 		kilise.leave()
+	elif screen == "lunapark":
+		town.park.leave()
 	elif screen in ["kafe", "kuafor"]:
 		social.leave()
 	elif screen == "bulusma":
@@ -1721,7 +1723,7 @@ func go(name: String, c := {}) -> void:
 	foam.queue_redraw()
 	toast_l.modulate.a = 0
 	pad.visible = name == "drive"
-	hud.visible = not name in ["cami", "abdest", "kilise", "tanit"]
+	hud.visible = not name in ["cami", "abdest", "kilise", "tanit", "lunapark"]
 	if not hud.visible:
 		note_b.visible = false
 	if name != "drive":
@@ -1884,6 +1886,9 @@ func _s_mechanic() -> void:
 	places.mechanic()
 
 func _s_zincir() -> void:
+	sheet.visible = false
+
+func _s_lunapark() -> void:
 	sheet.visible = false
 
 func _s_atolye() -> void:
