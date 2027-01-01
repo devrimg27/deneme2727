@@ -378,7 +378,7 @@ func patience_max() -> int:
 static func unlocks(l: int) -> Array:
 	var out := []
 	for k in Data.MODELS:
-		if Data.MODELS[k].level == l and not Data.MODELS[k].has("pack"):
+		if Data.MODELS[k].level == l and Data.common(k):
 			out.append(["araba", "Yeni araba: " + Data.MODELS[k].name])
 	for p in PLANS:
 		if p.level == l:
@@ -947,7 +947,7 @@ func _pack_ad(model: String) -> Dictionary:
 	return c
 
 func make_car(want := "") -> Dictionary:
-	var keys: Array = Data.MODELS.keys().filter(func(k): return not Data.MODELS[k].has("pack") and Data.MODELS[k].level <= level())
+	var keys: Array = Data.MODELS.keys().filter(func(k): return Data.common(k) and Data.MODELS[k].level <= level())
 	# Yeni açılan arabalar ilanlarda daha sık çıkar.
 	if keys.size() > 5 and rng.randf() < 0.55:
 		keys = keys.slice(-4)
@@ -1180,6 +1180,8 @@ func _buy(c: Dictionary, amount: int) -> void:
 	_log("alim")
 	c.paid = amount + int(c.get("verilen", 0))
 	s.market.erase(c)
+	if int(c.get("spot", 0)) == Yayla.SPOT:
+		Yayla.bought(c)
 	if not c.has("wreck"):
 		Satici.bought(c, c.paid)
 	c.erase("wreck")
@@ -1955,10 +1957,11 @@ func _make_lots() -> void:
 		return
 	# Arada bir özel gece olur: depoların birinden nadir bir araba çıkar.
 	var night := rng.randi_range(0, 4) if level() >= 8 and rng.randf() < 0.3 else -1
+	var big := rng.randi_range(2, 4) if grand_in() == 0 else -1
 	for i in rng.randi_range(5, 6):
 		var l := {"n": 101 + i * 7, "car": {}, "loot": [], "done": false, "price": 0, "leader": "", "rivals": []}
-		if i == night or rng.randf() < 0.75:
-			l.car = make_car() if i != night else Satici.rare()
+		if i in [night, big] or rng.randf() < 0.75:
+			l.car = _grand_car() if i == big else (make_car() if i != night else Satici.rare())
 			l.car.known = l.car.defects.filter(func(d): return Data.DEFECTS[d].spot == "")
 			if not "dirt" in l.car.defects:
 				l.car.defects.append("dirt")
@@ -1974,6 +1977,27 @@ func _make_lots() -> void:
 			# Her rakip malı kendi gözüyle değerler; bütçesi baştan bellidir, oyuncuya göre değişmez.
 			l.rivals.append({"id": who, "max": v * Data.RIVALS[who].nerve * rng.randf_range(0.72, 1.18)})
 		s.lots.append(l)
+
+## Büyük Mezat: ayda bir kadar olur, içinden Kartalkaya çıkar. Günü üç gün önceden duyurulur ki para hazırlansın.
+func grand_in() -> int:
+	return int(s.get("buyuk", 0)) - int(s.day) if int(s.get("buyuk", 0)) > 0 else -1
+
+func _grand(news: Array) -> void:
+	if level() < Data.MODELS.kartalkaya.level:
+		return
+	if grand_in() < 0:
+		var wait := rng.randi_range(70, 90) if Yayla.owns("kartalkaya") else rng.randi_range(24, 36)
+		s["buyuk"] = int(s.day) + wait
+		s["buyuk"] += posmod(-int(s.buyuk), AUCTION_EVERY)
+	if grand_in() == AUCTION_EVERY:
+		news.append("BÜYÜK MEZAT üç gün sonra! Depolardan birinde tek elden çıkma bir Kartalkaya V8 varmış. Değeri %s dolayında, rakipler para topluyor." % Data.money(Data.MODELS.kartalkaya.base))
+	elif grand_in() == 0:
+		news.append("BÜYÜK MEZAT bugün! Kartalkaya V8 açık artırmada. Kaçıran en az bir ay bekler.")
+
+func _grand_car() -> Dictionary:
+	var c := make_car("kartalkaya")
+	c.merge({"defects": [], "known": [], "told": [], "dents": [], "km": rng.randi_range(9, 28) * 1000, "color": ["Siyah", "Beyaz"][rng.randi() % 2]}, true)
+	return c
 
 func lot_value(l: Dictionary) -> float:
 	var v := 0.0
@@ -2695,6 +2719,7 @@ func next_day() -> Array:
 	_member_day(news)
 	Bonds.morning(news)
 	_fill_market()
+	_grand(news)
 	_make_lots()
 	_make_wrecks()
 	Hurda.morning(news)

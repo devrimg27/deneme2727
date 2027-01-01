@@ -9,10 +9,37 @@ const LINES := {
 	"kar": ["Hoş geldin evlat! Kar yolu kapatınca kimse çıkmaz buraya, çıkana da kıymetlisini veririm.", "Ahırda yıllardır saklarım bunu. Zinciri takıp buraya çıkan, kıymetini de bilir.", "Gel evlat, ocak yanıyor. Arabaya da bak, kimseye göstermedim."],
 	"yok": ["Hoş geldin evlat. Bugün satacak bir şeyim yok. Kar yağınca gel, ahırda ne var ne yok çıkarırım.", "Yol açıkken herkes geliyor, o zaman satmam. Ben karda çıkanı severim."],
 	"satti": ["Bugünkünü aldın ya evlat! Yarın da kar tutarsa yine gel."],
+	"ortu": ["Ahırın köşesinde örtülü duran mı? O benim Yaban'ım, kırk yıllık yol arkadaşım. Herkese vermem onu. Karda yolda kalana el uzatanı görürsem, o zaman konuşuruz."],
+	"yaban": ["Gördüm evlat, karda kalanı yolda bırakmadın. Yaban'ı artık sana veririm. Ona benim gibi iyi bak."],
 	"usta": ["Zincir taktın mı evlat? Arkadan itişliyse arka tekere, önden çekişliyse ön tekere takacaksın."],
 }
 const STUCK := ["Allah gönderdi seni! Teker patinaj çekiyor, yarım saattir buradayım.", "Zincirim yok, kaldım burada. Bir el atar mısın?"]
 const THANKS := "Allah razı olsun, sen olmasan gece burada kalırdım!"
+
+## Yaban: Dede'nin kendi arabası. Karda yardım eden, ondan araba almış, seviyesi yeten oyuncuya verilir; bir tanedir.
+const TRUST := 8
+
+static func trusted() -> bool:
+	return Game.level() >= Data.MODELS.yaban.level and int(data().helped) >= TRUST and int(data().got) >= 1
+
+static func owns(model: String) -> bool:
+	return Game.s.garage.any(func(c): return c.model == model)
+
+static func yaban_due() -> bool:
+	return trusted() and not owns("yaban") and int(Game.s.day) > int(data().get("yaban", -99)) + 28
+
+static func trust_note() -> String:
+	var d := data()
+	return "Yaban için Dede'nin istediği:\n%s Karda yardım ettiğin: %d / %d\n%s Ondan aldığın araba: %d / 1\n%s Seviye: %d / %d" % [_tick(int(d.helped) >= TRUST), mini(int(d.helped), TRUST), TRUST, _tick(int(d.got) >= 1), mini(int(d.got), 1), _tick(Game.level() >= Data.MODELS.yaban.level), Game.level(), Data.MODELS.yaban.level]
+
+static func _tick(ok: bool) -> String:
+	return "✓" if ok else "•"
+
+## Dede'nin arabası satın alındı (Game.buy çağırır).
+static func bought(c: Dictionary) -> void:
+	data().got = int(data().got) + 1
+	if c.model == "yaban":
+		data()["yaban"] = int(Game.s.day)
 
 static func data() -> Dictionary:
 	return Game.s.get_or_add("yayla", {"day": 0, "got": 0, "helped": 0, "kurtar": {"day": 0, "done": []}, "zincir": []})
@@ -49,8 +76,16 @@ static func offer() -> bool:
 ## Nadir ve ucuz: kimse karda yukarı çıkmadığı için. Fiyatı oyuncunun gücüne yakın seçilir, biraz da üstünü gösterir.
 static func make() -> Dictionary:
 	var g := Game.rng
+	if yaban_due():
+		var y := Game.make_car("yaban")
+		y.merge({"huy": "durust", "who": DEDE, "yuz": "y6", "soz": LINES.yaban[0], "spot": SPOT, "loc": true, "km": 96000, "year": 1988, "defects": [], "known": [], "told": [], "dents": []}, true)
+		y.ask = Game._round(Game.clean_value(y) * 0.92, 1000)
+		y.floor = y.ask * 0.97
+		y.patience = 7
+		y.sabir = 7
+		return y
 	var rate := 0.76 if data().helped >= 3 else 0.82
-	var keys: Array = Data.MODELS.keys().filter(func(k): return not Data.MODELS[k].has("pack") and not Data.MODELS[k].has("nadide") and Data.MODELS[k].level <= Game.level() + 3)
+	var keys: Array = Data.MODELS.keys().filter(func(k): return Data.common(k) and Data.MODELS[k].level <= Game.level() + 3)
 	keys.sort_custom(func(a, b): return Data.MODELS[a].base < Data.MODELS[b].base)
 	var can := keys.filter(func(k): return Data.MODELS[k].base * Satici.RARE_RATE * rate * 0.75 < Game.s.cash * 1.25)
 	if can.size() < 3:

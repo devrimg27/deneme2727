@@ -122,7 +122,45 @@ func build() -> void:
 			_:
 				m.visibility_range_end = {"yol": 420.0, "ray": 150.0, "direk": 130.0, "kaya": 170.0, "koy": 330.0}.get(id, 300.0) + half
 	_signs()
+	_gate()
 	season()
+
+## Şehirden dağa çıkan yolun iki yanında çelik korkuluk: orada yoldan çıkılmaz, sebebi görünsün.
+func _gate() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for l in [[[-280.6, -16.4], [-278.1, -16.2], [-277.9, -19.5], [-278.1, -22.4], [-291.0, -22.4]], [[-279.9, -42.3], [-278.5, -38.4], [-278.4, -36.4], [-279.6, -34.0], [-291.0, -34.0]]]:
+		for i in l.size() - 1:
+			var a := Vector3(l[i][0], 0, l[i][1])
+			var b := Vector3(l[i + 1][0], 0, l[i + 1][1])
+			a.y = height(a)
+			b.y = height(b)
+			var f := (b - a) * Vector3(1, 0, 1)
+			var side := Vector3.UP.cross(f.normalized())
+			# Oluklu sac: orta çukur, üst alt çıkık; iki yüzünden de görünür.
+			var cut := [[0.46, 0.0], [0.53, 0.05], [0.60, 0.05], [0.64, 0.0], [0.68, 0.05], [0.75, 0.05], [0.82, 0.0]]
+			for s in [1.0, -1.0]:
+				for k in cut.size() - 1:
+					var p := [a, b, b, a].map(func(v): return v)
+					var q := [cut[k], cut[k], cut[k + 1], cut[k + 1]]
+					for j in 4:
+						p[j] += Vector3(0, q[j][0], 0) + side * (q[j][1] - 0.02) * s
+					var n: Vector3 = (side * s * 0.05 + Vector3.UP * (cut[k][1] - cut[k + 1][1])).normalized()
+					for j in ([0, 1, 2, 0, 2, 3] if s < 0 else [0, 2, 1, 0, 3, 2]):
+						st.set_normal(n)
+						st.add_vertex(p[j])
+			for k in int(f.length() / 2.0) + 1:
+				var o := a.lerp(b, minf(1.0, k * 2.0 / f.length()))
+				for d in [side, -side, f.normalized(), -f.normalized()]:
+					var x := Vector3.UP.cross(d) * 0.05
+					for c in [[-1, 0.0], [1, 0.78], [1, 0.0], [-1, 0.0], [-1, 0.78], [1, 0.78]]:
+						st.set_normal(d)
+						st.add_vertex(o + d * 0.05 + x * c[0] + Vector3(0, c[1], 0))
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	m.material_override = Car.mat(Color("a4a9ac"), 0.45)
+	m.visibility_range_end = 220.0
+	add_child(m)
 
 ## Yolun başında ve sert virajlarda levhalar (tools/make_dag_levha.py). Sürücünün sağında durur.
 func _signs() -> void:

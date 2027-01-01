@@ -111,6 +111,25 @@ func _deals() -> void:
 	Game.s.day = 11
 	Game.next_day()
 	expect(Game.s.market.filter(func(x): return int(x.spot) == Yayla.SPOT and x.id == c.id).is_empty(), "ertesi gün o araba gider")
+	# Yaban: güven, alışveriş ve seviye tamamlanmadan çıkmaz; bir tane alınır.
+	var was: Dictionary = {"xp": Game.s.xp, "cash": Game.s.cash, "yayla": Yayla.data().duplicate(true), "garage": Game.s.garage}
+	Game.s.garage = []
+	Game.s.xp = Game.xp_for(20)
+	Yayla.data().helped = Yayla.TRUST
+	expect(not Yayla.trusted(), "Dede'den araba almadan Yaban verilmez")
+	Game.s.market.append(Yayla.make())
+	Game.s.cash = 50000000
+	Game._buy(Yayla.car(), 1000)
+	expect(int(Yayla.data().got) == 1 and Yayla.trusted(), "Dede'den alınan araba sayılır")
+	_winter(0.7)
+	Yayla.data().day = 0
+	expect(Yayla.offer() and Yayla.car().model == "yaban" and Yayla.car().ask > 1700000 and not Yayla.car().has("nadir"), "güvenen Dede Yaban'ı verir: %s" % Data.money(Yayla.car().get("ask", 0)))
+	Game._buy(Yayla.car(), int(Yayla.car().ask))
+	expect(Yayla.owns("yaban") and not Yayla.yaban_due() and Yayla.make().model != "yaban", "Yaban bir tanedir")
+	Game.s.garage = was.garage
+	Game.s.xp = was.xp
+	Game.s.cash = was.cash
+	Game.s["yayla"] = was.yayla
 
 func _hands() -> void:
 	_winter(0.7)

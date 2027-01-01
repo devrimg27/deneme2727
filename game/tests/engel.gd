@@ -58,7 +58,7 @@ func _ready():
 	var bad := []
 	for j in wall:
 		var p := Vector3(X0 + (j % nx) * st, 0.95, Z0 + (j / nx) * st)
-		if p.z > 103.0: # deniz kenarı
+		if p.z > 103.0 or j % nx in [0, nx - 1]: # deniz kenarı, taranan yerin ucu
 			continue
 		q.transform.origin = p
 		if sp.intersect_shape(q, 1).is_empty():

@@ -674,7 +674,7 @@ func dash_at() -> Array:
 ## Kabin döşemesi: eskilerin kahvesi, bej, gri; yazılmayan siyahtır.
 const DOSEME := {"cekirge": Color(1.2, 0.98, 0.78), "yoruk": Color(1.22, 0.96, 0.74), "serce": Color(1.35, 1.0, 0.74), "toros": Color(1.3, 1.22, 1.08), "sahin": Color(1.12, 1.1, 1.05),
 	"poyraz": Color(1.2, 1.18, 1.12), "fistik": Color(1.45, 1.35, 1.18), "yayla": Color(1.6, 1.42, 1.15), "karayel": Color(1.5, 1.4, 1.22), "kafile": Color(1.4, 1.36, 1.28), "minibus": Color(1.35, 1.32, 1.26),
-	"kervan": Color(1.3, 1.27, 1.2), "keci": Color(1.25, 1.12, 0.92), "makam": Color(1.7, 1.12, 0.68), "doruk": Color(1.6, 1.38, 1.05), "firtina": Color(1.2, 0.62, 0.5)}
+	"kervan": Color(1.3, 1.27, 1.2), "keci": Color(1.25, 1.12, 0.92), "makam": Color(1.7, 1.12, 0.68), "doruk": Color(1.6, 1.38, 1.05), "firtina": Color(1.2, 0.62, 0.5), "yaban": Color(1.3, 1.16, 0.92), "kartalkaya": Color(1.4, 0.88, 0.64), "zirve": Color(1.2, 1.2, 1.12)}
 
 ## Ayna camlarının ortası, göze göre: iç aynanın yüksekliği, yan aynaların yüksekliği ve yana uzaklığı.
 const AYNA := {
@@ -682,7 +682,8 @@ const AYNA := {
 	"yayla": Vector3(0.02, -0.28, 0.89), "karayel": Vector3(0.07, -0.22, 0.88), "keci": Vector3(0.08, -0.14, 0.87), "bozkir": Vector3(0.05, -0.26, 0.93), "firtina": Vector3(0.00, -0.16, 0.83),
 	"atmaca": Vector3(0.07, -0.22, 0.87), "lodos": Vector3(0.06, -0.22, 0.78), "kafile": Vector3(0.05, -0.30, 0.86), "minibus": Vector3(0.17, -0.29, 0.86), "doruk": Vector3(0.03, -0.28, 0.93),
 	"kervan": Vector3(0.00, -0.05, 1.11), "akbaba": Vector3(0.07, -0.22, 0.87), "makam": Vector3(0.12, -0.22, 0.88), "kasirga": Vector3(0.07, -0.20, 0.78), "serce": Vector3(0.00, -0.18, 0.82),
-	"toros": Vector3(0.15, -0.23, 0.79), "sahin": Vector3(0.00, -0.16, 0.83), "yirtici": Vector3(0.34, -0.17, 0.95), "simsek": Vector3(0.00, -0.29, 0.98)}
+	"toros": Vector3(0.15, -0.23, 0.79), "sahin": Vector3(0.00, -0.16, 0.83), "yirtici": Vector3(0.34, -0.17, 0.95), "simsek": Vector3(0.00, -0.29, 0.98),
+	"yaban": Vector3(0.275, -0.14, 0.97), "kartalkaya": Vector3(0.19, -0.15, 1.03), "zirve": Vector3(0.245, -0.15, 1.02)}
 
 ## Ayna camı nerede aranacak: sürücünün gözü, parçanın kendi ekseninde (metal.gdshader).
 func _ayna(m: Node3D, tur: float) -> Vector4:
@@ -1433,7 +1434,7 @@ func _tread(id: String) -> void:
 		_turn(w, w.get_meta("spin", 0.0))
 		for l in w.get_children():
 			l.queue_free()
-		if q.get("lug", false) or id == "stok" and get_meta("model") == "yirtici":
+		if q.get("lug", false) or id == "stok" and get_meta("model") in ["yirtici", "yaban", "zirve"]:
 			if _lugs == null:
 				_lugs = _lug_mesh(w.mesh.get_aabb())
 			var n := MeshInstance3D.new()

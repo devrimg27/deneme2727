@@ -69,7 +69,7 @@ func step(dt: float) -> void:
 	if Time.get_ticks_msec() > hill_t and m.world_kind == "town" and m.town:
 		hill_t = Time.get_ticks_msec() + 3000
 		if Yayla.offer():
-			m.toast("Yaylaya kar yağdı. Hasan Dede ahırdan bir nadir araba çıkarmış!", 5)
+			m.toast("Yaylaya kar yağdı. " + ("Hasan Dede Yaban'ın örtüsünü kaldırmış, seni bekliyor!" if Yayla.car().get("model", "") == "yaban" else "Hasan Dede ahırdan bir nadir araba çıkarmış!"), 5)
 			m.town.city.sync()
 		else:
 			Yayla.scene(m.town.city)

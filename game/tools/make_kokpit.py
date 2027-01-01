@@ -13,6 +13,7 @@ YER = {"lcd_yesil": (0, 0, 470, 100), "lcd_turuncu": (0, 104, 470, 100), "lcd_ma
     "harita": (480, 0, 640, 360), "kare": (1124, 0, 640, 360), "dik": (1770, 0, 278, 480), "genis": (480, 364, 1000, 270), "dalga": (1484, 364, 280, 270),
     **{n: (i * 204, 664, 200, 200) for i, n in enumerate(["isi", "hava", "ses", "saat", "g_yag", "g_amper", "g_turbo", "g_hararet", "egim"])}, "kaset": (1840, 490, 208, 130),
     **{"ad_" + k: (i % 6 * 340, 880 + i // 6 * 70, 336, 66) for i, k in enumerate(ADLAR)}, **{"am_" + k: (i * 84, 1170, 80, 80) for i, k in enumerate(ADLAR)}}
+for i, k in enumerate(ADLAR[24:]): YER["ad_" + k] = (1840, 628 + i * 44, 204, 40); YER["am_" + k] = (1842 + i * 68, 766, 64, 64)   # sonradan gelenler: eskilerin yeri oynamasın
 UV = lambda n: (lambda r: (r[0] / AW, 1 - (r[1] + r[3]) / AH, (r[0] + r[2]) / AW, 1 - r[1] / AH))(YER[n])
 def sayfa():
     from PIL import Image, ImageDraw, ImageFont
@@ -66,11 +67,12 @@ def sayfa():
         x, y, w, h = YER["ad_" + k]; t = CAR[k]["ad"]; n = 62
         while d.textlength(t, font=F(n)) > w - 12: n -= 2
         d.text((x + w / 2, y + h / 2 + 5), t, font=F(n), fill=(222, 224, 226), anchor="mm")
-        x, y, w, h = YER["am_" + k]; q = CAR[k].get("amblem", "yuvar"); c = (28, 30, 34)
+        x0, y0_, w0, _ = YER["am_" + k]; x, y = 0, 0; ana, d0 = im, d; im = Image.new("RGBA", (80, 80), (0, 0, 0, 0)); d = ImageDraw.Draw(im); q = CAR[k].get("amblem", "yuvar"); c = (28, 30, 34)
         if q == "yuvar": d.ellipse((x + 1, y + 1, x + 78, y + 78), fill=(206, 210, 214)); d.ellipse((x + 7, y + 7, x + 72, y + 72), fill=c)
         elif q == "kalkan": d.polygon([(x + 6, y + 4), (x + 74, y + 4), (x + 74, y + 46), (x + 40, y + 78), (x + 6, y + 46)], fill=(206, 210, 214)); d.polygon([(x + 12, y + 10), (x + 68, y + 10), (x + 68, y + 43), (x + 40, y + 70), (x + 12, y + 43)], fill=(130, 24, 18))
         else: d.rounded_rectangle((x + 1, y + 16, x + 78, y + 63), 14, fill=(206, 210, 214)); d.rounded_rectangle((x + 6, y + 21, x + 73, y + 58), 10, fill=c)
         d.text((x + 40, y + 43), "".join(s[0] for s in t.split() if s[0].isalpha())[:2], font=F(38 if q != "kalkan" else 34), fill=(236, 238, 240), anchor="mm")
+        ana.paste(im.resize((w0, w0), Image.LANCZOS), (x0, y0_)); im, d = ana, d0
     im.save(OUT + "/yazi.png")
 if NE == "yazi": sayfa(); sys.exit()
 

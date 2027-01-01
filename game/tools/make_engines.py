@@ -35,7 +35,8 @@ CARS = {
  "kafile": ["dizel", 122, .9, .28, 0, {"knock": .75, "turbo": .22}], "minibus": ["dizel", 98, 1.05, .40, 0, {"knock": 1.3, "turbo": .14}], "doruk": ["v8", 104, 1.05, .09, -.7, {"hum": .16}],
  "kervan": ["dizel", 78, 1.2, .48, 0, {"knock": 1.6, "turbo": .30, "fan": .2}], "akbaba": ["i6", 250, .95, .12, 0, {"turbo": .30}], "makam": ["v6", 138, .6, .07, .2, {"hum": .1}],
  "kasirga": ["v10", 325, 1.05, .12, .3, {"hum": .1}], "serce": ["i4eski", 152, 1.0, .44, .4, {"tap": .72, "fan": .1}], "toros": ["i4eski", 122, .9, .46, -.4, {"tap": .95}],
- "sahin": ["i4eski", 138, 1.3, .36, 1.0, {"tap": .5}], "yirtici": ["dizel", 112, 1.25, .30, 0, {"knock": .9, "turbo": .48}], "simsek": ["v8", 176, .95, .10, -1.3, {"hum": .22, "turbo": .08}]}
+ "sahin": ["i4eski", 138, 1.3, .36, 1.0, {"tap": .5}], "yirtici": ["dizel", 112, 1.25, .30, 0, {"knock": .9, "turbo": .48}], "simsek": ["v8", 176, .95, .10, -1.3, {"hum": .22, "turbo": .08}],
+ "yaban": ["i6", 108, 1.15, .36, .3, {"tap": .35, "fan": .2}], "kartalkaya": ["v8", 124, 1.15, .07, -.9, {"turbo": .18, "hum": .1}], "zirve": ["dizel", 94, 1.15, .32, 0, {"knock": .8, "turbo": .6}]}
 KIND = {}
 for k, (v, hz, hard, mech, lag, ex) in CARS.items():
     fire, pipes, *_ = E[v]; r = hz / pipes[0][1]; KIND["m_" + k] = v

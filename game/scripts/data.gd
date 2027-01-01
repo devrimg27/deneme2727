@@ -26,12 +26,20 @@ const MODELS := {
 	"sahin": {"name": "Şahan 1.6", "base": 290000, "level": 1, "years": [1988, 2002], "hp": 83, "kg": 1010, "drive": "R", "voice": "i4eski", "tone": 0.92, "pack": "efsane", "about": "Kutu gibi, arkadan itişli, modifiyenin kralı."},
 	"yirtici": {"name": "Yırtıcı 4x4", "base": 2600000, "level": 1, "years": [2019, 2023], "hp": 210, "kg": 2350, "drive": "R", "four": true, "voice": "dizel", "tone": 1.0, "pack": "arazi", "about": "Geniş çamurluklu, dev lastikli arazi pikabı."},
 	"simsek": {"name": "Şimşek Konsept", "base": 7800000, "level": 35, "years": [2018, 2024], "hp": 510, "kg": 1380, "drive": "R", "voice": "v8", "tone": 1.16},
+	# Çok nadir arazi arabaları (nadide): sıradan ilana, mezada, hurdaya düşmez. Yaban'ı Dede verir, Kartalkaya özel mezatta çıkar, Zirve kazanılır.
+	"yaban": {"name": "Yaban 4.2", "base": 2200000, "level": 18, "years": [1985, 1990], "hp": 165, "kg": 2050, "drive": "R", "four": true, "voice": "i6", "tone": 0.82, "nadide": "dede"},
+	"kartalkaya": {"name": "Kartalkaya V8", "base": 5500000, "level": 27, "years": [2018, 2024], "hp": 430, "kg": 2500, "drive": "R", "four": true, "voice": "v8", "tone": 0.88, "nadide": "mezat"},
+	"zirve": {"name": "Zirve Keşif", "base": 9000000, "level": 34, "years": [2022, 2025], "hp": 380, "kg": 2850, "drive": "R", "four": true, "voice": "dizel", "tone": 0.9, "nadide": "zirve"},
 }
+
+## Sıradan yoldan alınıp satılan model mi? Paketle gelenler ve nadide arazi arabaları değildir.
+static func common(k: String) -> bool:
+	return not MODELS[k].has("pack") and not MODELS[k].has("nadide")
 
 ## loss: temiz değere göre değer kaybı. fix: tamir bedeli oranı (-1: tamir edilemez).
 ## spot: hangi kontrolde çıkar ("" = gözle görülür). game: elle yapılan iş.
 ## Ön tamponu gövde renginde ayrı parça olan modeller: çıkma tampon başka renk gelebilir.
-const SOLID_NOSE := ["fistik", "ruzgar", "yayla", "karayel", "keci", "bozkir", "firtina", "atmaca", "kafile", "minibus", "doruk", "akbaba", "makam", "kasirga", "simsek"] # tamponu ve farı gövdeyle bir
+const SOLID_NOSE := ["fistik", "ruzgar", "yayla", "karayel", "keci", "bozkir", "firtina", "atmaca", "kafile", "minibus", "doruk", "akbaba", "makam", "kasirga", "simsek", "yaban", "kartalkaya", "zirve"] # tamponu ve farı gövdeyle bir
 const PAINTED_NOSE := ["poyraz", "lodos"]
 
 const DEFECTS := {

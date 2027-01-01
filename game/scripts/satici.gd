@@ -111,7 +111,7 @@ static func _hurry(c: Dictionary) -> void:
 ## Kapora tuzağı: araba yoktur. Ucuz, az kilometreli, kusursuz; şasi, fotoğraf, yer vermez.
 static func trap() -> Dictionary:
 	var g := Game.rng
-	var keys: Array = Data.MODELS.keys().filter(func(k): return not Data.MODELS[k].has("pack") and Data.MODELS[k].level <= Game.level() + 2)
+	var keys: Array = Data.MODELS.keys().filter(func(k): return Data.common(k) and Data.MODELS[k].level <= Game.level() + 2)
 	var c := Game.make_car(keys.slice(-5)[g.randi() % mini(5, keys.size())])
 	c.merge({"huy": "kapora", "who": FRESH_NAMES[g.randi() % FRESH_NAMES.size()], "soz": LINES.kapora[g.randi() % 3], "defects": [], "known": [], "told": [], "km": g.randi_range(14, 58) * 1000, "dents": []}, true)
 	c.ask = Game._round(Game.clean_value(c) * g.randf_range(0.5, 0.64), 1000)
@@ -121,7 +121,7 @@ static func trap() -> Dictionary:
 ## Nadir araba: pahalıdır, az düşer. Kimi taklittir; şasi sorgusu ele verir.
 static func rare() -> Dictionary:
 	var g := Game.rng
-	var keys: Array = Data.MODELS.keys().filter(func(k): return not Data.MODELS[k].has("pack") and Data.MODELS[k].level <= Game.level())
+	var keys: Array = Data.MODELS.keys().filter(func(k): return Data.common(k) and Data.MODELS[k].level <= Game.level())
 	var c := Game.make_car(keys.slice(-6)[g.randi() % mini(6, keys.size())])
 	c["nadir"] = g.randi() % RARE.size()
 	c["soz"] = LINES.nadir[g.randi() % 2]

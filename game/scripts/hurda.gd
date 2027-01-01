@@ -38,7 +38,7 @@ static func chance(model: String, own: bool) -> int:
 	return maxi(v, 35 if model in RARE else (65 if q.level <= 16 else 40)) if own else v
 
 static func due(model: String, own: bool) -> bool:
-	return posmod(hash([model, int(Game.s.day), "hurda"]), 100) < chance(model, own)
+	return not Data.MODELS[model].has("nadide") and posmod(hash([model, int(Game.s.day), "hurda"]), 100) < chance(model, own)
 
 static func cars() -> Array:
 	if int(Game.s.yard.day) != int(Game.s.day):

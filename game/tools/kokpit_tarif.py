@@ -77,6 +77,15 @@ CAR = {
     teker=dict(yari=.19, kalin=.0175, kol=GENC, gobek=(.055, .062, .6), sus="karbon", isaret="turuncu", vites="gumus")),
  # 2018-24 konsept: sürücü ortada, yalnız cam ekran ve karbon kanat
  "simsek": dict(ad="Şimşek", kesit="pist", siper="ekran", petek="yok", en=.0, orta=[], seritler=[], teker=dict(yari=.172, duz=True, kalin=.017, kol=[(90, .03, .024), (-90, .03, .024)], gobek=(.045, .055, .5), sus="karbon", isaret="kirmizi", vites="karbon")),
+ # 1985-90 dağ arabası: dimdik sac konsol, tutamak, eğimölçer, ince büyük direksiyon
+ "yaban": dict(ad="Yaban 4.2", kesit="dik", siper="kutu", petek="kare", petek_renk="gece", petek_y=-.082, en=.24, orta=["saatler", "petek", "radyo", "surgu"], saatler=["egim", "g_yag", "g_amper"], orta_renk="gece", karin=0, yatik=2, cikik=.008, tutamak=-.06, seritler=[(-.1, -.106, "gumus", .003)], goz=(-.125, -.22), ad_y=-.118, ad_en=.12,
+    teker=dict(ESKI, yari=.203, kalin=.0135, kol=UC, gobek=(.05, .055, .6), sus="gumus")),
+ # 2018-24 lüks arazi: boydan ekran, krom çıta, bal rengi deri, ceviz
+ "kartalkaya": dict(ad="Kartalkaya V8", kesit="raf", siper="ekran", petek="yuvar", petek_renk="krom", petek_y=-.084, en=.28, orta=["petek_yuvar", "saat", "klimalcd", "rolik"], orta_petek=3, tablet=("genis", .3, .016), orta_renk="piyano", seritler=[(-.112, -.150, "ahsap", .003), (-.108, -.1115, "krom", .0045), (-.1505, -.154, "krom", .0045)], goz=(-.165, -.245), goz_renk="deri", ad_y=-.131, dikis=True, renk={"dikis": "turuncu"}, tutamak=-.045, ayak=True, ayak_renk="piyano",
+    teker=dict(yari=.19, kol=GENC, gobek=(.058, .062, .7), sus="krom", vites="krom")),
+ # 2022-25 keşif arabası: dik tablet, eğimölçer ve yağ saati, turuncu çizgiler, iri düğmeler
+ "zirve": dict(ad="Zirve Keşif", kesit="dik", siper="ekran", petek="yuvar", petek_renk="turuncu", petek_y=-.08, en=.27, orta=["saatler", "petek_ince", "dik", "dortlu"], orta_petek=2, ekran=.66, saatler=["egim", "g_yag", "g_hararet"], orta_renk="karbon", seritler=[(-.1, -.104, "turuncu", .0035)], goz=(-.135, -.23), ad_y=-.12, dikis=True, renk={"dikis": "turuncu"}, tutamak=-.05, ayak=True,
+    teker=dict(yari=.195, kalin=.018, kol=GENC, gobek=(.055, .062, .6), sus="karbon", isaret="turuncu", vites="gumus")),
 }
-AMBLEM = {"yoruk": "kalkan", "firtina": "kalkan", "kasirga": "kalkan", "akbaba": "kalkan", "lodos": "oval", "bozkir": "oval", "yirtici": "oval", "keci": "oval", "kervan": "oval", "minibus": "oval", "kafile": "oval", "sahin": "kalkan", "toros": "oval"}
+AMBLEM = {"yaban": "oval", "zirve": "kalkan", "kartalkaya": "kalkan", "yoruk": "kalkan", "firtina": "kalkan", "kasirga": "kalkan", "akbaba": "kalkan", "lodos": "oval", "bozkir": "oval", "yirtici": "oval", "keci": "oval", "kervan": "oval", "minibus": "oval", "kafile": "oval", "sahin": "kalkan", "toros": "oval"}
 for k, v in AMBLEM.items(): CAR[k]["amblem"] = v

@@ -29,6 +29,9 @@ const LOOKS := {
 	"akbaba": {"tip": "spor", "yuz": "f0efe8", "zemin": "0b0c0d", "ink": "181a1c", "ibre": "e01c14", "isik": "ffd23a", "halka": "26282a"},
 	"makam": {"tip": "sinema", "yuz": "0a0e14", "zemin": "070a0e", "ink": "f0ece4", "ibre": "e8b06a", "isik": "e8b06a", "halka": "b08a58"},
 	"kasirga": {"tip": "spor", "yuz": "f2c21e", "zemin": "0b0b0c", "ink": "141414", "ibre": "c8140e", "isik": "ff4a40", "halka": "c8ccd0"},
+	"yaban": {"tip": "ikili", "yuz": "0e0f0e", "zemin": "151614", "ink": "f0ecd8", "ibre": "ff8a1a", "isik": "ffb860", "halka": "8a8c88"},
+	"kartalkaya": {"tip": "sinema", "yuz": "0a0b0d", "zemin": "060708", "ink": "f6f2ea", "ibre": "ffffff", "isik": "e8c890", "halka": "c0a878"},
+	"zirve": {"tip": "sinema", "yuz": "0b0e0c", "zemin": "070908", "ink": "f0f4ec", "ibre": "ff7a1e", "isik": "ff9a3a", "halka": "5a6450"},
 	"yirtici": {"tip": "sinema", "yuz": "0c0d0f", "zemin": "08090b", "ink": "f2f4f6", "ibre": "ff7a1e", "isik": "ff8a2a", "halka": "ff7a1e"},
 	"simsek": {"tip": "dijital", "yuz": "06080c", "zemin": "05070a", "ink": "f0faff", "ibre": "ff2a3c", "isik": "38e0ff", "halka": "38e0ff"},
 }

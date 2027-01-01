@@ -180,6 +180,7 @@ func _ready() -> void:
 	check(Game.load_game() and Game.s.market.all(func(x): return x.vin.length() == 17) and Game.s.market[1].spot != Game.s.market[2].spot, "eski kayıt yeni sürümde açılır")
 	_rules()
 	_physics()
+	_rare4()
 	_sounds()
 	_town()
 	_end()
@@ -1786,6 +1787,34 @@ func _run(c: Dictionary, secs: float, gas: float, brake: float, wheel: float, p:
 	for i in int(secs * 120):
 		p.step(1.0 / 120, gas, brake, wheel)
 	return p
+
+## Çok nadir arabalar sıradan yoldan gelmez; Kartalkaya önceden duyurulan Büyük Mezat'ta çıkar.
+func _rare4() -> void:
+	Game.new_game()
+	Game.s.xp = Game.xp_for(35)
+	var seen := {}
+	for i in 300:
+		seen[Game.make_car().model] = true
+		seen[Satici.rare().model] = true
+	check(not seen.keys().any(func(k): return Data.MODELS[k].has("nadide")), "nadide araba ilana düşmez")
+	var told := 0
+	var days := []
+	for i in 130:
+		var news := []
+		Game.s.day += 1
+		Game._grand(news)
+		Game._make_lots()
+		told += news.filter(func(t): return "üç gün sonra" in t).size()
+		var big: Array = Game.s.lots.filter(func(l): return l.car.get("model", "") == "kartalkaya")
+		if not big.is_empty():
+			days.append(int(Game.s.day))
+			check(big.size() == 1 and big[0].car.defects == ["dirt"] and big[0].rivals.all(func(q): return q.max > 2000000), "Büyük Mezat'ta tek Kartalkaya, rakipler paralı")
+		check(big.is_empty() == (Game.grand_in() != 0), "yalnız duyurulan gün çıkar")
+	check(days.size() in [3, 4, 5] and told >= days.size(), "ayda bir kadar: %s" % str(days))
+	Game.s.xp = 0
+	Game.s.erase("buyuk")
+	Game._grand([])
+	check(not Game.s.has("buyuk"), "seviyesi yetmeyene Büyük Mezat yok")
 
 ## Her arabanın motoru ve kornası kendine ait bir kayıttır.
 func _sounds() -> void:

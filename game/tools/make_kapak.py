@@ -50,6 +50,9 @@ CARS = {
     "poyraz": dict(trunk=[(0, .61), (.60, .61), (.64, .75), (.62, .90), (.525, .93), (.515, 1.0), (.475, 2), (0, 2)], tx=-1.44, hatch=1),
     "simsek": dict(deck=[(-.64, 0), (-.64, .58), (-1.1, .60), (-1.50, .58), (-1.60, .5), (-1.62, 0)], dy=.8, motor=None),
     "yirtici": dict(trunk=[(0, .645), (.765, .645), (.765, 1.3), (0, 1.3)], tx=-2.79, bed=1, motor="v6"),
+    "yaban": dict(trunk=[(0, .63), (.74, .63), (.74, 1.195), (.62, 1.865), (0, 1.875)], tx=-1.90, side=-1, hatch=1, motor="i4b"),
+    "kartalkaya": dict(trunk=[(0, .60), (.805, .60), (.805, 1.235), (.69, 1.83), (0, 1.84)], tx=-1.95, hatch=1, at=(-2.17, 1.845, 0), motor="v8"),
+    "zirve": dict(trunk=[(0, .80), (.79, .80), (.79, 1.395), (.675, 2.045), (0, 2.055)], tx=-2.05, side=-1, hatch=1, motor="v8"),
     "kervan": dict(front=[(0, 1.03), (.84, 1.03), (.84, 1.36), (0, 1.36)], fx=2.6, motor="i4"),
     "sahin": dict(motor="i4b"), "serce": dict(motor="i4b"), "toros": dict(motor="i4b"), "yoruk": dict(motor="v8", rear=[(-.265, .25), (-.265, 1.285), (-.80, 1.285), (-1.03, .87), (-1.04, .66), (-.96, .58), (-.90, .46), (-.86, .30), (-.85, .25)]),
     "lodos": dict(rear=[(-.255, .28), (-.255, 1.41), (-.62, 1.39), (-.95, 1.30), (-1.08, 1.2), (-1.10, 1.09), (-1.08, .75), (-1.0, .62), (-.93, .45), (-.91, .28)]),
@@ -286,7 +289,7 @@ def height(m):
         return float(P[:, 1].min())
     return f
 COVER = {"i4": BLK, "i4b": (.30, .31, .32, .7), "v6": (.20, .21, .22, .7), "v8": (.40, .02, .015, .1)}
-TINT = {"fistik": (.03, .10, .30, .1), "kafile": DARK, "toros": (.02, .12, .30, .1), "serce": (.34, .35, .36, .75), "akbaba": (.02, .07, .35, .1), "simsek": (.5, .30, .02, .1), "doruk": BLK, "bozkir": DARK}
+TINT = {"fistik": (.03, .10, .30, .1), "kafile": DARK, "toros": (.02, .12, .30, .1), "serce": (.34, .35, .36, .75), "akbaba": (.02, .07, .35, .1), "simsek": (.5, .30, .02, .1), "doruk": BLK, "bozkir": DARK, "kartalkaya": (.20, .17, .12, .75), "zirve": DARK}
 def make(car, q):
     src = read(f"{D}/{car}.glb"); det = read(f"{D}/detay.glb").get(car); body = {k: m for k, m in src.items() if re.fullmatch(r"(\w_)?(paint|glass|lens|trim|trim2|interior)", k)}
     if det is not None: body["detay"] = det
@@ -331,8 +334,9 @@ def make(car, q):
         elif p.id == "hood" and "front" in q: at = [hi[0], hi[1], 0]; meta["hood"] = [2, 1.75]
         elif p.id == "hood": at = [lo[0], float(E[E[:, 0] < lo[0] + .05][:, 1].max()), 0]; meta["hood"] = [2, .85]
         elif "bed" in q: at = [lo[0] + .02, lo[1] + .01, 0]; meta["trunk"] = [2, 1.5]
-        elif "side" in q: at = [hi[0] - .1, 0, hi[2]]; meta["trunk"] = [1, 1.5]
+        elif "side" in q: at = [hi[0] - .1, 0, hi[2] if q["side"] > 0 else lo[2]]; meta["trunk"] = [1, 1.5 * q["side"]]
         else: at = [hi[0], hi[1], 0]; meta["trunk"] = [2, -1.15 if "hatch" in q or car in ("atmaca", "akbaba", "firtina") else -1.0]
+        if p.id == "trunk" and "at" in q: at = q["at"]
         meta[p.id] += [round(float(v), 3) for v in at]
     if any(k.split("__")[0] in rims for k in out):
         for k, m in body.items():

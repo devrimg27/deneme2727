@@ -389,7 +389,9 @@ func _hill_do() -> void:
 			var l: Array = Yayla.LINES["satti" if int(Yayla.data().day) == int(Game.s.day) and Yayla.snowy() else "yok"]
 			var t: String = l[int(Game.s.day) % l.size()]
 			Konus.say(t, "y6", m.screen)
-			m.ask(Yayla.DEDE, t, [["Zincir işini sor", func():
+			m.ask(Yayla.DEDE, t, ([["Örtülü arabayı sor", func():
+				Konus.say(Yayla.LINES.ortu[0], "y6", m.screen)
+				m.ask(Yayla.DEDE, Yayla.LINES.ortu[0] + "\n\n" + Yayla.trust_note(), [["Anladım dede", Callable()]])]] if not Yayla.owns("yaban") else []) + [["Zincir işini sor", func():
 				Konus.say(Yayla.LINES.usta[0], "y6", m.screen)
 				m.ask(Yayla.DEDE, Yayla.LINES.usta[0], [["Sağ ol dede", Callable()]])], ["Kolay gelsin", Callable()]])
 		"zincirci":
@@ -408,7 +410,7 @@ func _hill_do() -> void:
 				Yayla.rescue(q.i)
 				m.play("cash")
 				Konus.say(Yayla.THANKS, q.look, m.screen)
-				m.toast("“%s” Sana %s verdi." % [Yayla.THANKS, Data.money(Yayla.pay())], 4)
+				m.toast("“%s” Sana %s verdi." % [Yayla.THANKS, Data.money(Yayla.pay())] + ("" if Yayla.owns("yaban") or int(Yayla.data().helped) > Yayla.TRUST else "\nHasan Dede bunu duyar: %d / %d" % [Yayla.data().helped, Yayla.TRUST]), 5)
 				city().sync()]] if no == "" else []) + [["Şimdi olmaz" if no == "" else "Tamam", Callable()]])
 
 ## Arabaların hangi boy zincir ister?

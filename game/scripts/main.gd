@@ -4188,6 +4188,8 @@ func _s_depot() -> void:
 	var running := not auc.is_empty()
 	if l.car.has("nadir") and (running or get_meta("peek", false)):
 		body.add_child(label("ÖZEL GECE   " + Satici.badge(l.car), 34, Color("b8860b"), true))
+	elif Data.MODELS.get(l.car.get("model", ""), {}).has("nadide") and (running or get_meta("peek", false)):
+		body.add_child(label("BÜYÜK MEZAT   " + Data.MODELS[l.car.model].name, 34, Color("b8860b"), true))
 	body.add_child(row([label("Depo %d" % l.n, 46, INK, true), _right(label("%d / %d" % [lot_i + 1, lots.size()], 38, MUTED))]))
 	if not running and not get_meta("peek", false):
 		body.add_child(label("Kepenk birkaç saniyeliğine açılacak. İyi bak, sonra artırma başlar. Kazanan içindeki her şeyi alır.", 34))
