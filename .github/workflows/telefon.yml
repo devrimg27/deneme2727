@@ -42,7 +42,7 @@ jobs:
           rm "$RUNNER_TEMP/anahtar.json"
           gcloud config set project "$(cat "$RUNNER_TEMP/proje")" --quiet 2> /dev/null
           gcloud services enable testing.googleapis.com toolresults.googleapis.com --quiet > /dev/null 2>&1 || echo "::warning::Test izinleri kendiliğinden açılamadı; konsoldan Testing API ve Tool Results API açılmalı"
-          gcloud firebase test android models list --filter=form=PHYSICAL --format=json > "$RUNNER_TEMP/modeller.json"
+          gcloud firebase test android models list --format=json > "$RUNNER_TEMP/modeller.json"
           python3 -I .github/telefon_sec.py "$RUNNER_TEMP/modeller.json" .github/telefon.txt > "$RUNNER_TEMP/secilen.txt"
           cat "$RUNNER_TEMP/secilen.txt"
       - name: Godot'yu ve Android şablonunu indir
@@ -66,7 +66,7 @@ jobs:
       - name: Gerçek telefonlarda çalıştır
         run: |
           args=(); while read -r model surum ad; do args+=(--device "model=$model,version=$surum,locale=tr,orientation=landscape"); done < "$RUNNER_TEMP/secilen.txt"
-          timeout 45m gcloud firebase test android run --type game-loop --app "$RUNNER_TEMP/lab.apk" --timeout 6m "${args[@]}" --format=json > "$RUNNER_TEMP/sonuc.json" 2> "$RUNNER_TEMP/kayit.txt" || echo "::warning::En az bir telefonda deneme düzgün bitmedi"
+          timeout 45m gcloud firebase test android run --type game-loop $(grep -qx sanal .github/telefon.txt && echo --scenario-numbers 1,2) --app "$RUNNER_TEMP/lab.apk" --timeout 6m "${args[@]}" --format=json > "$RUNNER_TEMP/sonuc.json" 2> "$RUNNER_TEMP/kayit.txt" || echo "::warning::En az bir telefonda deneme düzgün bitmedi"
           grep -vE "https?://" "$RUNNER_TEMP/kayit.txt" | tail -30
           python3 -c 'import json,sys; [print(q) for q in json.load(open(sys.argv[1]))]' "$RUNNER_TEMP/sonuc.json" || true
           yer=$(grep -oE "storage/browser/[^]]+" "$RUNNER_TEMP/kayit.txt" | head -1 | sed 's#storage/browser/##; s#/$##')

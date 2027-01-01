@@ -1,3 +1,5 @@
 # Her satır bir telefon; virgülle yedekleri yazılır, depoda en bol olanı alınır. Bu dosya değişince deneme başlar (günde en çok 5 telefon).
-# 15. deneme: önce temiz sürüş (takılma var mı), sonra eski ve yeni art arda, ortancalarıyla
-Galaxy A14 5G, Galaxy A15, Galaxy A16   # G57
+# Tek başına "sanal" satırı: gerçek yerine sanal telefon; oyun ölçülmez, yalnız Android'in kapanma kaydı denenir.
+# 16. deneme: kapanma kaydı okunuyor mu
+sanal
+MediumPhone.arm, Pixel2.arm, arm

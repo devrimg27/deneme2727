@@ -120,6 +120,9 @@ var cam_at := Vector3.ZERO
 
 func _ready() -> void:
 	get_tree().quit_on_go_back = false
+	if Lab.wanted() and Lab.sanal():
+		get_tree().quit()
+		return
 	font = _font(500)
 	bold = _font(750)
 	Ortam.lines()

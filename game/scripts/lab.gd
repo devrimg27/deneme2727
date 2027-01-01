@@ -8,6 +8,19 @@ var m: Node
 static func wanted() -> bool:
 	return OS.has_feature("lab") or OS.get_environment("LAB") != ""
 
+## Sanal telefonda oyun açılmaz, yalnız kapanma kaydı denenir: ilk açılışta oyun bilerek düşer, ikincide Android'in yazdığı sebep okunur.
+static func sanal() -> bool:
+	var model := OS.get_model_name().to_lower()
+	if OS.get_name() != "Android" or not ("sdk" in model or "emulator" in model or "phone" in model or "cuttlefish" in model):
+		return false
+	print("LAB|Sanal telefon: %s, Android %s" % [OS.get_model_name(), OS.get_version()])
+	print("LAB|Kapanma kaydı: [%s]" % Kit.last_end())
+	if not FileAccess.file_exists("user://dustu"):
+		FileAccess.open("user://dustu", FileAccess.WRITE).store_string("1")
+		OS.crash("deneme: kapanma kaydı")
+	print("LAB|BITTI")
+	return true
+
 func say(s: String) -> void:
 	for l in s.split("\n"):
 		print("LAB|", l)
