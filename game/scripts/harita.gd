@@ -137,7 +137,7 @@ func _gather() -> void:
 			spots.append({"id": "araba", "name": Data.MODELS[c.model].name, "pos": Vector3(c.out[0], 0, c.out[1]), "kind": "araba", "about": "Senin araban, burada duruyor" if not c.has("tamir") else ("Tamiri bitti, seni bekliyor" if c.tamir.done else "Tamirde, %s hazır" % Tamir.when(c.tamir.ready))})
 	for c in Game.s.market:
 		if c.loc and not c.gone:
-			spots.append({"id": "satici", "name": Data.MODELS[c.model].name, "pos": City.spot(c.spot).pos, "kind": "satici", "about": "%s, %s. İstediği: %s" % [Data.SELLERS[c.seller].name, World.PARK[c.spot][4], Data.money(c.ask)]})
+			spots.append({"id": "satici", "name": Data.MODELS[c.model].name, "pos": City.spot(c.spot).pos, "kind": "satici", "about": "%s, %s. İstediği: %s" % [Satici.who(c), World.PARK[c.spot][4], Data.money(c.ask)]})
 
 # --- Yer seçme ---
 func choose(q: Dictionary, look := false) -> void:

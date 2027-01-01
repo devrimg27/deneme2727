@@ -26,7 +26,7 @@ func _ready() -> void:
 		new_game()
 
 ## Sonradan eklenen alanlar: eski kayıtlara da aynen eklenir.
-const FRESH := {"ilk": [], "time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "yard": {"day": 0, "cars": [], "kept": []}, "raf": [], "ister": [], "seref": "", "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "pist": 0.0, "level_seen": 1, "bank_bad": 0, "gifts": {}, "friends": [], "deals": [], "park": -1, "gal": 0, "trend": {}, "gal_day": 0, "staff": {}, "reviews": [], "soon": [], "votes": 0, "faith": {"day": 0, "done": [], "wudu": 0, "respect": 0, "streak": 0, "last": 0, "seen": 0, "dday": 0, "dua": [], "mday": 0, "mum": 0, "cami": 0, "kilise": 0}, "place": {"name": "Usta Garaj", "shut": false}, "book": {"last": null, "days": []}, "fiyat": {"until": 0, "renew": false, "plan": 0}, "story": {"at": 0, "day": 0, "picks": []}, "yol": Story.YOL, "shop": Tamir.SHOP, "cases": [], "guide": -1, "love": Bonds.LOVE, "cafe": Bonds.CAFE, "vault": {}, "pack_wait": {}, "pack_on": [], "me": {"on": {}, "own": []}, "sign": {"zemin": "stok", "yazi": "stok", "neon": false, "slogan": ""}, "card": {"theme": "petrol", "car": 0, "friends": []}}
+const FRESH := {"ilk": [], "time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "yard": {"day": 0, "cars": [], "kept": []}, "raf": [], "ister": [], "seref": "", "kacan": [], "saticilar": {}, "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "pist": 0.0, "level_seen": 1, "bank_bad": 0, "gifts": {}, "friends": [], "deals": [], "park": -1, "gal": 0, "trend": {}, "gal_day": 0, "staff": {}, "reviews": [], "soon": [], "votes": 0, "faith": {"day": 0, "done": [], "wudu": 0, "respect": 0, "streak": 0, "last": 0, "seen": 0, "dday": 0, "dua": [], "mday": 0, "mum": 0, "cami": 0, "kilise": 0}, "place": {"name": "Usta Garaj", "shut": false}, "book": {"last": null, "days": []}, "fiyat": {"until": 0, "renew": false, "plan": 0}, "story": {"at": 0, "day": 0, "picks": []}, "yol": Story.YOL, "shop": Tamir.SHOP, "cases": [], "guide": -1, "love": Bonds.LOVE, "cafe": Bonds.CAFE, "vault": {}, "pack_wait": {}, "pack_on": [], "me": {"on": {}, "own": []}, "sign": {"zemin": "stok", "yazi": "stok", "neon": false, "slogan": ""}, "card": {"theme": "petrol", "car": 0, "friends": []}}
 
 func new_game() -> void:
 	s = {"cash": START_CASH, "day": 1, "xp": 0, "rep": 50, "next_id": 1, "debt": 0, "sold": 0,
@@ -40,6 +40,7 @@ func new_game() -> void:
 
 func commit() -> void:
 	_log("diger")
+	Satici.scan()
 	if autosave:
 		save_game()
 	changed.emit()
@@ -769,7 +770,7 @@ func figures(c: Dictionary) -> Array:
 	return [t + 0.6, pow(p / (0.6 * cda), 1.0 / 3.0) * 3.6 * 0.97]
 
 func clean_value(c: Dictionary) -> float:
-	return stock_value(c) * swap_rate(c) + mods_cost(c) * 0.7 + special_worth(c)
+	return stock_value(c) * swap_rate(c) * (Satici.RARE_RATE if c.has("nadir") else 1.0) + mods_cost(c) * 0.7 + special_worth(c)
 
 ## Çıkma motorun değere etkisi: güçlüsü biraz artırır, başka modelinki azıcık düşürür.
 func swap_rate(c: Dictionary) -> float:
@@ -864,7 +865,7 @@ func estimate(model: String, year: int, km: int, c := {}) -> Array:
 
 ## Usta paketi: bilinen değerine göre en ucuz ilanlar.
 func bargains() -> Array:
-	var out: Array = s.market.filter(func(c): return not c.gone and c.ask < known_value(c) * 0.97)
+	var out: Array = s.market.filter(func(c): return not c.gone and c.get("huy", "") != "kapora" and c.ask < known_value(c) * 0.97)
 	out.sort_custom(func(a, b): return a.ask / known_value(a) < b.ask / known_value(b))
 	return out.slice(0, 3)
 
@@ -971,24 +972,28 @@ func make_car(want := "") -> Dictionary:
 			continue
 		if rng.randf() < Data.DEFECTS[d].p:
 			c.defects.append(d)
-	var honest: float = Data.SELLERS[c.seller].honest
+	c["huy"] = Satici.pick(c)
+	# Kazıkçı satmadan önce bir güzel yıkatır.
+	if c.huy == "kazikci" and rng.randf() < 0.6:
+		c.defects.erase("dirt")
 	var priced := 0.0
 	for d in c.defects:
 		if Data.DEFECTS[d].spot == "":
 			c.known.append(d)
 			priced += loss(c, d)
-		elif rng.randf() < honest:
+		elif Satici.tells(c, d):
 			c.known.append(d)
 			priced += loss(c, d)
 		else:
-			priced += loss(c, d) * 0.35
+			priced += loss(c, d) * (0.12 if c.huy == "kazikci" else 0.35)
 	c["told"] = c.known.duplicate()
 	if rng.randf() < 0.12:
 		c.merge({"skin": ["ikiton", "serit"][rng.randi() % 2], "skin1": ["Beyaz", "Siyah", "Gümüş"][rng.randi() % 3]}, true)
 	var ask := clean_value(c) * maxf(0.3, 1.0 - priced) * rng.randf_range(0.9, 1.15)
 	c["ask"] = int(round(ask / 1000.0) * 1000)
 	c["floor"] = ask * rng.randf_range(0.86, 0.96)
-	c["patience"] = patience_max()
+	c["patience"] = Satici.patience(c)
+	c["sabir"] = c.patience
 	return c
 
 func _vin() -> String:
@@ -1002,19 +1007,21 @@ func listings() -> int:
 	return mini(4 + level() / 5, 10)
 
 func _fill_market() -> void:
-	s.market = []
-	for i in listings():
+	# Kaporası verilen araba yarına kadar bekler.
+	s.market = s.market.filter(func(c): return int(c.get("held", 0)) >= int(s.day) and not c.gone)
+	for i in range(s.market.size(), listings()):
 		s.market.append(make_car())
 	# Oyuncunun parasının yettiği en az bir ilan her gün bulunsun.
 	for t in 60:
 		if s.market.any(func(m): return m.ask <= s.cash * 0.95):
 			break
-		s.market[0] = make_car()
+		s.market[-1] = make_car()
 	# Her satıcı mahallenin başka bir köşesinde bekler.
 	var free: Array = places_open()
 	for c in s.market:
 		c.spot = free.pop_at(rng.randi() % free.size())
 	pack_ads()
+	Satici.spice()
 
 func find(id: int, list: String) -> Dictionary:
 	for c in s[list]:
@@ -1054,7 +1061,7 @@ func argue(c: Dictionary, d: String) -> Dictionary:
 		return {}
 	c.argued.append(d)
 	var told: bool = d in c.get("told", [])
-	var honest: float = Data.SELLERS[c.seller].honest
+	var honest: float = Satici.honest(c)
 	var cut := int(round(clean_value(c) * loss(c, d) * (0.08 if told else 0.46) / 1000.0) * 1000)
 	cut = mini(cut, int(maxf(0, c.floor - clean_value(c) * 0.2) / 1000.0) * 1000)
 	c.floor -= cut
@@ -1065,37 +1072,14 @@ func argue(c: Dictionary, d: String) -> Dictionary:
 	var n: String = Data.DEFECTS[d].name.to_lower()
 	var lines := ["Evet, “%s” diye söylemiştim zaten. Hadi hatırın için azıcık kırayım." % n]
 	if not told:
-		lines = (["“%s” mi? Vallahi haberim yoktu. Haklısın, düşeyim." % n, "Doğru diyorsun, bunu bilmiyordum. Masrafını düşelim."] if honest >= 0.5
+		lines = ["Nadir değil mi? Bana da öyle satmışlardı... Tamam, normalinin parasına al."] if d == "sahte" else (["“%s” mi? Vallahi haberim yoktu. Haklısın, düşeyim." % n, "Doğru diyorsun, bunu bilmiyordum. Masrafını düşelim."] if honest >= 0.5
 			else ["Yok ya, o ufak bir şey abi... Tamam tamam, düşüyorum.", "Kim demiş? Hmm... Gördün demek. Peki, biraz iner.", "Onu sana söyleyecektim valla! Hadi fiyattan düşelim."])
 	commit()
 	return {"cut": cut, "text": lines[int(c.id + c.argued.size()) % lines.size()]}
 
 # --- Mesajlaşma ve şasi sorgu ---
 func message(c: Dictionary, id: String) -> String:
-	var honest: float = Data.SELLERS[c.seller].honest
-	var r := ""
-	match id:
-		"var":
-			r = "Duruyor, buyur." if honest >= 0.5 else "Duruyor abi ama çok arayan var, elini çabuk tut."
-		"kusur":
-			var hidden: Array = c.told
-			if hidden.is_empty():
-				r = "Hatasız, boyasız. Gönül rahatlığıyla gel bak." if honest >= 0.5 else "Hatasız boyasız tramersiz, kusursuz abi. Tek kelimeyle bebek!"
-			else:
-				r = "Dürüst olayım: %s. Bildiğim bu kadar." % names(hidden) if honest >= 0.5 else "%s var, onun dışında tertemiz abi." % names(hidden)
-		"son":
-			var cut := int(round(c.ask * 0.02 / 1000.0) * 1000)
-			c.ask -= cut
-			r = "Telefonda pazarlık olmaz. Hadi %s olsun, gerisini gelince konuşuruz." % Data.money(c.ask)
-		"sasi":
-			if honest >= 0.5:
-				c.vin_known = true
-				r = "Tabii: %s" % c.vin
-			else:
-				r = "Telefonda vermem abi, gelince camın önünden okursun."
-		"konum":
-			c.loc = true
-			r = "Attım konumu: %s. Arabanın başındayım, bekliyorum." % World.PARK[c.spot][4]
+	var r := Satici.reply(c, id)
 	r = r[0].to_upper() + r.substr(1)
 	c.chat.append([id, Data.ASKS[id], r])
 	commit()
@@ -1148,6 +1132,8 @@ func _report(c: Dictionary, k: String) -> Array:
 			out.append("Trafik kaydında HACİZ var. Borç ödenmeden devir olmaz." if "lien" in c.defects else "Haciz, rehin, yakalama yok. Devre uygun.")
 		"sahip":
 			out.append("%d el değiştirmiş." % r.randi_range(2, 6))
+			if c.has("nadir"):
+				out.append("Özel seri kaydı YOK. Sıradan model, nadir diye satılıyor!" if "sahte" in c.defects else "Kayıtta doğrulandı: %s." % Satici.RARE[int(c.nadir)].to_lower())
 			out.append("%d ile %d arası TİCARİ TAKSİ olarak çalışmış!" % [y, y + r.randi_range(2, 5)] if "taxi" in c.defects else "Hep hususi kullanılmış.")
 	return out
 
@@ -1189,8 +1175,10 @@ func offer(c: Dictionary, amount: int) -> String:
 func _buy(c: Dictionary, amount: int) -> void:
 	s.cash -= amount
 	_log("alim")
-	c.paid = amount
+	c.paid = amount + int(c.get("verilen", 0))
 	s.market.erase(c)
+	if not c.has("wreck"):
+		Satici.bought(c, c.paid)
 	c.erase("wreck")
 	s.garage.append(c)
 	s.xp += 10
@@ -1961,10 +1949,12 @@ func _make_lots() -> void:
 	s["lots"] = []
 	if auction_in() != 0 or not unlocked("depot"):
 		return
+	# Arada bir özel gece olur: depoların birinden nadir bir araba çıkar.
+	var night := rng.randi_range(0, 4) if level() >= 8 and rng.randf() < 0.3 else -1
 	for i in rng.randi_range(5, 6):
 		var l := {"n": 101 + i * 7, "car": {}, "loot": [], "done": false, "price": 0, "leader": "", "rivals": []}
-		if rng.randf() < 0.75:
-			l.car = make_car()
+		if i == night or rng.randf() < 0.75:
+			l.car = make_car() if i != night else Satici.rare()
 			l.car.known = l.car.defects.filter(func(d): return Data.DEFECTS[d].spot == "")
 			if not "dirt" in l.car.defects:
 				l.car.defects.append("dirt")
@@ -2103,7 +2093,7 @@ const COURT := {"avukat": [0.3, 0.45], "kendin": [0.08, 0.2]}
 
 ## Son on beş günde kaybedilen davalar: alıcılar duyar, güven düşer.
 func guilty() -> int:
-	return s.cases.filter(func(k): return k.stage == "kayip" and k.get("kind", "") != "yaya" and int(s.day) - int(k.day) < 15).size()
+	return s.cases.filter(func(k): return k.stage == "kayip" and k.get("kind", "") == "" and int(s.day) - int(k.day) < 15).size()
 
 func open_cases() -> Array:
 	return s.cases.filter(func(k): return k.stage == "dava")
@@ -2137,7 +2127,7 @@ func _fine(q: Dictionary, n: int) -> void:
 
 ## Duruşmadan önce anlaşma: daha az öder, puan daha az düşer.
 func make_peace(q: Dictionary) -> bool:
-	if q.stage != "dava" or s.cash < settle_fee(q):
+	if q.stage != "dava" or q.get("kind", "") == "satici" or s.cash < settle_fee(q):
 		return false
 	_fine(q, settle_fee(q))
 	q.stage = "anlasma"
@@ -2186,6 +2176,9 @@ func sue_hit(who: String, kmh: float, dead: bool, fled: bool) -> Dictionary:
 
 ## Duruşma günü: kazanılır, indirimle kapanır ya da kaybedilir (yüzde 10 mahkeme masrafıyla).
 func _judge(q: Dictionary, news: Array) -> void:
+	if q.get("kind", "") == "satici":
+		Satici.judge(q, news)
+		return
 	var hit: bool = q.get("kind", "") == "yaya"
 	var odds: Array = COURT[q.side] if not hit else {"avukat": [0.1, 0.6], "kendin": [0.03, 0.25]}[q.side]
 	var r := rng.randf()
@@ -2696,8 +2689,11 @@ func next_day() -> Array:
 	_make_lots()
 	_make_wrecks()
 	Hurda.morning(news)
+	Satici.morning(news)
 	Tamir.morning(news)
 	if not s.lots.is_empty():
+		if s.lots.any(func(l): return l.car.has("nadir")):
+			news.append("Bu mezat ÖZEL GECE: depoların birinde nadir bir araba varmış! Rakipler de duydu, para hazırla.")
 		news.append("Bugün depo mezadı var! %d depo açılacak, %s." % [s.lots.size(), hours("depot")])
 	if weekday() in Data.RACE_DAYS and unlocked("race"):
 		news.append("Bu akşam yarış var! Saat 20:00'den sonra sahil yolunda.")

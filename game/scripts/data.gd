@@ -61,6 +61,7 @@ const DEFECTS := {
 	"chassis": {"name": "Şase düzeltilmiş", "loss": 0.22, "fix": -1.0, "spot": "under", "p": 0.1},
 	"heavy": {"name": "Ağır hasar kayıtlı", "loss": 0.16, "fix": -1.0, "spot": "vin", "p": 0.07},
 	"taxi": {"name": "Taksi çıkması", "loss": 0.1, "fix": -1.0, "spot": "vin", "p": 0.09},
+	"sahte": {"name": "Nadir değil, taklit", "loss": 0.31, "fix": -1.0, "spot": "vin", "p": 0.0},
 	"lien": {"name": "Üstünde haciz var", "loss": 0.1, "fix": 0.05, "spot": "vin", "p": 0.08},
 }
 
@@ -69,7 +70,7 @@ const QUERIES := {
 	"hasar": {"name": "Hasar kaydı", "about": "Kazalar, değişen parça, ağır hasar", "cost": 750, "finds": ["door", "chassis", "hood", "heavy"]},
 	"km": {"name": "Kilometre geçmişi", "about": "Muayene ve servis kayıtları", "cost": 500, "finds": ["km"]},
 	"haciz": {"name": "Haciz, rehin, borç", "about": "Satışa engel bir şey var mı", "cost": 300, "finds": ["lien"]},
-	"sahip": {"name": "Sahip ve kullanım", "about": "Kaç el değişti, taksi miydi", "cost": 400, "finds": ["taxi"]},
+	"sahip": {"name": "Sahip ve kullanım", "about": "Kaç el değişti, taksi miydi, özel seri mi", "cost": 400, "finds": ["taxi", "sahte"]},
 }
 const QUERY_ALL := 1250
 
@@ -78,6 +79,7 @@ const ASKS := {
 	"var": "Merhaba, araç duruyor mu?",
 	"kusur": "Hatası, boyası, değişeni var mı?",
 	"son": "Son ne olur?",
+	"foto": "Motorun ve göstergenin fotoğrafını atar mısın?",
 	"sasi": "Şasi numarasını atar mısın?",
 	"konum": "Gelip bakayım, konum atar mısın?",
 }

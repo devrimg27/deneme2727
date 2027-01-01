@@ -98,7 +98,7 @@ var styler: Style
 var outside: Outside
 ## "in": garajda, "out": sokakta.
 var where := "in"
-const OUT := ["walk", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "deals", "estate", "gallery", "reviews", "sevgili", "fiyat", "giyim", "tabela", "kart", "kartlar", "cokoyuncu", "hikaye", "dava", "atolye", "hurda"]
+const OUT := ["walk", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "deals", "estate", "gallery", "reviews", "sevgili", "fiyat", "giyim", "tabela", "kart", "kartlar", "cokoyuncu", "hikaye", "dava", "atolye", "hurda", "hesap"]
 ## Bu ekranlarda seviye atlama ve kapı haberleri araya girebilir.
 const CALM := ["room", "garage", "walk", "apps", "market", "buyers", "msgs", "mechanic", "atolye"]
 var town: World
@@ -1063,7 +1063,7 @@ func back() -> void:
 		go("walk")
 	elif screen in ["apps", "tools"]:
 		home()
-	elif screen in ["msgs", "bankapp", "road", "raceapp", "deals", "estate", "reviews", "sevgili", "hikaye", "dava"] or screen == "gallery" and get_meta("gal_from", "") == "apps":
+	elif screen in ["msgs", "bankapp", "road", "raceapp", "deals", "estate", "reviews", "sevgili", "hikaye", "dava", "hesap"] or screen == "gallery" and get_meta("gal_from", "") == "apps":
 		go("apps")
 	elif screen == "fiyat":
 		phone.leave_price()
@@ -1796,6 +1796,9 @@ func _s_estate() -> void:
 
 func _s_hikaye() -> void:
 	phone.saga()
+
+func _s_hesap() -> void:
+	phone.account()
 
 func _s_dava() -> void:
 	phone.court()
@@ -3964,6 +3967,8 @@ func _s_depot() -> void:
 		return
 	var l: Dictionary = lots[lot_i]
 	var running := not auc.is_empty()
+	if l.car.has("nadir") and (running or get_meta("peek", false)):
+		body.add_child(label("ÖZEL GECE   " + Satici.badge(l.car), 34, Color("b8860b"), true))
 	body.add_child(row([label("Depo %d" % l.n, 46, INK, true), _right(label("%d / %d" % [lot_i + 1, lots.size()], 38, MUTED))]))
 	if not running and not get_meta("peek", false):
 		body.add_child(label("Kepenk birkaç saniyeliğine açılacak. İyi bak, sonra artırma başlar. Kazanan içindeki her şeyi alır.", 34))
@@ -4092,7 +4097,10 @@ func _s_sell() -> void:
 	body.add_child(p)
 	body.add_child(row([_small("-5.000", func(): sl.value -= 5000), sl, _small("+5.000", func(): sl.value += 5000)]))
 	body.add_child(phone.ask_price(c))
-	var hidden: Array = c.defects.filter(func(d): return Data.DEFECTS[d].spot != "")
+	# Yalnız bildiğin kusur yazılır; bilmediğin varsa onu sonra alıcı bulur.
+	var hidden: Array = c.known.filter(func(d): return d in c.defects and Data.DEFECTS[d].spot != "")
+	if hidden.is_empty() and not c.get("expert", false) and not c.get("mastered", false):
+		body.add_child(label("Bu arabaya usta da ekspertiz de bakmadı. Bilmediğin bir kusur varsa alıcı sonradan bulur.", 30, MUTED))
 	if Game.unlocked("scrap") and Hurda.can_sell(c):
 		body.add_child(card([row([label("Kimse almazsa Hurdacı Şeref her arabayı alır, ama en az parayı o verir.", 29, MUTED), _fit(button("Hurdacıya sor", func(): harita.show_place("scrap"), Color("e6d9b8")))])], Color("efe6d2")))
 	if hidden.is_empty():

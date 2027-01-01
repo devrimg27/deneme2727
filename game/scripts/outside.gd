@@ -367,7 +367,7 @@ func _hud(dt: float) -> void:
 		if not near.is_empty() and near.car and not near.mine:
 			for sp in near.car.spots:
 				if sp in Data.SPOTS and not sp in near.c.checked:
-					m._pin(Data.SPOTS[sp].name, near.car.to_global(near.car.spots[sp]), m.YELLOW, func(): look(sp))
+					m._pin(Data.SPOTS[sp].name + ("\n1 kutu" if sp != "vin" else "\nbedava"), near.car.to_global(near.car.spots[sp]), m.YELLOW, func(): look(sp))
 					m.pins.get_child(-1).set_meta("reach", 3.0)
 		for q in yard:
 			m._pin(("%s\nkomple satılık" if q.whole else "%s") % Data.MODELS[q.w.model].name, q.car.position + Vector3(0, q.car.top + 0.35, 0), m.YELLOW if q.whole else Color("e6d9b8"), func(): m.places.look_wreck(q))
@@ -415,7 +415,7 @@ func draw_panel() -> void:
 		set_meta("ps", "")
 		return
 	var c: Dictionary = q.c
-	var key := "%s %d %s %s %d" % [m.screen, c.id, str(c.known), str(c.argued), c.patience]
+	var key := "%s %d %s %s %d" % [m.screen, c.id, str(c.known), str(c.argued), c.patience * 10 + c.get("gonul", []).size()]
 	panel.position = Vector2(m.edge, m.hud.size.y + 34 + (m.guide.strip.size.y + 12 if m.guide.strip.visible and m.screen == "haggle" else 0.0))
 	panel.size = Vector2(430, 0)
 	if get_meta("ps", "") == key:
@@ -428,7 +428,7 @@ func draw_panel() -> void:
 	if q.has("alone"):
 		list.add_child(m.label("Züleyha Sare'nin müşterisinin arabası. Fiyatı kafede konuşulur.", 26, Color("c9d2d0")))
 	elif m.screen == "walk":
-		list.add_child(m.label("Satıcının sabrı: %d" % c.patience if c.patience > 0 else "Satıcı sıkıldı, baktırmıyor", 26, Color("c9d2d0")))
+		_patience(c)
 	else:
 		list.add_child(m.label("Dokun, yüzüne söyle", 26, Color("c9d2d0")))
 	if c.known.is_empty():
@@ -447,19 +447,64 @@ func draw_panel() -> void:
 		else:
 			list.add_child(m.label("• " + t, 29, Color("ff9d8a")))
 
+## Satıcının yüzü ve sabır kutuları: her bakış bir kutu yer. Çay ve güzel söz birer kutu geri verir.
+func _patience(c: Dictionary) -> void:
+	var y := Satici.Yuz.new()
+	y.left = c.patience
+	y.full = maxi(c.patience, int(c.get("sabir", Game.patience_max())))
+	var boxes := HBoxContainer.new()
+	boxes.add_theme_constant_override("separation", 6)
+	for i in y.full:
+		var b := Panel.new()
+		b.custom_minimum_size = Vector2(36, 24)
+		b.add_theme_stylebox_override("panel", m.style(Color("6fbf73") if i < c.patience else Color("4a5557"), 6, 0))
+		boxes.add_child(b)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(m.label(Satici.face(c), 27, m.CREAM, true))
+	v.add_child(boxes)
+	y.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	list.add_child(m.row([y, v], 14))
+	list.add_child(m.label("Her bakış 1 kutu, test sürüşü 2 kutu yer.", 23, Color("c9d2d0")))
+	var used: Array = c.get("gonul", [])
+	var bs := []
+	for q in [["cay", "Çay ısmarla\n%s" % Data.money(Satici.TEA)], ["soz", "Güzel söz\nsöyle"]]:
+		if not q[0] in used:
+			var b: Button = m.button(q[1], _sweeten.bind(c, q[0]), m.PETROL)
+			b.add_theme_font_size_override("font_size", 25)
+			b.custom_minimum_size.y = 76
+			bs.append(b)
+	if not bs.is_empty():
+		list.add_child(m.row(bs, 8))
+
+func _sweeten(c: Dictionary, how: String) -> void:
+	var p: int = c.patience
+	var t := Satici.sweeten(c, how)
+	if t == "":
+		m.toast("Paran yetmiyor.")
+		return
+	m.play("good" if c.patience > p else "bad")
+	m.toast("“%s”" % t, 3)
+
 ## Etikete dokunup o noktayı yakından inceler.
 func look(sp: String) -> void:
 	var q := near
 	if q.is_empty() or q.car == null or not peek.is_empty():
 		return
 	if sp != "vin" and q.c.patience <= 0:
-		m.toast("“Yeter gari, alacaksan al!” Satıcı artık baktırmıyor.")
+		m.toast("“Yeter gari, alacaksan al!” Satıcı artık baktırmıyor." + ("" if q.c.get("gonul", []).size() > 1 else " Bir çay ısmarlasan belki yumuşar."))
 		return
 	peek = {"t": 1.7, "at": q.car.to_global(q.car.spots[sp])}
 	m.car_node = q.car
 	m.cur = q.c
+	var was: int = q.c.patience
 	m.check_spot(sp)
 	sig = ""
+	var t := Satici.grumble(q.c) if q.c.patience < was else ""
+	if t != "":
+		get_tree().create_timer(2.2).timeout.connect(func():
+			if m.screen == "walk":
+				m.toast("“%s”" % t, 2.6))
 
 # --- Satıcıyla konuşma ---
 func start_talk(q: Dictionary) -> void:
@@ -470,7 +515,7 @@ func start_talk(q: Dictionary) -> void:
 	m.offer_val = 0
 	var d: Vector3 = pos - q.man.position
 	q.man.rotation.y = atan2(d.x, d.z)
-	line = Data.SELLERS[q.c.seller].line if q.c.argued.is_empty() and q.c.counter == 0 else "Hee, ne diyorsun?"
+	line = Satici.line(q.c) if q.c.argued.is_empty() and q.c.counter == 0 else "Hee, ne diyorsun?"
 	_speak()
 	m.go("haggle")
 
@@ -509,7 +554,7 @@ func draw_talk() -> void:
 		m.offer_val = int(round(target * 0.88 / 1000.0) * 1000)
 	m.offer_val = mini(m.offer_val, target)
 	var mood: String = ["", "Son sözü yakın", "Biraz gerildi", "Keyfi yerinde"][clampi(c.mood, 0, 3)]
-	m.body.add_child(m.row([m.label(Data.SELLERS[c.seller].name, 40, m.INK, true), m._right(m.label(mood, 30, m.MUTED))]))
+	m.body.add_child(m.row([m.label(Satici.who(c), 40, m.INK, true), m._right(m.label(mood, 30, m.MUTED))]))
 	m.body.add_child(m.card([m.label("“%s”" % line, 34)], Color.WHITE))
 	m.body.add_child(m.row([m.label("İstediği", 32, m.MUTED), m._right(m.label(Data.money(target), 44, m.RED, true))]))
 	var v: Label = m.label(Data.money(m.offer_val), 62, m.INK, true)
@@ -528,13 +573,20 @@ func draw_talk() -> void:
 	m.body.add_child(m.phone.ask_price(c))
 	var more := []
 	if Game.can_test(c):
-		more.append(m.button("Test sürüşü", func():
+		more.append(m.button("Test sürüşü (2 kutu)", func():
 			if Game.start_test(c):
 				ride_from(c, "test"), m.PETROL))
 	if not c.get("expert", false) and Game.unlocked("expert"):
 		more.append(m.button("Ekspertize götür: %s" % Data.money(Game.expert_cost(c)), func():
 			if not Game.open("expert"):
 				m.toast("Ekspertiz kapalı. %s." % Game.hours("expert"), 3)
+				return
+			var no := Satici.dodge(c)
+			if no != "":
+				line = no
+				_speak()
+				m.play("bad")
+				m.draw_screen()
 			elif Game.expertise(c):
 				m.places.show_report(c, func(): m.go("haggle"))
 			else:

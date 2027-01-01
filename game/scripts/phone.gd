@@ -118,26 +118,82 @@ func score() -> String:
 	return ("%.1f" % Game.rating()).replace(".", ",")
 
 # --- Mahkeme ---
+func account() -> void:
+	var c: Dictionary = m.cur
+	if not Satici.cheated(c):
+		m.go("market")
+		return
+	var q: Dictionary = c.from
+	_app("Satıcıyla hesap", q.who)
+	m.body.add_child(m.card([m.label(m.model_name(c), 38, m.INK, true), m.label("%d. gün %s ödedin." % [q.day, Data.money(q.price)], 30, m.MUTED),
+		m.label("Sana söylemediği: " + Game.names(q.found), 32, m.RED, true), m.label("Zararın: %s" % Data.money(q.get("zarar", 0)), 32)]))
+	if has_meta("sesi") and get_meta("sesi")[0] == c.id:
+		_bubble(get_meta("sesi")[1], false)
+	if not q.called:
+		m.body.add_child(m.card([m.label("Telefon aç", 34, m.INK, true), m.label("Bir kere açar. Dürüst adam masrafını paylaşır. Başka gizli kusur var mı diye önce ustaya baktırmak iyi olur.", 29, m.MUTED), m.button("Ara, hesabını sor", func():
+			var r := Satici.call_up(c)
+			set_meta("sesi", [c.id, r.text])
+			m.play("cash" if r.back > 0 else "bad")
+			if r.back > 0:
+				m.toast("%s geri gönderdi." % Data.money(r.back), 3)
+			m.draw_screen(), m.YELLOW)]))
+	elif q.has("iade"):
+		m.body.add_child(m.label("%s geri aldın, hesap kapandı." % Data.money(q.iade), 32, m.GREEN, true))
+	if Satici.can_sue(c):
+		m.body.add_child(m.card([m.label("Dava aç", 34, m.INK, true), m.label(("Kusurunu mesajla sormuştun, yazışma elinde kanıt." if q.proof else "Almadan önce kusurunu mesajla sormamışsın, kanıtın zayıf.") + " Duruşma %d gün sonra." % Game.COURT_DAYS, 29, m.MUTED), m.button("Dava aç: %s masraf" % Data.money(Satici.SUE_FEE), func():
+			if Satici.sue(c):
+				m.play("good")
+				m.go("dava")
+			else:
+				m.toast("Paran yetmiyor."), m.PETROL)]))
+	if int(q.stars) == 0:
+		var bs := []
+		for n in [1, 2, 3, 4, 5]:
+			bs.append(m.button(str(n), func():
+				Satici.rate(c, n)
+				m.play("click")
+				m.toast("%d yıldız verdin." % n)
+				m.draw_screen(), m.YELLOW))
+		m.body.add_child(m.card([m.label("Satıcıya yıldız ver", 34, m.INK, true), m.row(bs, 8)]))
+	m.foot.add_child(m.button("Geri", func(): m.go("market"), m.PETROL))
+
+## Kaporayı alıp kaçanlar.
+func _runaways() -> void:
+	for q in Game.s.kacan:
+		var rows := [m.row([m.label(q.who, 38, m.INK, true), m._right(m.label(Data.money(q.n), 40, m.GREEN if q.state == "yakalandi" else m.RED, true))]), m.label("%s için kaporanı alıp kaçtı, %d. gün." % [q.car, q.day], 29, m.MUTED)]
+		if q.state == "":
+			rows.append(m.button("Savcılığa şikâyet et", func():
+				if Satici.report(q):
+					m.play("good")
+					m.toast("Dilekçen alındı. Birkaç güne haber gelir.", 3)
+				m.draw_screen(), m.YELLOW))
+		else:
+			rows.append(m.label({"sikayet": "Şikâyetin inceleniyor.", "yakalandi": "Yakalandı, paran geri geldi.", "bulunamadi": "Bulunamadı, hesap sahteymiş."}[q.state], 30, m.GREEN if q.state == "yakalandi" else m.MUTED, true))
+		m.body.add_child(m.card(rows, Color("fffdf7")))
+
 func court() -> void:
 	_app("Mahkeme", "%d açık dava" % Game.open_cases().size() if not Game.open_cases().is_empty() else "Açık dava yok")
-	if Game.s.cases.is_empty():
+	_runaways()
+	if Game.s.cases.is_empty() and Game.s.kacan.is_empty():
 		m.body.add_child(m.label("Kusuru bile bile saklarsan alıcı arabayı sonradan ekspertize sokabilir. Kusuru görürse dava açar, tazminat ister, puanın da düşer. Dürüst satana dava açılmaz.\n\nHaksız yere yayaya çarparsan da dava açılır: yaralanırsa tazminat, ölürse ailesine kan parası ödersin.", 34))
 	for q in Game.s.cases:
 		var live: bool = q.stage == "dava"
 		var hit: bool = q.get("kind", "") == "yaya"
-		var rows := [m.row([m.label(q.who, 38, m.INK, true), m._right(m.label(Data.money(q.claim if live else q.paid), 40, m.RED if live or q.paid > 0 else m.GREEN, true))]),
+		var ours: bool = q.get("kind", "") == "satici" # davayı biz açtık
+		var rows := [m.row([m.label(q.who, 38, m.INK, true), m._right(m.label(Data.money(q.claim if live else q.paid), 40, m.GREEN if ours else (m.RED if live or q.paid > 0 else m.GREEN), true))]),
+			m.label("Davayı sen açtın: %s, %s ödemiştin" % [q.car, Data.money(q.price)], 29, m.MUTED) if ours else
 			m.label("%s, %s satmıştın" % [q.car, Data.money(q.price)] if not hit else ("Trafik kazası: %d ile çarptın, %s" % [q.kmh, "kurtarılamadı" if q.dead else "yaralandı"]), 29, m.MUTED)]
 		if not q.found.is_empty():
-			rows.append(m.label("Ekspertiz raporu: " + Game.names(q.found), 30))
+			rows.append(m.label(("Senden gizlediği: " if ours else "Ekspertiz raporu: ") + Game.names(q.found), 30))
 		if live:
-			rows.append(m.label("Duruşma %d. günde (%d gün kaldı). %s" % [q.day, q.day - Game.s.day, "Avukatın hazır." if q.side == "avukat" else "Şu an kendini savunacaksın, şansın az."], 30, m.INK, true))
+			rows.append(m.label("Duruşma %d. günde (%d gün kaldı). %s" % [q.day, q.day - Game.s.day, "Avukatın hazır." if q.side == "avukat" else ("Dosyan %s." % ("sağlam, yazışman var" if q.proof else "zayıf, avukat iyi gelir") if ours else "Şu an kendini savunacaksın, şansın az.")], 30, m.INK, true))
 			var bs := [m.button(("Kan parasını öde: %s" if hit and q.dead else "Anlaş: %s öde") % Data.money(Game.settle_fee(q)), func():
 				if Game.make_peace(q):
 					m.play("cash")
 					m.toast("Aile helallik verdi, dava düştü." if hit and q.dead else "Anlaştınız, dava düştü.")
 				else:
 					m.toast("Paran yetmiyor.")
-				m.draw_screen(), m.YELLOW)]
+				m.draw_screen(), m.YELLOW)] if not ours else []
 			if q.side != "avukat":
 				bs.append(m.button("Avukat tut: %s" % Data.money(Game.lawyer_fee(q)), func():
 					if Game.hire_lawyer(q):
@@ -146,7 +202,10 @@ func court() -> void:
 					else:
 						m.toast("Paran yetmiyor.")
 					m.draw_screen(), m.PETROL))
-			rows.append(m.row(bs))
+			if not bs.is_empty():
+				rows.append(m.row(bs))
+		elif ours:
+			rows.append(m.label("Kazandın, tazminatın ödendi." if q.stage == "kazandi" else "Mahkeme davanı reddetti.", 30, m.GREEN if q.stage == "kazandi" else m.MUTED, true))
 		else:
 			rows.append(m.label({"kazandi": "Davayı kazandın. Avukat dışında bir şey ödemedin." if q.side == "avukat" else "Davayı kazandın.", "kayip": "Davayı kaybettin." if hit else "Davayı kaybettin. Son günlerde alıcılar sana daha az güveniyor.", "anlasma": "Mahkemeye gitmeden anlaştınız."}[q.stage], 30, m.GREEN if q.stage == "kazandi" else m.MUTED, true))
 		m.body.add_child(m.card(rows, Color("fbe9e4") if live else Color("fffdf7")))
@@ -331,7 +390,7 @@ func msgs() -> void:
 			var b: Button = m.button("Aç", func(): m.go("chat", c), BEIGE)
 			b.size_flags_horizontal = Control.SIZE_FILL
 			b.custom_minimum_size = Vector2(210, 88)
-			m.body.add_child(m.card([m.row([_lines([m.label(Data.SELLERS[c.seller].name, 35, m.INK, true), m.label("Satıcı, %s: %s" % [Data.MODELS[c.model].name, c.chat[-1][2].left(48)], 28, m.MUTED)]), b])]))
+			m.body.add_child(m.card([m.row([_lines([m.label(Satici.who(c), 35, m.INK, true), m.label("Satıcı, %s: %s" % [Data.MODELS[c.model].name, c.chat[-1][2].left(48)], 28, m.MUTED)]), b])]))
 	if not any:
 		m.body.add_child(m.label("Henüz mesaj yok. Bir arabanı ilana koy, alıcılar sabah dokuzla akşam dokuz arasında yazar.", 34))
 	m.foot.add_child(m.button("Geri", func(): m.go("apps"), m.PETROL))
@@ -911,11 +970,13 @@ func market() -> void:
 		m.body.add_child(m.label("Bugünlük ilan kalmadı. Yarın sabah yenileri gelir."))
 	for c in list:
 		var v := _lines([m.label(m.model_name(c), 38, m.INK, true), m.label("%s, %s" % [m.km(c), String(c.color).to_lower()], 30, m.MUTED),
-			m.label(Data.money(c.ask), 44, m.RED, true), m.row([m.label(Data.SELLERS[c.seller].name, 30, m.MUTED), m._right(m.label(rate(c.model), 28, rate_ink(c.model), true))])])
+			m.label(Data.money(c.ask), 44, m.RED, true), m.row([m.label("%s, %s" % [Satici.who(c), Satici.stars(c).to_lower()], 27, m.MUTED), m._right(m.label(rate(c.model), 28, rate_ink(c.model), true))])])
+		if c.has("nadir"):
+			v.add_child(m.label(Satici.badge(c), 27, Color("b8860b"), true))
 		m.body.add_child(m.card([m.row([photo(c, Vector2(300, 192)), v], 22),
 			m.button("Satıcı ilanı kaldırdı" if c.gone else ("İlana bak" if not c.loc else "İlana bak   (konum geldi)"), func(): m.go("ad", c), m.PETROL, not c.gone)]))
 	m.nav("market")
-	m.tip("ads", "Necati Usta", "Beğendiğin ilana gir, satıcıya mesaj at, konumunu iste. Sonra yanına gidip arabaya kendi gözünle bak.\n\nEmekli ile memur çoğu zaman doğruyu söyler. Galericinin “kusursuz” dediği arabaya iki kere bak!")
+	m.tip("ads", "Necati Usta", "Beğendiğin ilana gir, satıcıya mesaj at, konumunu iste. Sonra yanına gidip arabaya kendi gözünle bak.\n\nEmekli ile memur çoğu zaman doğruyu söyler. Galericinin “kusursuz” dediği arabaya iki kere bak! Satıcının yıldızına da bak.\n\nFotoğraf atmayan, şasi vermeyen, yerini söylemeyip kapora isteyen varsa kaç!")
 
 ## Senin arabaların: ilan ver, gelen teklifleri gör.
 func _mine() -> void:
@@ -935,7 +996,7 @@ func _mine() -> void:
 			b = m.button("İlan ver", func():
 				m.offer_val = 0
 				m.go("sell", c), m.PETROL)
-		m.body.add_child(m.card([m.row([photo(c, Vector2(300, 192)), v], 22), m.row([b, m.button("Şasi sorgula", func(): open_vin(c), BEIGE)])]))
+		m.body.add_child(m.card([m.row([photo(c, Vector2(300, 192)), v], 22), m.row([b, m.button("Şasi sorgula", func(): open_vin(c), BEIGE)])] + ([m.button("Satıcı kusur gizlemiş: hesabını sor", func(): m.go("hesap", c), m.RED)] if Satici.cheated(c) else [])))
 
 # --- İlan sayfası ---
 func ad() -> void:
@@ -948,23 +1009,27 @@ func ad() -> void:
 		small.append(p)
 	m.body.add_child(m.row(small, 10))
 	m.body.add_child(m.label("%s, %s" % [m.model_name(c), _boast(c)], 40, m.INK, true))
+	if c.has("nadir"):
+		m.body.add_child(m.label(Satici.badge(c), 34, Color("b8860b"), true))
 	m.body.add_child(m.row([m.label(Data.money(c.ask), 52, m.RED, true), m._right(m.label(street(c) if c.loc else "Konum: mesajla iste", 30, m.MUTED))]))
 	var told: Array = c.told
 	var d: Dictionary = Data.MODELS[c.model]
 	var rows := []
 	for q in [["İlan no", "%d" % (1048000 + int(c.id) * 37)], ["Yıl", str(c.year)], ["Kilometre", m.km(c)], ["Renk", c.color], ["Motor gücü", "%d beygir" % d.hp],
-			["Çekiş", "Arkadan itiş" if d.drive == "R" else "Önden çekiş"], ["Vites", "Düz"], ["Hasar durumu", "Satıcı: " + ("hatasız" if told.is_empty() else Game.names(told))], ["Kimden", Data.SELLERS[c.seller].name], ["Piyasa", rate(c.model)]]:
+			["Çekiş", "Arkadan itiş" if d.drive == "R" else "Önden çekiş"], ["Vites", "Düz"], ["Hasar durumu", "Satıcı: " + ("hatasız" if told.is_empty() else Game.names(told))], ["Kimden", Satici.who(c)], ["Puanı", Satici.stars(c)], ["Piyasa", rate(c.model)]]:
 		var a: Label = m.label(q[0], 31, m.MUTED)
 		a.size_flags_stretch_ratio = 0.55
 		rows.append(m.row([a, m.label(q[1], 31, m.INK, true)]))
 	m.body.add_child(m.card(rows))
-	m.body.add_child(m.card([m.label("Açıklama", 34, m.INK, true), m.label(Data.SELLERS[c.seller].line, 33)]))
+	m.body.add_child(m.card([m.label("Açıklama", 34, m.INK, true), m.label(Satici.line(c), 33)]))
 	m.foot.add_child(m.button("Geri", func(): m.go("market"), m.PETROL))
 	if c.vin_known:
 		m.foot.add_child(m.button("Şasi sorgula", func(): open_vin(c), BEIGE))
 	m.foot.add_child(m.button("Mesajlar" if not c.chat.is_empty() else "Mesaj at", func(): m.go("chat", c), m.GREEN))
 
 func _boast(c: Dictionary) -> String:
+	if c.has("who"):
+		return ["acil", "kelepir", "ihtiyaçtan", "bugün gider"][int(c.id) % 4]
 	if Data.SELLERS[c.seller].honest < 0.5:
 		return ["hastasına", "dosta gider", "böylesi yok", "kaçmaz"][int(c.id) % 4]
 	return ["sahibinden", "temiz kullanılmış", "ihtiyaçtan", "aile arabası"][int(c.id) % 4]
@@ -981,7 +1046,7 @@ func _bubble(t: String, mine: bool) -> void:
 
 func chat() -> void:
 	var c: Dictionary = m.cur
-	_app(Data.SELLERS[c.seller].name, "%s, %s" % [m.model_name(c), Data.money(c.ask)])
+	_app(Satici.who(c), "%s, %s" % [m.model_name(c), Data.money(c.ask)])
 	if c.chat.is_empty() and typing == "":
 		m.body.add_child(m.label("Aşağıdan bir mesaj seç, gönder.", 32, m.MUTED))
 	for q in c.chat:
@@ -990,11 +1055,15 @@ func chat() -> void:
 	if typing != "":
 		_bubble(Data.ASKS[typing], true)
 		_bubble("yazıyor...", false)
+	if c.has("kacti"):
+		m.body.add_child(m.card([m.label("Dolandırıldın! %s gitti." % Data.money(c.verilen), 34, m.RED, true), m.label("Arabasını göstermeyen, şasisini vermeyen birine kapora gönderilmez. Şikâyet edersen belki yakalanır.", 30), m.button("Şikâyet sayfası", func(): m.go("dava"), m.YELLOW)], Color("fbe9e4")))
+	elif c.has("kapora") and not c.has("verilen"):
+		m.body.add_child(m.button("Kapora gönder: %s" % Data.money(c.kapora), deposit.bind(c), Color("e6d9b8")))
 	if c.loc:
 		m.body.add_child(m.row([m.button("Yol tarifi", func(): guide(c), m.YELLOW), m.button("Taksiyle git: %s" % Data.money(Game.TAXI), func(): taxi(c), BEIGE)]))
 	var asked: Array = c.chat.map(func(q): return q[0])
 	for id in Data.ASKS:
-		if id in asked or typing != "":
+		if id in asked or typing != "" or c.has("kacti"):
 			continue
 		var b: Button = m.button(Data.ASKS[id], send.bind(c, id), Color("cfe3da"))
 		b.custom_minimum_size.y = 80
@@ -1003,6 +1072,18 @@ func chat() -> void:
 	m.foot.add_child(m.button("İlana dön", func(): m.go("ad", c), m.PETROL))
 	if c.vin_known:
 		m.foot.add_child(m.button("Şasi sorgula", func(): open_vin(c), BEIGE))
+
+func deposit(c: Dictionary) -> void:
+	m.ask("Kapora gönder", "%s, %s hesabına gidecek. Arabayı görmeden gönderilen para geri gelmeyebilir." % [Data.money(c.kapora), Satici.who(c)], [["Vazgeç", Callable()], ["Gönder", func():
+		match Satici.send_deposit(c):
+			"cash":
+				m.toast("Paran yetmiyor.")
+			"kacti":
+				m.play("bad")
+			"ok":
+				m.play("cash")
+		m.draw_screen()
+		_bottom()]])
 
 func send(c: Dictionary, id: String) -> void:
 	if typing != "":
@@ -1013,7 +1094,7 @@ func send(c: Dictionary, id: String) -> void:
 	await get_tree().create_timer(0.9).timeout
 	typing = ""
 	if not Game.awake_ok():
-		m.toast("%s bu saatte uyuyor. Sabah sekizden sonra yaz." % Data.SELLERS[c.seller].name, 3)
+		m.toast("%s bu saatte uyuyor. Sabah sekizden sonra yaz." % Satici.who(c), 3)
 		if m.screen == "chat":
 			m.draw_screen()
 		return
@@ -1030,7 +1111,7 @@ func _bottom() -> void:
 
 func guide(c: Dictionary) -> void:
 	var o: Outside = m.outside
-	o.set_goal(City.spot(c.spot).pos, "%s, %s" % [Data.SELLERS[c.seller].name, street(c)])
+	o.set_goal(City.spot(c.spot).pos, "%s, %s" % [Satici.who(c), street(c)])
 	o.enter()
 	m.toast("Haritadaki mavi yolu izle: " + street(c), 3)
 

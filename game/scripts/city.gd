@@ -193,7 +193,7 @@ static func spot(i: int) -> Dictionary:
 func sync() -> void:
 	var want := {}
 	for c in Game.s.market:
-		if not c.gone and int(c.id) != skip:
+		if not c.gone and int(c.id) != skip and c.get("huy", "") != "kapora":
 			var q := spot(c.spot)
 			want[int(c.id)] = {"c": c, "pos": q.pos, "angle": q.angle, "mine": false}
 	for c in Game.s.garage:

@@ -1041,6 +1041,109 @@ func _people() -> void:
 	check(Game.respect() == 55 and Game.s.reviews.size() == 1, "kayıttan aynen döner")
 	_church()
 	_yard()
+	_sellers()
+
+## Satıcılar: ilk arabada hile yok; sonra kimi saklar, kimi kapora alıp kaçar. Hesabı sorulur.
+func _sellers() -> void:
+	Game.rng.seed = 21
+	Game.new_game()
+	Game.s.xp = Game.xp_for(12)
+	Game.s.cash = 5000000
+	for i in 40:
+		var c := Game.make_car()
+		if c.huy != "durust":
+			check(false, "ilk araba satılana kadar kimse kandırmaz")
+			break
+	Game.s.sold = 3
+	var n := {"durust": 0, "bilmeyen": 0, "yarim": 0, "kazikci": 0}
+	var shut := 0
+	for i in 600:
+		var c := Game.make_car()
+		n[c.huy] += 1
+		if c.huy == "kazikci" and c.known.any(func(d): return Data.DEFECTS[d].spot != ""):
+			shut += 1
+	check(n.durust > 200 and n.kazikci > 40 and n.yarim > 40 and n.bilmeyen > 40 and shut == 0, "satıcıların çoğu dürüst, kimi kazıkçı: %s" % str(n))
+	var traps := 0
+	var hurry := 0
+	var rare := 0
+	for d in 300:
+		Game.s.day += 1
+		Game._fill_market()
+		for c in Game.s.market:
+			traps += int(c.huy == "kapora")
+			hurry += int(c.has("who") and c.huy == "durust")
+			rare += int(c.has("nadir"))
+	check(traps > 25 and traps < 80 and hurry > 25 and hurry < 80 and rare > 5 and rare < 40, "300 günde %d kaporacı, %d acil satan, %d nadir araba" % [traps, hurry, rare])
+	# Kaporacı: şasi, fotoğraf ve yer vermez; kaporayı alan kaçar.
+	var t := Satici.trap()
+	Game.s.market = [t]
+	for id in ["var", "foto", "sasi", "konum"]:
+		Game.message(t, id)
+	check(not t.vin_known and not t.loc and t.kapora > 0 and t.ask < Game.clean_value(t) * 0.7, "kaporacı ucuza koyar, hiçbir şey göstermez")
+	var cash: int = Game.s.cash
+	check(Satici.send_deposit(t) == "kacti" and Game.s.cash == cash - t.kapora and Satici.send_deposit(t) == "" and Game.s.kacan.size() == 1, "kaporayı alıp kaçar")
+	var back := 0
+	for i in 60:
+		Game.s.kacan = [{"who": "x", "car": "y", "n": 1000, "day": 1, "state": ""}]
+		Satici.report(Game.s.kacan[0])
+		Game.s.day += 5
+		Satici.morning([])
+		back += int(Game.s.kacan[0].state == "yakalandi")
+	check(back > 10 and back < 40, "şikâyet edilen bazen yakalanır: %d / 60" % back)
+	# Dürüst adamın küçük kaporası arabayı yarına tutar, paradan düşer.
+	var h := Game.make_car("yoruk")
+	h.huy = "durust"
+	h.id = 400
+	h.kapora = 4000
+	h.ask = 300000
+	h.floor = 280000.0
+	Game.s.market = [h]
+	check(Satici.send_deposit(h) == "ok" and h.ask == 296000, "dürüst satıcı kaporayı paradan düşer")
+	Game.s.day += 1
+	Game._fill_market()
+	check(h in Game.s.market, "kaporası verilen araba yarına kalır")
+	Game.s.garage = []
+	check(Game.offer(h, h.ask) == "ok" and h.paid == 300000, "ödenen toplam doğru")
+	# Sabır
+	var p := Game.make_car("yoruk")
+	p.huy = "durust"
+	p.patience = Satici.patience(p)
+	var z := p.duplicate(true)
+	z.huy = "kazikci"
+	check(p.patience > Satici.patience(z), "kazıkçının acelesi var")
+	var was: int = p.patience
+	check(Satici.sweeten(p, "cay") != "" and Satici.sweeten(p, "soz") != "" and p.patience == was + 2 and Satici.sweeten(p, "cay") == "", "çay ve güzel söz birer hak verir, bir kere")
+	# Gizlediği sonradan çıkar: telefon, dava, yıldız.
+	var w := Game.make_car("yoruk")
+	w.merge({"huy": "kazikci", "seller": 1, "defects": ["gasket", "dirt"], "known": ["dirt"], "told": ["dirt"]}, true)
+	w.erase("who")
+	Game.s.garage = []
+	Game.s.market = [w]
+	Game.message(w, "kusur")
+	Game.offer(w, w.ask)
+	check(not Satici.cheated(w), "almak tek başına gizliyi göstermez")
+	Game.checkup(w)
+	check(Satici.cheated(w) and w.from.found == ["gasket"] and w.from.zarar > 0 and w.from.proof, "usta bulunca satıcının sakladığı belli olur")
+	check(Satici.call_up(w).back == 0 and Satici.call_up(w).is_empty(), "kazıkçı telefonu açmaz")
+	check(Satici.sue(w) and not Satici.sue(w) and not Game.make_peace(Game.s.cases[0]), "dava bir kere açılır")
+	check(absf(Satici.odds(Game.s.cases[0]) - 0.75) < 0.01, "yazışma kanıttır")
+	var news := []
+	Game._judge(Game.s.cases[0], news)
+	check(Game.s.cases[0].stage in ["kazandi", "red"] and news.size() == 1 and Game.guilty() == 0, "dava sonuçlanır, oyuncunun siciline yazılmaz")
+	var old := Satici.stars(w)
+	check(Satici.rate(w, 1) and not Satici.rate(w, 1) and Satici.stars(w) != old, "verdiğin yıldız görünür")
+	# Nadir araba ve taklidi
+	var r := Satici.rare()
+	r.defects.erase("sahte")
+	var clean := Game.real_value(r)
+	r.defects.append("sahte")
+	check(Game.real_value(r) < clean * 0.85, "taklit nadir, normal araba kadar eder")
+	r.q = {}
+	Game.query(r, "sahip")
+	check("sahte" in r.known and "taklit" in Satici.badge(r), "şasi sorgusu taklidi yakalar")
+	Game._open(JSON.parse_string(JSON.stringify(Game.s)))
+	check(Game.s.kacan.size() == 1 and Game.s.garage[0].from.huy == "kazikci", "satıcı hesabı kayıttan döner")
+
 
 ## Hurdalık: parça hurdadan eksilir, elde bekler, motor takılır, araba satılır.
 func _yard() -> void:

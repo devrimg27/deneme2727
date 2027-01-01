@@ -1968,6 +1968,62 @@ func _part_phone() -> void:
 	await frames(5)
 	expect(m.modal.visible, "seviye atlama kutlanır")
 	await snap("79_seviye")
+	m.modal.visible = false
+	await _cheats()
+
+## Kaporacı, kusur saklayan satıcı, sabır kutuları ve hesap sorma.
+func _cheats() -> void:
+	Game.s.sold = 3
+	Game.s.time = 700.0
+	Game.s.cash = 3000000
+	var c := Game.make_car("yoruk")
+	c.merge({"huy": "kazikci", "seller": 1, "defects": ["gasket", "dirt"], "known": ["dirt"], "told": ["dirt"], "spot": 0, "patience": 1, "sabir": 4}, true)
+	c.erase("who")
+	var t := Satici.trap()
+	Game.s.garage = []
+	Game.s.market = [c, t]
+	m.go("chat", t)
+	for id in ["var", "foto", "konum"]:
+		Game.message(t, id)
+	m.draw_screen()
+	await frames(4)
+	await press("Kapora gönder")
+	find_button(m.modal, "Gönder").pressed.emit()
+	await frames(6)
+	await snap("79_kaporaci")
+	expect(t.get("kacti", false), "kaporacı kaçar")
+	await press("Şikâyet sayfası")
+	await press("Savcılığa şikâyet et")
+	expect(Game.s.kacan[0].state == "sikayet", "şikâyet edilir")
+	m.show_car({})
+	m.where = "out"
+	m.set_world("town")
+	m.outside.enter(City.spot(0).pos + Vector3(0, 0, -2.2), 0.0)
+	await frames(90)
+	close()
+	expect(not m.outside.city().stands.has(int(t.id)), "kaporacının arabası sokakta yoktur")
+	await press("Çay ısmarla")
+	await press("Güzel söz")
+	expect(c.patience == 2, "çay sabrı artırır, kazıkçıya laf işlemez")
+	await snap("79_sabir")
+	Game.message(c, "kusur")
+	Game.offer(c, c.ask)
+	Game.checkup(c)
+	m.phone.tab = "sat"
+	m.go("market")
+	await frames(4)
+	await press("Satıcı kusur gizlemiş")
+	await press("Ara, hesabını sor")
+	await press("1")
+	await snap("79_hesap")
+	await press("Dava aç")
+	expect(m.screen == "dava" and Game.s.cases[0].get("kind", "") == "satici", "satıcıya dava açılır")
+	await snap("79_dava")
+	Game.s.day += 4
+	Game._judge(Game.s.cases[0], [])
+	m.draw_screen()
+	await frames(4)
+	m.phone.tab = "al"
 
 ## Akşam sokağı ve yarış.
 func _part_race() -> void:
