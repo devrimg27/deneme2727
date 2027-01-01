@@ -161,6 +161,7 @@ func step(dt: float) -> void:
 	ap.advance(dt)
 	if pose == "tavan" and speed < 0.1 and talking < 0.4:
 		_overhead()
+	_brolly()
 	if foot.is_valid():
 		_steps()
 	var hold := ap.current_animation in ["mesaj", "ara"]
@@ -305,6 +306,26 @@ func _aim(a: String, b: String, dir: Vector3) -> void:
 	var to := Basis(Quaternion(now, dir.normalized())) * g.basis.orthonormalized()
 	var par := sk.get_bone_global_pose(sk.get_bone_parent(i)).basis.orthonormalized()
 	sk.set_bone_pose_rotation(i, (par.inverse() * to).get_rotation_quaternion())
+
+## Yağmurda şemsiye: n kimin hangi renkle çıktığı, eksi ise şemsiyesi yoktur.
+static var rain := false
+var brolly := -1
+var _umb: Node3D
+func _brolly() -> void:
+	var on := rain and brolly >= 0 and pose != "otur" and not phone and once == ""
+	if _umb:
+		_umb.visible = on
+	if not on:
+		return
+	if _umb == null:
+		_umb = Yagis.umbrella(brolly)
+		add_child(_umb)
+	_aim("Bip01 R UpperArm", "Bip01 R Forearm", Vector3(-0.22, -0.9, 0.42))
+	_aim("Bip01 R Forearm", "Bip01 R Hand", Vector3(0.2, 0.72, 0.55))
+	var i := sk.find_bone("Bip01 R Hand")
+	if i >= 0:
+		_umb.position = to_local(sk.global_transform * sk.get_bone_global_pose(i).origin)
+		_umb.rotation = Vector3(0.08, 0, -0.24 + 0.02 * sin(t * 2.0))
 
 var handset: Node3D
 

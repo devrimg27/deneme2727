@@ -16,6 +16,7 @@ func _ready() -> void:
 		bank[k] = range(SETS[k]).map(func(i): return load("res://audio/adim/%s%d.ogg" % [k, i]))
 	for i in 5:
 		var p := AudioStreamPlayer.new()
+		p.bus = "Sahne"
 		add_child(p)
 		pool.append(p)
 

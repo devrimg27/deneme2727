@@ -4,6 +4,8 @@ render_mode cull_disabled, ambient_light_disabled, specular_disabled;
 #include "sehir.gdshaderinc"
 uniform sampler2D tex : source_color, filter_linear_mipmap;
 // Yaprak ekranda üst üste biner: resimden başka her şey köşelerde hesaplanır.
+uniform float guz = 0.0; // 1: güz sonu (Hava.autumn)
+varying float doygun;
 varying vec3 tone;
 varying vec3 self;
 varying float fade;
@@ -24,6 +26,13 @@ void vertex() {
 	if (night > 0.01) {
 		self += lamps(wp) * vec3(0.62, 0.66, 0.6) * mix(0.55, 1.0, k.x) * night;
 	}
+	// Güz: kimi ağaç önce sararır, kimi kızarır. Kar üstteki yaprakları örter.
+	float sari = guz * smoothstep(0.0, 0.5, guz * 1.3 - 0.6 * fract(k.y * 7.3) + 0.2 * dal);
+	tone *= mix(vec3(1.0), mix(vec3(2.1, 1.25, 0.5), vec3(2.0, 0.85, 0.42), fract(k.y * 3.7)), sari);
+	float ortu = clamp(hava.y * 1.5, 0.0, 1.0) * smoothstep(-0.25, 0.6, wn.y + 0.35 * dal);
+	tone = mix(tone, vec3(2.6, 2.75, 2.95), ortu * 0.9);
+	doygun = mix(mix(0.72, 0.45, sari), 0.05, ortu);
+	self *= mix(vec3(1.0), vec3(1.12, 1.02, 0.9), hava.z);
 	// Kameranın dibindeki yaprak seyrelip kaybolur: ağacın altında yürürken ekran kapanmaz.
 	float d = length(CAMERA_POSITION_WORLD - wp);
 	fade = (1.0 + 0.012 * d) * mix(1.0, smoothstep(2.6, 5.2, d), smoothstep(1.3, 1.9, wp.y)); // alçak çalı kaybolmaz
@@ -35,7 +44,7 @@ void fragment() {
 	vec3 yuz = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	float yan = smoothstep(0.1, 0.46, abs(dot(yuz, VIEW)));
 	FOG = sis;
-	ALBEDO = vivid(mix(vec3(dot(c.rgb, vec3(0.3, 0.6, 0.1))), c.rgb, 0.72) * tone * vec3(0.56, 0.62, 0.66));
+	ALBEDO = vivid(mix(vec3(dot(c.rgb, vec3(0.3, 0.6, 0.1))), c.rgb, doygun) * tone * vec3(0.56, 0.62, 0.66));
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	EMISSION = ALBEDO * self;
 	ALPHA = c.a * fade * mix(0.2, 1.0, yan);

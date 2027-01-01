@@ -10,6 +10,7 @@ varying float a;
 uniform vec4 crack = vec4(0.0);
 varying vec3 lp;
 varying float front; // yan camlar çatlamaz
+uniform float damla = 1.0;
 
 float shatter() {
 	vec2 p = vec2(lp.z - crack.z, (lp.y - crack.y) * 1.35);
@@ -53,6 +54,21 @@ void fragment() {
 		ROUGHNESS = 1.0;
 		EMISSION = e * f / max(a, 0.05);
 		ALPHA = a;
+	}
+	// Yağmur damlaları: cam ıslanır, silecek geçtiği yayı temizler (damla: son geçişten beri biriken).
+	float yag = max(hava.w, hava.x * 0.3) * (front < 0.8 ? damla : 1.0);
+	if (!FRONT_FACING && hava.w > 0.01 && yag > 0.02) {
+		vec2 q = (front < 0.8 ? lp.zy : lp.xy) * vec2(46.0, 34.0);
+		q.y += TIME * (front < 0.8 ? 0.05 : 0.25) * (0.4 + fract(sin(floor(q.x) * 12.9) * 437.5));
+		vec2 g = floor(q);
+		float h = fract(sin(dot(g, vec2(12.99, 78.23))) * 43758.5);
+		vec2 f = fract(q) - 0.5 - (vec2(fract(h * 17.0), fract(h * 53.0)) - 0.5) * 0.5;
+		float r = 0.12 + 0.2 * fract(h * 91.0);
+		float l = length(f * vec2(1.0, 0.8));
+		float ic = smoothstep(r, r * 0.6, l) * step(h, yag);
+		ALBEDO = mix(ALBEDO, mix(vec3(0.1, 0.12, 0.13), vec3(0.75, 0.8, 0.84) * (car_env_gain + 0.05), smoothstep(-r, r, -f.y)), ic);
+		ALPHA = max(ALPHA, ic * 0.55);
+		ALPHA = max(ALPHA, yag * 0.1);
 	}
 	if (crack.w > 0.5 && front < 0.8 && lp.x > crack.x - 1.0) {
 		float s = shatter();

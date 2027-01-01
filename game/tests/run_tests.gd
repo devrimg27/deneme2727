@@ -926,6 +926,22 @@ func _voices() -> void:
 	for q in Data.BUYERS:
 		ok = ok and Konus.sex(Konus.voice_for(q.look, all)[0]) == int(q.look in Human.WOMEN) and Konus.TONE.has(q.look)
 	check(ok, "kadın kadın sesiyle, erkek erkek sesiyle konuşur")
+	# Kayıtlı sözler: listedeki her sözün kaydı var, kalıplar ve cümle cümle arama çalışıyor.
+	var eksik := []
+	var soz := {}
+	for q in load("res://tools/ses_listesi.gd").lines():
+		var t := Sesli.spoken(q[1])
+		if t == "":
+			continue
+		soz[q[0] + t] = true
+		if Sesli.path(q[0], t) == "":
+			eksik.append(q[0] + ": " + t)
+	check(eksik.is_empty() and soz.size() > 500, "her sözün kaydı var (%d söz, %d eksik: %s)" % [soz.size(), eksik.size(), str(eksik.slice(0, 6))])
+	check(Sesli.find("“Lastikler kabak, dişi kalmamış. Son ne olur? Ben 145.000 TL veririm.”", "mert", true).size() == 2, "pazarlık sözü iki kayıttan kurulur")
+	check(Sesli.find("Alo evlat! Şahin S hazır, kapının önünde seni bekliyor.", "necati").size() == 1, "adı geçen arabanın sözü kayıttan")
+	check(Sesli.find("Böyle bir söz kayıtlarda yok.", "necati").is_empty(), "kaydı olmayan söz telefona kalır")
+	check(Sesli.play(Sesli.find("Hayrını gör!", "y10")) > 0.4, "kaydın süresi bilinir")
+	Sesli.stop()
 	check(Konus.voice_for("ece", ["tr-TR"])[1] > 1.3 and Konus.voice_for("riza", ["tr-TR"])[1] < 0.7, "tek ses varsa rengi değişir")
 	check(Konus.secs(Cami.niyet(0), "oyuncu") < Cami.PRAYER[0][2] and Konus.secs("Bismillah. Niyet ettim Allah rızası için abdest almaya.", "oyuncu") < Cami.WASH[0][2], "niyet hareketten önce biter")
 	check("nafile" in Cami.niyet(-1) and "ikindi namazının" in Cami.niyet(1) and not "imama" in Cami.niyet(-1), "niyet vakte göre")

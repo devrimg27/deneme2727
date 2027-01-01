@@ -54,9 +54,12 @@ var ctl: Cabin
 var skid: Skid
 var steps: Adim
 var ezan: Ezan
+var ortam: Ortam
+var yagis: Yagis
 var puff: CPUParticles3D
 var dust: CPUParticles3D
 var gyro_b: Button
+var four_b: Button
 var trip := "free"
 var trip_m := 0.0
 var press_at := Vector2.INF
@@ -98,7 +101,7 @@ var styler: Style
 var outside: Outside
 ## "in": garajda, "out": sokakta.
 var where := "in"
-const OUT := ["walk", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "deals", "estate", "gallery", "reviews", "sevgili", "fiyat", "giyim", "tabela", "kart", "kartlar", "cokoyuncu", "hikaye", "dava", "atolye", "hurda", "hesap", "evrak"]
+const OUT := ["walk", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "deals", "estate", "gallery", "reviews", "sevgili", "fiyat", "giyim", "tabela", "kart", "kartlar", "cokoyuncu", "hikaye", "dava", "atolye", "hurda", "hesap", "evrak", "hava", "zincir"]
 ## Bu ekranlarda seviye atlama ve kapı haberleri araya girebilir.
 const CALM := ["room", "garage", "walk", "apps", "market", "buyers", "msgs", "mechanic", "atolye"]
 var town: World
@@ -117,6 +120,7 @@ func _ready() -> void:
 	get_tree().quit_on_go_back = false
 	font = _font(500)
 	bold = _font(750)
+	Ortam.lines()
 	_scene()
 	phone = Phone.new()
 	phone.m = self
@@ -132,11 +136,19 @@ func _ready() -> void:
 		get(k).m = self
 		add_child(get(k))
 	_layout()
-	for n in ["click", "good", "bad", "cash", "scrub", "engine", "door_open", "door_close", "ratchet", "clunk", "carpma", "kaza1", "kaza2", "kaza3", "korna", "tumsek", "mesaj", "hava", "disli", "kepenk", "tak"]:
+	for n in ["click", "good", "bad", "cash", "scrub", "engine", "door_open", "door_close", "ratchet", "clunk", "carpma", "kaza1", "kaza2", "kaza3", "korna", "tumsek", "mesaj", "hava", "zincir", "disli", "kepenk", "tak"]:
 		var p := AudioStreamPlayer.new()
 		p.stream = load("res://audio/%s.wav" % n)
+		if not n in ["click", "good", "bad", "cash", "mesaj"]:
+			p.bus = "Sahne"
 		add_child(p)
 		sounds[n] = p
+	ortam = Ortam.new()
+	add_child(ortam)
+	ortam.setup(self)
+	yagis = Yagis.new()
+	add_child(yagis)
+	yagis.setup(self)
 	visit = Visit.new()
 	visit.m = self
 	add_child(visit)
@@ -254,14 +266,16 @@ func _isit(stand: Node3D, at: Vector3, pb: ProgressBar) -> void:
 	var keep := level
 	var sokak := world_kind == "town"
 	var bak := [[at + Vector3(0, 2.4, 9), at], [at + Vector3(4, 3.0, -8), at]]
+	var ben: Car = null
 	if sokak:
 		# Oyuncunun arabası içeriden, sokakta polis, ambulans, trafik, açık kapılar, duman
 		var c := {"id": 1, "model": "sahin", "color": "Beyaz", "defects": [], "plate": "34 A 1"}
-		var ben := Car.new().build(c)
+		ben = Car.new().build(c)
 		stand.add_child(ben)
 		ben.position = at + Vector3(2, 0, 7)
 		ben.rotation.y = PI / 2
 		ben._konsol(true)
+		ctl.warm(ben, c)
 		var i := 0
 		for k in ["polis", "ambulans"]:
 			var q := Car.new().build(City.service_car(k, i), true)
@@ -292,8 +306,11 @@ func _isit(stand: Node3D, at: Vector3, pb: ProgressBar) -> void:
 		_kucuk()
 		for b in bak:
 			cam.global_transform = Transform3D(Basis.IDENTITY, b[0]).looking_at(b[1])
-			await get_tree().process_frame
-			await get_tree().process_frame
+			for far in 2: # önce farsız, sonra farlı: ikisinin programı ayrıdır
+				if ben:
+					ben.headlights(far == 1)
+				await get_tree().process_frame
+				await get_tree().process_frame
 	pb.value += 2
 	quality(keep)
 
@@ -551,18 +568,14 @@ func set_world(kind: String) -> void:
 			town.city.honked.connect(func(at: Vector3, model: String):
 				var d := at.distance_to(cam.global_position)
 				if d < 45 and screen in ["drive", "walk"]:
-					sounds.korna.stream = Voice.horn_of(model)
-					sounds.korna.pitch_scale = randf_range(0.96, 1.04)
-					sounds.korna.volume_db = -7.0 - d * 0.4
-					play("korna"))
+					ortam.shot(Voice.horn_of(model), at, -3.0, randf_range(0.96, 1.04)))
 			town.rules.flashed.connect(_radar_flash)
 			town.rules.papers = func(): return Bakim.check(cur) if trip != "test" else {}
 			town.rules.fined.connect(_fined)
 			town.city.banged.connect(func(at: Vector3):
 				var d := cam.global_position.distance_to(at)
 				if d < 90 and where == "out":
-					sounds.carpma.volume_db = lerpf(0, -26, d / 90)
-					play("carpma"))
+					ortam.shot(sounds.carpma.stream, at, 4.0))
 		town.visible = true
 		town.front()
 		town.loose.heard = thud
@@ -591,6 +604,8 @@ func set_world(kind: String) -> void:
 		return
 	RenderingServer.global_shader_parameter_set("night", Game.night() if kind in ["cami", "kilise"] else 0.0)
 	RenderingServer.global_shader_parameter_set("lamba", 0.0)
+	RenderingServer.global_shader_parameter_set("hava", Vector4.ZERO)
+	Human.rain = false
 	sun.light_color = Color("fff0d8")
 	if kind == "strip":
 		World.daylight(env, sun, 1.0, false)
@@ -674,6 +689,8 @@ func _frame(dt: float) -> void:
 	if Game.autosave:
 		_adapt(dt)
 	_clock(dt)
+	ortam.step(dt)
+	yagis.step(dt)
 	_pack_ads(dt)
 	if Konus.place != "" and not hears(Konus.place):
 		Konus.hush()
@@ -832,6 +849,16 @@ func _roll_step(dt: float) -> void:
 		go("garage", cur)
 
 ## Kepenk motorunun sesi.
+## Hava değişti: sokağın ışığı, göğü, sisi yeniden kurulur.
+func repaint() -> void:
+	if world_kind == "town":
+		World.daylight(env, sun, night_at)
+		Ic.tone(get_tree(), env)
+		if not world.leaves.is_empty(): # yalnız geniş yapraklılar sararır
+			world.leaves[0].set_shader_parameter("guz", Hava.autumn())
+		if world.dag:
+			world.dag.season()
+
 func blind_sound(up: bool) -> void:
 	sounds.kepenk.pitch_scale = 1.04 if up else 0.94
 	play("kepenk")
@@ -1064,7 +1091,7 @@ func back() -> void:
 		go("walk")
 	elif screen in ["apps", "tools"]:
 		home()
-	elif screen in ["msgs", "bankapp", "road", "raceapp", "deals", "estate", "reviews", "sevgili", "hikaye", "dava", "hesap", "evrak"] or screen == "gallery" and get_meta("gal_from", "") == "apps":
+	elif screen in ["msgs", "bankapp", "road", "raceapp", "deals", "estate", "reviews", "sevgili", "hikaye", "dava", "hesap", "evrak", "hava"] or screen == "gallery" and get_meta("gal_from", "") == "apps":
 		go("apps")
 	elif screen == "fiyat":
 		phone.leave_price()
@@ -1280,6 +1307,8 @@ func _layout() -> void:
 	gyro_b = _tus("gyro", "Jiroskop", func(): set_gyro(not pad.gyro))
 	gyro_b.col = Color("4be07a")
 	pad.add_child(gyro_b)
+	four_b = _tus("four", "4x4", _four)
+	pad.add_child(four_b)
 	ctl = Cabin.new()
 	pad.add_child(ctl)
 	ctl.setup(self)
@@ -1321,6 +1350,20 @@ func _layout() -> void:
 	ui.add_child(harita)
 	ui.add_child(modal)
 
+## Dört çeker kolu: arka çeker, 4x4, ağır vites. Ağır vitese ancak yavaşken geçilir.
+func _four() -> void:
+	var to := (drive.mode + 1) % 3
+	if to == 2 and drive.kmh() > 15:
+		to = 0
+		toast("Ağır vites için yavaşla.")
+	drive.mode = to
+	cur["cekis"] = to
+	play("disli")
+	if to == 1:
+		_feel("dort", "Dört teker de çekiyor: kaygan yolda ve yokuşta tutunur. Ama fren mesafesi kısalmaz!")
+	elif to == 2:
+		_feel("agir", "Ağır vites: çok güçlü çeker ama yavaş gider. Karlı dik yokuş için.")
+
 func _tus(k: String, t: String, f: Callable) -> Tus:
 	var b := Tus.new().setup(k, t)
 	b.pressed.connect(func():
@@ -1341,7 +1384,7 @@ func _bar(c: Color, h: int) -> ProgressBar:
 
 func _hud() -> void:
 	cash_l.text = Data.money(Game.s.cash)
-	info_l.text = "%s %s\nSeviye %d, %s" % [Data.DAYS[Game.weekday()], Game.clock(Game.s.time), Game.level(), Game.rank()]
+	info_l.text = "%s %s, %d°\nSeviye %d, %s" % [Data.DAYS[Game.weekday()], Game.clock(Game.s.time), roundi(Hava.degrees()), Game.level(), Game.rank()]
 	bar.value = Game.level_progress()
 
 # --- Saat ---
@@ -1798,6 +1841,9 @@ func _s_estate() -> void:
 func _s_hikaye() -> void:
 	phone.saga()
 
+func _s_hava() -> void:
+	phone.weather()
+
 func _s_evrak() -> void:
 	phone.papers()
 
@@ -1833,6 +1879,9 @@ func _s_bank() -> void:
 
 func _s_mechanic() -> void:
 	places.mechanic()
+
+func _s_zincir() -> void:
+	sheet.visible = false
 
 func _s_atolye() -> void:
 	places.workshop()
@@ -2985,6 +3034,7 @@ func start_drive(c: Dictionary, from := [], why := "free") -> void:
 		drive.angle = from[2]
 	drive.pos = Vector2(p.x, p.z)
 	drive_cam = drive.angle
+	car_node.cockpit(cabin)
 	voice.setup(c)
 	quit_b.text = "Testi bitir" if why == "test" else "Çekici"
 	pad.sel = "D"
@@ -3012,6 +3062,8 @@ func _s_drive() -> void:
 
 func _drive_near() -> String:
 	var p := Vector3(drive.pos.x, 0, drive.pos.y)
+	if p.x < Dag.EDGE:
+		return ""
 	if p.x > 899.0:
 		return "pist" if not town.dogu.paid and p.distance_to(Vector3(Dogu.GATE - 4.0, 0, Dogu.ZB)) < 14.0 and p.x < Dogu.GATE and car_node.position.y < 3.0 else ""
 	for k in ([["expert", World.EXPERT]] if trip == "test" else [["garage", World.GARAGE], ["wash", World.WASH], ["fuel", World.STATION], ["mechanic", World.MECHANIC], ["expert", World.EXPERT], ["scrap", World.SCRAP], ["depot", World.DEPOT], ["gallery", World.GALLERY + Vector2(1, -0.2)]]):
@@ -3111,7 +3163,7 @@ func _drive_step(dt: float) -> void:
 	var v := drive.kmh()
 	car_node.position.x = drive.pos.x
 	car_node.position.z = drive.pos.y
-	drive.grade = car_node.get_meta("tilt", Vector3.ZERO).y if Dogu.deck(car_node.position) > Dogu.NONE else 0.0
+	drive.grade = car_node.get_meta("tilt", Vector3.ZERO).y if Dogu.deck(car_node.position) > Dogu.NONE or Dag.on_road(car_node.position) else 0.0
 	var h: Vector2 = town.city.settle(car_node, drive.angle, dt * 3) # teker zemini hemen izler, gövdeyi yaylar yumuşatır
 	kaza.step(dt, town)
 	_kerb()
@@ -3125,7 +3177,7 @@ func _drive_step(dt: float) -> void:
 		return
 	_aftermath(dt, c)
 	# Bordüre çıkınca tok bir ses ve küçük bir yavaşlama; hasar yok.
-	if rough > 0.0 or Dogu.deck(car_node.position) > Dogu.NONE: # kasisin sesi ayrıdır, köprü yolu ise yokuştur
+	if rough > 0.0 or Dogu.deck(car_node.position) > Dogu.NONE or Dag.on_road(car_node.position): # kasisin sesi ayrıdır, köprü yolu ise yokuştur
 		last_h = h
 	elif maxf(absf(h.x - last_h.x), absf(h.y - last_h.y)) > 0.07:
 		last_h = h
@@ -3143,7 +3195,9 @@ func _drive_step(dt: float) -> void:
 		toast("Geldin: " + outside.goal_name)
 		outside.set_goal(null)
 		draw_screen()
-	if Dogu.on_road(car_node.position):
+	if Dag.on_road(car_node.position):
+		town.rules.limit = 50
+	elif Dogu.on_road(car_node.position):
 		town.rules.limit = 0 if car_node.position.x > 940 and car_node.position.y < 3.0 else 50
 		_track(v, dt)
 	else:
@@ -3161,13 +3215,14 @@ func _drive_step(dt: float) -> void:
 	car_node.smoke.emitting = ctl.on and Game.sick(c, "oil") and gas > 0.3
 	voice.update(drive.rpm, gas if drive.gear >= 0 else brake, ctl.on, cabin, dt)
 	# Hava kararınca farlar kendiliğinden yanar; elle söndürürsen o yolculukta karışmaz.
-	if night_at > 0.3 and not ctl.beam and not ctl.dusk:
+	var dim := maxf(night_at, maxf(Hava.look()[3] * 0.9, maxf(Hava.raining(), Hava.snowing()) * 0.6))
+	if dim > 0.3 and not ctl.beam and not ctl.dusk:
 		ctl.beam = true
 		ctl._apply()
-	if night_at > 0.3:
+	if dim > 0.3:
 		ctl.dusk = true
-	car_node.night_lights(ctl.beam and night_at > 0.35)
-	if ctl.beam and night_at <= 0.35 and not car_node.get_meta("beam", false):
+	car_node.night_lights(ctl.beam and dim > 0.35)
+	if ctl.beam and dim <= 0.35 and not car_node.get_meta("beam", false):
 		car_node.headlights(true)
 	# Kamera gecikmeli döner, hızlandıkça açılır ve hafif uzaklaşır: hız hissi.
 	drive_cam = lerp_angle(drive_cam, drive.angle + (PI if drive.gear < 0 and drive.vx < -1.5 else 0.0), 1.0 - exp(-dt * 3.2))
@@ -3211,8 +3266,11 @@ func _drive_step(dt: float) -> void:
 	air_b.visible = c.get("ride", "stok") == "hava"
 	air_b.text = Data.AIR[posmod(c.get("air", 1) - 1, 3)][0]
 	gyro_b.lit = pad.gyro
+	four_b.visible = drive.four
+	four_b.lit = drive.mode > 0
+	four_b.text = ["Arka çeker", "4x4", "Ağır 4x4"][drive.mode]
 	out_b.lit = out_b.visible
-	for b in [cabin_b, gyro_b, horn_b, quit_b, out_b, air_b]:
+	for b in [cabin_b, gyro_b, horn_b, quit_b, out_b, air_b, four_b]:
 		if not b.visible:
 			continue
 		b.size = Vector2(118, 130)
@@ -3471,8 +3529,40 @@ func _ground() -> void:
 				left += 0.25
 	drive.soft = right + left
 	drive.edge = (right - left) * 2.0
+	drive.yol = Hava.hold(world, car_node.position, absf(drive.vx), false, drive.lug)
+	drive.zincir = Hava.hold(world, car_node.position, absf(drive.vx), true, drive.lug) if Hava.chained(cur) else 0.0
+	drive.kar = Hava.snow_at(car_node.position) * (0.15 if Hava.salted(world, car_node.position) else 1.0)
+	_chains()
+	if maxf(drive.yol, drive.zincir) < 0.45 and drive.kmh() > 25:
+		_feel("kaygan", "Yol çok kaygan: yavaş git, frene hafif bas.")
 	if drive.soft > 0.9 and drive.kmh() > 40 and drive.lug < 0.5:
 		_feel("cim", "Çimdesin: tekerler az tutar, araba yavaşlar.")
+
+## Zincirle giderken: takırtı, aşınma ve kopma.
+var chain_t := 0.0
+func _chains() -> void:
+	if cur.get("gergi", {}).is_empty():
+		return
+	var v := drive.kmh()
+	var dt := get_process_delta_time()
+	chain_t -= dt * v
+	if chain_t < 0 and v > 3 and Game.s.sound:
+		chain_t = 14.0
+		sounds.zincir.pitch_scale = randf_range(0.8, 1.15) + v * 0.004
+		sounds.zincir.volume_db = -14.0 if Hava.snow_at(car_node.position) > 0.08 else -7.0
+		sounds.zincir.play()
+	match Zincir.drive(cur, v, Hava.snow_at(car_node.position), dt):
+		"hizli":
+			_feel("zhiz", "Zincirle 50'yi geçme, kopar!")
+		"gevsek":
+			_feel("zgev", "Zincir gevşek, çamurluğa vuruyor. Dur, yeniden ger.")
+		"kuru":
+			_feel("zkuru", "Burada kar yok. Zinciri sök, asfalt onu yer.")
+		"koptu":
+			play("bad")
+			play("tumsek")
+			car_node.refresh(cur)
+			toast("Zincir koptu! Yenisini almadan karda çıkamazsın.", 4)
 
 ## Kilitlenen, kayan ya da patinaj yapan tekerlek asfaltta iz bırakır, sertse duman çıkarır.
 func _marks(v: float) -> void:
@@ -3633,7 +3723,7 @@ func _takla_step(dt: float) -> void:
 	town.city.hazard_car = true
 	town.city.step(dt, Vector3(at.x, 0, at.z))
 	outside.draw_map(at, drive.angle + PI / 2, dt)
-	for x in [act, out_b, quit_b, air_b, cabin_b]:
+	for x in [act, out_b, quit_b, air_b, four_b, cabin_b]:
 		x.visible = false
 	for x in [ctl, pad]:
 		x.modulate.a = 0.0
@@ -4332,7 +4422,7 @@ func sound_settings() -> void:
 		sound_settings.call_deferred()
 	var talk: bool = Game.s.get("speech", true)
 	var e := Ezan.mode()
-	var text := "İnsanlar senin telefonunun Türkçe sesiyle konuşur. Mahallede arada bir ezan okunur (en çok 15 dakikada bir); öteki vakitler yazıyla haber verilir. Kilisenin çanı sabah ve akşamüstü çalar, ezanla hiç çakışmaz."
+	var text := "İnsanların her birinin kendi sesi var. Mahallede arada bir ezan okunur (en çok 15 dakikada bir); öteki vakitler yazıyla haber verilir. Kilisenin çanı sabah ve akşamüstü çalar, ezanla hiç çakışmaz."
 	if not Konus.ready():
 		text += "\n\nTelefonunda Türkçe konuşma sesi bulunamadı. Telefonun Ayarlar bölümünde \"Metin okuma\" yaz, Türkçe sesi indir."
 	ask("Ses, konuşma ve ezan", text, [["Tamam", Callable()],

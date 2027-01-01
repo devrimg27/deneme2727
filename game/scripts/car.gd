@@ -145,6 +145,10 @@ func _dress(m: MeshInstance3D, by: Dictionary) -> void:
 func build(c: Dictionary, simple := false) -> Car:
 	lite = simple
 	set_meta("model", c.model)
+	# Konsol arkada okunmaya başlar: içeriye ilk bakışta beklenmez.
+	var kok := "res://models/kokpit/%s.glb" % c.model
+	if not lite and not Kit.keep.has(kok) and ResourceLoader.exists(kok):
+		ResourceLoader.load_threaded_request(kok)
 	var d: Dictionary = CarMeta.M[c.model]
 	if c.has("body") or c.has("service"):
 		set_meta("service", true)
@@ -727,7 +731,7 @@ func _konsol(on: bool) -> void:
 			paints[id].set_shader_parameter("kabin", Vector3(p.y + 0.12, p.x - 0.12, p.y - 0.02 if get_meta("model") == "kasirga" else 0.0))
 		take.skin.append_array(take.trim)
 		var far: float = q[2] / 0.7
-		var kit: Node3D = load("res://models/kokpit/%s.glb" % get_meta("model")).instantiate()
+		var kit: Node3D = Kit.scene("res://models/kokpit/%s.glb" % get_meta("model")).instantiate()
 		var wheel_: AABB = take.old[0].get_aabb() if not take.old.is_empty() else AABB(Vector3.ZERO, Vector3.ONE * 0.37)
 		var ax := steer_axis * (1.0 if steer_axis.x > 0 else -1.0)
 		for m: MeshInstance3D in kit.find_children("*", "MeshInstance3D", true, false):
@@ -1316,6 +1320,7 @@ func _plates(c: Dictionary) -> void:
 func refresh(c: Dictionary, dirt := -1.0, fog := -1.0, fogs := []) -> void:
 	if not c.get("kit", []).is_empty():
 		_fetch_kit()
+	Zincir.show_on(self, c)
 	var col := Data.rgb(c.color)
 	for id in paints:
 		var k := col
@@ -1766,6 +1771,8 @@ func _mods(c: Dictionary) -> void:
 		glass.set_shader_parameter("tint", Color(Color(String(Data.TINTS[cam].hex)) * 0.6, 0.72 if cam == "duman" else 0.9) if cam != "stok" else (Color(0.02, 0.025, 0.03, 0.9) if Game.mod(c, "film") > 0 else Color(0.03, 0.045, 0.05, 0.4)))
 
 ## Sürüşte ağırlık aktarımı ve tekerlek dönüşü. roll: yol, steer: ön teker açısı.
+var kar_tut := 1.0
+var kar_was := 1.0
 func pose(p: CarPhysics, dt: float) -> void:
 	yay.step(dt, get_meta("tilt", Vector3.ZERO), p.ax, p.ay, p.vx, p.stiff, p.tired, p.soft)
 	if p.landed > 0.0: # kalkan tekerler yere düştü
@@ -1776,6 +1783,13 @@ func pose(p: CarPhysics, dt: float) -> void:
 	chassis.rotation = Vector3(yay.roll, 0, yay.pitch)
 	roll(p.vx * dt, p.steer)
 	parts.steer.basis = Basis(steer_axis, p.steer * 5.0)
+	# Giden arabanın üstündeki kar uçar, duranınki birikir.
+	if Hava.snow() > 0.02:
+		kar_tut = clampf(kar_tut - maxf(0.0, absf(p.vx) - 4.0) * dt * 0.006, 0.0, 1.0)
+		if absf(kar_tut - kar_was) > 0.03:
+			kar_was = kar_tut
+			for id in paints:
+				paints[id].set_shader_parameter("kar_tut", kar_tut)
 
 ## Her teker kendi altındaki zemine iner; yük azalınca yayı onu aşağı iter, gövde o yana yatar.
 func _feet(p: CarPhysics, dt: float) -> void:

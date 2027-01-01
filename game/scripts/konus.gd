@@ -1,5 +1,5 @@
 class_name Konus
-## İnsanların sesi: telefonun kendi Türkçe seslendirmesi okur. Türkçe ses yoksa yazı yine görünür, oyun sessiz sürer.
+## İnsanların sesi: önce kayıtlı söz (Sesli), yoksa telefonun kendi Türkçe seslendirmesi. O da yoksa yazı yine görünür, oyun sessiz sürer.
 
 ## görünüş -> [ses rengi, hız]. Ses rengi 1'den küçükse kalın, büyükse ince.
 const TONE := {"riza": [0.78, 0.86], "cengiz": [0.86, 1.12], "mert": [1.12, 1.12], "haydar": [0.82, 1.0], "bekir": [0.8, 0.93], "kemal": [0.92, 0.98], "tolga": [1.05, 1.1], "necati": [0.72, 0.92],
@@ -113,6 +113,14 @@ static func say(s: String, who: String, where := "") -> float:
 	last_who = who
 	place = where
 	var t := secs(s, who)
+	if on():
+		var rec := Sesli.find(s, who, where == "visit")
+		if not rec.is_empty():
+			if busy:
+				DisplayServer.tts_stop()
+			busy = false
+			return Sesli.play(rec)
+		Sesli.stop()
 	if on() and ready():
 		var v := voice_for(who, list())
 		busy = true
@@ -121,6 +129,7 @@ static func say(s: String, who: String, where := "") -> float:
 
 static func hush() -> void:
 	place = ""
+	Sesli.stop()
 	if busy:
 		busy = false
 		DisplayServer.tts_stop()

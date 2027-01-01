@@ -31,7 +31,7 @@ func _lines(items: Array) -> VBoxContainer:
 	return v
 
 func street(c: Dictionary) -> String:
-	return World.PARK[c.spot][4]
+	return City.spot(c.spot).name
 
 # --- Ana ekran ---
 func apps() -> void:
@@ -46,7 +46,7 @@ func apps() -> void:
 		["alet", "Aletlerim", Color("7a4d2a"), func(): m.go("tools")], ["bayrak", "Yarışlar", Color("5b2a9c"), func(): m.go("raceapp")], ["ayar", "Ayarlar", Color("5a6468"), m.settings], ["fiyat", "Kaç Eder?", Color("0f8a5f"), open_price],
 		["giysi", "Gardırop", Color("b0417c"), m.styler.open_wear], ["dunya", "Çok oyunculu", Color("3a1d6e"), func(): m.go("cokoyuncu")],
 		["kitap", "Yadigâr", Color("8d1c22"), func(): m.go("hikaye")], ["ruhsat", "Evrak" + (" (!)" if Bakim.on() and Game.s.garage.any(func(c): return not c.get("emanet", false) and not Bakim.missing(c).is_empty()) else ""), Color("1b6b5a"), func(): m.go("evrak")], ["terazi", "Mahkeme" + (" (%d)" % Game.open_cases().size() if not Game.open_cases().is_empty() else ""), Color("4b3a5e"), func(): m.go("dava")],
-		["mesaj", "Bize yaz", Color("c4402c"), Bildir.open.bind(m)]]
+		["h_" + Hava.now_kind(), "Hava %d°" % roundi(Hava.degrees()), Color("3f7fb0"), func(): m.go("hava")], ["mesaj", "Bize yaz", Color("c4402c"), Bildir.open.bind(m)]]
 	m.body.add_child(m.gold("Mağaza: özel motorlar ve paketler", func():
 		m.set_meta("store_from", "apps")
 		m.go("store")))
@@ -144,6 +144,38 @@ func papers() -> void:
 		m.body.add_child(m.label("Araban yok.", 34))
 	m.foot.add_child(m.button("Geri", func(): m.go("apps"), m.PETROL))
 	m.tip("evrak", "Necati Usta", "Her arabanın muayenesi ve sigortası olur evlat. Muayenesi bitik arabayı alıcı ucuza ister, polis de ceza yazar. Sigorta birine çarparsan tazminatın çoğunu öder, ama kaçarsan ödemez.")
+
+const PARTS := ["Gece", "Sabah", "Öğlen", "Akşam"]
+## Hava durumu: şimdi, yolun hâli, önümüzdeki üç gün. Uzak günün tahmini daha çok şaşar.
+func weather() -> void:
+	_app("Hava", "%s, %d. gün" % [Hava.SEASONS[Hava.season()], Game.s.day])
+	var k := Hava.now_kind()
+	var big := Glyph.new()
+	big.kind = "h_" + k
+	big.font = m.bold
+	big.custom_minimum_size = Vector2(190, 150)
+	var warn := Hava.warn()
+	m.body.add_child(m.card([m.row([big, _lines([m.label("%d°" % roundi(Hava.degrees()), 84, m.INK, true), m.label(Hava.NAMES[k], 38, m.INK, true), m.label(warn if warn != "" else "Yollar kuru", 30, m.RED if warn != "" else m.GREEN, true)])], 24)]))
+	for d in 4:
+		var day := int(Game.s.day) + d
+		var cells := []
+		for p in 4:
+			if d == 0 and p < Hava.part_at(Game.s.time):
+				continue
+			var f := Hava.forecast(day, p)
+			var g := Glyph.new()
+			g.kind = "h_" + f[2]
+			g.font = m.bold
+			g.custom_minimum_size = Vector2(0, 92)
+			var a: Label = m.label(PARTS[p], 26, m.MUTED)
+			var b: Label = m.label("%d°" % f[1], 34, m.INK, true)
+			for l in [a, b]:
+				l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			cells.append(_lines([a, g, b]))
+		if not cells.is_empty():
+			m.body.add_child(m.card([m.label(["Bugün", "Yarın"][d] if d < 2 else Data.DAYS[(day - 1) % 7], 32, m.INK, true), m.row(cells, 8)]))
+	m.body.add_child(m.label("Tahmindir, uzak günlerde şaşabilir.", 26, m.MUTED))
+	m.foot.add_child(m.button("Geri", func(): m.go("apps"), m.PETROL))
 
 func account() -> void:
 	var c: Dictionary = m.cur
@@ -291,6 +323,31 @@ func _tab(t: String) -> void:
 	m.go("market")
 
 class Glyph extends Control:
+	## Hava simgesi: güneş, bulut, damla, kar tanesi.
+	func _sky(c: Vector2, k: String) -> void:
+		var pale := get_parent() is Button # renkli düğmenin üstünde açık, beyaz kartta koyu çizilir
+		var cloud := Color("f4f1e8") if pale else Color("8fa0ab")
+		if k in ["acik", "parcali"]:
+			var o := c + (Vector2(-18, -14) if k == "parcali" else Vector2.ZERO)
+			for i in 8:
+				draw_line(o + Vector2.from_angle(i * PI / 4) * 32, o + Vector2.from_angle(i * PI / 4) * 44, Color("f5b81c"), 6, true)
+			draw_circle(o, 25, Color("f5b81c"))
+		if k != "acik":
+			var o := c + Vector2(4, 4 if k in ["parcali", "bulut"] else -12)
+			for q in [[-24, 4, 18], [0, -8, 25], [25, 3, 19]]:
+				draw_circle(o + Vector2(q[0], q[1]), q[2], cloud)
+			draw_rect(Rect2(o + Vector2(-26, 2), Vector2(53, 20)), cloud)
+		if k in ["yagmur", "saganak"]:
+			for i in 3 if k == "yagmur" else 5:
+				var x := -22.0 + i * (22.0 if k == "yagmur" else 11.0)
+				draw_line(c + Vector2(x + 5, 18), c + Vector2(x - 3, 40), Color("bfe3ff") if pale else Color("2f6fd0"), 5, true)
+		if k in ["kar", "tipi"]:
+			for i in 3 if k == "kar" else 5:
+				draw_circle(c + Vector2(-22.0 + i * (22.0 if k == "kar" else 11.0), 24 + (i % 2) * 14), 5.5, Color.WHITE if pale else Color("6fa8d8"))
+		if k == "sis":
+			for i in 3:
+				draw_line(c + Vector2(-34 + i * 6, 18 + i * 11), c + Vector2(30 + i * 4, 18 + i * 11), cloud, 6, true)
+
 	var kind := ""
 	var badge := 0
 	var font: Font
@@ -373,6 +430,8 @@ class Glyph extends Control:
 					draw_line(c + Vector2(-40, y), c + Vector2(40, y), Color("3a1d6e"), 5)
 				r.call(-size.x / 2 + 8, -size.y / 2 + 8, 132, 38, Color("f5b81c"), 12)
 				draw_string(font, Vector2(8, 36), "YAKINDA", HORIZONTAL_ALIGNMENT_CENTER, 132, 26, Color("17262b"))
+			"h_acik", "h_parcali", "h_bulut", "h_yagmur", "h_saganak", "h_kar", "h_tipi", "h_sis":
+				_sky(c, kind.trim_prefix("h_"))
 			"kitap":
 				for x in [-1, 1]:
 					draw_colored_polygon(PackedVector2Array([c + Vector2(x * 3, -30), c + Vector2(x * 56, -42), c + Vector2(x * 56, 34), c + Vector2(x * 3, 46)]), w)
@@ -967,7 +1026,7 @@ func _bring(model: String) -> void:
 func market() -> void:
 	_app("Elden Ele", "2. el araç ilanları")
 	var tabs := []
-	for t in [["al", "İlanlar (%d)" % Game.s.market.size()], ["sat", "Benimkiler (%d)" % Game.s.garage.size()]]:
+	for t in [["al", "İlanlar (%d)" % Game.s.market.filter(func(c): return not c.has("yuz")).size()], ["sat", "Benimkiler (%d)" % Game.s.garage.size()]]:
 		var b: Button = m.button(t[1], func():
 			tab = t[0]
 			m.go("market"), m.YELLOW if tab == t[0] else BEIGE)
@@ -995,7 +1054,7 @@ func market() -> void:
 		b.add_theme_font_size_override("font_size", 28)
 		sorts.append(b)
 	m.body.add_child(m.row(sorts, 10))
-	var list: Array = Game.s.market.duplicate()
+	var list: Array = Game.s.market.filter(func(c): return not c.has("yuz")) # Dede ilan vermez
 	if order > 0:
 		list.sort_custom(func(a, b): return a.ask < b.ask if order == 1 else a.km < b.km)
 	if list.is_empty():

@@ -127,6 +127,8 @@ func _gather() -> void:
 		if id in ["cami", "kilise"]:
 			about = Data.PLACES[id]
 		spots.append({"id": id, "name": Game.name_of(id, SHORT[id]), "pos": o.place_at(id), "kind": "yer" if on or id in ["cami", "kilise"] else "kapali", "about": about})
+	spots.append({"id": "yayla", "name": "Yayla Köyü", "pos": Yayla.spot().pos, "kind": "yer", "about": "Dede bugün araba satıyor" if not Yayla.car().is_empty() else ("Kar yağınca Dede nadir araba satar" if Game.level() >= Yayla.OPEN else "Dağın tepesindeki köy")})
+	spots.append({"id": "zincirci", "name": "Zincirci", "pos": Zincir.shop(), "kind": "yer", "about": "Kar zinciri satar"})
 	spots.append({"id": "istasyon", "name": "Benzinlik", "pos": World.new_pos(World.STATION.x, World.STATION.y - 0.5), "kind": "yer", "about": "Benzin al"})
 	spots.append({"id": "yikama", "name": "Oto Yıkama", "pos": World.new_pos(World.WASH.x, World.WASH.y - 0.5), "kind": "yer", "about": "Kirli arabanı yıka"})
 	for id in World.SIGHTS:
@@ -250,6 +252,7 @@ func _move(px: Vector2) -> void:
 	mid -= px / zoom
 	var a := Vector2(World.ORIGIN) * -World.T - Vector2.ONE * 7
 	var b := a + Vector2(World.COLS, World.ROWS) * World.T + Vector2(530, 0) # köprü ve test pisti
+	a.x -= 590 # yayla
 	var h := area() / 2 / zoom
 	for k in 2:
 		mid[k] = (a[k] + b[k]) / 2 if h[k] * 2 > b[k] - a[k] + 160 else clampf(mid[k], a[k] + h[k] - 80, b[k] - h[k] + 80)
@@ -312,8 +315,12 @@ func tap(p: Vector2) -> void:
 			return
 		if at3.x > 905:
 			at3 = Vector3(893, 0, Dogu.ZA if at3.z < -56 else Dogu.ZB)
+		var up := at3.x < Dag.EDGE
+		if up:
+			at3 = Dag.road[Dag.at(at3)]
 		# Boş bir yere dokunursa en yakın yola bayrak diker.
-		at3 = plan.road_mid(plan._road_near(at3))
+		if not up:
+			at3 = plan.road_mid(plan._road_near(at3))
 		spots = spots.filter(func(q): return q.kind != "bayrak")
 		best = {"id": "bayrak", "name": "İşaretlediğin yer", "pos": at3, "kind": "bayrak", "about": ""}
 		spots.append(best)
@@ -355,6 +362,16 @@ func _draw_ground() -> void:
 					var e := plan.edge_mid(q, d)
 					ground.draw_line(Vector2(c.x, c.z), Vector2(e.x, e.z), tone, w)
 
+	# Batı: dağ, orman, yayla yolu
+	ground.draw_rect(Rect2(DagData.X0, DagData.Z0 + 20, DagData.W, DagData.H - 20), Color("4c6b3e"))
+	Dag.at(Vector3.ZERO)
+	for q in [[170.0, Vector2(-560, -170), Color("57764a")], [110.0, Vector2(-600, -190), Color("648253")], [44.0, DagData.VILLAGE, Color("8a9a62")]]:
+		ground.draw_circle(q[1], q[0], q[2])
+	var bends := PackedVector2Array([Vector2(-250, Dag.ZA)])
+	for q in Dag.road:
+		bends.append(Vector2(q.x, q.z))
+	for w in [[12.0, Color("40463f")], [8.6, Color("fbf8ee")]]:
+		ground.draw_polyline(bends, w[1], w[0])
 	# Doğu: çim, köprü yolu, test pisti
 	ground.draw_rect(Rect2(945, -110, 530, 260), Color("6f8f52"))
 	ground.draw_rect(Rect2(945, 105, 55, 46), Color("4d86a8"))
@@ -372,7 +389,7 @@ func _draw_top() -> void:
 			top.draw_line(at(route[i]), at(route[i + 1]), w[1], w[0])
 			top.draw_circle(at(route[i]), w[0] / 2, w[1])
 	var used: Array[Rect2] = []
-	for q in [["ESKİ MAHALLE", Vector3(-20, 0, -118)], ["YENİ ŞEHİR", Vector3(620, 0, -250)], ["DENİZ", Vector3(300, 0, 150)]]:
+	for q in [["ESKİ MAHALLE", Vector3(-20, 0, -118)], ["YENİ ŞEHİR", Vector3(620, 0, -250)], ["DENİZ", Vector3(300, 0, 150)], ["YAYLA", Vector3(-560, 0, -330)]]:
 		var s := f.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 40)
 		top.draw_string_outline(f, at(q[1]) - Vector2(s.x / 2, 0), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 40, 10, Color(m.INK, 0.35))
 		top.draw_string(f, at(q[1]) - Vector2(s.x / 2, 0), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color(1, 1, 1, 0.62))

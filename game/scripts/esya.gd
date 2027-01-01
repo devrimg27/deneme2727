@@ -222,7 +222,7 @@ func _land(p: Vector3) -> void:
 		for x in MAP + 1:
 			var q := Vector3(ground_at.x + x - MAP / 2.0, p.y, ground_at.z + z - MAP / 2.0)
 			var v := world._val(q)
-			var e := Dogu.deck(q) if q.x > 899.0 else Dogu.NONE # köprüde yer yüksektedir
+			var e := Dogu.deck(q) if q.x > 899.0 else (Dag.deck(q) if q.x < Dag.EAST else Dogu.NONE) # köprüde yer yüksektedir
 			d[z * (MAP + 1) + x] = (e if e > Dogu.NONE and v != 2 else (World.LEVEL[v] if v != 2 else 3.5 + (p.y if p.y > 1.0 else 0.0)))
 	h.map_data = d
 	(ground.get_child(0) as CollisionShape3D).shape = h

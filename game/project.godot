@@ -113,3 +113,7 @@ canli={
 "type": "float",
 "value": 1.0
 }
+hava={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

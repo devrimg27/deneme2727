@@ -9,6 +9,7 @@ var photo := ""
 var city: City
 var yard: Hurda
 var rules: Kural
+var dag: Dag
 var dogu: Dogu # köprü yolu ve test pisti
 
 func _photo(id: String, height := 1.6, radius := 30.0, gain := 1.0) -> void:
@@ -125,6 +126,8 @@ func is_road(c: Vector2i) -> bool:
 func inside(p: Vector3) -> bool:
 	if p.x > 899.0 and p.x < 1470.0 and Dogu.val(p) < 4:
 		return true
+	if p.x < Dag.EAST and Dag.val(p) < 4:
+		return true
 	return p.x > -(ORIGIN.x + 0.5) * T + 1 and p.x < (COLS - ORIGIN.x - 0.5) * T - 1 and p.z > -(ORIGIN.y + 0.5) * T + 1 and p.z < (ROWS - ORIGIN.y - 0.5) * T - 1
 
 ## Izgaradaki değer: 0 asfalt, 1 kaldırım ya da çim, 2 engel, 3 yol kenarı toprağı.
@@ -135,6 +138,10 @@ func _val(p: Vector3) -> int:
 		if dogu and dogu.shut(p):
 			return 2
 		var e := Dogu.val(p)
+		if e < 4:
+			return e
+	if p.x < Dag.EAST:
+		var e := Dag.val(p)
 		if e < 4:
 			return e
 	const N := TownData.N
@@ -152,6 +159,10 @@ func ground(p: Vector3) -> float:
 	if p.x > 899.0:
 		var e := Dogu.deck(p)
 		if e > Dogu.NONE:
+			return e
+	elif p.x < Dag.EAST:
+		var e := Dag.deck(p)
+		if e > Dag.NONE:
 			return e
 	var h := 0.0
 	for d in [Vector3(0.1, 0, 0.1), Vector3(-0.1, 0, 0.1), Vector3(0.1, 0, -0.1), Vector3(-0.1, 0, -0.1)]:
@@ -179,13 +190,13 @@ func _rise(p: Vector3) -> float:
 		return 0.0
 	x -= i
 	z -= int(z)
-	return maxf(0.0, 0.08 + lerpf(lerpf(_hy[k], _hy[k + 1], x), lerpf(_hy[k + _hw], _hy[k + _hw + 1], x), z) / 100.0)
+	return Dag.hill(p.x, p.z) * maxf(0.0, 0.08 + lerpf(lerpf(_hy[k], _hy[k + 1], x), lerpf(_hy[k + _hw], _hy[k + _hw + 1], x), z) / 100.0)
 
 ## Ayağın altındaki zemin: asfalt, kaldırım ya da çim (ayak sesi için).
 func surface(p: Vector3) -> String:
 	if _val(p) == 0:
 		return "asfalt"
-	if p.x > 945.0:
+	if p.x > 945.0 or p.x < Dag.EDGE:
 		return "cim"
 	var c := int(floorf(p.x / T + ORIGIN.x + 0.5))
 	var r := int(floorf(p.z / T + ORIGIN.y + 0.5))
@@ -288,12 +299,21 @@ func road_mid(c: Vector2i) -> Vector3:
 	var a := arms(c)
 	return (edge_mid(c, a[0]) + edge_mid(c, a[1])) / 2
 
+## Dağ yolunda iki nokta arasındaki virajlar.
+func _between(wa: Array, wb: Array) -> Array:
+	var out := wb.slice(wa.size()) if wb.size() > wa.size() else wa.slice(wb.size())
+	if wa.size() > wb.size():
+		out.reverse()
+	return out
+
 ## Sokaklardan geçen en kısa yol.
 func route(a: Vector3, b: Vector3) -> Array:
 	# Köprü yolu ve test pisti şehrin karelerinde değildir: önce sokağın ağzına bağlanır.
-	var wa := Dogu.way(a)
-	var wb := Dogu.way(b)
+	var wa := Dogu.way(a) + Dag.way(a)
+	var wb := Dogu.way(b) + Dag.way(b)
 	if not wa.is_empty() and not wb.is_empty() and wa[0] == wb[0]:
+		if wa[0].x < 0: # ikisi de dağ yolunda: aradaki virajlar
+			return [a] + _between(wa, wb) + [b]
 		return [a, b]
 	if not wa.is_empty() or not wb.is_empty():
 		wa.reverse()
@@ -331,7 +351,7 @@ static func _haze(env: Environment, sun: DirectionalLight3D) -> void:
 	c = sun.light_color.srgb_to_linear() * sun.light_energy
 	RenderingServer.global_shader_parameter_set("gunes", Vector4(c.r, c.g, c.b, 0))
 	c *= PI * env.fog_sun_scatter
-	RenderingServer.global_shader_parameter_set("sis_gunes", Vector4(c.r, c.g, c.b, 0))
+	RenderingServer.global_shader_parameter_set("sis_gunes", Vector4(c.r, c.g, c.b, 1.0 / maxf(env.fog_depth_end, 1.0)))
 
 static func daylight(env: Environment, sun: DirectionalLight3D, night := 0.0, street := true) -> void:
 	RenderingServer.global_shader_parameter_set("night", night)
@@ -360,8 +380,10 @@ static func daylight(env: Environment, sun: DirectionalLight3D, night := 0.0, st
 	env.fog_sky_affect = 0.0
 	env.fog_sun_scatter = lerpf(0.25, 0.0, night)
 	env.fog_light_color = Color("a9c3de").lerp(Color("120e0c"), sqrt(night))
+	Hava.paint(env, sun, street)
 	_haze(env, sun)
 	RenderingServer.global_shader_parameter_set("canli", _along(LITE_VIVID, night) if lite else 1.0)
+	Human.rain = street and maxf(Hava.raining(), Hava.snowing() * 0.7) > 0.12
 	if lite:
 		env.adjustment_enabled = false
 		env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
@@ -424,6 +446,16 @@ func _skin(shader: String, tex := {}) -> ShaderMaterial:
 		m.set_shader_parameter(k, load(SKIN + tex[k]) if tex[k] is String else tex[k])
 	return m
 
+## Kar izleri için karo başına: doğu-batı yolu, kuzey-güney yolu, tuzlanan yol.
+func _ways() -> ImageTexture:
+	var img := Image.create(COLS, ROWS, false, Image.FORMAT_RGB8)
+	for y in ROWS:
+		for x in COLS:
+			var c := Vector2i(x, y)
+			if is_road(c):
+				img.set_pixel(x, y, Color(float(is_road(c + Vector2i.RIGHT) or is_road(c + Vector2i.LEFT)), float(is_road(c + Vector2i.UP) or is_road(c + Vector2i.DOWN)), float(Hava.salted(self, town_pos(x, y)))))
+	return ImageTexture.create_from_image(img)
+
 ## Yerin haritası: yol, kaldırım, duvar, kır.
 func read_grid() -> void:
 	var img := Image.new()
@@ -435,10 +467,10 @@ func read_grid() -> void:
 func town() -> World:
 	read_grid()
 	for p in TownData.POSTS:
-		if Venue.clears(p[0], p[1]) or Dogu.clears(p[0], p[1]) or absf(p[0] + 6.0) < 0.5 and absf(p[1] + 38.05) < 0.1: # garajın önündeki eski lastikler kalktı
+		if Venue.clears(p[0], p[1]) or Dogu.clears(p[0], p[1]) or Dag.clears(p[0], p[1]) or absf(p[0] + 6.0) < 0.5 and absf(p[1] + 38.05) < 0.1: # garajın önündeki eski lastikler kalktı
 			continue
 		_post(Vector3(p[0], p[1], p[2]))
-	var top := {"col": "yuzey.jpg", "nor": "yuzey_n.jpg", "glow": "isik.jpg", "shade": "golge.jpg", "leke": "leke.jpg"}
+	var top := {"col": "yuzey.jpg", "nor": "yuzey_n.jpg", "glow": "isik.jpg", "shade": "golge.jpg", "leke": "leke.jpg", "yollar": _ways()}
 	var skins := {"yuzey": _skin("sehir", top), "zemin": _skin("sehir", top), "pencere": _skin("resim", {"tex": "pencere.png", "home": 1.0}), "tabela": _skin("resim", {"tex": "tabela.jpg", "lit": 0.12, "lit_night": 0.75}), "levha": _skin("resim", {"tex": "levha.jpg", "lit": 0.1, "lit_night": 0.7}), "kule": _skin("kule"),
 		"raf": _skin("resim", {"tex": "dukkan.jpg", "inside": 0.62}), "vitrin": _skin("cam"), "demir": _skin("demir"), "boya": _skin("boya", top), "isik": Car.mat(Color("d8c49a"), 1.0), "afis": _skin("afis", {"tex": "afis.png"}),
 		"cami": _skin("resim", {"tex": "../cami/dis.jpg", "lit_night": 0.1}), "camicam": _skin("resim", {"tex": "../cami/dis.jpg", "lit": 0.05, "lit_night": 0.75}),
@@ -513,6 +545,9 @@ func town() -> World:
 	dogu = Dogu.new().setup(self)
 	add_child(dogu)
 	dogu.build()
+	dag = Dag.new().setup(self)
+	add_child(dag)
+	dag.build()
 	add_child(Bozuk.new().setup(self))
 	var sea := MeshInstance3D.new()
 	sea.mesh = PlaneMesh.new()
@@ -655,11 +690,11 @@ func _props() -> void:
 		var i := 0
 		for p in TownData.PLACES[kind]:
 			i += 1
-			if Venue.clears(p[0], p[2]) or Dogu.clears(p[0], p[2]) or kind == "lastik" and absf(p[0]) < 7 and p[2] < -36 and p[2] > -39:
+			if Venue.clears(p[0], p[2]) or Dogu.clears(p[0], p[2]) or Dag.clears(p[0], p[2]) or kind == "lastik" and absf(p[0]) < 7 and p[2] < -36 and p[2] > -39:
 				continue
 			var id: String = kind + ("2" if kind == "agac" and i % 3 == 0 else "")
 			var size := 56.0 if id in TREES else _tile(id)
-			var at := Transform3D(Basis(Vector3.UP, p[3]).scaled(Vector3.ONE * p[4]), Vector3(p[0], p[1] if p[0] < 903.0 or p[1] < 0.0 else p[1] * Dogu.hill(p[0], p[2]), p[2]))
+			var at := Transform3D(Basis(Vector3.UP, p[3]).scaled(Vector3.ONE * p[4]), Vector3(p[0], p[1] * Dag.hill(p[0], p[2]) if p[0] < 903.0 or p[1] < 0.0 else p[1] * Dogu.hill(p[0], p[2]), p[2]))
 			groups.get_or_add([id, floori(p[0] / size), floori(p[2] / size)], []).append(at)
 			if id in TREES:
 				# Ağacın gölgesini hafif hâli düşürür: yerde fark edilmez, yükü beşte bire iner.
@@ -668,30 +703,33 @@ func _props() -> void:
 		var at := Transform3D(Basis(Vector3.UP, p[2]).scaled(Vector3.ONE * p[3]), Vector3(p[0], -0.1, p[1]))
 		groups.get_or_add([p[4], floori(p[0] / 56.0), floori(p[1] / 56.0)], []).append(at)
 		shades.get_or_add([TREES[p[4]][0], floori(p[0] / 112), floori(p[1] / 112)], []).append(at)
+	for p in DagData.TREES:
+		var at := Transform3D(Basis(Vector3.UP, p[3]).scaled(Vector3(p[4], p[4] * (0.9 + fmod(p[3], 0.35)), p[4])), Vector3(p[0], p[1], p[2]))
+		groups.get_or_add(["ladin", floori(p[0] / 56.0), floori(p[2] / 56.0)], []).append(at)
 	var meshes := {}
 	var far := {}
 	for k in groups:
 		var tree: bool = k[0] in TREES
 		if tree:
-			_crowd(_model(k[0], meshes, needle if k[0].get_slice("_", 0) in ["cam", "selvi"] else leaf, bark), groups[k], 0, TREES[k[0]][1], false, _cell(k[1], k[2], 56))
+			_crowd(_model(k[0], meshes, needle if k[0].get_slice("_", 0) in NEEDLES else leaf, bark), groups[k], 0, TREES[k[0]][1], false, _cell(k[1], k[2], 56))
 			trees_near.append([get_child(-1), TREES[k[0]][1]])
 			far.get_or_add([TREES[k[0]][0], k[1], k[2], TREES[k[0]][1]], []).append_array(groups[k])
 		else:
-			_crowd(_model(k[0], meshes, needle if k[0].get_slice("_", 0) in ["cam", "selvi"] else leaf, bark), groups[k], 0, {"lamba": 125, "cali": 90, "klima": 70, "masa": 62, "bank": 70}.get(k[0], 78), not k[0] in ["klima", "cali"], _cell(k[1], k[2], _tile(k[0])))
+			_crowd(_model(k[0], meshes, needle if k[0].get_slice("_", 0) in NEEDLES else leaf, bark), groups[k], 0, {"lamba": 125, "cali": 90, "klima": 70, "masa": 62, "bank": 70}.get(k[0], 78), not k[0] in ["klima", "cali"], _cell(k[1], k[2], _tile(k[0])))
 			props.append([get_child(-1), get_child(-1).visibility_range_end])
 			if k[0] in Esya.KINDS:
 				_loosen(k[0], groups[k], get_child(-1))
 	for k in shades:
-		_crowd(_model(k[0], meshes, needle if k[0].get_slice("_", 0) in ["cam", "selvi"] else leaf, bark), shades[k], 0, 90, true, _cell(k[1], k[2], 112), true)
+		_crowd(_model(k[0], meshes, needle if k[0].get_slice("_", 0) in NEEDLES else leaf, bark), shades[k], 0, 90, true, _cell(k[1], k[2], 112), true)
 	# Uzak ağaçlar: 200 metreye kadar bölge bölge, sonrası dokuz bölgelik kümeler hâlinde çizilir.
 	# Küme 200 - 79 metrede başlar (bölge ile küme ortasının en çok farkı): arada boşluk kalmaz, üst üste binen yer aynı görünür.
 	var wide := {}
 	for k in far:
-		_crowd(_model(k[0], meshes, needle if k[0].get_slice("_", 0) in ["cam", "selvi"] else leaf, bark), far[k], k[3], 200, false, _cell(k[1], k[2], 56))
+		_crowd(_model(k[0], meshes, needle if k[0].get_slice("_", 0) in NEEDLES else leaf, bark), far[k], k[3], 200, false, _cell(k[1], k[2], 56))
 		trees_mid.append([get_child(-1), k[3]])
 		wide.get_or_add([k[0], floori(k[1] / 3.0), floori(k[2] / 3.0)], []).append_array(far[k])
 	for k in wide:
-		_crowd(_thin(k[0], _model(k[0], meshes, needle if k[0].get_slice("_", 0) in ["cam", "selvi"] else leaf, bark), meshes), wide[k], 120, 0, false, _cell(k[1], k[2], 168))
+		_crowd(_thin(k[0], _model(k[0], meshes, needle if k[0].get_slice("_", 0) in NEEDLES else leaf, bark), meshes), wide[k], 120, 0, false, _cell(k[1], k[2], 168))
 		trees_far.append(get_child(-1))
 
 var loose: Esya # çarpınca devrilen eşyalar
@@ -830,7 +868,8 @@ void fragment() {
 	return out
 
 ## Ağaç -> uzaktan görünen hafif hâli ve ona geçilen uzaklık.
-const TREES := {"agac": ["agac_u", 75.0], "agac2": ["agac_u", 75.0], "cam": ["cam_u", 75.0], "selvi": ["selvi_u", 60.0]}
+const NEEDLES := ["cam", "selvi", "ladin"]
+const TREES := {"ladin": ["ladin_u", 70.0], "agac": ["agac_u", 75.0], "agac2": ["agac_u", 75.0], "cam": ["cam_u", 75.0], "selvi": ["selvi_u", 60.0]}
 
 func _model(id: String, meshes: Dictionary, leaf: Material, bark: Material) -> Mesh:
 	if id == "lastik" and not meshes.has(id):

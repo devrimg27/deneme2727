@@ -86,6 +86,13 @@ func _draw() -> void:
 				var b := _p(Vector3(q[0][i + 1].x, 0, q[0][i + 1].y))
 				if a.distance_to(Vector2(R, R)) < R * 2.2 or b.distance_to(Vector2(R, R)) < R * 2.2:
 					_clip(a, b, q[1])
+	if me.x < -190:
+		Dag.at(me)
+		for i in range(0, Dag.road.size() - 1):
+			var a := _p(Vector3(Dag.road[i].x, 0, Dag.road[i].z))
+			var b := _p(Vector3(Dag.road[i + 1].x, 0, Dag.road[i + 1].z))
+			if a.distance_to(Vector2(R, R)) < R * 1.4:
+				_clip(a, b, Color("e8d9a0"))
 	for q in bends:
 		draw_line(q[0], q[1], Color("e8d9a0"), 14)
 		Ciz.circle(self, q[0], 7, Color("e8d9a0"))

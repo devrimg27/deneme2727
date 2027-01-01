@@ -73,6 +73,7 @@ func enter(at = null, yaw := 0.0) -> void:
 		me = Dress.wear(Human.new().build("oyuncu"))
 		m.add_child(me)
 	me.floor_at = m.world.ground
+	me.brolly = 0
 	m.show_car({})
 	city().skip = -1
 	city().sync()
@@ -244,7 +245,7 @@ func step(dt: float) -> void:
 func _camera(dt: float) -> void:
 	var cam: Camera3D = m.cam
 	m.frame(0)
-	cam.near = 0.2 if pos.x > 880 else 0.05
+	cam.near = 0.2 if pos.x > 880 or pos.x < Dag.EDGE and m.screen == "walk" else 0.05
 	var to: Transform3D
 	if not peek.is_empty():
 		peek.t -= dt
@@ -273,6 +274,13 @@ func _camera(dt: float) -> void:
 		to = Transform3D(Basis.IDENTITY, a + Vector3(cos(m.yaw) * cos(e), sin(e), sin(m.yaw) * cos(e)) * far2).looking_at(a)
 		me.visible = false
 		m.frame(far2)
+	elif m.screen == "zincir" and is_instance_valid(work) and is_instance_valid(work.car):
+		# Tekerin başına çömelirsin.
+		var w: Vector3 = work.car.to_global(work.car.wheels[work.wheel].position)
+		var o: Vector3 = work.car.global_basis * Vector3(0.25, 0, signf(work.car.wheels[work.wheel].position.z))
+		to = Transform3D(Basis.IDENTITY, w + o * 1.15 + Vector3(0, 0.42, 0)).looking_at(w + Vector3(0, -0.06, 0))
+		me.visible = false
+		m.frame(1.2)
 	elif m.screen == "atolye":
 		# Atölyenin içi: lift, arabalar ve çalışan ustalar karşıda.
 		var a := Tamir.inside()
@@ -309,6 +317,14 @@ func _context() -> void:
 	if not near.is_empty() and near.man and near.man.position.distance_to(pos) < 2.4:
 		t = "Satıcıyla konuş"
 		act_do = func(): start_talk(near)
+	elif not near.is_empty() and near.mine and not near.has("bay") and not Zincir.job(near.car, near.c, pos).is_empty():
+		var q: Dictionary = near
+		var j := Zincir.job(q.car, q.c, pos)
+		t = ("Zincir tak: %s" if j[1] else "Zinciri sök: %s") % Zincir.side_name(q.c, j[0])
+		act_do = func():
+			work = Zincir.new()
+			m.go("zincir")
+			work.open(m, q, j[0], j[1])
 	elif not near.is_empty() and near.mine and city().nearest(pos, 1.6) == near:
 		t = "Arabaya bin" if not Tamir.working(near.c) else "Tamirde: %s" % Tamir.when(near.c.tamir.ready)
 		var c: Dictionary = near.c
@@ -324,6 +340,9 @@ func _context() -> void:
 		var q: Dictionary = m.world.yard.near(pos)
 		t = ("%s: satılık" if q.whole else "%s: bak") % Data.MODELS[q.w.model].name
 		act_do = func(): m.places.look_wreck(q)
+	elif pos.x < Dag.EDGE and _hill() != "":
+		t = _hill()
+		act_do = _hill_do
 	elif Cami.tap_near(pos):
 		t = "Abdestin var" if Game.washed() else "Abdest al"
 		act_do = Callable(m, "toast").bind("Abdestin var, cami kapısı karşıda.") if Game.washed() else m.cami.wash
@@ -343,6 +362,70 @@ func _context() -> void:
 			q.man.look_at_me = me if q.pos.distance_to(pos) < 9 else null
 	act.text = t
 	act.visible = t != ""
+
+var work: Zincir # tekerin başındaki iş
+
+## Dağda yanında durduğun: Dede, zincirci ya da yolda kalan.
+func _hill_at() -> Array:
+	if pos.distance_to(Zincir.shop()) < 4.2:
+		return ["zincirci", {}]
+	if Yayla.car().is_empty() and pos.distance_to(Yayla.spot().pos) < 3.6:
+		return ["dede", {}]
+	for q in Yayla.stuck():
+		if pos.distance_to(q.pos) < 4.2:
+			return ["kalan", q]
+	return []
+
+func _hill() -> String:
+	var h := _hill_at()
+	return "" if h.is_empty() else {"zincirci": "Zincirciyle konuş", "dede": "%s'yle konuş" % Yayla.DEDE, "kalan": "Yardım et"}[h[0]]
+
+func _hill_do() -> void:
+	var h := _hill_at()
+	if h.is_empty():
+		return
+	match h[0]:
+		"dede":
+			var l: Array = Yayla.LINES["satti" if int(Yayla.data().day) == int(Game.s.day) and Yayla.snowy() else "yok"]
+			var t: String = l[int(Game.s.day) % l.size()]
+			Konus.say(t, "y6", m.screen)
+			m.ask(Yayla.DEDE, t, [["Zincir işini sor", func():
+				Konus.say(Yayla.LINES.usta[0], "y6", m.screen)
+				m.ask(Yayla.DEDE, Yayla.LINES.usta[0], [["Sağ ol dede", Callable()]])], ["Kolay gelsin", Callable()]])
+		"zincirci":
+			Konus.say(Zincir.SAY[0], "y10", m.screen)
+			var own := Yayla.data().zincir as Array
+			var b := []
+			for i in 2:
+				b.append(["%s teker: %s" % [["Küçük", "Büyük"][i], Data.money(Zincir.PRICE[i])], _chain.bind(i)])
+			m.ask("Zincirci", Zincir.SAY[0] + "\n\n" + "\n".join(_sizes()) + ("" if own.is_empty() else "\n\nBagajında %d takım zincir var." % own.size()), b + [["Kalsın", Callable()]])
+		"kalan":
+			var q: Dictionary = h[1]
+			var no := Yayla.tow_block(q.pos)
+			var t: String = Yayla.STUCK[int(q.i) % 2]
+			Konus.say(t, q.look, m.screen)
+			m.ask("Yolda kalmış", t + ("\n\n" + no if no != "" else ""), ([["Halatı bağla, çek", func():
+				Yayla.rescue(q.i)
+				m.play("cash")
+				Konus.say(Yayla.THANKS, q.look, m.screen)
+				m.toast("“%s” Sana %s verdi." % [Yayla.THANKS, Data.money(Yayla.pay())], 4)
+				city().sync()]] if no == "" else []) + [["Şimdi olmaz" if no == "" else "Tamam", Callable()]])
+
+## Arabaların hangi boy zincir ister?
+func _sizes() -> Array:
+	var out := []
+	for c in Game.s.garage:
+		if c.has("out") and out.size() < 3:
+			out.append("%s: %s teker, %s" % [Data.MODELS[c.model].name, ["küçük", "büyük"][Zincir.big(c)], Zincir.side_name(c, Zincir.driven(c)[0]).get_slice(" ", 0) + " tekerlere takılır"])
+	return out
+
+func _chain(i: int) -> void:
+	if not Zincir.buy(i):
+		m.toast("Paran yetmiyor.")
+		return
+	m.play("cash")
+	Konus.say(Zincir.SAY[1], "y10", m.screen)
+	m.toast("Zincir bagajda. Arabanın çekişli tekerinin yanına git, elinle tak.", 4)
 
 func _place_near() -> String:
 	for id in ["parts", "bank", "mechanic", "expert", "scrap", "race", "gallery", "cami", "kilise", "kafe", "kuafor"]:
@@ -523,7 +606,7 @@ func start_talk(q: Dictionary) -> void:
 func _speak() -> void:
 	if talk.is_empty() or talk.man == null:
 		return
-	var secs := Konus.say(line, City.LOOKS[int(talk.c.seller) % City.LOOKS.size()], "haggle")
+	var secs := Konus.say(line, Satici.look(talk.c), "haggle")
 	var tw := create_tween()
 	tw.tween_property(talk.man, "talking", 1.0, 0.25)
 	tw.tween_interval(secs)

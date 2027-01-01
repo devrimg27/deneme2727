@@ -20,6 +20,8 @@ var beam := false
 var dusk := false
 var sig := 0
 var wipe := false
+var rained := false
+var drop := 0.0 # camda biriken damla
 var hand := false
 var radio := 0
 var window := false
@@ -96,6 +98,7 @@ func enter(n: Car, data: Dictionary) -> void:
 	crank = 0
 	sig = 0
 	wipe = false
+	rained = false
 	hand = false
 	window = false
 	beam = false
@@ -109,6 +112,18 @@ func enter(n: Car, data: Dictionary) -> void:
 	if auto:
 		on = true
 	_apply()
+
+## Perde arkasında bir kere çizilsin diye: gösterge, silecek, sinyal ışığı, fıskiye ve duman hazırlanır. Sahne silinince onlar da gider.
+func warm(n: Car, data: Dictionary) -> void:
+	c = data
+	car = n
+	_fit()
+	view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	for k in flash:
+		flash[k].visible = true
+	if fume:
+		fume.emitting = true
+	car = null
 
 func leave() -> void:
 	on = false
@@ -301,6 +316,19 @@ func step(dt: float, inside: bool) -> void:
 		fume.emitting = on
 		fume.speed_scale = 0.8 + p.rpm / 5000.0
 	spray = maxf(0, spray - dt)
+	# Yağmur başlayınca silecek kendiliğinden çalışır; elle kapatırsan o yağmurda bir daha karışmaz.
+	var fall := maxf(Hava.raining(), Hava.snowing() * 0.8)
+	if fall > 0.08 and on and not rained:
+		rained = true
+		wipe = true
+	elif fall < 0.03 and rained:
+		rained = false
+		wipe = false
+	drop = minf(1.0, drop + dt * (0.35 + fall)) if fall > 0.02 else maxf(0.0, drop - dt * 0.05)
+	if arm_t > 0.3:
+		drop = minf(drop, 0.22)
+	if is_instance_valid(car):
+		car.glass.set_shader_parameter("damla", drop)
 	if wipe or spray > 0 or arm_t > 0:
 		var before := arm_t
 		arm_t += dt / 1.15

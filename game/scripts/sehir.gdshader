@@ -6,6 +6,7 @@ uniform sampler2DArray col : source_color, repeat_enable, filter_linear_mipmap_a
 uniform sampler2DArray nor : repeat_enable, filter_linear_mipmap;
 uniform sampler2D glow : source_color, filter_linear;
 uniform sampler2D shade : filter_linear;
+uniform sampler2D yollar : filter_nearest, hint_default_black; // karo başına: doğu-batı yolu, kuzey-güney yolu, tuzlanan yol
 uniform bool ground = false;
 // Işık haritasının dışındaki açık alan (köprü, test pisti): ışığı köşelerindedir, gece projektör vurur.
 uniform bool acik = false;
@@ -227,7 +228,58 @@ void fragment() {
 		c *= mix(vec3(0.36, 0.48, 0.4), vec3(0.6, 0.58, 0.5), smoothstep(0.2, 0.62, macro)) * 0.95;
 		c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 1.0, 0.72), c, 0.55) * 0.82;
 	}
-	if (k.x > 13.5 && k.x < 14.5) {
+	bool yol = ground && (k.x < 0.5 || k.x > 15.5);
+	if (hava.x + hava.y > 0.01 && n.y > 0.3 && wp.y > -0.5) {
+		float yassi = smoothstep(0.35, 0.8, n.y);
+		// Su tutan yüzey koyulaşır; yol ve kaldırımda çukur yerlerde su birikir, göğü ayna gibi gösterir.
+		float cukur = texture(col, vec3(wp.xz / 11.0 + 0.13, 4.0)).g * 0.65 + macro * 0.35;
+		float gol = smoothstep(0.36 - 0.2 * hava.x, 0.27 - 0.2 * hava.x, cukur) * smoothstep(0.35, 0.8, hava.x) * step(ground ? 0.0 : 0.02, wp.y + 0.03);
+		float islak = hava.x * yassi * (1.0 - hava.y * 0.6);
+		c *= mix(1.0, k.x > 8.5 && k.x < 9.5 ? 0.78 : 0.56, islak);
+		if (ground && !(k.x > 8.5 && k.x < 9.5)) {
+			vec3 eye = normalize(CAMERA_POSITION_WORLD - wp);
+			vec3 yn = vec3(m.x * 0.1 * (1.0 - gol), 1.0, m.y * 0.1 * (1.0 - gol));
+			if (hava.w > 0.01 && ince > 0.5) {
+				// Yağmur halkaları
+				vec2 hq = wp.xz * 2.4;
+				vec2 hc = floor(hq);
+				float hr = fract(sin(dot(hc, vec2(12.99, 78.23))) * 43758.5);
+				float ht = fract(TIME * 1.1 + hr);
+				vec2 hf = fract(hq) - 0.5 - (fract(vec2(hr * 17.0, hr * 31.0)) - 0.5) * 0.4;
+				float hl = length(hf);
+				yn.xz += normalize(hf + 0.0001) * sin((hl - ht * 0.45) * 60.0) * smoothstep(0.07, 0.0, abs(hl - ht * 0.45)) * (1.0 - ht) * hava.w * 0.5 * (1.0 - smoothstep(0.02, 0.2, fwidth(hq.x)));
+			}
+			yn = normalize(yn);
+			float fr = 0.03 + 0.97 * pow(1.0 - clamp(dot(eye, yn), 0.0, 1.0), 4.0);
+			vec3 up = ince > 0.5 ? mirror(CAMERA_POSITION_WORLD, yn, mix(2.6, 0.5, gol)) : mix(mix(vec3(0.5, 0.58, 0.68), vec3(0.55, 0.6, 0.65), hava.z), vec3(0.02, 0.03, 0.06), night);
+			up += lamps(wp) * night * 0.35;
+			shine += up * (fr + 0.05 * islak) * islak * mix(0.75, 1.0, gol);
+			c *= 1.0 - 0.4 * gol * islak;
+			gloss = max(gloss, 3.0 * islak * (1.0 - hava.z));
+		}
+		// Kar: düz yüzeylerde birikir. Yolda teker izleri açılır, tuzlu caddede kenara çekilir.
+		float ince_kar = texture(col, vec3(wp.xz / 2.1, 4.0)).g;
+		float ort = smoothstep(0.0, 0.5, hava.y * 1.5 - 0.55 * (1.0 - ince_kar) - 0.25 * (1.0 - macro));
+		if (yol && !acik) {
+			vec2 kq = (wp.xz + MAP0) / 14.0;
+			vec3 kc = texelFetch(yollar, ivec2(kq), 0).rgb;
+			vec2 kf = (fract(kq) - 0.5) * 14.0; // karonun ortası: yolun ortası
+			vec2 iz = abs(abs(abs(kf.yx + 0.3 * sin(wp.xz * 0.21)) - 2.0) - 0.72);
+			vec2 ac = (1.0 - smoothstep(0.1, 0.42, iz + 0.25 * (ince_kar - 0.5))) * step(0.5, kc.xy);
+			// Kavşakta izler birbirine karışır, kar ezilip çamurlanır.
+			float ezik = step(1.5, kc.x + kc.y) * 0.45;
+			ort *= mix(1.0 - max(0.6 * max(ac.x, ac.y) * (1.0 - ezik), ezik), 0.16, kc.b);
+		}
+		ort *= yassi;
+		if (ort > 0.001) {
+			vec3 kar = vec3(0.62, 0.645, 0.68) * (0.86 + 0.2 * ince_kar);
+			if (yol) kar *= 0.82;
+			c = mix(c, kar, ort);
+			shine *= 1.0 - ort;
+			gloss *= 1.0 - ort;
+		}
+	}
+	if (k.x > 13.5 && k.x < 14.5 && hava.y < 0.2) {
 		c *= vec3(0.62, 0.58, 0.5); // kum güneşte bembeyaz yanmasın
 	}
 	if (k.y > 29.5) {

@@ -15,6 +15,7 @@ var stands := {} # araba no -> {c, pos, angle, mine, car, man}
 var traffic := []
 var walkers := []
 var skip := -1
+var hill := "" # dağdaki köyün son hâli (Yayla.scene)
 var rng := RandomNumberGenerator.new()
 
 func setup(w: World) -> City:
@@ -75,7 +76,7 @@ func _parked(ms: Array) -> void:
 						if spot(k).pos.distance_to(o) < 7.5:
 							free = false
 					# Köprü ve pist yolunun ağzına park edilmez; ızgara bu iki sapağı bilmez.
-					if free and o.x > 880.0 and (absf(o.z - Dogu.ZA) < 17.0 or absf(o.z - Dogu.ZB) < 17.0):
+					if free and (o.x > 880.0 and (absf(o.z - Dogu.ZA) < 17.0 or absf(o.z - Dogu.ZB) < 17.0) or o.x < -244.0 and absf(o.z - Dag.ZA) < 17.0):
 						i += 1
 						continue
 					if free:
@@ -167,6 +168,7 @@ func _meet() -> void:
 ## Tamir sesi atölyeden gelir, uzaklaştıkça kısılır.
 func _clank(man: Human) -> void:
 	var a := AudioStreamPlayer3D.new()
+	a.bus = "Dis"
 	a.unit_size = 3.0
 	a.max_distance = 34.0
 	a.position = Vector3(0, 1.6, 0.4)
@@ -185,6 +187,8 @@ func _sit(p: Vector3, turn: float, n: int) -> void:
 
 ## İlanın yeri: sütun, satır, yön ve yolun hangi tarafı.
 static func spot(i: int) -> Dictionary:
+	if i == Yayla.SPOT:
+		return Yayla.spot()
 	var a: Array = World.PARK[posmod(i, World.PARK.size())]
 	var side: float = a[3]
 	var p := World.new_pos(a[0], a[1]) + (Vector3(2.5, 0, 4.15 * side) if a[2] == 0 else Vector3(4.15 * side, 0, 2.5))
@@ -199,9 +203,12 @@ func sync() -> void:
 	for c in Game.s.garage:
 		if c.has("out") and int(c.id) != skip:
 			want[int(c.id)] = {"c": c, "pos": Vector3(c.out[0], 0, c.out[1]), "angle": float(c.out[2]), "mine": true}
+			if c.out[0] < Dag.EAST:
+				want[int(c.id)].pos.y = Dag.height(want[int(c.id)].pos)
 			if Tamir.working(c) and int(c.tamir.bay) < 2:
 				want[int(c.id)].merge({"bay": int(c.tamir.bay), "pos": Vector3(c.out[0], Tamir.inside().y, c.out[1])}, true)
 	_ustalar()
+	Yayla.scene(self)
 	var deal: Dictionary = Game.s.get("cafe", {}).get("deal", {})
 	if not deal.is_empty():
 		var at := Venue.car_spot()
@@ -275,7 +282,7 @@ func _build(q: Dictionary, far := false) -> void:
 		_man(q)
 
 func _man(q: Dictionary) -> void:
-	q.man = Human.new().build(LOOKS[int(q.c.seller) % LOOKS.size()])
+	q.man = Human.new().build(Satici.look(q.c))
 	add_child(q.man)
 	q.man.floor_at = world.ground
 	q.man.position = man_spot(q)
@@ -407,6 +414,7 @@ func step(dt: float, me: Vector3, cars_only := false) -> void:
 	clock += dt
 	_lamps()
 	_blocks(dt)
+	slow = Hava.pace()
 	crossers.clear()
 	for list in [walkers, live]:
 		for w in list:
@@ -570,6 +578,7 @@ func _service(dt: float, me: Vector3) -> void:
 		return
 	if a.car and not a.has("speaker"):
 		var s := AudioStreamPlayer3D.new()
+		s.bus = "Dis"
 		var w: AudioStreamWAV = preload("res://audio/loop_siren.wav")
 		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		w.loop_end = w.data.size() / 2
@@ -1063,6 +1072,7 @@ func _way(a: Dictionary) -> Vector3:
 
 ## Yolda duran engeller: oyuncu, arabası ve diğer trafik.
 var hazards := []
+var slow := 1.0 # havanın trafiği ağırlaştırması
 
 ## Kavşak -> içinden geçmeye hakkı olan arabalar.
 var claims := {}
@@ -1245,6 +1255,9 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 	elif yields and a.slip <= 0 and siren.wait < 1.5 and siren.get("jam", 0.0) < 3.0 and siren.pos.distance_to(a.pos) < 30 and _arms(a.cell) < 3: # kavşağın içindeki durmaz, çıkar gider
 		# Kenara çekilip düzelince durur; yan dönük kalırsa kuyruğu ambulansın yolunda kalıyordu.
 		top = 0.0 if a.side > 0.4 and absf(angle_difference(a.get("angle", 0.0), atan2(-f.z, f.x))) < 0.08 else 3.0
+	if not a.blind:
+		top *= slow if not hot else lerpf(1.0, slow, 0.4)
+		free -= (1.0 - slow) * minf(a.v, 9.0) * 0.8 # kaygan yolda mesafe açılır
 	var want := 0.0 if a.stop > 0 else clampf(free * 1.1, 0, top)
 	if a.blind and not ahead_car.is_empty():
 		want = 8.5
@@ -1712,7 +1725,7 @@ func _walk(a: Dictionary, dt: float, me: Vector3) -> void:
 		for o in traffic:
 			if o.pos.distance_to(mid) < 8 and o.v > 1.5:
 				go = false
-	a.v = move_toward(a.v, a.pace if go else 0.0, dt * 3)
+	a.v = move_toward(a.v, a.pace * (1.45 if Human.rain and a.man and a.man.brolly < 0 else 1.0) if go else 0.0, dt * 3)
 	var old: Vector3 = a.pos
 	_advance(a, a.v * dt)
 	var mv: Vector3 = a.pos - old
@@ -1732,6 +1745,7 @@ func _walk(a: Dictionary, dt: float, me: Vector3) -> void:
 			return
 		busy = true
 		a.man = Human.new().build(a.look)
+		a.man.brolly = int(a.pace * 1000) % 11 - 3
 		add_child(a.man)
 		a.man.floor_at = world.ground
 		a.man.rotation.y = atan2(mv.x, mv.z)

@@ -6,6 +6,8 @@ render_mode unshaded, cull_disabled;
 uniform sampler2D tex : source_color, filter_linear_mipmap;
 uniform sampler2D shade : filter_linear;
 global uniform vec4 gunes;
+uniform float guz = 0.0; // 1: güz sonu (Hava.autumn)
+varying float doygun;
 varying vec3 renk;
 varying float fade;
 
@@ -25,8 +27,15 @@ void vertex() {
 	}
 	// Güneşin bu yaprağa uğrayıp uğramadığı: ışının yerde vuracağı noktanın pişmiş gölgesi.
 	const vec3 yon = vec3(-0.5199, 0.7198, 0.4599);
+	// Güz: kimi ağaç önce sararır, kimi kızarır. Kar üstteki yaprakları örter.
+	float sari = guz * smoothstep(0.0, 0.5, guz * 1.3 - 0.6 * fract(k.y * 7.3) + 0.2 * dal);
+	tone *= mix(vec3(1.0), mix(vec3(2.1, 1.25, 0.5), vec3(2.0, 0.85, 0.42), fract(k.y * 3.7)), sari);
+	float ortu = clamp(hava.y * 1.5, 0.0, 1.0) * smoothstep(-0.25, 0.6, wn.y + 0.35 * dal);
+	tone = mix(tone, vec3(2.6, 2.75, 2.95), ortu * 0.9);
+	doygun = mix(mix(0.72, 0.45, sari), 0.05, ortu);
+	self *= mix(vec3(1.0), vec3(1.12, 1.02, 0.9), hava.z);
 	float d = dot(wn, yon);
-	float acik = textureLod(shade, mapuv(wp.xz - yon.xz / yon.y * max(wp.y, 0.0)), 0.0).r;
+	float acik = max(step(wp.x, -290.0), textureLod(shade, mapuv(wp.xz - yon.xz / yon.y * max(wp.y, 0.0)), 0.0).r);
 	vec3 g = gunes.rgb * 0.34 * acik * (clamp(d * 0.75 + 0.25, 0.0, 1.0) + clamp(-d, 0.0, 1.0) * 0.32);
 	// Motor gölgeli ışığı ekran renginde toplar; aynı parlaklık çıksın diye burada da öyle toplanır.
 	const float US = 0.55;
@@ -40,7 +49,7 @@ void fragment() {
 	vec3 yuz = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	float yan = smoothstep(0.1, 0.46, abs(dot(yuz, VIEW)));
 	FOG = sis;
-	ALBEDO = vivid(mix(vec3(dot(c.rgb, vec3(0.3, 0.6, 0.1))), c.rgb, 0.72) * renk);
+	ALBEDO = vivid(mix(vec3(dot(c.rgb, vec3(0.3, 0.6, 0.1))), c.rgb, doygun) * renk);
 	ALPHA = c.a * fade * mix(0.2, 1.0, yan);
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }

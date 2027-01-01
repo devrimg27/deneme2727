@@ -36,7 +36,13 @@ var draw_us := 0
 func cabin(c: Dictionary, quick: float) -> void:
 	m.ctl.auto = true
 	m.cabin = true
+	var us := Time.get_ticks_usec()
 	m.start_drive(c)
+	say("Sürüşe geçiş: hazırlık %.0f ms" % ((Time.get_ticks_usec() - us) / 1000.0))
+	for i in 5:
+		us = Time.get_ticks_usec()
+		await get_tree().process_frame
+		say("Sürüşün %d. karesi: %.0f ms" % [i + 1, (Time.get_ticks_usec() - us) / 1000.0])
 	m.modal.visible = false
 	m.pad.set_process(false)
 	m.pad.gas = 0.0

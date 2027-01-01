@@ -35,6 +35,8 @@ func _init(name_ := "Motor") -> void:
 		i = AudioServer.bus_count
 		AudioServer.add_bus(i)
 		AudioServer.set_bus_name(i, bus)
+		if AudioServer.get_bus_index("Sahne") >= 0:
+			AudioServer.set_bus_send(i, "Sahne")
 		AudioServer.add_bus_effect(i, AudioEffectEQ6.new())
 		AudioServer.add_bus_effect(i, AudioEffectDistortion.new())
 		AudioServer.add_bus_effect(i, AudioEffectLowPassFilter.new())

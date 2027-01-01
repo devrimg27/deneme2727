@@ -114,6 +114,12 @@ func _icon(o: Vector2, k: Color) -> void:
 			for d in [-1, 1]:
 				Ciz.line(self, o + Vector2(d * 12, -12), o + Vector2(d * 12, 6), k, 4)
 				draw_colored_polygon(PackedVector2Array([o + Vector2(d * 12, -22 if d > 0 else 14), o + Vector2(d * 12 - 8, -9 if d > 0 else 2), o + Vector2(d * 12 + 8, -9 if d > 0 else 2)]), k)
+		"four": # dört teker, iki dingil, şaft
+			Ciz.line(self, o + Vector2(0, -16), o + Vector2(0, 16), k, 4)
+			for y in [-16, 16]:
+				Ciz.line(self, o + Vector2(-16, y), o + Vector2(16, y), k, 4)
+				for x in [-19, 19]:
+					draw_rect(Rect2(o + Vector2(x - 5, y - 9), Vector2(10, 18)), k)
 		"shift": # yarışta vites
 			Ciz.line(self, o + Vector2(0, 24), o + Vector2(0, -8), k, 7)
 			draw_colored_polygon(PackedVector2Array([o + Vector2(0, -27), o + Vector2(-16, -7), o + Vector2(16, -7)]), k)

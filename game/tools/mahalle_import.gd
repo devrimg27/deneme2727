@@ -20,6 +20,7 @@ func _post_import(all: Node) -> Object:
 	_coarse(all)
 	_thin(all, "p_uzak")
 	_thin(all, "p_tepe")
+	_west(all)
 	_split(all, "p_uzak", 460.0)
 	_split(all, "p_tepe", 900.0)
 	# Yol çizgisi incedir ama beyazı uzaktan seçilir: iki buçuk kat geç kaybolur.
@@ -46,6 +47,51 @@ func _hills(all: Node) -> void:
 			me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 			me.surface_set_material(i, m.mesh.surface_get_material(i))
 		m.mesh = me
+
+## Batıda yayla dağının yeri açılır: oradaki uzak binalar ve ufuk tepeleri kalkar, yolun ağzındaki tepecik yarılır (Dag.hill).
+func _west(all: Node) -> void:
+	var gone := 0
+	for once in 1:
+		for m: MeshInstance3D in _parts(all, "p_*"):
+			if (m.transform * m.get_aabb()).position.x > -286.0:
+				continue
+			var me := ArrayMesh.new()
+			for s in m.mesh.get_surface_count():
+				var a := m.mesh.surface_get_arrays(s)
+				var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+				var keep := PackedInt32Array()
+				var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+				for i in range(0, ix.size(), 3):
+					var c := m.transform * ((v[ix[i]] + v[ix[i + 1]] + v[ix[i + 2]]) / 3.0)
+					if maxf(v[ix[i]].y, maxf(v[ix[i + 1]].y, v[ix[i + 2]].y)) + m.position.y < 1.2 or not (c.x < -286.0 and c.x > -885.0 and c.z > -415.0 and c.z < 105.0):
+						keep.append_array(ix.slice(i, i + 3))
+				if keep.is_empty():
+					continue
+				a[Mesh.ARRAY_INDEX] = keep
+				me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+				me.surface_set_material(me.get_surface_count() - 1, m.mesh.surface_get_material(s))
+			m.mesh = me
+			gone += 1
+	print("batı: %d parça açıldı" % gone)
+	var hit := 0
+	for m: MeshInstance3D in all.find_children("p_*", "MeshInstance3D", true, false):
+		var b := m.transform * m.get_aabb()
+		if b.position.x > -257.0 or b.position.z > -8.0 or b.end.z < -48.0 or String(m.name).begins_with("p_uzak") or String(m.name).begins_with("p_tepe"):
+			continue
+		var me := ArrayMesh.new()
+		for s in m.mesh.get_surface_count():
+			var a := m.mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			for j in v.size():
+				var p := m.transform * v[j]
+				if p.x < -256.0 and p.y > 0.0 and absf(p.z - Dag.ZA) < 19.0:
+					v[j].y -= p.y * (1.0 - Dag.hill(p.x, p.z)) + 0.1 * (1.0 - Dag.hill(p.x, p.z))
+					hit += 1
+			a[Mesh.ARRAY_VERTEX] = v
+			me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			me.surface_set_material(s, m.mesh.surface_get_material(s))
+		m.mesh = me
+	print("batı: %d köşe indi" % hit)
 
 ## Ufuktaki sıradağlar: iki ucu ovaya iner, arka yüzü kapanır. Doğudaki pistten bakınca kesik uçları havada duruyordu.
 func _ridges(all: Node) -> void:

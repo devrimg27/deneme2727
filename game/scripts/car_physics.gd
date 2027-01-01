@@ -24,6 +24,13 @@ var soft := 0.0
 var edge := 0.0
 var dry := 0.95
 var lug := 0.0
+var yol := 1.0 # havanın bıraktığı tutuş: kuru asfalt 1, buz 0.2 (Hava.hold)
+var zincir := 0.0 # çekişli tekerlerin zincirle tutuşu; 0: zincir yok
+var kar := 0.0 # tekerin gömüldüğü kar: yürüme direnci
+## Dört çeker. four: araba dört çekerli, mode: 0 yalnız arka, 1 dört çeker, 2 ağır vites (kilitli, yavaş, çok güçlü).
+var four := false
+var mode := 0
+const LOW := 2.5
 var stiff := 1.0
 var rear := false
 var base := 2.5
@@ -91,6 +98,8 @@ func setup(c: Dictionary, wheelbase := 2.5) -> CarPhysics:
 	mass = m.kg
 	hp = Game.power(c)
 	rear = m.drive == "R"
+	four = m.get("four", false)
+	mode = int(c.get("cekis", 0)) if four else 0
 	base = wheelbase
 	mu = grip(c) + 0.07 * Game.mod(c, "tires") - (0.14 if "tires" in c.defects else 0.0)
 	dry = mu
@@ -179,7 +188,10 @@ func no_gear() -> void:
 func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 	# Direksiyon elden hızlı, merkeze daha yavaş döner.
 	clock += dt
-	mu = dry * (1.0 - soft * lerpf(0.36, 0.12, lug))
+	# Zincir yalnız takıldığı aksı tutundurur: önden çekişlide ön, arkadan itişlide arka tekerler.
+	var wayf := zincir if zincir > 0.0 and (not rear or mode > 0) else yol
+	var wayr := zincir if zincir > 0.0 and (rear or mode > 0) else yol
+	mu = dry * (wayf + wayr) * 0.5 * (1.0 - soft * lerpf(0.36, 0.12, lug))
 	braking = brake > 0.3 and vx > 2.0
 	if daze > 0.0:
 		_spin(dt)
@@ -199,7 +211,7 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 		gear = -1
 	elif gear < 0:
 		gear = 0
-	var ratio: float = 3.4 if back else GEARS[gear]
+	var ratio: float = (3.4 if back else GEARS[gear]) * (LOW if mode == 2 else 1.0)
 	var wheel_rpm := absf(vx) / R * 60.0 / TAU * ratio * final
 	var pedal := (brake if back else gas) * float(on and sel != 2)
 	if leaky:
@@ -247,7 +259,7 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 	for i in 4:
 		var s4 := sl if i % 2 == 0 else sr
 		var usual := n * (0.27 if i < 2 else 0.23)
-		hold4[i] = dry * (1.0 - s4 * lerpf(0.36, 0.12, lug)) * load[i] * clampf(1.05 - 0.05 * load[i] / usual, 0.85, 1.04)
+		hold4[i] = dry * (wayf if i < 2 else wayr) * (1.0 - s4 * lerpf(0.36, 0.12, lug)) * load[i] * clampf(1.05 - 0.05 * load[i] / usual, 0.85, 1.04)
 	var drive := 0.0
 	if shift <= 0.0:
 		drive = torque(maxf(rpm, 1000.0)) * ratio * final * 0.85 / R * pedal * push * zip
@@ -256,12 +268,21 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 	if back:
 		drive = -drive if vx > -7.0 else 0.0
 	# Çekiş kontrolü ve ABS: lastik kilitlenmez, patinaj sınırda kalır.
-	var driven := nr if rear else nf
+	var driven := n if mode > 0 else (nr if rear else nf)
 	# Diferansiyel gücü iki tekere eşit böler: havadaki ya da çimdeki teker fazlasını alamaz.
-	var k1 := 2 if rear else 0
-	var pull1 := clampf(drive * 0.5, -hold4[k1] * 0.92, hold4[k1] * 0.92)
-	var pull2 := clampf(drive * 0.5, -hold4[k1 + 1] * 0.92, hold4[k1 + 1] * 0.92)
-	drive = pull1 + pull2
+	# Dört çekerde güç dört tekere bölünür; ağır viteste kilit, boşa dönen tekerin payını tutunana verir.
+	var pull4 := [0.0, 0.0, 0.0, 0.0]
+	if mode > 0:
+		var all := 0.0
+		for i in 4:
+			all += hold4[i]
+		for i in 4:
+			var part: float = drive * (hold4[i] / maxf(all, 1.0) if mode == 2 else 0.25)
+			pull4[i] = clampf(part, -hold4[i] * 0.92, hold4[i] * 0.92)
+	else:
+		for i in [2, 3] if rear else [0, 1]:
+			pull4[i] = clampf(drive * 0.5, -hold4[i] * 0.92, hold4[i] * 0.92)
+	drive = pull4[0] + pull4[1] + pull4[2] + pull4[3]
 	var hold := (gas if back else brake) * stop
 	# Fren kuvveti ABS sınırında kalır ve iki aksa yük oranında dağılır; direksiyon kırıkken biraz gevşer ki araba dönmeyi sürdürsün.
 	var moving := float(absf(vx) > 0.05)
@@ -270,8 +291,8 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 	var stopf := stopk * mu * n
 	if hand:
 		drive *= 0.25
-		pull1 *= 0.25
-		pull2 *= 0.25
+		for i in 4:
+			pull4[i] *= 0.25
 	var idle := (0.0 if pedal > 0.05 else 0.025 * n * (1.0 - 0.12 * gear)) * float(absf(vx) > 0.3)
 	var s := signf(vx)
 	var fx := -s * idle - 0.6 * cda * vx * absf(vx)
@@ -281,11 +302,11 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 	var used := [0.0, 0.0, 0.0, 0.0]
 	for i in 4:
 		var h4: float = hold4[i]
-		var go := (pull1 if i % 2 == 0 else pull2) if (i >= 2) == rear else 0.0
+		var go: float = pull4[i]
 		var br := h4 * stopk
 		if i >= 2:
 			br = minf(br * 0.92 + h4 * 0.72 * moving * float(hand), h4 * 0.94)
-		var drag4: float = (0.012 + (sl if i % 2 == 0 else sr) * lerpf(0.065, 0.025, lug)) * load[i] * moving
+		var drag4: float = (0.012 + kar * 0.055 + (sl if i % 2 == 0 else sr) * lerpf(0.065, 0.025, lug)) * load[i] * moving
 		long4[i] = go - s * (br + drag4)
 		fx += long4[i]
 		used[i] = clampf((absf(go) + br) / maxf(h4, 1.0), 0.0, (0.88 if i < 2 else 0.8) if stopf > 0.0 else 0.95)
@@ -342,8 +363,8 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 	var lock := clampf(((gas if back else brake) - 0.75) * 4.0, 0, 1) * quick
 	var spin := clampf((torque(maxf(rpm, 1000.0)) * ratio * final * 0.85 / R * pedal / (mu * driven) - 0.95) * 1.6, 0, 1) * float(gear == 0 and vx > 0.2 and vx < 9.0)
 	var skew := clampf((slide - 0.11) * 7.0, 0, 1) * quick
-	scrub_f = maxf(maxf(lock * (1.0 if worn else 0.75), skew * 0.6), spin * float(not rear))
-	scrub_r = maxf(maxf(lock * (0.8 if worn else 0.4), skew), maxf(spin * float(rear), float(hand) * quick))
+	scrub_f = maxf(maxf(lock * (1.0 if worn else 0.75), skew * 0.6), spin * float(not rear or mode > 0))
+	scrub_r = maxf(maxf(lock * (0.8 if worn else 0.4), skew), maxf(spin * float(rear or mode > 0), float(hand) * quick))
 	_tilt(dt, ay)
 	if drive == 0.0 and s != 0.0 and signf(vx) != s:
 		vx = 0.0

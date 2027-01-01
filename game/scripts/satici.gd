@@ -62,11 +62,16 @@ static func patience(c: Dictionary) -> int:
 static func who(c: Dictionary) -> String:
 	return c.get("who", Data.SELLERS[c.seller].name)
 
+static func look(c: Dictionary) -> String:
+	return c.get("yuz", City.LOOKS[int(c.seller) % City.LOOKS.size()])
+
 static func line(c: Dictionary) -> String:
 	return c.get("soz", Data.SELLERS[c.seller].line)
 
 ## "★ 4,6 (23 yorum)"
 static func stars(c: Dictionary) -> String:
+	if c.has("yuz"):
+		return "Köyün en yaşlısı"
 	if c.has("who"):
 		return "Yeni üye, yorumu yok"
 	var q: Array = STARS[c.seller]
@@ -176,7 +181,7 @@ static func reply(c: Dictionary, id: String) -> String:
 				_want(c)
 				return "Şu an şehir dışındayım. %s kapora at, akşama araba kapında." % Data.money(c.kapora)
 			c.loc = true
-			var at := "Attım konumu: %s. Arabanın başındayım, bekliyorum." % World.PARK[c.spot][4]
+			var at := "Attım konumu: %s. Arabanın başındayım, bekliyorum." % City.spot(c.spot).name
 			if h == "durust" and int(c.id) % 4 == 0 and not rookie():
 				_want(c)
 				at += " Bugün gelemezsen %s kapora at, yarına kadar tutarım. Arabanın parasından düşerim." % Data.money(c.kapora)

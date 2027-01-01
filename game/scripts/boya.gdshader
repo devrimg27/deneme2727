@@ -27,7 +27,9 @@ void fragment() {
 	EMISSION = ALBEDO * (acik ? baked(COLOR.rgb) + vec3(0.8, 0.78, 0.72) * night * step(1002.0, wp.x) : baked(textureLod(glow, g, 0.0).rgb));
 	// İnce çatlaklar: asfaltın iri tanesi boyanın altından görünür.
 	float tane = texture(col, vec3(wp.xz / 0.9, 1.0)).g;
-	ALPHA = smoothstep(0.24, 0.52, w * 0.72 + tane * 0.3) * mix(0.2, 0.84, smoothstep(0.2, 0.55, kir));
+	ALBEDO *= 1.0 - 0.35 * hava.x;
+	EMISSION *= 1.0 - 0.35 * hava.x;
+	ALPHA = (1.0 - 0.9 * smoothstep(0.1, 0.45, hava.y)) * smoothstep(0.24, 0.52, w * 0.72 + tane * 0.3) * mix(0.2, 0.84, smoothstep(0.2, 0.55, kir));
 }
 
 void light() {

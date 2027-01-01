@@ -26,6 +26,8 @@ uniform sampler2D tex : hint_default_white, repeat_enable, filter_linear_mipmap;
 // Ezikler: xyz yer, w yarıçap. Boyası çizilir, altından sac görünür.
 uniform vec4 dents[8];
 uniform int dent_n = 0;
+// Arabanın üstünde kar tutma payı: giden arabadan uçar (Car.pose).
+uniform float kar_tut = 1.0;
 // Sticker (tools/make_stickers.py): r ve g iki renk, b yazı. num: kapı numarası (0: yok).
 uniform bool skin_on = false;
 uniform sampler2D skin : repeat_disable, filter_linear_mipmap_anisotropic, hint_default_black;
@@ -151,7 +153,13 @@ void fragment() {
 	float worn = smoothstep(0.34, 0.42, sc);
 	ALBEDO = mix(ALBEDO, mix(vec3(0.5), vec3(0.16, 0.15, 0.15), smoothstep(0.5, 0.62, sc)), worn * 0.9);
 	r = max(r, worn * 0.8);
-	float clean = (1.0 - d) * (1.0 - r) * t.g;
+	// Kar duran arabanın tavanında, kaputunda birikir.
+	float kr = 0.0;
+	if (hava.y > 0.02 && kar_tut > 0.0) {
+		kr = smoothstep(0.55, 0.8, pn.y + (n - 0.5) * 0.25) * smoothstep(0.05, 0.3, hava.y * kar_tut - 0.1 * n);
+		ALBEDO = mix(ALBEDO, vec3(0.8, 0.83, 0.87) * (0.92 + 0.12 * n), kr);
+	}
+	float clean = (1.0 - d) * (1.0 - r) * t.g * (1.0 - kr);
 	float fm = 0.0;
 	if (mk.g > 0.02) {
 		fm = smoothstep(0.3, 0.7, mk.g + (noise(p * 9.0) - 0.5) * 0.5);
