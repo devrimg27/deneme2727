@@ -992,7 +992,7 @@ func finish() -> void:
 				m.play("good")
 				if Bonds.with_me():
 					Bonds._add(Bonds.love(), 4)
-					m.ask("10'da %d!" % score, "Koca oyuncak ayıyı kazandın ve %s'e verdin. Yüzü güldü, bütün yol bırakmaz." % Social.title(), [["Ne güzel", Callable()]])
+					m.ask("10'da %d!" % score, "Koca oyuncak ayıyı kazandın ve %s verdin. Yüzü güldü, bütün yol bırakmaz." % Soz.ek(Social.title(), "e"), [["Ne güzel", Callable()]])
 				else:
 					data().ayi += 1
 					m.ask("10'da %d!" % score, "Koca oyuncak ayıyı kazandın! Garajda duvardaki rafa koydun.", [["Helal bana", Callable()]])

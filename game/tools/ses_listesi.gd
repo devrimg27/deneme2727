@@ -18,7 +18,8 @@ const NAZAR := ["Hoş geldin! Ben Nazar. Sen şu yeni garajı açan ustasın, de
 const ZULEYHA := ["Hoş geldin! Mesajımı aldın mı? X arabasını satıyor, kapının önünde duruyor.", "Hoş geldin! Ben Züleyha Sare, burası benim kafem. Ne ikram edeyim sana?", "Hoş geldin! Her zamankinden mi?", "Hoş geldin usta! Çay yeni demlendi.", "Ooo, kimler gelmiş! Geç otur şöyle.",
 	"Hoş geldin! Senin masan boş.", "Müşterilerden arabasını satan olursa bundan sonra sana haber veririm.", "Canın sağ olsun, başkasına söylerim.", "X geldi, afiyet olsun!", "Hayırlı olsun! X çok sevindi. Anahtar burada, araba kapının önünde."]
 const ELIF := ["“Merhaba! Ben X. Arabalara bayılırım ama hiç anlamam. Saçım bitince beni biraz gezdirir misin?”", "Aa, hiç gerek yoktu! Çok naziksin, teşekkür ederim.", "Ne içelim? Sen seç.", "Biraz yavaş, korkuyorum!", "Seninle konuşmak güzelmiş. Yine gezelim mi?", "Zaman nasıl geçti anlamadım.", "İyi ki varsın.",
-	"Seninle her yer güzel.", "Düğünü ne zaman yapıyoruz, düşündün mü?", "Ay, çok güzel! Eve gidince hemen vazoya koyacağım.", "Evet! Evet, tabii ki evet! Çok mutluyum.", "Hoş geldiniz, buyurun. Size nasıl yardımcı olabilirim?", "Krediniz hesabınızda. Taksitleri unutmayın lütfen."]
+	"Seninle her yer güzel.", "Düğünü ne zaman yapıyoruz, düşündün mü?", "Ay, çok güzel! Eve gidince hemen vazoya koyacağım.", "Evet! Evet, tabii ki evet! Çok mutluyum."]
+const BANK := ["Hoş geldiniz, buyurun. Size nasıl yardımcı olabilirim?", "Krediniz hesabınızda. Taksitleri unutmayın lütfen."]
 
 var out := {} # "ses/ad" -> {voice, key, text}
 
@@ -55,7 +56,7 @@ static func lines() -> Array:
 		l.append(["zuleyha", s])
 	for s in NAZAR:
 		l.append(["nazar", s])
-	for s in ELIF + Social.ROAD_TALK:
+	for s in ELIF + BANK + Social.ROAD_TALK:
 		l.append(["elif", s])
 	var rx := RegEx.create_from_string("tip\\(\"[a-z_0-9]+\", \"Necati Usta\", \"((?:[^\"\\\\]|\\\\.)*)\"")
 	for f in DirAccess.get_files_at("res://scripts"):
@@ -94,6 +95,14 @@ static func lines() -> Array:
 		l.append(["zuleyha", q[0]])
 		for a in q[1]:
 			l.append(["zuleyha", a[2]])
+	# Kadın oyuncuya söylenenler: değişen sözler ve sevgilisi Emre'nin bütün sözleri.
+	for q in l.duplicate():
+		var s := Soz.turn(q[1])
+		if q[0] == "elif":
+			if not q[1] in BANK:
+				l.append(["emre", s])
+		elif s != q[1]:
+			l.append([q[0], s])
 	return l
 
 func _ready() -> void:

@@ -2,7 +2,7 @@ class_name Human
 extends Node3D
 ## İskeletli insan (Microsoft Rocketbox). Hareketler gerçek hareket kayıtlarıdır; +z yöne bakar.
 
-const WOMEN := ["nurten", "ece", "sultan", "y1", "y2", "y3", "y9"]
+const WOMEN := ["nurten", "ece", "sultan", "y1", "y2", "y3", "y9", "kadin", "ortulu"]
 ## Yürüyüş kaydının kendi hızı (m/sn): ayak kaymasın diye oynatma hızı buna göre ayarlanır.
 const PACE := {"yuru": [1.01, 1.21], "yuru2": [1.35, 1.32], "gez": [0.69, 1.21], "kos": [2.88, 2.77]}
 static var libs := {}
@@ -79,7 +79,11 @@ var foot := Callable()
 var reach := [0.0, 0.0]
 var ahead := [false, false]
 
-func build(who: String) -> Human:
+## Modelin adı.
+var who := ""
+
+func build(name_: String) -> Human:
+	who = name_
 	var n: Node3D = Kit.scene("res://models/insan/%s.glb" % who).instantiate()
 	add_child(n)
 	girl = who in WOMEN

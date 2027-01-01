@@ -4,7 +4,7 @@ class_name Konus
 ## görünüş -> [ses rengi, hız]. Ses rengi 1'den küçükse kalın, büyükse ince.
 const TONE := {"riza": [0.78, 0.86], "cengiz": [0.86, 1.12], "mert": [1.12, 1.12], "haydar": [0.82, 1.0], "bekir": [0.8, 0.93], "kemal": [0.92, 0.98], "tolga": [1.05, 1.1], "necati": [0.72, 0.92],
 	"nurten": [0.94, 0.96], "ece": [1.22, 1.1], "sultan": [0.88, 1.0], "y1": [1.04, 0.98], "y2": [1.1, 1.0], "y3": [1.14, 1.02], "y9": [1.0, 1.05],
-	"y4": [1.0, 1.1], "y5": [0.95, 1.08], "y6": [0.84, 0.92], "y7": [0.9, 1.04], "y8": [0.97, 1.0], "y10": [0.76, 0.96], "oyuncu": [0.96, 0.9], "imam": [0.8, 0.78]}
+	"y4": [1.0, 1.1], "y5": [0.95, 1.08], "y6": [0.84, 0.92], "y7": [0.9, 1.04], "y8": [0.97, 1.0], "y10": [0.76, 0.96], "oyuncu": [0.96, 0.9], "kadin": [1.06, 0.95], "ortulu": [1.06, 0.95], "emre": [1.02, 1.02], "imam": [0.8, 0.78]}
 const HER := ["cfs", "efu", "mfm", "female", "smtf", "filiz", "yelda", "emel", "seda"]
 const HIM := ["ama", "tmc", "male", "smtm", "tolga", "cem", "ahmet"]
 
@@ -109,6 +109,7 @@ static func secs(s: String, who := "") -> float:
 
 ## Söyler ve süresini döndürür. where: ekran değişince susması için.
 static func say(s: String, who: String, where := "") -> float:
+	s = Soz.k(s)
 	last = clean(s)
 	last_who = who
 	place = where

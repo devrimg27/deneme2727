@@ -253,7 +253,7 @@ func draw() -> void:
 		quiet()
 		m.show_car({})
 		m.set_world("kilise")
-		me = Dress.wear(Human.new().build("oyuncu"), {}, true)
+		me = Dress.me(false)
 		m.world.add_child(me)
 		_stand()
 		# Papaz sunağın önünde; sıralarda birkaç komşu.
@@ -358,7 +358,7 @@ func step(dt: float) -> void:
 		if now != said:
 			said = now
 			if WORDS.has(now):
-				m.toast(WORDS[now], Konus.say(WORDS[now], "oyuncu", m.screen) + 0.4)
+				m.toast(WORDS[now], Konus.say(WORDS[now], me.who, m.screen) + 0.4)
 		var k := smoothstep(0, 1, clampf(t / Cami.length(PRAYER), 0, 1))
 		var a := PEW + Vector3(-0.1, 1.05, -0.2)
 		var ang := lerpf(-0.75, 0.25, k)

@@ -1060,6 +1060,7 @@ func _people() -> void:
 	_yard()
 	_sellers()
 	_care()
+	_her()
 
 ## Bakım ve evrak: aşınma, yolda kalma, muayene, sigorta, polis.
 func _care() -> void:
@@ -2040,6 +2041,29 @@ func _style() -> void:
 	check(Game.s.me.own == [] and Game.s.sign.zemin == "stok" and Game.s.card.friends == [], "eski kayıt açılır")
 
 ## Kasise hızlı girmek: yavaşta zararsız, hızlandıkça ağırlaşır, arazi arabası dayanır.
+## Kadın oyuncu: hitap, adın eki, karakter seçimi, kılık parası.
+func _her() -> void:
+	Game.new_game()
+	check(Soz.k("Yok abi, olmaz.") == "Yok abi, olmaz." and not Soz.her(), "erkek oyuncuda söz değişmez")
+	Soz.pick("kadin")
+	check(Soz.k("Yok abi, olmaz. Abi dur.") == "Yok abla, olmaz. Abla dur." and "“Abi bunun" in Soz.k("“Abi bunun balatası bitmiş”"), "kadına abla denir, kendi sözü değişmez")
+	check(Soz.k("Mahallede ehli Müslüman adam diyorlar senin için, ona geldim.").contains("kadın"), "kadına adam denmez")
+	check(Game.s.love.name == "Emre" and Social.dear() == "emre", "sevgilisi Emre'dir")
+	for t in Bonds.TALKS:
+		check(Soz.turn(Soz.turn(t[0])) == Soz.turn(t[0]), "söz iki kere değişmez")
+	check([Soz.ek("Emre", "le"), Soz.ek("Elif", "le"), Soz.ek("Can", "le"), Soz.ek("Ali", "in"), Soz.ek("Onur", "in"), Soz.ek("Ayşe", "e")] == ["Emre'yle", "Elif'le", "Can'la", "Ali'nin", "Onur'un", "Ayşe'ye"], "adın eki sese uyar")
+	Bonds.rename("Can")
+	Soz.pick("")
+	check(Game.s.love.name == "Can" and not Soz.her(), "elle konan ad korunur")
+	Soz.pick("sahte")
+	check(not Soz.her(), "bilinmeyen karakter erkek sayılır")
+	Game.s.erase("me")
+	Game._fill(Game.s, Game.FRESH.duplicate(true))
+	check(Game.s.me.kim == "" and Dress.now().is_empty(), "eski kayıtta oyuncu erkektir")
+	for k in Dress.WHO:
+		check(ResourceLoader.exists("res://models/insan/%s.glb" % Dress.WHO[k].model) and ResourceLoader.exists("res://models/insan/%s_maske.png" % Dress.WHO[k].model), "karakterin modeli ve maskesi var: " + k)
+	Game.new_game()
+
 func _bumps() -> void:
 	var make := func(model: String, ride := "stok") -> Dictionary:
 		var c := Game.make_car(model)

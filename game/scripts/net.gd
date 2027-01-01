@@ -131,7 +131,7 @@ static func safe_car(d: Dictionary) -> Dictionary:
 # --- Usta kartı ---
 static func card() -> Dictionary:
 	var c := Game.card_car()
-	var q := {"place": Game.place_name(), "theme": Game.s.card.theme, "level": Game.level(), "sold": Game.s.sold, "wins": Game.s.wins, "rating": snappedf(Game.rating(), 0.1), "votes": Game.s.votes, "day": Game.s.day, "me": Dress.now()}
+	var q := {"place": Game.place_name(), "theme": Game.s.card.theme, "level": Game.level(), "sold": Game.s.sold, "wins": Game.s.wins, "rating": snappedf(Game.rating(), 0.1), "votes": Game.s.votes, "day": Game.s.day, "me": Dress.now().merged({"kim": Game.s.me.get("kim", "")})}
 	if not c.is_empty():
 		q["car"] = car_data(c)
 	return letter("kart", q)
@@ -149,10 +149,11 @@ static func safe_card(msg: Dictionary) -> Dictionary:
 	var q := {"name": clean_name(msg.get("name", "Bir usta")), "place": place if place != "" else "Usta Garaj", "theme": d.get("theme") if d.get("theme") in Data.CARDS.keys() else "petrol", "level": maxi(1, n.call("level", 35)), "sold": n.call("sold", 999999),
 		"wins": n.call("wins", 99999), "votes": n.call("votes", 999999), "day": maxi(1, n.call("day", 99999)), "rating": clampf(float(r), 0, 5) if r is float or r is int else 0.0, "car": {}, "me": Dress.PLAIN.duplicate()}
 	if d.get("me") is Dictionary:
-		var ok := {"ust": Data.CLOTH.keys(), "ust2": Data.CLOTH.keys(), "alt": Data.CLOTH.keys(), "ayak": Data.CLOTH.keys(), "bas_renk": Data.CLOTH.keys(), "desen": Data.PATTERNS.keys(), "bas": Data.HATS.keys(), "goz": Data.GLASSES.keys()}
+		var ok := {"ust": Data.CLOTH.keys(), "ust2": Data.CLOTH.keys(), "alt": Data.CLOTH.keys(), "ayak": Data.CLOTH.keys(), "bas_renk": Data.CLOTH.keys(), "desen": Data.PATTERNS.keys(), "bas": Data.HATS.keys(), "goz": Data.GLASSES.keys(), "esarp": Data.CLOTH.keys()}
 		for k in ok:
 			if d.me.get(k) in ok[k]:
 				q.me[k] = d.me[k]
+		q.me["kim"] = d.me.get("kim") if d.me.get("kim") in Dress.WHO.keys() else ""
 		q.me.sirt = d.me.get("sirt") is bool and d.me.sirt
 	q.me["yazi"] = q.place
 	if d.get("car") is Dictionary and Data.MODELS.has(d.car.get("model")):

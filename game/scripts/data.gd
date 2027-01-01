@@ -434,7 +434,7 @@ const PATTERNS := {"duz": {"name": "Düz", "kind": 0, "cost": 0}, "cizgi": {"nam
 const HATS := {"yok": {"name": "Başı açık", "cost": 0}, "sapka": {"name": "Siperli şapka", "cost": 2500}, "ters": {"name": "Ters şapka", "cost": 2500}, "bere": {"name": "Bere", "cost": 2000},
 	"kasket": {"name": "Kasket", "cost": 3500}, "fotr": {"name": "Fötr", "cost": 9000, "level": 12}}
 const GLASSES := {"yok": {"name": "Gözlüksüz", "cost": 0}, "gunes": {"name": "Güneş gözlüğü", "cost": 3000}, "damla": {"name": "Damla gözlük", "cost": 4500}, "numara": {"name": "Numaralı", "cost": 2000}, "altin": {"name": "Altın çerçeve", "cost": 25000, "level": 18}}
-const WARDROBE := {"ust": 1500, "ust2": 0, "alt": 1800, "ayak": 2500, "bas_renk": 0}
+const WARDROBE := {"ust": 1500, "ust2": 0, "alt": 1800, "ayak": 2500, "bas_renk": 0, "esarp": 1200}
 const BACK_PRINT := 4000
 
 # --- Tabela ---

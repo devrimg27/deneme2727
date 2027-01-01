@@ -102,7 +102,7 @@ var outside: Outside
 ## "in": garajda, "out": sokakta.
 var where := "in"
 var bay := {} # tamircide liftteki araba: telefonda başka arabaya bakılsa da değişmez
-const OUT := ["walk", "lunapark", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "zirve", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "deals", "estate", "gallery", "reviews", "sevgili", "fiyat", "giyim", "tabela", "kart", "kartlar", "cokoyuncu", "hikaye", "dava", "atolye", "hurda", "hesap", "evrak", "hava", "zincir"]
+const OUT := ["walk", "lunapark", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "zirve", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "deals", "estate", "gallery", "reviews", "sevgili", "fiyat", "kim", "giyim", "tabela", "kart", "kartlar", "cokoyuncu", "hikaye", "dava", "atolye", "hurda", "hesap", "evrak", "hava", "zincir"]
 ## Bu ekranlarda seviye atlama ve kapı haberleri araya girebilir.
 const CALM := ["room", "garage", "walk", "apps", "market", "buyers", "msgs", "mechanic", "atolye"]
 var town: World
@@ -198,7 +198,7 @@ func _ready() -> void:
 		lab.run(self)
 	elif Game.autosave:
 		guide.boot()
-		if screen != "tanit":
+		if not screen in ["tanit", "kim"]:
 			back_to_place()
 
 ## Telefon oyunu arka planda kapatabilir: nerede olduğun yazılır, açılınca oradan sürer.
@@ -280,7 +280,7 @@ func _boot() -> void:
 			x += 0.8
 			pb.value += 0.55
 			await get_tree().process_frame
-		for k in ["oyuncu", "nurten", "y1", "y4"]:
+		for k in [Dress.WHO[Game.s.me.get("kim", "")].model, "nurten", "y1", "y4"]:
 			var h := Human.new()
 			stand.add_child(h)
 			h.build(k)
@@ -1252,6 +1252,8 @@ func back() -> void:
 		harita.close()
 	elif screen == "tanit":
 		guide.done()
+	elif screen == "kim":
+		guide.trailer()
 	elif screen == "drive":
 		_drive_quit()
 	elif not auc.is_empty():
@@ -1349,7 +1351,7 @@ func style(c: Color, r := 26, pad := 24) -> StyleBoxFlat:
 
 func label(t: String, size := 34, c := INK, heavy := false) -> Label:
 	var l := Label.new()
-	l.text = t
+	l.text = Soz.k(t)
 	l.add_theme_font_override("font", bold if heavy else font)
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", c)
@@ -1361,7 +1363,7 @@ func label(t: String, size := 34, c := INK, heavy := false) -> Label:
 
 func button(t: String, cb: Callable, c := PETROL, on := true) -> Button:
 	var b := Button.new()
-	b.text = t
+	b.text = Soz.k(t)
 	b.disabled = not on
 	b.custom_minimum_size = Vector2(0, 108)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1587,7 +1589,7 @@ func _clock(dt: float) -> void:
 	note_t -= dt
 	if note_b.visible and (note_t <= 0 or not screen in CALM + ["drive"]):
 		note_b.visible = false
-	if modal.visible or veil or screen in ["race", "job", "bank", "parts", "cami", "abdest", "kilise", "kafe", "kuafor", "bulusma", "tanit"] or not ride.is_empty():
+	if modal.visible or veil or screen in ["race", "job", "bank", "parts", "cami", "abdest", "kilise", "kafe", "kuafor", "bulusma", "tanit", "kim"] or not ride.is_empty():
 		return
 	ezan.step(dt)
 	Game.tick(dt * SPEED * ezan.pace())
@@ -1818,7 +1820,7 @@ func curtain(text: String, then: Callable) -> void:
 	tw.tween_callback(v.queue_free)
 
 func toast(t: String, secs := 2.2) -> void:
-	toast_l.text = t
+	toast_l.text = Soz.k(t)
 	var tw := create_tween()
 	toast_l.modulate.a = 1
 	tw.tween_interval(secs)
@@ -1913,7 +1915,7 @@ func go(name: String, c := {}) -> void:
 	foam.queue_redraw()
 	toast_l.modulate.a = 0
 	pad.visible = name == "drive"
-	hud.visible = not name in ["cami", "abdest", "kilise", "tanit", "lunapark"]
+	hud.visible = not name in ["cami", "abdest", "kilise", "tanit", "kim", "lunapark"]
 	if not hud.visible:
 		note_b.visible = false
 	if name != "drive":
@@ -1966,6 +1968,9 @@ func _s_room() -> void:
 
 func _s_isik() -> void:
 	styler.glow()
+
+func _s_kim() -> void:
+	styler.who()
 
 func _s_giyim() -> void:
 	styler.wear()

@@ -60,7 +60,7 @@ func enter(near := {}) -> void:
 	_seat()
 	var o: Outside = m.outside
 	if o.me == null:
-		o.me = Dress.wear(Human.new().build("oyuncu"))
+		o.me = Dress.me()
 		m.add_child(o.me)
 	o.me.floor_at = Callable()
 	if not near.is_empty() and near.has("bay"):

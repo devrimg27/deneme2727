@@ -46,6 +46,15 @@ const POSE := {
 	"kol": {"z": 0.3, "p": Vector3(0, 0.44, 0), "b": 0.42, "s": 0.2, "h": 0.4, "y": 0.2, "f": 0.0, "w": Vector3(0.1, 0.66, 0.5), "r": Vector3(0.06, 0.78, 0.34), "d": Vector3(-0.2, 0, 1), "u": Vector3(-0.3, 1, 0)},
 	"bas": {"z": 0.3, "p": Vector3(0, 0.44, 0), "b": 0.3, "s": 0.1, "h": 0.3, "y": 0.0, "f": 0.0, "w": Vector3(0.15, 1.1, 0.33), "r": Vector3(-0.15, 1.1, 0.33), "d": Vector3(-0.55, 0.75, -0.25), "u": Vector3(0, -0.2, -1)},
 	"ayak": {"z": 0.3, "p": Vector3(0, 0.44, 0), "b": 0.85, "s": 0.35, "h": 0.2, "y": 0.0, "f": 0.0, "w": Vector3(0.14, 0.26, 0.42), "r": Vector3(-0.14, 0.26, 0.42), "d": Vector3(-0.2, -1, 0.3), "u": Vector3(-1, 0, 0)}}
+## Kadının kılışı: eller omuz hizasına kalkar ve göğüste bağlanır, rükûda az eğilinir, secdede kol ve karın bacağa yapışır, otururken iki ayak sağa çıkarılır (yan).
+const HER := {
+	"dur": {}, "sag": {}, "sol": {},
+	"tekbir": {"w": Vector3(0.19, 1.37, 0.13), "r": Vector3(-0.19, 1.37, 0.13)},
+	"kiyam": {"h": 0.36, "w": Vector3(0.12, 1.17, 0.145), "r": Vector3(-0.09, 1.2, 0.175), "d": Vector3(-1, 0.1, -0.08)},
+	"ruku": {"p": Vector3(0, 0.89, -0.08), "b": 0.92, "s": 0.16, "h": 0.05, "w": Vector3(0.12, 0.66, 0.17), "r": Vector3(-0.12, 0.66, 0.17)},
+	"secde": {"p": Vector3(0, 0.33, 0.2), "b": 1.62, "s": 0.34, "h": -0.1, "yan": 0.1, "w": Vector3(0.17, 0.05, 0.66), "r": Vector3(-0.17, 0.05, 0.66)},
+	"otur": {"p": Vector3(0.05, 0.17, 0.04), "b": 0.05, "s": 0.05, "yan": 0.3, "w": Vector3(0.15, 0.29, 0.24), "r": Vector3(-0.07, 0.29, 0.24)},
+	"dua": {"w": Vector3(0.09, 0.66, 0.24), "r": Vector3(-0.07, 0.66, 0.24)}}
 ## [duruş, geçiş süresi, bekleme]
 const PRAYER := [["dur", 0.1, 7.6], ["tekbir", 1.0, 0.8], ["kiyam", 1.0, 4.0], ["ruku", 1.4, 1.8], ["dur", 1.3, 3.2], ["secde", 2.0, 1.8], ["otur", 1.2, 0.7], ["secde", 1.1, 1.8], ["otur", 1.2, 3.0], ["sag", 1.0, 1.9], ["sol", 1.6, 1.4], ["dua", 1.2, 2.6], ["otur", 0.9, 0.2], ["dur", 1.8, 0.4]]
 const WASH := [["tabure", 0.1, 5.4], ["yuz", 0.8, 1.7], ["tabure", 0.6, 0.6], ["kol", 0.6, 1.9], ["bas", 0.7, 1.2], ["ayak", 0.9, 1.9], ["tabure", 0.6, 0.3]]
@@ -93,18 +102,20 @@ static func length(list: Array) -> float:
 		x += q[1] + q[2]
 	return x
 
-static func _full(list: Array, i: int) -> Dictionary:
+static func _full(list: Array, i: int, her := false) -> Dictionary:
 	var a: Dictionary = POSE[list[i][0]]
+	if her:
+		a = {"yan": 0.0}.merged(a).merged(HER.get(list[i][0], {}), true) if a.has("p") else a.merged(HER.get(list[i][0], {}), true)
 	if a.has("p"):
 		return a
-	return POSE.otur.merged(a, true)
+	return (_full([["otur"]], 0, true) if her else POSE.otur).merged(a, true)
 
-static func pose_at(list: Array, at: float) -> Dictionary:
+static func pose_at(list: Array, at: float, her := false) -> Dictionary:
 	var x := maxf(at, 0)
 	for i in list.size():
 		if x < list[i][1] + list[i][2] or i == list.size() - 1:
-			var to := _full(list, i)
-			var from := _full(list, maxi(i - 1, 0))
+			var to := _full(list, i, her)
+			var from := _full(list, maxi(i - 1, 0), her)
 			var k := smoothstep(0.0, 1.0, clampf(x / list[i][1], 0, 1))
 			var out := {}
 			for q in to:
@@ -162,7 +173,7 @@ static func apply(h: Human, q: Dictionary) -> void:
 	for s in ["L", "R"]:
 		var x := 1.0 if s == "L" else -1.0
 		var lift: float = 0.1 + 0.035 * minf(1, q.f)
-		_reach(sk, n[s + " Thigh"], n[s + " Calf"], n[s + " Foot"], Vector3(0.115 * x, lift, q.get("z", 0.0)), Vector3(0, -0.25, 1))
+		_reach(sk, n[s + " Thigh"], n[s + " Calf"], n[s + " Foot"], Vector3(0.115 * x - q.get("yan", 0.0), lift, q.get("z", 0.0)), Vector3(0, -0.25, 1))
 		var foot := sk.get_bone_global_rest(n[s + " Foot"]).basis
 		_turn(sk, n[s + " Foot"], Quaternion(Vector3.RIGHT, q.f) * Quaternion((foot * sk.get_bone_global_pose(n[s + " Foot"]).basis.inverse()).orthonormalized()))
 		var to: Vector3 = q.w if s == "L" else q.r
@@ -187,7 +198,7 @@ static func unshod(h: Human, who: String, cap: bool, c := Color("b9b4aa")) -> vo
 			worn[k] = list[i].get_surface_override_material(k)
 		list[i].mesh = ready_[who].mesh[i][0]
 		for k in ready_[who].mesh[i][1]:
-			if worn[k] is ShaderMaterial:
+			if worn[k] is ShaderMaterial and worn[k].get_shader_parameter("mask") != null:
 				# Oyuncunun kendi kıyafeti: rengi kalır, ayakkabısı çıkar.
 				worn[k].set_shader_parameter("low", 1.0)
 				worn[k].set_shader_parameter("sock", c)
@@ -199,6 +210,8 @@ static func unshod(h: Human, who: String, cap: bool, c := Color("b9b4aa")) -> vo
 			sock.set_shader_parameter("tex", old.albedo_texture)
 			sock.set_shader_parameter("nrm", old.normal_texture)
 			sock.set_shader_parameter("sock", c)
+			if who == "y1":
+				sock.set_shader_parameter("mask", preload("res://models/insan/ortulu_maske.png"))
 			list[i].set_surface_override_material(k, sock)
 	if not cap:
 		return
@@ -392,9 +405,9 @@ func draw_wash() -> void:
 		return
 	phase = "abdest"
 	t = 0
-	me = Dress.wear(Human.new().build("oyuncu"), {}, true)
+	me = Dress.me(true)
 	m.world.add_child(me)
-	unshod(me, "oyuncu", false, Color("c08f6c"))
+	unshod(me, me.who, false, Color("c08f6c"))
 	me.position = stool() + Vector3(0, 0.15, 0)
 	var d := fountain() - stool()
 	me.rotation.y = atan2(d.x, d.z)
@@ -408,16 +421,16 @@ func draw_wash() -> void:
 	l.position = Vector3(-1.4, 2.0, 0.3)
 	sound()
 	drip.play()
-	utter("Bismillah. Niyet ettim Allah rızası için abdest almaya.", "oyuncu")
+	utter("Bismillah. Niyet ettim Allah rızası için abdest almaya.", me.who)
 
 func draw() -> void:
 	if m.world_kind != "cami":
 		quiet()
 		m.show_car({})
 		m.set_world("cami")
-		me = Dress.wear(Human.new().build("oyuncu"), {}, true)
+		me = Dress.me(true)
 		m.world.add_child(me)
-		unshod(me, "oyuncu", true)
+		unshod(me, me.who, not me.girl)
 		me.position = Vector3(0, 0, SAF + 1.53 * 2)
 		me.rotation.y = PI
 		apply(me, POSE.dur)
@@ -464,19 +477,25 @@ func start() -> void:
 	said = 0
 	row = []
 	var i := Game.vakit()
-	me.position = Vector3(0, 0, SAF)
+	# Kadınlar arka safta durur.
+	me.position = Vector3(0, 0, SAF + 1.53 if me.girl else SAF)
 	if i >= 0 and not Game.prayed(i):
-		for q in [["riza", 0.0, SAF - 1.53 * 2], ["y6", -0.92, SAF], ["haydar", 0.92, SAF], ["kemal", 1.84, SAF], ["bekir", -1.84, SAF]]:
+		var list := [["riza", 0.0, SAF - 1.53 * 2], ["y6", -0.92, SAF], ["haydar", 0.92, SAF], ["kemal", 1.84, SAF], ["bekir", -1.84, SAF]]
+		if me.girl:
+			list = [list[0], ["y6", -0.46, SAF], ["haydar", 0.46, SAF], ["kemal", 1.38, SAF], ["bekir", -1.38, SAF], ["y1", 0.92, SAF + 1.53, Color("6b2f3a")], ["y1", -0.92, SAF + 1.53, Color("2f4a5c")]]
+		for q in list:
 			var h := Human.new().build(q[0])
 			m.world.add_child(h)
-			unshod(h, q[0], true)
+			unshod(h, q[0], not h.girl)
+			if q.size() > 3:
+				Dress.scarf(h, q[3])
 			h.position = Vector3(q[1], 0, q[2])
 			h.rotation.y = PI
 			h.set_meta("late", 0.0 if q[0] == "riza" else 0.35 + absf(q[1]) * 0.09)
 			row.append(h)
 	m.draw_screen()
 	m.foot.add_child(m.button("Geç", finish, m.PETROL))
-	utter(niyet(i if not row.is_empty() else -1), "oyuncu")
+	utter(niyet(i if not row.is_empty() else -1), me.who)
 
 func finish() -> void:
 	if phase == "abdest":
@@ -517,17 +536,17 @@ func step(dt: float) -> void:
 	_shade()
 	var all := length(PRAYER)
 	if phase == "namaz":
-		apply(me, pose_at(PRAYER, t - 0.35))
+		apply(me, pose_at(PRAYER, t - 0.35, me.girl))
 		for h in row:
-			apply(h, pose_at(PRAYER, t - h.get_meta("late")))
+			apply(h, pose_at(PRAYER, t - h.get_meta("late"), h.girl))
 		var now := index_at(PRAYER, t)
 		if now != said:
 			said = now
 			if WORDS.has(now):
-				utter(WORDS[now], "imam" if not row.is_empty() else "oyuncu")
+				utter(WORDS[now], "imam" if not row.is_empty() else me.who)
 		var k := smoothstep(0.0, 1.0, clampf(t / all, 0, 1))
 		var ang := lerpf(0.95, -0.55, k)
-		var a := Vector3(0, 0.95, SAF - 0.5)
+		var a := Vector3(0, 0.95, me.position.z - 0.5)
 		cam.look_at_from_position(a + Vector3(sin(ang) * 4.6, 0.9 + k * 0.5, cos(ang) * 4.6), a)
 		m.frame(0)
 		if t > all + 0.4:

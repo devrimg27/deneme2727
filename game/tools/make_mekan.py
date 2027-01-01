@@ -349,7 +349,7 @@ class Mekan(g.Salon):
 		# oturma: iki masa (yerleri scripts/venue.gd ile aynı)
 		for x, z in ((-2.5, .7), (3.3, 1.0)):
 			s.put('round_wooden_table_01', x, z, 0, 0, .76, True)
-			for e in (-1, 1): s.put('dining_chair_02', x + e * .78, z, e * P / 2, 0, 1, True)
+			for e in (-1, 1): s.put('dining_chair_02', x + e * .78, z, -e * P / 2, 0, 1, True)
 		s.put('tea_set_01', -2.5, .72, .6, .765, .8, False); s.put('strawberry_chocolate_cake', 3.3, 1.0, 0, .765, .9, False); s.put('ceramic_vase_03', -2.42, .45, 0, .765, .45, False)
 		s.put('sofa_02', 1.0, 3.15, P); s.put('throw_pillows_01', .5, 3.2, P, .42, .8, False); s.put('CoffeeTable_01', 1.0, 2.15, 0, 0, .75); s.put('wooden_bookshelf_worn', 4.65, 2.6, -P / 2); s.put('bar_chair_round_01', .9, -.75, .3, 0, 1, True); s.put('bar_chair_round_01', 2.2, -.7, 1.3, 0, 1, True)
 		s.saksi(-4.5, -1.65, 1.2); s.saksi(4.5, -1.2, 1.1); s.saksi(-4.4, 3.1, 1.3)

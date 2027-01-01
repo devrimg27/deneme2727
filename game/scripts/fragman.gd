@@ -119,7 +119,7 @@ func setup(main, cb: Callable) -> Fragman:
 	for q in [["yadigar", {"model": "cekirge", "color": "Yarış kırmızısı", "rim": "klasik", "plate": "34 YDG 74", "year": 1974}], ["lux", {"model": "makam", "color": "Siyah"}], ["ben", {"model": "karayel", "color": "Turuncu"}], ["foe", {"model": "firtina", "color": "Beyaz"}]]:
 		jobs.append(func(): _car(q[0], q[1]))
 	jobs.append(func(): _car("polis", City.service_car("polis", 5)))
-	for w in ["y6", "kemal", "oyuncu", "cengiz", "bekir", "riza", "haydar", "y1", "mert"]:
+	for w in ["y6", "kemal", Dress.WHO[Game.s.me.kim].model, "cengiz", "bekir", "riza", "haydar", "y1", "mert"]:
 		jobs.append(func(): _man(w))
 	return self
 
@@ -401,7 +401,7 @@ func _night() -> void:
 	var c: Car = put(cars.yadigar, g + Vector3(0, 0, -1.6), 0.25)
 	c.open_hood(true)
 	var i := 0
-	for q in [["bekir", 3.0, -1.6], ["oyuncu", 2.4, 0.2], ["riza", 0.6, 0.9], ["haydar", -1.6, 0.5], ["y1", -2.8, -0.6], ["cengiz", 1.6, -3.4], ["mert", -1.0, -3.5]]:
+	for q in [["bekir", 3.0, -1.6], [Dress.WHO[Game.s.me.kim].model, 2.4, 0.2], ["riza", 0.6, 0.9], ["haydar", -1.6, 0.5], ["y1", -2.8, -0.6], ["cengiz", 1.6, -3.4], ["mert", -1.0, -3.5]]:
 		var h: Human = put(folk[q[0]], g + Vector3(q[1], 0, q[2]))
 		var d := c.position + Vector3(1.2, 0, 0) - h.position
 		h.rotation.y = atan2(d.x, d.z)

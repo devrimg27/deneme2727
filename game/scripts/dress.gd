@@ -2,9 +2,42 @@ class_name Dress
 extends RefCounted
 ## Oyuncunun kıyafeti: kumaş rengi, desen, sırt yazısı, şapka ve gözlük.
 
-const PLAIN := {"ust": "Orijinal", "ust2": "Beyaz", "desen": "duz", "alt": "Orijinal", "ayak": "Orijinal", "bas": "yok", "bas_renk": "Siyah", "goz": "yok", "sirt": false}
+const PLAIN := {"ust": "Orijinal", "ust2": "Beyaz", "desen": "duz", "alt": "Orijinal", "ayak": "Orijinal", "bas": "yok", "bas_renk": "Siyah", "goz": "yok", "sirt": false, "esarp": "Orijinal"}
 static var _print := {} # yazı -> doku
 static var _skull := {}
+## Oyuncu kim olabilir: "" erkek, "kadin", "ortulu" (başörtülü). Kıyafet dokularının yerleşimi ve karanlığı farklıdır.
+## ton: dokunun kendi açıklığı [üst, alt, ayakkabı]; sirt: sırt yazısının yeri [sağ, alt, en, boy]; kol: desende kol sayılan kenar.
+const WHO := {"": {"model": "oyuncu", "ton": Vector3(0.0225, 0.0195, 0.016), "sirt": Vector4(0.595, 0.275, 0.19, 0.095), "kol": 0.31, "bel": 0.765, "serit": Vector2(0.545, 0.2), "kolserit": 0.56},
+	"kadin": {"model": "kadin", "ton": Vector3(0.017, 0.076, 0.0107), "sirt": Vector4(0.60, 0.39, 0.20, 0.10), "kol": 0.345, "bel": 2.0, "serit": Vector2(0.60, 0.30), "kolserit": 0.39},
+	"ortulu": {"model": "ortulu", "ton": Vector3(0.101, 0.064, 0.01), "sirt": Vector4(0.595, 0.245, 0.19, 0.095), "kol": 0.32, "bel": 2.0, "serit": Vector2(0.70, 0.20), "kolserit": 0.50}}
+
+## Oyuncunun kendisi, üstündekilerle. prayer: camide kadın başörtülüdür, şapka çıkar.
+static func me(prayer := false) -> Human:
+	var kim: String = Game.s.me.get("kim", "")
+	var on := now()
+	if prayer and kim == "kadin":
+		kim = "ortulu"
+		on = {} # camide kendi sade elbisesi
+	return wear(Human.new().build(WHO[kim].model), PLAIN if on.is_empty() else on, prayer)
+
+## Başörtüsünün rengi: komşu kadınlar ve oyuncu.
+static func scarf(h: Human, c: Color) -> void:
+	for x: MeshInstance3D in h.sk.find_children("*", "MeshInstance3D", true, false):
+		for i in x.mesh.get_surface_count():
+			var src: BaseMaterial3D = x.mesh.surface_get_material(i)
+			if src and src.resource_name == "bas":
+				var head := Human._deri(src, h.who, true).duplicate()
+				head.set_shader_parameter("esarp", preload("res://models/insan/ortulu_esarp.png"))
+				head.set_shader_parameter("boya", c)
+				x.set_surface_override_material(i, head)
+			elif src and src.resource_name.begins_with("sac") and c.a > 0.0:
+				# Şalın püskülü de aynı renktedir.
+				var fringe: BaseMaterial3D = src.duplicate()
+				fringe.albedo_color = Color(c, 1.0).lightened(0.12)
+				x.set_surface_override_material(i, fringe)
+
+static func plan(h: Human) -> Dictionary:
+	return WHO[h.who if h.who != "oyuncu" else ""]
 
 static func now() -> Dictionary:
 	return Game.s.me.on
@@ -14,6 +47,9 @@ static func wear(h: Human, q := {}, bare := false) -> Human:
 	if q.is_empty():
 		q = now()
 	q = PLAIN.merged(q, true)
+	var w := plan(h)
+	if h.who == "ortulu":
+		bare = true
 	for x: MeshInstance3D in h.sk.find_children("*", "MeshInstance3D", true, false):
 		if x.skin == null:
 			continue
@@ -25,7 +61,10 @@ static func wear(h: Human, q := {}, bare := false) -> Human:
 			mt.shader = preload("res://scripts/kiyafet.gdshader")
 			mt.set_shader_parameter("tex", src.albedo_texture)
 			mt.set_shader_parameter("nrm", src.normal_texture)
-			mt.set_shader_parameter("mask", preload("res://models/insan/oyuncu_maske.png"))
+			mt.set_shader_parameter("mask", load("res://models/insan/%s_maske.png" % h.who))
+			for k in ["ton", "sirt", "kol", "bel", "serit", "kolserit"]:
+				mt.set_shader_parameter(k, w[k])
+			mt.set_shader_parameter("etek", float(h.who == "ortulu"))
 			mt.set_shader_parameter("on", Vector3(float(q.ust != "Orijinal" or q.desen != "duz"), float(q.alt != "Orijinal"), float(q.ayak != "Orijinal")))
 			for k in [["top", "ust"], ["top2", "ust2"], ["legs", "alt"], ["shoes", "ayak"]]:
 				mt.set_shader_parameter(k[0], tone(q[k[1]]) if k[0] != "top" or q.ust != "Orijinal" else Color("4a3326"))
@@ -33,6 +72,8 @@ static func wear(h: Human, q := {}, bare := false) -> Human:
 			x.set_surface_override_material(i, mt)
 			if q.sirt:
 				_back(mt, q.get("yazi", Game.place_name()), Color("16181a") if tone(q.ust).get_luminance() > 0.35 and q.ust != "Orijinal" else Color("f6f1e4"))
+	if h.who == "ortulu":
+		scarf(h, Color(tone(q.esarp), 1.0 if q.esarp != "Orijinal" else 0.0))
 	for n in h.get_meta("extras", []):
 		if is_instance_valid(n):
 			n.queue_free()
@@ -48,7 +89,7 @@ static func tone(k: String) -> Color:
 	return Color(Data.CLOTH.get(k, "7a6a58"))
 
 static func _back(mt: ShaderMaterial, text: String, c: Color) -> void:
-	printed(Game.caps(text), c, Vector2i(512, 256), 92 if text.length() < 12 else 74, func(t): mt.set_shader_parameter("print_", t), true)
+	printed(Game.caps(text), c, Vector2i(512, 256), 84 if text.length() < 12 else 70, func(t): mt.set_shader_parameter("print_", t), true)
 
 ## Yazı bir kere çizilir, sonra doku olarak durur. Hazır olunca done çağrılır.
 static func printed(text: String, c: Color, size: Vector2i, fs: int, done: Callable, wrap := false) -> void:
@@ -151,9 +192,9 @@ static func _brim(p: Node3D, c: Vector3, rx: float, rz: float, long: float, dir:
 	p.add_child(n)
 
 static func _hat(h: Human, k: String, c: Color) -> Node3D:
-	if _skull.is_empty():
-		_skull = {"b": Cami._skull(h.sk, h.sk.find_children("*", "MeshInstance3D", true, false).filter(func(x): return x.skin != null))}
-	var b: AABB = _skull.b
+	if not _skull.has(h.who):
+		_skull[h.who] = {"b": Cami._skull(h.sk, h.sk.find_children("*", "MeshInstance3D", true, false).filter(func(x): return x.skin != null))}
+	var b: AABB = _skull[h.who].b
 	var at := _on_head(h)
 	var p: Node3D = at.get_meta("in")
 	var top := b.end.y

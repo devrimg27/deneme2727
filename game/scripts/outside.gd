@@ -70,7 +70,7 @@ func enter(at = null, yaw := 0.0) -> void:
 	m.where = "out"
 	m._shadow(70)
 	if me == null:
-		me = Dress.wear(Human.new().build("oyuncu"))
+		me = Dress.me()
 		m.add_child(me)
 	me.floor_at = m.world.ground
 	me.brolly = 0
@@ -363,7 +363,7 @@ func _context() -> void:
 		t = "Abdestin var" if Game.washed() else "Abdest al"
 		act_do = Callable(m, "toast").bind("Abdestin var, cami kapısı karşıda.") if Game.washed() else m.cami.wash
 	elif m.social.near(pos) != "":
-		t = "%s'le sohbet et" % Social.title()
+		t = "%s sohbet et" % Soz.ek(Social.title(), "le")
 		act_do = m.social.date.bind(m.social.near(pos))
 	elif not Game.s.lots.is_empty() and Game.open("depot") and pos.distance_to(m.world.town_pos(World.DEPOT.x, World.DEPOT.y)) < 15:
 		t = "Mezata gir"
@@ -371,7 +371,7 @@ func _context() -> void:
 			m.lot_i = 0
 			m.go("depot")
 	elif Bonds.with_me():
-		t = "%s'le konuş" % Social.title()
+		t = "%s konuş" % Soz.ek(Social.title(), "le")
 		act_do = m.social.menu
 	for q in city().stands.values():
 		if q.man:

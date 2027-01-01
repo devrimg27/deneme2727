@@ -3,7 +3,7 @@ extends Node
 ## Özelleştirme: arabanın neonu ve ışıkları, gardırop, tabela, usta kartı ve "Çok oyunculu: yakında" sayfası.
 ## Gardırop, tabela ve kart kendi küçük sahnesinde (stüdyo) canlı görünür; o sırada arkadaki dünya çizilmez.
 
-const STUDIO := ["giyim", "tabela", "kart", "kartlar"]
+const STUDIO := ["kim", "giyim", "tabela", "kart", "kartlar"]
 var m: Node
 var vp: SubViewport
 var cam: Camera3D
@@ -145,8 +145,12 @@ func step(dt: float) -> void:
 		man.step(dt)
 
 func _man(q: Dictionary) -> void:
+	var kim: String = q.get("kim", Game.s.me.get("kim", ""))
+	if is_instance_valid(man) and man.who != Dress.WHO[kim].model:
+		man.queue_free()
+		man = null
 	if not is_instance_valid(man):
-		man = Human.new().build("oyuncu")
+		man = Human.new().build(Dress.WHO[kim].model)
 		man.idle = "dur"
 		vp.add_child(man)
 	Dress.wear(man, q)
@@ -302,6 +306,31 @@ func _cloths(key: String, title: String) -> void:
 			m.body.add_child(m.row(items, 9))
 			items = []
 
+const FOLK := [["", "Erkek"], ["kadin", "Kadın"], ["ortulu", "Başörtülü kadın"]]
+
+## Oyunun başında: kim olarak oynayacaksın?
+func who() -> void:
+	_show("insan")
+	_man(Dress.PLAIN)
+	m.body.add_child(m.label("Sen kimsin?", 50, m.INK, true))
+	m.body.add_child(m.label("Karakterini seç. Sonradan telefondaki Gardırop'tan değiştirebilirsin.", 32, m.MUTED))
+	for q in FOLK:
+		m.body.add_child(m.button(q[1], func():
+			turn = 0.35
+			Soz.pick(q[0])
+			m.draw_screen(), m.YELLOW if Game.s.me.kim == q[0] else Color("e6d9b8")))
+	m.foot.add_child(m.button("Başla", m.guide.trailer, m.GREEN))
+
+func _become(kim: String) -> void:
+	Soz.pick(kim)
+	for h in [m.outside.me, m.social.gf]:
+		if is_instance_valid(h):
+			h.queue_free()
+	m.outside.me = null
+	m.social.gf = null
+	turn = 0.35
+	m._keep_scroll()
+
 func wear() -> void:
 	if draft.is_empty() or not draft.has("ust"):
 		draft = Dress.PLAIN.merged(Dress.now(), true)
@@ -309,7 +338,12 @@ func wear() -> void:
 	_man(draft)
 	m.body.add_child(m.label("Gardırop", 44, m.INK, true))
 	m.body.add_child(m.label("Üstünde dene, beğenince al. Aldığın parça dolabında durur, sonra bedava giyersin. Döndürmek için kaydır.", 29, m.MUTED))
-	_cloths("ust", "Üst")
+	_title("Karakter")
+	_options(FOLK, Game.s.me.get("kim", ""), _become)
+	var scarf: bool = Game.s.me.get("kim", "") == "ortulu"
+	if scarf:
+		_cloths("esarp", "Başörtüsü")
+	_cloths("ust", "Elbise" if scarf else "Üst")
 	_options(Data.PATTERNS.keys().map(func(k): return [k, Data.PATTERNS[k].name]), draft.desen, func(k):
 		draft.desen = k
 		m._keep_scroll())
@@ -319,9 +353,12 @@ func wear() -> void:
 		draft.sirt = v
 		turn = PI + 0.25 if v else 0.35
 		m._keep_scroll(), 2)
-	_cloths("alt", "Pantolon")
+	if not scarf:
+		_cloths("alt", "Pantolon")
 	_cloths("ayak", "Ayakkabı")
 	for t in [["bas", "Şapka", Data.HATS], ["goz", "Gözlük", Data.GLASSES]]:
+		if scarf and t[0] == "bas":
+			continue
 		_title(t[1])
 		_options(t[2].keys().map(func(k):
 			var x: Dictionary = t[2][k]

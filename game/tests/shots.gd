@@ -57,6 +57,7 @@ func own_all() -> void:
 		Game.s.tools[id] = 9
 
 func find_button(root: Node, text: String) -> Button:
+	text = Soz.k(text)
 	for b in root.find_children("*", "Button", true, false):
 		if b.text.begins_with(text) and b.is_visible_in_tree() and not b.disabled:
 			return b
@@ -193,6 +194,8 @@ func _ready() -> void:
 		await _part_crash()
 	if part in ["", "24"]:
 		await _part_crash2()
+	if part in ["", "25"]:
+		await _part_her()
 	print("ARAYÜZ TURU TAMAM ", part)
 	get_tree().quit(0)
 
@@ -233,7 +236,14 @@ func _part_reel() -> void:
 func _part_guide() -> void:
 	var g: Guide = m.guide
 	g.boot()
-	expect(m.screen == "tanit" and g.reel != null, "yeni oyuncuya fragman açılır")
+	expect(m.screen == "kim", "yeni oyuncu önce karakterini seçer")
+	for k in ["Başörtülü kadın", "Kadın", "Erkek"]:
+		await press(k)
+		await frames(20)
+		await snap("89_kim_" + Game.s.me.kim)
+	expect(not Soz.her(), "erkek seçilince hitap erkek kalır")
+	await press("Başla")
+	expect(m.screen == "tanit" and g.reel != null, "karakterden sonra fragman açılır")
 	await frames(20)
 	await press("Geç")
 	expect(m.screen == "tanit" and g.reel == null and not m.hud.visible, "fragmandan sonra tanıtım gelir")
@@ -333,6 +343,51 @@ func _part_guide() -> void:
 	expect(not g.active() and not g.strip.visible, "yardım kapanır")
 
 ## Nazar Bayan Kuaförü, sevgiliyle gezme, Züleyha Sare Kafe.
+## Kadın oyuncu: karakter seçimi, gardırop, camide kadınlar safı, sevgilisi Emre.
+func _part_her() -> void:
+	close()
+	lv(9)
+	Game.s.cash = 500000
+	m.go("kim")
+	await frames(6)
+	await press("Kadın")
+	expect(Soz.her() and Game.s.love.name == "Emre" and m.styler.man.who == "kadin", "kadın oyuncu seçilir")
+	m.styler.open_wear()
+	await frames(10)
+	m.styler.draft.merge({"ust": "Kırmızı", "sirt": true}, true)
+	m.draw_screen()
+	await press("Al ve giy")
+	expect(Dress.now().ust == "Kırmızı", "kadın kıyafeti alınır")
+	await press("Başörtülü kadın")
+	await frames(6)
+	expect(m.styler.man.who == "ortulu" and find_label("Başörtüsü"), "başörtülü olunur, örtünün rengi seçilir")
+	await snap("80_ortulu")
+	await press("Kadın")
+	Game.s.time = 790.0
+	m.outside.enter(Cami.door() + Vector3(0.4, 0, 0.8), PI)
+	close()
+	await frames(20)
+	expect(m.outside.me.who == "kadin", "sokakta kadın yürür")
+	await press("Mahalle Camii")
+	await press("Abdest al")
+	expect(m.cami.me.who == "ortulu", "abdestte ve namazda başı örtülüdür")
+	await _wait(func(): return m.screen == "walk", 1500)
+	m.outside.pos = Cami.door()
+	await frames(10)
+	await press("Mahalle Camii")
+	await frames(4)
+	await press("Namaza dur")
+	var him: float = m.cami.row.filter(func(h): return not h.girl).map(func(h): return h.position.z).max()
+	expect(m.cami.me.position.z > him + 1.0 and m.cami.row.filter(func(h): return h.girl).size() == 2, "kadınlar arka safta durur")
+	await _wait(func(): return m.cami.t > 12.0, 900)
+	await snap("81_kadin_kiyam")
+	await _wait(func(): return m.cami.t > 32.0, 1400)
+	await snap("82_kadin_oturus")
+	await _wait(func(): return m.screen == "walk", 1500)
+	await wait_veil()
+	expect(Game.prayed(0), "namaz kılınır")
+	await _part_bonds()
+
 func _part_bonds() -> void:
 	close()
 	lv(9)
@@ -394,7 +449,7 @@ func _part_bonds() -> void:
 	m.outside.pos = Social.spot_at("sahil") + Vector3(1, 0, -2)
 	await frames(20)
 	var pts: int = Game.s.love.pts
-	await press("Elif'le sohbet et")
+	await press(Soz.ek(Social.title(), "le") + " sohbet et")
 	await frames(20)
 	await snap("72_sahil")
 	for i in 2:
@@ -407,11 +462,11 @@ func _part_bonds() -> void:
 	m.draw_screen()
 	await frames(3)
 	await snap("73_teklif")
-	await press("Benimle evlenir")
+	await press("Benimle evlenir misin?")
 	expect(Game.s.love.engaged, "nişanlanılır")
 	await press("El ele yürü")
 	await frames(10)
-	expect(m.screen == "walk" and "sahil" in Game.s.love.done and m.outside.act.text.begins_with("Elif"), "gezme sürer")
+	expect(m.screen == "walk" and "sahil" in Game.s.love.done and m.outside.act.text.begins_with(Social.title()), "gezme sürer")
 	# Kafe: masada buluşma, ikram, sohbet, fırsat arabası.
 	Bonds.cafe().pts = 40
 	Bonds.make_deal()
@@ -425,7 +480,7 @@ func _part_bonds() -> void:
 	await press("Züleyha Sare Kafe")
 	await frames(10)
 	await snap("74_kafe")
-	await press("Elif'le masaya otur")
+	await press(Soz.ek(Social.title(), "le") + " masaya otur")
 	await frames(10)
 	await press("2 Çay")
 	await frames(10)

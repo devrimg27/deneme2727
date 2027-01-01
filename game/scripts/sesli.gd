@@ -5,7 +5,7 @@ class_name Sesli
 const DIR := "res://audio/ses/"
 ## görünüş -> ses. Alıcıyla pazarlıkta (BUYER) altı ana ses kullanılır, çünkü kusur sözleri onlarda kayıtlıdır.
 const VOICE := {"necati": "necati", "y10": "seref", "riza": "riza", "y6": "riza", "cengiz": "cengiz", "mert": "mert", "tolga": "mert", "y4": "mert", "y5": "mert",
-	"haydar": "haydar", "bekir": "bekir", "kemal": "kemal", "y7": "kemal", "y8": "kemal", "nurten": "nurten", "sultan": "nurten", "y1": "nurten", "ece": "ece", "y3": "elif", "y2": "zuleyha", "y9": "nazar"}
+	"haydar": "haydar", "bekir": "bekir", "kemal": "kemal", "y7": "kemal", "y8": "kemal", "nurten": "nurten", "sultan": "nurten", "y1": "nurten", "ece": "ece", "y3": "elif", "y2": "zuleyha", "y9": "nazar", "emre": "emre"}
 const BUYER := {"riza": "kemal", "y6": "haydar", "cengiz": "kemal", "bekir": "haydar", "y10": "haydar", "y3": "nurten", "y2": "ece", "y9": "ece"}
 const BUY_VOICES := ["kemal", "mert", "haydar", "nurten", "ece"]
 
@@ -24,6 +24,8 @@ const RULES := [
 	["Bak, .* de demin seni soruyordu\\.$", "Bak, içeride biri de demin seni soruyordu."],
 	["^Hoş geldin! .* seni bekliyordu, saçı da pek güzel oldu\\.$", "Hoş geldin! Seni bekliyordu, saçı da pek güzel oldu."],
 	["^Hoş geldin! .* saçı 13:00'te biter\\.", "Hoş geldin! Saçı öğlen birde biter."],
+	["^Hoş geldin! .* seni bekliyordu, işini de yeni bitirdi\\.$", "Hoş geldin! Seni bekliyordu, işini de yeni bitirdi."],
+	["^Hoş geldin! .* işi 13:00'te biter\\.", "Hoş geldin! İşi öğlen birde biter."],
 	["^.* bugün yok\\. .* randevusu var, sana mesaj atar\\.$", "Bugün yok ama randevusu var, sana mesaj atar."],
 	["^Merhaba! Ben [^.]*\\. Arabalara", "Merhaba, memnun oldum! Arabalara"],
 	["Mesajımı aldın mı\\? .* arabasını satıyor, kapının önünde duruyor\\.$", "Mesajımı aldın mı? Araba kapının önünde duruyor."],

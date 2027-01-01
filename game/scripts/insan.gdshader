@@ -5,6 +5,7 @@ uniform sampler2D nrm : hint_normal, filter_linear_mipmap;
 uniform sampler2D isil : filter_linear_mipmap, hint_default_black; // ten parlaklığı (Rocketbox specular)
 uniform bool ten = true;
 uniform vec4 boya : source_color = vec4(0.0); // kumaşın yeni rengi (eller dokunun altında, iki köşededir)
+uniform sampler2D esarp : filter_linear_mipmap, hint_default_black; // başörtüsünün yeri: beyazsa boya yalnız orayı boyar
 global uniform sampler2D desen : filter_linear, repeat_enable;
 varying float yag;
 varying float deri;
@@ -18,7 +19,8 @@ void vertex() {
 
 void fragment() {
 	vec3 c = texture(tex, UV).rgb;
-	if (boya.a > 0.0 && !(UV.y > 0.832 && abs(UV.x - 0.505) > 0.262)) c = boya.rgb * (0.7 + 0.9 * dot(c, vec3(0.3, 0.5, 0.2)));
+	if (ten) c = mix(c, boya.rgb * (0.25 + 1.05 * dot(c, vec3(0.3, 0.5, 0.2))), boya.a * texture(esarp, UV).r);
+	else if (boya.a > 0.0 && !(UV.y > 0.832 && abs(UV.x - 0.505) > 0.262)) c = boya.rgb * (0.7 + 0.9 * dot(c, vec3(0.3, 0.5, 0.2)));
 	vec3 n = texture(nrm, UV).xyz;
 	yag = ten ? texture(isil, UV).r : 0.0;
 	// Baş dokusunda saç ve kaş da var: ten sıcak ve açık olandır.

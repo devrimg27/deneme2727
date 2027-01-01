@@ -6,6 +6,9 @@ const SIT := {"z": 0.42, "p": Vector3(0, 0.5, 0), "b": 0.06, "s": 0.05, "h": 0.1
 const LAP := {"z": 0.5, "p": Vector3(0, 0.42, 0), "b": -0.05, "s": 0.0, "h": 0.12, "y": 0.0, "f": 0.0, "w": Vector3(0.1, 0.62, 0.3), "r": Vector3(-0.1, 0.62, 0.3), "d": Vector3(-0.3, -0.2, 1), "u": Vector3(-1, 0.1, 0)}
 const SEAT := {"z": 0.66, "p": Vector3(0, 0.3, 0), "b": -0.22, "s": 0.05, "h": 0.25, "y": 0.0, "f": -0.25, "w": Vector3(0.1, 0.5, 0.34), "r": Vector3(-0.1, 0.5, 0.34), "d": Vector3(-0.3, -0.2, 1), "u": Vector3(-1, 0.1, 0)}
 const LOOKS := {"elif": "y3", "zuleyha": "y2", "nazar": "y9"}
+## Sevgilinin görünüşü: kadın oyuncunun sevgilisi Emre'dir.
+static func dear() -> String:
+	return "emre" if Soz.her() else LOOKS.elif
 const ROAD_TALK := ["Bu şarkıyı seviyorum, biraz aç.", "Araba tertemiz olmuş, eline sağlık.", "Bak, şu sokakta büyüdüm ben.", "Hava ne güzel bugün.", "Seninle gezmek bana iyi geliyor.", "Acele etme, yol da güzel."]
 
 var m: Node
@@ -42,13 +45,13 @@ func say(s: String) -> void:
 ## Sözü kim söylüyor: tırnak ya da ad ile başlayan sevgilinindir.
 func speaker(s: String) -> String:
 	if m.screen == "bulusma" or s.begins_with("“") or s.begins_with(title() + ":"):
-		return LOOKS.elif
+		return dear()
 	return LOOKS.nazar if m.screen == "kuafor" else LOOKS.zuleyha
 
 # --- Yanında yürüyen, yan koltukta oturan sevgili ---
 func _own(p: Node) -> void:
 	if not is_instance_valid(gf) or gf.is_queued_for_deletion():
-		gf = Human.new().build(LOOKS.elif)
+		gf = Human.new().build(dear())
 		p.add_child(gf)
 		trail = []
 	elif gf.get_parent() != p:
@@ -139,12 +142,12 @@ func ride(dt: float) -> void:
 	if m.drive.kmh() > 125 and ride_t > 6:
 		ride_t = 0
 		m.toast("%s: Biraz yavaş, korkuyorum!" % title(), 2.6)
-		Konus.say("Biraz yavaş, korkuyorum!", LOOKS.elif, "drive")
+		Konus.say("Biraz yavaş, korkuyorum!", dear(), "drive")
 	elif ride_t > 40:
 		ride_t = 0
 		var s: String = ROAD_TALK[Game.rng.randi() % ROAD_TALK.size()]
 		m.toast("%s: %s" % [title(), s], 3.0)
-		Konus.say(s, LOOKS.elif, "drive")
+		Konus.say(s, dear(), "drive")
 
 ## Oturan insan: duruş, nefes, konuşurken baş ve ağız.
 func _pose(h: Human, p: Dictionary, dt: float, look := 0.0) -> void:
@@ -217,13 +220,16 @@ func _enter(kind: String) -> void:
 		_add(LOOKS.zuleyha, Vector3(1.1, 0, -2.35), 0.0)
 		_add("haydar", Vector3(3.3 + 0.78, 0, 1.0), -PI / 2, SIT)
 		if spot == "kafe":
-			_add(LOOKS.elif, Venue.TABLE + Vector3(-0.78, 0, 0), PI / 2, SIT)
+			_add(dear(), Venue.TABLE + Vector3(-0.78, 0, 0), PI / 2, SIT)
 		else:
 			_add("sultan", Venue.TABLE + Vector3(-0.78, 0, 0), PI / 2, SIT)
 	else:
 		_add(LOOKS.nazar, Venue.CHAIR + Vector3(-0.95, 0, -0.15), 0.35)
 		if _girl_here():
-			_add(LOOKS.elif, Venue.CHAIR + Vector3(0, 0.2, -0.02).rotated(Vector3.UP, Venue.TURN), Venue.TURN, LAP)
+			if Soz.her():
+				_add(dear(), Venue.CHAIR + Vector3(0.75, 0, -0.1), -0.25)
+				return
+			_add(dear(), Venue.CHAIR + Vector3(0, 0.2, -0.02).rotated(Vector3.UP, Venue.TURN), Venue.TURN, LAP)
 
 func _girl_here() -> bool:
 	return not Bonds.love().met or Bonds.at_salon()
@@ -271,7 +277,7 @@ func draw_salon() -> void:
 		if not l.met:
 			say("Hoş geldin! Ben Nazar. Sen şu yeni garajı açan ustasın, değil mi? Bak, %s de demin seni soruyordu." % l.name)
 		elif Bonds.at_salon():
-			say("Hoş geldin! %s seni bekliyordu, saçı da pek güzel oldu." % l.name if Game.s.time >= Bonds.READY else "Hoş geldin! %s'in saçı 13:00'te biter. Otur, bir çay iç istersen." % l.name)
+			say("Hoş geldin! %s seni bekliyordu, saçı da pek güzel oldu." % l.name if Game.s.time >= Bonds.READY else "Hoş geldin! %s saçı 13:00'te biter. Otur, bir çay iç istersen." % Soz.ek(l.name, "in"))
 		elif Bonds.with_me():
 			say("Yine mi geldiniz? Maşallah, çok yakışıyorsunuz!")
 		else:
@@ -355,7 +361,7 @@ func draw_cafe() -> void:
 			say(Bonds.CHATS[cafe_ask][0])
 			m.draw_screen(), Color("f3cfd2")))
 	if Bonds.with_me() and not "kafe" in Bonds.love().done:
-		m.body.add_child(m.button("%s'le masaya otur" % title(), date.bind("kafe"), Color("f3cfd2")))
+		m.body.add_child(m.button("%s masaya otur" % Soz.ek(title(), "le"), date.bind("kafe"), Color("f3cfd2")))
 	for i in range(0, Bonds.MENU.size(), 2):
 		m.body.add_child(m.row(Bonds.MENU.slice(i, i + 2).map(func(q): return m.button("%s, %s" % [q[0], Data.money(q[1])], func():
 			if Bonds.order(Bonds.MENU.find(q)):
@@ -502,7 +508,7 @@ func step(dt: float) -> void:
 		"bulusma":
 			var a := Venue.TABLE + Vector3(-0.72, 1.13, 0)
 			cam.fov = 42
-			cam.look_at_from_position(a + Vector3(1.75, 0.17, 0.35), a)
+			cam.look_at_from_position(a + Vector3(1.45, 0.3, 1.0), a)
 			m.frame(1.7)
 
 ## Açık havada karşılıklı.
