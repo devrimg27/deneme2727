@@ -78,8 +78,8 @@ static func make() -> Dictionary:
 	var g := Game.rng
 	if yaban_due():
 		var y := Game.make_car("yaban")
-		y.merge({"huy": "durust", "who": DEDE, "yuz": "y6", "soz": LINES.yaban[0], "spot": SPOT, "loc": true, "km": 96000, "year": 1988, "defects": [], "known": [], "told": [], "dents": []}, true)
-		y.ask = Game._round(Game.clean_value(y) * 0.92, 1000)
+		y.merge({"huy": "durust", "who": DEDE, "yuz": "y6", "soz": LINES.yaban[0], "spot": SPOT, "loc": true, "km": 38000, "year": 1990, "defects": [], "known": [], "told": [], "dents": []}, true)
+		y.ask = Game._round(Game.clean_value(y) * 0.9, 1000)
 		y.floor = y.ask * 0.97
 		y.patience = 7
 		y.sabir = 7

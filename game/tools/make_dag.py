@@ -71,20 +71,17 @@ for c, sg in CEP:
     for j in range(c - 15, c + 16):
         q = np.hypot(GX - P[j, 0] - RT[j, 0] * sg * 6.5, GZ - P[j, 1] - RT[j, 1] * sg * 6.5); k_ = 1 - ss(3.6, 8.0, q); ht = ht * (1 - k_) + hR[j] * k_
 G[(np.hypot(QX - VX, QZ - VZ) < 42) & (G == 2)] = 3
-# === Korkuluk: uçurum tarafında ===
+# === Korkuluk: yamacın yukarı çıkmadığı her yerde; yoldan neden çıkılamadığı görünsün ===
 rail = []
 for sg in (-1, 1):
     run = []
-    for i in range(44, N - 24):
+    for i in range(int(np.argmax(P[:, 0] < -291)), N - 24):
         o = P[i] + RT[i] * sg * 13; drop = hR[i] - float(hat(*o)); cep = any(abs(i - c) < 17 and sg == s for c, s in CEP)
-        if drop > 1.6 and not cep and np.hypot(*(P[i] - (VX, VZ))) > 52: run.append(i)
+        if drop > -.9 and not cep and np.hypot(*(P[i] - (VX, VZ))) > 52: run.append(i)
         else:
             if len(run) > 6: rail.append((sg, run))
             run = []
     if len(run) > 6: rail.append((sg, run))
-for sg, run in rail:
-    for i in run:
-        for o in np.linspace(5.0, 5.6, 3): p = P[i] + RT[i] * sg * o; a, b = int((p[0] - X0) * PX), int((p[1] - Z0) * PX); G[b - 1:b + 2, a - 1:a + 2] = 2
 
 # === Biçim ===
 chunks = {}
@@ -151,7 +148,7 @@ for k in [k for k in chunks if k.startswith("yol_")]: relight(k)
 # --- Korkuluk: çelik ray, direkler; kar direkleri ---
 for sg, run in rail:
     for i, j in zip(run[:-1], run[1:]):
-        key = "ray_%d" % (i // 60); a, b = [V(P[t, 0] + RT[t, 0] * sg * 5.25, hR[t], P[t, 1] + RT[t, 1] * sg * 5.25) for t in (i, j)]
+        key = "ray_%d" % (i // 60); a, b = [V(P[t, 0] + RT[t, 0] * sg * 5.68, hR[t], P[t, 1] + RT[t, 1] * sg * 5.68) for t in (i, j)]
         out = V(RT[i, 0], 0, RT[i, 1]) * sg
         for y0, y1, e0, e1 in ((.42, .52, 0, -.05), (.52, .62, -.05, 0), (.62, .72, 0, -.05), (.72, .8, -.05, 0)):
             ps = [a + V(0, y0, 0) + out * e0, b + V(0, y0, 0) + out * e0, b + V(0, y1, 0) + out * e1, a + V(0, y1, 0) + out * e1]; uv = [(0, 0)] * 4; quad(key, ps if sg < 0 else ps[::-1], uv, DUZ, 1); quad(key, ps[::-1] if sg < 0 else ps, uv, DUZ, 2)
@@ -160,7 +157,7 @@ posts = []
 for i in range(56, N - 26, 10):
     for sg in (-1, 1):
         if any(abs(i - c) < 17 and sg == s for c, s in CEP): continue
-        p = P[i] + RT[i] * sg * 5.75; y = float(hat(*p))
+        p = P[i] + RT[i] * sg * 6.1; y = float(hat(*p))
         for k in range(5): box("direk_%d" % (i // 90), (p[0], y + .25 + k * .5, p[1]), (.07, .5, .07), DUZ, 0, 3 if k % 2 else 4, "d" if k < 4 else "d")
 
 # === Köy ===

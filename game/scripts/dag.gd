@@ -129,7 +129,7 @@ func build() -> void:
 func _gate() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for l in [[[-280.6, -16.4], [-278.1, -16.2], [-277.9, -19.5], [-278.1, -22.4], [-291.0, -22.4]], [[-279.9, -42.3], [-278.5, -38.4], [-278.4, -36.4], [-279.6, -34.0], [-291.0, -34.0]]]:
+	for l in [[[-280.6, -16.4], [-278.1, -16.2], [-277.9, -19.5], [-278.1, -22.3], [-292.5, -22.3]], [[-279.9, -42.3], [-278.5, -38.4], [-278.4, -36.4], [-279.6, -33.8], [-292.5, -33.7]]]:
 		for i in l.size() - 1:
 			var a := Vector3(l[i][0], 0, l[i][1])
 			var b := Vector3(l[i + 1][0], 0, l[i + 1][1])
@@ -158,7 +158,7 @@ func _gate() -> void:
 						st.add_vertex(o + d * 0.05 + x * c[0] + Vector3(0, c[1], 0))
 	var m := MeshInstance3D.new()
 	m.mesh = st.commit()
-	m.material_override = Car.mat(Color("a4a9ac"), 0.45)
+	m.material_override = Car.mat(Color("85888a"), 0.75)
 	m.visibility_range_end = 220.0
 	add_child(m)
 
