@@ -104,7 +104,7 @@ static func play(list: Array) -> float:
 		if AudioServer.get_bus_index("Sahne") >= 0:
 			box.bus = "Sahne"
 		box.finished.connect(_next)
-		(Engine.get_main_loop() as SceneTree).root.add_child(box)
+		Game.add_child(box) # kök düğüm açılışta meşgul olabilir
 	box.stop()
 	queue = list.map(func(p): return load(p))
 	var t := 0.0
