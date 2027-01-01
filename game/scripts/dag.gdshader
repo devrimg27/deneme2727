@@ -9,7 +9,7 @@ uniform float arazi = 0.0;
 uniform float zirve = 0.0; // kışın yükseklerde hiç kalkmayan kar
 const vec3 PAL[9] = {vec3(1.0), vec3(0.42, 0.44, 0.45), vec3(0.2, 0.21, 0.215), vec3(0.72, 0.1, 0.06), vec3(0.78, 0.78, 0.76), vec3(0.66, 0.65, 0.6), vec3(0.72, 0.5, 0.36), vec3(1.5, 1.35, 0.9), vec3(1.15, 1.13, 1.1)};
 // Fotoğrafların parlaklığı gerçek yansıtmaya indirilir.
-const vec3 CIM = vec3(0.27, 0.34, 0.26);
+const vec3 CIM = vec3(0.27, 0.285, 0.29);
 const vec3 TOP = vec3(0.36, 0.42, 0.5);
 const vec3 KAYA = vec3(0.34, 0.335, 0.33);
 varying flat vec2 k;

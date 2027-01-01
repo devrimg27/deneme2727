@@ -12,6 +12,8 @@ static var _boy: PackedByteArray
 static var road := PackedVector3Array() # yolun ortası, sekiz metrede bir
 
 static func _load() -> void:
+	if road.size() > 0:
+		return
 	# Doku değil Image olarak içe aktarılır: sıkıştırma sayıları bozar.
 	_yer = (load("res://models/sehir/dag_yer.png") as Image).get_data()
 	_boy = (load("res://models/sehir/dag_boy.png") as Image).get_data()
@@ -119,7 +121,75 @@ func build() -> void:
 				m.visibility_range_begin = 300.0
 			_:
 				m.visibility_range_end = {"yol": 420.0, "ray": 150.0, "direk": 130.0, "kaya": 170.0, "koy": 330.0}.get(id, 300.0) + half
+	_signs()
 	season()
+
+## Yolun başında ve sert virajlarda levhalar (tools/make_dag_levha.py). Sürücünün sağında durur.
+func _signs() -> void:
+	_load()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_board(st, 2, true, 0)
+	_plate(st, 4, true, [0, 3])
+	_board(st, 6, true, 1)
+	var last := road.size() - 1
+	_plate(st, last - 6, false, [1, 3])
+	# Sert viraj: önündeki 40 metrede yol 55 dereceden çok dönüyorsa. Aynı viraja bir levha yeter.
+	for up in [true, false]:
+		var free := 0
+		for k in range(8, last - 8):
+			var i := k if up else last - k
+			var s := 1 if up else -1
+			if k >= free and absf(_dir(i + s * 3).signed_angle_to(_dir(i + s * 8), Vector3.UP)) > 0.95:
+				_plate(st, i, up, [2])
+				free = k + 14
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	m.material_override = Kural.skin().duplicate()
+	m.material_override.albedo_texture = load(World.SKIN + "dag_levha.png")
+	m.material_override.emission_texture = m.material_override.albedo_texture
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+
+static func _dir(i: int) -> Vector3:
+	var a := clampi(i, 0, road.size() - 2)
+	return ((road[a + 1] - road[a]) * Vector3(1, 0, 1)).normalized()
+
+## i. yol noktasının yanında levha yeri ve baktığı yön.
+func _side(i: int, up: bool) -> Array:
+	var t := _dir(i) * (1.0 if up else -1.0)
+	var p := road[i] + Vector3(-t.z, 0, t.x) * 5.1
+	p.y = maxf(height(p), road[i].y - 0.6)
+	return [p, -t]
+
+func _bar(st: SurfaceTool, at: Vector3, f: Vector3, high: float) -> void:
+	for d in [f, -f, Vector3.UP.cross(f), -Vector3.UP.cross(f)]:
+		_face(st, at + Vector3(0, high / 2, 0) + d * 0.035, Vector3.UP.cross(d) * 0.035, Vector3.UP * high / 2, Rect2(0.004, 0.008, 0.008, 0.016))
+
+func _face(st: SurfaceTool, o: Vector3, x: Vector3, y: Vector3, r: Rect2) -> void:
+	for q in [[-1, -1], [-1, 1], [1, 1], [-1, -1], [1, 1], [1, -1]]:
+		st.set_normal(x.cross(y).normalized())
+		st.set_uv(r.position + r.size * Vector2(0.5 + q[0] * 0.49, 0.5 - q[1] * 0.49))
+		st.add_vertex(o + x * q[0] + y * q[1])
+
+func _plate(st: SurfaceTool, i: int, up: bool, cells: Array) -> void:
+	var s := _side(i, up)
+	var x := Vector3.UP.cross(s[1])
+	_bar(st, s[0], s[1], 2.3 + cells.size() * 0.8)
+	for k in cells.size():
+		var o: Vector3 = s[0] + Vector3(0, 2.3 + k * 0.84, 0) + s[1] * 0.06
+		var r := Rect2(cells[k] * 0.25, 0, 0.25, 0.5)
+		_face(st, o, x * 0.4, Vector3.UP * 0.4, r)
+		_face(st, o - s[1] * 0.012, -x * 0.4, Vector3.UP * 0.4, r)
+
+func _board(st: SurfaceTool, i: int, up: bool, n: int) -> void:
+	var s := _side(i, up)
+	var x := Vector3.UP.cross(s[1])
+	var mid: Vector3 = s[0] + _dir(i).cross(Vector3.UP) * (0.7 if up else -0.7)
+	for k in [-0.7, 0.7]:
+		_bar(st, mid + x * k, s[1], 3.0)
+	_face(st, mid + Vector3(0, 2.5, 0) + s[1] * 0.06, x * 1.1, Vector3.UP * 0.55, Rect2(n * 0.5, 0.5, 0.5, 0.5))
+	_face(st, mid + Vector3(0, 2.5, 0) + s[1] * 0.045, -x * 1.1, Vector3.UP * 0.55, Rect2(0.004, 0.008, 0.008, 0.016))
 
 ## Kışın zirvede kar hiç kalkmaz.
 func season() -> void:
