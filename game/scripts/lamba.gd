@@ -10,17 +10,22 @@ static func of(c: Dictionary, p: CarPhysics) -> Array:
 	var out := []
 	if Game.boils(c):
 		out.append(["hararet", RED if p.hot > 0.7 else AMBER, p.hot > 0.7])
-	if Game.sick(c, "oil"):
-		out.append(["yag", RED, false])
+	var b := Bakim.of(c)
+	if Game.sick(c, "oil") or b.yag <= 8:
+		out.append(["yag", RED, b.yag <= 8])
+	elif b.yag <= Bakim.LOW:
+		out.append(["yag", AMBER, false])
 	if "brakes" in c.defects:
 		out.append(["fren", RED, p.braking])
+	elif b.fren <= Bakim.LOW:
+		out.append(["fren", AMBER, false])
 	if "electric" in c.defects or "olu" in c.defects or Game.boils(c) or Game.sick(c, "oil"):
 		out.append(["motor", AMBER, p.cut])
 	if "gearbox" in c.defects:
 		out.append(["vites", AMBER, p.shift > 0.3])
 	if p.pull != 0.0:
 		out.append(["direksiyon", AMBER, false])
-	if "tires" in c.defects:
+	if "tires" in c.defects or b.teker <= Bakim.LOW:
 		out.append(["lastik", AMBER, false])
 	return out
 

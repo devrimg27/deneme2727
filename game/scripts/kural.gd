@@ -15,8 +15,11 @@ var fast := 0.0
 var limit := 50
 var posts: Array[Vector3] = [] # hız levhalarının yerleri
 var warned := 0.0
+var peek := 0.0
 signal fined(kind: String, cost: int, text: String, cop: Dictionary)
 signal flashed
+## Yakındaki polis arabanın evrakına bakar: ana sahne cevaplar, sorun yoksa boş döner.
+var papers := Callable()
 
 func setup(w: World) -> Kural:
 	world = w
@@ -242,6 +245,17 @@ func watch(p: Vector3, angle: float, kmh: float, dt: float) -> void:
 				wait = 40
 				fined.emit("isik", RED_FINE, "Kırmızı ışıkta geçtin.", cop)
 		last = c
+	# Yol kenarındaki ekibin önünden geçerken evrak sorulur.
+	if wait <= 0 and papers.is_valid() and kmh > 4:
+		peek -= dt
+		if peek <= 0:
+			peek = 0.5
+			var cop: Dictionary = world.city.police_near(p, 15.0)
+			if not cop.is_empty():
+				var q: Dictionary = papers.call()
+				if not q.is_empty():
+					wait = 40
+					fined.emit("uyari" if q.warn else "evrak", q.cost, q.text, cop)
 	# Devriyenin gözü önünde hız yapmak
 	fast = fast + dt if kmh > limit * 1.3 + 5 else 0.0
 	if fast > 1.2 and wait <= 0:

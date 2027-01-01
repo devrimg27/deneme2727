@@ -45,7 +45,7 @@ func apps() -> void:
 		["harita", "Harita", Color("1f8a8f"), func(): m.harita.open()], ["banka", "Banka", Color("123a6b"), func(): m.go("bankapp")], ["yol", "Seviye yolu", Color("c4402c"), func(): m.go("road")],
 		["alet", "Aletlerim", Color("7a4d2a"), func(): m.go("tools")], ["bayrak", "Yarışlar", Color("5b2a9c"), func(): m.go("raceapp")], ["ayar", "Ayarlar", Color("5a6468"), m.settings], ["fiyat", "Kaç Eder?", Color("0f8a5f"), open_price],
 		["giysi", "Gardırop", Color("b0417c"), m.styler.open_wear], ["dunya", "Çok oyunculu", Color("3a1d6e"), func(): m.go("cokoyuncu")],
-		["kitap", "Yadigâr", Color("8d1c22"), func(): m.go("hikaye")], ["terazi", "Mahkeme" + (" (%d)" % Game.open_cases().size() if not Game.open_cases().is_empty() else ""), Color("4b3a5e"), func(): m.go("dava")],
+		["kitap", "Yadigâr", Color("8d1c22"), func(): m.go("hikaye")], ["ruhsat", "Evrak" + (" (!)" if Bakim.on() and Game.s.garage.any(func(c): return not c.get("emanet", false) and not Bakim.missing(c).is_empty()) else ""), Color("1b6b5a"), func(): m.go("evrak")], ["terazi", "Mahkeme" + (" (%d)" % Game.open_cases().size() if not Game.open_cases().is_empty() else ""), Color("4b3a5e"), func(): m.go("dava")],
 		["mesaj", "Bize yaz", Color("c4402c"), Bildir.open.bind(m)]]
 	m.body.add_child(m.gold("Mağaza: özel motorlar ve paketler", func():
 		m.set_meta("store_from", "apps")
@@ -118,6 +118,33 @@ func score() -> String:
 	return ("%.1f" % Game.rating()).replace(".", ",")
 
 # --- Mahkeme ---
+## Evrak: arabaların muayenesi ve trafik sigortası.
+func papers() -> void:
+	_app("Evrak", "Muayene ve sigorta")
+	if not Bakim.on():
+		m.body.add_child(m.label("Seviye %d olunca polis muayene ve sigorta sormaya başlar. Şimdiden yaptırabilirsin." % Bakim.LEVEL, 30, m.MUTED))
+	var any := false
+	for c in Game.s.garage:
+		if c.get("emanet", false):
+			continue
+		any = true
+		var rows := [m.row([photo(c, Vector2(230, 148)), _lines([m.label(m.model_name(c), 36, m.INK, true), m.label("Muayene: " + Bakim.text(c, "muayene"), 29, m.GREEN if Bakim.valid(c, "muayene") else m.RED, true), m.label("Sigorta: " + Bakim.text(c, "sigorta"), 29, m.GREEN if Bakim.valid(c, "sigorta") else m.RED, true)])], 18)]
+		if Bakim.left(c, "sigorta") < 10:
+			rows.append(m.button("Sigorta yaptır, %d gün: %s" % [Bakim.INSURE_DAYS, Data.money(Bakim.premium(c))], func():
+				if Bakim.insure(c):
+					m.play("cash")
+					m.toast("Sigorta yapıldı.")
+				else:
+					m.toast("Paran yetmiyor.")
+				m.draw_screen(), m.YELLOW))
+		if Bakim.left(c, "muayene") < 10:
+			rows.append(m.label("Muayene için arabayı ekspertize sür: %s." % Data.money(Bakim.INSPECT), 28, m.MUTED))
+		m.body.add_child(m.card(rows))
+	if not any:
+		m.body.add_child(m.label("Araban yok.", 34))
+	m.foot.add_child(m.button("Geri", func(): m.go("apps"), m.PETROL))
+	m.tip("evrak", "Necati Usta", "Her arabanın muayenesi ve sigortası olur evlat. Muayenesi bitik arabayı alıcı ucuza ister, polis de ceza yazar. Sigorta birine çarparsan tazminatın çoğunu öder, ama kaçarsan ödemez.")
+
 func account() -> void:
 	var c: Dictionary = m.cur
 	if not Satici.cheated(c):
@@ -351,6 +378,11 @@ class Glyph extends Control:
 					draw_colored_polygon(PackedVector2Array([c + Vector2(x * 3, -30), c + Vector2(x * 56, -42), c + Vector2(x * 56, 34), c + Vector2(x * 3, 46)]), w)
 					for i in 3:
 						draw_line(c + Vector2(x * 14, -16 + i * 18), c + Vector2(x * 44, -23 + i * 18), Color("8d1c22"), 5)
+			"ruhsat":
+				r.call(-34, -46, 68, 92, w, 8)
+				for y in [-28, -12, 4]:
+					r.call(-22, y, 44, 7, Color("1b6b5a"), 3)
+				draw_circle(c + Vector2(14, 28), 10, Color("c4402c"))
 			"terazi":
 				r.call(-5, -46, 10, 88, w, 3)
 				r.call(-30, 40, 60, 10, w, 4)
@@ -1016,7 +1048,7 @@ func ad() -> void:
 	var d: Dictionary = Data.MODELS[c.model]
 	var rows := []
 	for q in [["İlan no", "%d" % (1048000 + int(c.id) * 37)], ["Yıl", str(c.year)], ["Kilometre", m.km(c)], ["Renk", c.color], ["Motor gücü", "%d beygir" % d.hp],
-			["Çekiş", "Arkadan itiş" if d.drive == "R" else "Önden çekiş"], ["Vites", "Düz"], ["Hasar durumu", "Satıcı: " + ("hatasız" if told.is_empty() else Game.names(told))], ["Kimden", Satici.who(c)], ["Puanı", Satici.stars(c)], ["Piyasa", rate(c.model)]]:
+			["Çekiş", "Arkadan itiş" if d.drive == "R" else "Önden çekiş"], ["Vites", "Düz"], ["Hasar durumu", "Satıcı: " + ("hatasız" if told.is_empty() else Game.names(told))], ["Muayene", Bakim.ad_text(c)], ["Kimden", Satici.who(c)], ["Puanı", Satici.stars(c)], ["Piyasa", rate(c.model)]]:
 		var a: Label = m.label(q[0], 31, m.MUTED)
 		a.size_flags_stretch_ratio = 0.55
 		rows.append(m.row([a, m.label(q[1], 31, m.INK, true)]))
@@ -1134,6 +1166,12 @@ func vin() -> void:
 		m.body.add_child(m.label("Şasi numarası lazım. Satıcıdan iste ya da arabanın camının önünden oku.", 34))
 	else:
 		m.body.add_child(m.card([m.label("Şasi no", 28, m.MUTED), m.label(c.vin, 42, m.INK, true), m.label(m.model_name(c), 30, m.MUTED)], Color.WHITE))
+		var docs := [m.label("Muayene ve sigorta", 36, m.INK, true)]
+		for k in ["muayene", "sigorta"]:
+			docs.append(m.row([m.label(k.capitalize(), 31, m.MUTED), m._right(m.label(Bakim.text(c, k), 31, m.GREEN if Bakim.valid(c, k) else m.RED, true))]))
+		if not Bakim.valid(c, "muayene"):
+			docs.append(m.label("Muayenesiz araba ceza yer, satarken de ucuza gider.", 28, m.MUTED))
+		m.body.add_child(m.card(docs))
 		if c.q.size() < Data.QUERIES.size() - 1:
 			m.body.add_child(m.button("Hepsini sorgula: %s" % Data.money(Data.QUERY_ALL), _ask.bind(c, "hepsi"), m.YELLOW))
 		for id in Data.QUERIES:

@@ -363,7 +363,8 @@ func _aging(news: Array) -> void:
 	for c in s.garage:
 		if rng.randf() > 0.012 + 0.05 * clampf(c.km / 300000.0, 0, 1.4):
 			continue
-		var d: String = ["brakes", "tires", "electric", "oil", "gearbox", "gasket", "dirt"][rng.randi() % 7]
+		# Yağ, lastik ve balata yolda aşınır (Bakim); bunlar dururken de çıkabilen arızalar.
+		var d: String = ["electric", "gearbox", "gasket", "electric", "dirt"][rng.randi() % 5]
 		if d in c.defects:
 			continue
 		c.defects.append(d)
@@ -876,11 +877,11 @@ func loss_of(c: Dictionary, only: Array) -> float:
 	return t
 
 func real_value(c: Dictionary) -> float:
-	return clean_value(c) * maxf(0.3, 1.0 - loss_of(c, c.defects))
+	return clean_value(c) * maxf(0.3, 1.0 - loss_of(c, c.defects)) * Bakim.rate(c)
 
 ## Oyuncunun bildiği kusurlara göre tahmini değer.
 func known_value(c: Dictionary) -> float:
-	return clean_value(c) * maxf(0.3, 1.0 - loss_of(c, c.known))
+	return clean_value(c) * maxf(0.3, 1.0 - loss_of(c, c.known)) * Bakim.rate(c)
 
 const WASH := 3000 # yıkamacının ücreti
 const JETON := 750 # petrolde kendin yıkarsan
@@ -989,7 +990,9 @@ func make_car(want := "") -> Dictionary:
 	c["told"] = c.known.duplicate()
 	if rng.randf() < 0.12:
 		c.merge({"skin": ["ikiton", "serit"][rng.randi() % 2], "skin1": ["Beyaz", "Siyah", "Gümüş"][rng.randi() % 3]}, true)
-	var ask := clean_value(c) * maxf(0.3, 1.0 - priced) * rng.randf_range(0.9, 1.15)
+	Bakim.born(c)
+	# Muayenesi bitmiş arabayı dürüst satıcı ucuza koyar, kazıkçı hiç anmaz.
+	var ask := clean_value(c) * maxf(0.3, 1.0 - priced) * (1.0 if c.huy == "kazikci" else Bakim.rate(c)) * rng.randf_range(0.9, 1.15)
 	c["ask"] = int(round(ask / 1000.0) * 1000)
 	c["floor"] = ask * rng.randf_range(0.86, 0.96)
 	c["patience"] = Satici.patience(c)
@@ -1180,6 +1183,7 @@ func _buy(c: Dictionary, amount: int) -> void:
 	if not c.has("wreck"):
 		Satici.bought(c, c.paid)
 	c.erase("wreck")
+	Bakim.handed(c)
 	s.garage.append(c)
 	s.xp += 10
 	commit()
@@ -2164,8 +2168,12 @@ func hit_claim(kmh: float, dead: bool, fled: bool) -> int:
 		own += float(c.get("paid", 0))
 	return _round(minf(n, maxf(own * 0.5, 45000.0 if dead else 15000.0)), 500)
 
-func sue_hit(who: String, kmh: float, dead: bool, fled: bool) -> Dictionary:
+func sue_hit(who: String, kmh: float, dead: bool, fled: bool, c := {}) -> Dictionary:
 	var q := {"id": -1, "kind": "yaya", "dead": dead, "who": who, "car": "", "price": 0, "claim": hit_claim(kmh, dead, fled), "found": [], "day": s.day + COURT_DAYS, "stage": "dava", "side": "kendin", "told": true, "paid": 0, "kmh": roundi(kmh)}
+	# Trafik sigortası tazminatın çoğunu öder; kaçana ödemez.
+	if not c.is_empty() and not fled and Bakim.valid(c, "sigorta"):
+		q.claim = _round(q.claim * (1.0 - Bakim.COVER), 100)
+		q["sigorta"] = true
 	s.cases.push_front(q)
 	while s.cases.size() > 12:
 		s.cases.pop_back()
@@ -2649,6 +2657,7 @@ func next_day() -> Array:
 	_payday(news)
 	_market_day()
 	_aging(news)
+	Bakim.morning(news)
 	_instalment(news)
 	for k in s.complaints.duplicate():
 		if k.day <= s.day:

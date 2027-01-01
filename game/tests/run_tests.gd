@@ -1042,6 +1042,82 @@ func _people() -> void:
 	_church()
 	_yard()
 	_sellers()
+	_care()
+
+## Bakım ve evrak: aşınma, yolda kalma, muayene, sigorta, polis.
+func _care() -> void:
+	Game.rng.seed = 5
+	Game.new_game()
+	Game.s.xp = Game.xp_for(10)
+	Game.s.cash = 2000000
+	var c := Game.make_car("yoruk")
+	c.merge({"defects": [], "known": [], "told": [], "huy": "durust"}, true)
+	var b := Bakim.of(c)
+	check(b.yag > 20 and c.has("muayene") and c.has("sigorta"), "her arabanın bakımı ve evrakı vardır")
+	var d := c.duplicate(true)
+	d.erase("bakim")
+	d.erase("muayene")
+	d.erase("sigorta")
+	check(is_equal_approx(Bakim.of(d).yag, b.yag) and d.muayene == c.muayene, "aynı şasi hep aynı durumdadır")
+	Game.s.market = [c]
+	Game.s.garage = []
+	Game._buy(c, 100000)
+	check(c.sigorta == Game.s.day + 5, "eski sigorta devirden sonra beş gün geçer")
+	for k in Bakim.PARTS:
+		c.bakim[k] = 100.0
+	var seen := []
+	for i in 400:
+		var w := Bakim.wear(c, 100, 0.0, 0.0)
+		if w != "":
+			seen.append(w)
+	check(seen == ["yag_az", "yag_az", "yag_bitti"] and c.defects.is_empty(), "yağ önce iki kere haber verir, sonra biter: %s" % str(seen))
+	check(c.bakim.teker > 0 and c.bakim.fren > 50, "frensiz giden balata yemez")
+	check(Bakim.rescue(c) and c.bakim.yag == 60, "yola yağ getirtilir")
+	c.bakim.yag = 0.0
+	Bakim.break_it(c, "yag")
+	check("oil" in c.defects, "yağsız sürülen motor yanar")
+	Game.mend(c, "oil")
+	check(Bakim.of(c).yag == 100.0, "motoru yapılan arabanın yağı yenidir")
+	c.bakim.teker = 0.5
+	check(Bakim.wear(c, 400, 0, 0) == "teker_bitti" and "tires" in c.defects and not Bakim.can(c, "teker"), "dişi biten lastik patlar")
+	Game.repair(c, "tires")
+	check(not "tires" in c.defects and Bakim.of(c).teker == 100.0, "yeni lastik sıfırdan başlar")
+	c.bakim.fren = 50.0
+	var cash: int = Game.s.cash
+	var price := Bakim.cost(c, "fren")
+	check(Bakim.renew(c, "fren") and Game.s.cash == cash - price and c.bakim.fren == 100.0 and not Bakim.renew(c, "fren"), "balata yenilenir, parası bir kere alınır")
+	check(Bakim.cost(c, "yag", true) < Bakim.cost(c, "yag"), "kendin değiştirmek ucuzdur")
+	# Evrak
+	c.muayene = int(Game.s.day) - 1
+	c.sigorta = int(Game.s.day) - 1
+	var low := Game.known_value(c)
+	check("Aracın" in Bakim.check(c).text and Bakim.check(c).is_empty(), "polis günde bir kere sorar")
+	c.cevrildi = 0
+	check(Bakim.check(c).cost == 4000, "ikinci yakalanışta ikisine de ceza")
+	c.defects = ["brakes"]
+	check(Bakim.inspect(c) == ["brakes"] and not Bakim.valid(c, "muayene"), "freni bozuk araba muayeneden kalır")
+	c.defects = []
+	c.known = []
+	cash = Game.s.cash
+	check(Bakim.inspect(c).is_empty() and Game.s.cash == cash and Bakim.valid(c, "muayene"), "tekrar muayene bedava")
+	check(Game.known_value(c) > low * 1.04, "muayeneli araba daha çok eder")
+	check(Bakim.insure(c) and Bakim.check(c).is_empty() and Bakim.left(c, "sigorta") == Bakim.INSURE_DAYS, "sigorta yapılır")
+	var q1: int = Game.sue_hit("x", 50, false, false, c).claim
+	var q2: int = Game.sue_hit("x", 50, false, true, c).claim
+	check(q1 * 3 < q2, "sigorta tazminatın çoğunu öder, kaçana ödemez")
+	c.muayene = int(Game.s.day) + 2
+	var news := []
+	Bakim.morning(news)
+	check(news.size() == 1 and "iki gün" in news[0], "bitmeden haber verilir")
+	Game.s.xp = 0
+	c.muayene = 0
+	check(Bakim.check(c).is_empty() and Bakim.rate(c) == 1.0, "ilk seviyelerde evrak sorulmaz")
+	var x: Dictionary = c.duplicate(true)
+	for k in ["bakim", "muayene", "sigorta"]:
+		x.erase(k)
+	Game.s.garage = [x]
+	Game._open(JSON.parse_string(JSON.stringify(Game.s)))
+	check(Bakim.of(Game.s.garage[0]).yag == 85.0 and Bakim.missing(Game.s.garage[0]).is_empty(), "eski kayıttaki araba bakımlı ve evraklı başlar")
 
 ## Satıcılar: ilk arabada hile yok; sonra kimi saklar, kimi kapora alıp kaçar. Hesabı sorulur.
 func _sellers() -> void:

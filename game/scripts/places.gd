@@ -270,6 +270,7 @@ func mechanic() -> void:
 	for d in all:
 		if not (c.has("takas") and d in Hurda.P.motor.fix):
 			_job(c, d)
+	_service(c)
 	_engines_in_hand(c)
 	m.body.add_child(m.button("Modifiye: motor, egzoz, boya", func(): m.go("work"), m.GREEN))
 	if Game.level() < 6:
@@ -278,6 +279,23 @@ func mechanic() -> void:
 	if m.towed:
 		m.foot.add_child(m.button("Çekici eve götürsün", m.leave_bay.bind(true), BEIGE))
 	m.tip("mechanic", "Necati Usta", "Hoş geldin evlat! Yapılacak işleri seç, arabayı bana bırak. Küçük iş aynı gün biter, motor inerse iki gün sürer. Bitince ararım, gelir kapıdan alırsın.\n\nAcelen varsa ekspres yaparım ama pahalıdır.")
+
+## Bekletmeden yapılan bakım: yağ, lastik, balata.
+func _service(c: Dictionary) -> void:
+	var b := Bakim.of(c)
+	var todo: Array = Bakim.PARTS.keys().filter(func(k): return Bakim.can(c, k))
+	if todo.is_empty():
+		return
+	note("Bakım: beklerken yapılır", m.INK, 34)
+	for k in todo:
+		_row(Bakim.PARTS[k].name, "Kalan ömrü %%%d, %s. Süre: %d dakika" % [roundi(b[k]), Bakim.word(b[k]).to_lower(), 20 if k == "yag" else 40], m.button("Yenile: " + Data.money(Bakim.cost(c, k)), func():
+			if not Bakim.renew(c, k):
+				m.toast("Paran yetmiyor.")
+				return
+			m.play("ratchet")
+			work_time(20 if k == "yag" else 40, "Usta bakımını yapıyor", func():
+				m.play("good")
+				m.draw_screen()), m.YELLOW if b[k] <= Bakim.LOW else BEIGE))
 
 ## "Elimde motor var, bunu tak": hurdalıktan alınan motorlar ustada bekler, yalnız işçilik ödenir.
 func _engines_in_hand(c: Dictionary) -> void:
