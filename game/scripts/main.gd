@@ -173,7 +173,7 @@ func _ready() -> void:
 			draw_screen())
 	Engine.max_fps = 60
 	crashed = OS.has_feature("mobile") and FileAccess.file_exists(MARK)
-	var at := first_level(Game.s.get("gfx_kademe"), Kit.memory()[0] if OS.has_feature("mobile") else 16.0, crashed)
+	var at := first_level(Game.s.get("gfx_kademe"), Kit.memory()[0] if OS.has_feature("mobile") else float(OS.get_environment("LAB_RAM")) if OS.has_environment("LAB_RAM") else 16.0, crashed)
 	best = at[1]
 	quality({"guzel": 0, "orta": 2, "hizli": 3}.get(Game.s.get("gfx", "oto"), at[0]))
 	_mark(true)
@@ -282,6 +282,7 @@ func _isit(stand: Node3D, at: Vector3, pb: ProgressBar) -> void:
 			stand.add_child(q)
 			q.position = at + Vector3(5.0 + i * 4, 0, 1)
 			town.city._bar(q, k)
+			q.night_lights(true)
 			i += 1
 		for k: String in Kit.keep:
 			if k.begins_with("res://models/insan/") and k.ends_with(".glb") and not "hareket" in k:
@@ -297,22 +298,108 @@ func _isit(stand: Node3D, at: Vector3, pb: ProgressBar) -> void:
 		bak = [[kapi + Vector3(0, 1, 14), kapi], [kapi + Vector3(0, 0, -4), kapi], [goz, goz + Vector3(0, -0.2, -4)], [goz, goz + Vector3(3, -0.1, -1)], [at + Vector3(2, 4, 16), at + Vector3(2, 0, 4)], [at + Vector3(2, 3, 0), at + Vector3(2, 1, 30)], [at + Vector3(0, 60, 0), at + Vector3(90, 0, 60)], [at + Vector3(0, 60, 0), at + Vector3(-90, 0, -60)]]
 		for p: Vector3 in [Vector3(976.5, 2.0, 160.0), Vector3(1080.0, 2.0, 135.0)]: # köprü ve test pisti
 			bak.append([p, p + Vector3(0, -0.4, -10)])
+	var hepsi := _giydir(stand)
 	var son := (0 if best < 2 else 1)
 	var ilk := mini((0 if keep < 2 else (1 if keep < 4 else 2)) + 1, 2)
 	for g in range(son, ilk + 1):
-		if not sokak and g == 2:
-			continue
 		quality([1, 3, 4][g])
 		_kucuk()
-		for b in bak:
+		for b in bak if sokak or g < 2 else []: # garajda en hafif kademe: yalnız küpler yeter
 			cam.global_transform = Transform3D(Basis.IDENTITY, b[0]).looking_at(b[1])
 			for far in 2: # önce farsız, sonra farlı: ikisinin programı ayrıdır
 				if ben:
 					ben.headlights(far == 1)
 				await get_tree().process_frame
 				await get_tree().process_frame
+		# Her malzeme bir lambasız, bir lambalı: lambanın altından geçen duvarın programı ayrıdır.
+		cam.global_transform = Transform3D(Basis.IDENTITY, at + Vector3(0, 260, 0)) # sokak lambalarından uzakta
+		hepsi.global_transform = cam.global_transform
+		hepsi.visible = true
+		for lamba in 2:
+			hepsi.get_child(0).visible = lamba == 1
+			await get_tree().process_frame
+			await get_tree().process_frame
+		hepsi.visible = false
 	pb.value += 2
 	quality(keep)
+
+## Dünyadaki bütün malzemeler minik küplere giydirilip kameranın önüne dizilir; nerede durduğuna bakılmaz, hepsi birden hazırlanır.
+## Eskiden yalnız açılışta bakılan köşeler hazırdı: sürerken görülen her yeni malzeme gerçek telefonda 170 ms takıyordu.
+func _giydir(stand: Node3D) -> Node3D:
+	var out := Node3D.new()
+	var lamp := OmniLight3D.new()
+	lamp.omni_range = 30.0
+	lamp.light_energy = 0.01
+	out.add_child(lamp)
+	stand.add_child(out)
+	out.visible = false
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE * 0.03
+	var seen := {}
+	var put := func(mat: Material, many: bool, shade_: int):
+		while mat:
+			var key := [mat, many, shade_]
+			if not seen.has(key):
+				seen[key] = true
+				var n: GeometryInstance3D
+				if many:
+					var mm := MultiMesh.new()
+					mm.transform_format = MultiMesh.TRANSFORM_3D
+					mm.use_colors = true
+					mm.use_custom_data = true
+					mm.mesh = box
+					mm.instance_count = 1
+					mm.set_instance_transform(0, Transform3D.IDENTITY)
+					mm.set_instance_color(0, Color.WHITE)
+					n = MultiMeshInstance3D.new()
+					n.multimesh = mm
+				else:
+					n = MeshInstance3D.new()
+					n.mesh = box
+				n.material_override = mat
+				n.cast_shadow = shade_
+				var i := seen.size()
+				n.position = Vector3((i % 30) * 0.05 - 0.75, (i / 30 % 16) * 0.05 - 0.4, -2.0 - i / 480 * 0.1)
+				out.add_child(n)
+			mat = mat.next_pass
+	var mesh := func(m: Mesh, n: GeometryInstance3D, many: bool):
+		if n.material_overlay:
+			put.call(n.material_overlay, many, n.cast_shadow)
+		if n.material_override:
+			put.call(n.material_override, many, n.cast_shadow)
+		elif m:
+			for s in m.get_surface_count():
+				var o: Material = n.get_surface_override_material(s) if n is MeshInstance3D and s < n.get_surface_override_material_count() else null
+				put.call(o if o else m.surface_get_material(s), many, n.cast_shadow)
+	var texts := {}
+	# Kaza parçaları, toz, teker izi ve yağış: sahneye sonradan girerler.
+	var kaza_ := Kaza.new()
+	stand.add_child(kaza_)
+	kaza_.burst(stand.global_position + Vector3(0, -50, 0), Vector3.UP, 12.0, true)
+	stand.add_child(Skid.new())
+	var nerede := world.find_children("*", "GeometryInstance3D", true, false) + stand.find_children("*", "GeometryInstance3D", true, false) + [yagis.drops]
+	for n: GeometryInstance3D in nerede:
+		if n is MeshInstance3D:
+			mesh.call(n.mesh, n, false)
+		elif n is MultiMeshInstance3D:
+			mesh.call(n.multimesh.mesh if n.multimesh else null, n, true)
+		elif n is CPUParticles3D:
+			mesh.call(n.mesh, n, true)
+		elif n is Label3D:
+			texts[[n.shaded, n.alpha_cut, n.double_sided, n.no_depth_test, n.fixed_size, n.billboard, n.texture_filter]] = n
+	for n: Label3D in texts.values():
+		var q := Label3D.new()
+		for k in ["shaded", "alpha_cut", "double_sided", "no_depth_test", "fixed_size", "billboard", "texture_filter"]:
+			q.set(k, n.get(k))
+		q.text = "a"
+		q.pixel_size = 0.001
+		q.position = Vector3(0, 0.5, -2)
+		out.add_child(q)
+	if world_kind == "town":
+		for mat in town.park.skin_all():
+			put.call(mat, false, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+			put.call(mat, true, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+	return out
 
 ## Perde arkasında resim küçük çizilir, çabuk biter. Tam boy çizilen kademe tam boy kalır: onun programları ayrıdır.
 func _kucuk() -> void:
@@ -508,6 +595,9 @@ func _scene() -> void:
 	town_sky.set_shader_parameter("stars", load("res://env/gece.jpg"))
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	# Baştan böyle: sonradan değişirse motor içerideki bütün malzemeleri yeniden hazırlar.
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_sun_scatter = 0.0015
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.0
 	var we := WorldEnvironment.new()

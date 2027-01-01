@@ -17,10 +17,13 @@ func watch(what: String, secs: float) -> void:
 	var all := PackedFloat32Array()
 	var from := Time.get_ticks_usec()
 	var last := from
+	_tap()
 	while last - from < secs * 1e6:
 		await get_tree().process_frame
 		var now := Time.get_ticks_usec()
 		all.append((now - last) / 1000.0)
+		if now - last > 120000:
+			_late(what, last, now, last - from)
 		last = now
 	all.sort()
 	var late := 0.0 # 100 ms'yi aşan karelerde giden toplam süre
@@ -29,6 +32,26 @@ func watch(what: String, secs: float) -> void:
 	var worst := all[int(all.size() * 0.99)]
 	say("%s: ortalama %.1f kare/sn, kötü an %.1f kare/sn, en uzun takılma %.0f ms, takılmaların toplamı %.0f ms, kademe %d" % [what, all.size() / secs, 1000.0 / maxf(worst, 0.1), all[-1], late, m.level + 1])
 
+## Takılan kare: ne kadarı hesap, ne kadarı çizim; o karede sahneye ne girdi, neredeydik.
+var post_at := 0
+var fresh := {}
+func _tap() -> void:
+	if post_at:
+		return
+	post_at = Time.get_ticks_usec()
+	RenderingServer.frame_pre_draw.connect(func(): draw_at = Time.get_ticks_usec())
+	RenderingServer.frame_post_draw.connect(func():
+		post_at = Time.get_ticks_usec()
+		draw_us += post_at - draw_at)
+	get_tree().node_added.connect(func(n: Node):
+		var k: String = n.get_script().resource_path.get_file() if n.get_script() else n.get_class()
+		fresh[k] = fresh.get(k, 0) + 1)
+
+func _late(what: String, from: int, now: int, at: int) -> void:
+	# process_frame karenin başında gelir: hesap = çizime kadar, çizim = çizimin kendisi, kalan = ekrana verme ve bekleme
+	say("  takılma (%s, %.1f. sn): %d ms = hesap %d + çizim %d + kalan %d, yer %s, hız %.0f, giren %s" % [what, at / 1e6, (now - from) / 1000, (draw_at - from) / 1000, (post_at - draw_at) / 1000, (now - post_at) / 1000, str(m.drive.pos.round()) if m.drive else "-", m.drive.kmh() if m.drive else 0.0, fresh])
+	fresh = {}
+
 var draw_at := 0
 var draw_us := 0
 
@@ -36,6 +59,8 @@ var draw_us := 0
 func cabin(c: Dictionary, quick: float) -> void:
 	m.ctl.auto = true
 	m.cabin = true
+	_tap()
+	fresh = {}
 	var us := Time.get_ticks_usec()
 	m.start_drive(c)
 	say("Sürüşe geçiş: hazırlık %.0f ms" % ((Time.get_ticks_usec() - us) / 1000.0))
@@ -43,6 +68,8 @@ func cabin(c: Dictionary, quick: float) -> void:
 		us = Time.get_ticks_usec()
 		await get_tree().process_frame
 		say("Sürüşün %d. karesi: %.0f ms" % [i + 1, (Time.get_ticks_usec() - us) / 1000.0])
+		if i == 0:
+			_late("ilk kare", us, Time.get_ticks_usec(), 0)
 	m.modal.visible = false
 	m.pad.set_process(false)
 	m.pad.gas = 0.0
@@ -74,8 +101,6 @@ func cabin(c: Dictionary, quick: float) -> void:
 		["3 boyut kapalı", func(): get_viewport().disable_3d = true, func(): get_viewport().disable_3d = false]]
 	for k in parts.keys().filter(func(x): return x == "metal.gdshader"):
 		steps.append(["%s kapalı (%d)" % [k, parts[k].size()], show.bind(parts[k], false), show.bind(parts[k], true)])
-	RenderingServer.frame_pre_draw.connect(func(): draw_at = Time.get_ticks_usec())
-	RenderingServer.frame_post_draw.connect(func(): draw_us += Time.get_ticks_usec() - draw_at)
 	for tur in 2:
 		for q in steps:
 			if q[1].is_valid():
@@ -96,7 +121,7 @@ func cabin(c: Dictionary, quick: float) -> void:
 
 func run(main: Node) -> void:
 	m = main
-	var quick := 0.02 if OS.get_environment("LAB") != "" else 1.0
+	var quick := 1.0 if OS.get_environment("LAB") == "" else maxf(0.02, float(OS.get_environment("LAB_HIZ")))
 	get_viewport().gui_disable_input = true # deneme aracının rastgele dokunuşları ölçümü bozmasın
 	var win := DisplayServer.window_get_size()
 	say("Telefon: %s, Android %s, bellek %.1f GB, ekran %dx%d, kart %s" % [OS.get_model_name(), OS.get_version(), Kit.memory()[0] if OS.has_feature("mobile") else 16.0, win.x, win.y, RenderingServer.get_video_adapter_name()])

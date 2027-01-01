@@ -386,7 +386,8 @@ static func daylight(env: Environment, sun: DirectionalLight3D, night := 0.0, st
 	env.fog_depth_curve = 1.0
 	env.fog_density = 0.62
 	env.fog_sky_affect = 0.0
-	env.fog_sun_scatter = lerpf(0.25, 0.0, night)
+	# Hiç sıfır olmaz: sıfırda motor bütün malzemelerin başka programına geçer, gece olurken ve hava kapanırken oyun takılırdı.
+	env.fog_sun_scatter = lerpf(0.25, 0.0015, night)
 	env.fog_light_color = Color("a9c3de").lerp(Color("120e0c"), sqrt(night))
 	Hava.paint(env, sun, street)
 	_haze(env, sun)

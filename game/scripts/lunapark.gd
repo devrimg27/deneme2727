@@ -136,6 +136,16 @@ func _skin(id: String) -> Material:
 			skins[id] = m
 	return skins[id]
 
+## Lunapark kurulmadan da bütün malzemeleri (açılışta hazırlansın diye).
+func skin_all() -> Array:
+	var out := []
+	for id in meshes():
+		for s in meshes()[id].get_surface_count():
+			var q := _skin(meshes()[id].surface_get_material(s).resource_name)
+			if q and not q in out:
+				out.append(q)
+	return out
+
 func _dress(mesh: Mesh, put: Callable) -> void:
 	for i in mesh.get_surface_count():
 		put.call(i, _skin(mesh.surface_get_material(i).resource_name))

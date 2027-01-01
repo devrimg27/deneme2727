@@ -11,13 +11,8 @@ var last := {}
 var now := 0.0
 var born := -1.0
 var mt := ShaderMaterial.new()
-
-func _init() -> void:
-	var q := QuadMesh.new()
-	q.orientation = PlaneMesh.FACE_Y
-	q.size = Vector2.ONE
-	mt.shader = Shader.new()
-	mt.shader.code = "shader_type spatial;
+static var prog: Shader # bir kere hazırlanır
+const CODE := "shader_type spatial;
 render_mode unshaded, depth_draw_never, shadows_disabled;
 uniform float now = 0.0;
 varying flat float left;
@@ -29,7 +24,16 @@ void fragment() {
 	float g = 0.72 + 0.28 * step(0.5, fract(UV.y * 4.0));
 	ALBEDO = COLOR.rgb;
 	ALPHA = e * g * COLOR.a * left;
-}" % [KEEP + FADE, FADE]
+}"
+
+func _init() -> void:
+	var q := QuadMesh.new()
+	q.orientation = PlaneMesh.FACE_Y
+	q.size = Vector2.ONE
+	if prog == null:
+		prog = Shader.new()
+		prog.code = CODE % [KEEP + FADE, FADE]
+	mt.shader = prog
 	q.material = mt
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
