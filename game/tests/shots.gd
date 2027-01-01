@@ -650,6 +650,33 @@ func _part_life() -> void:
 	expect(m.screen == "walk" and Game.prayed(0) and Game.respect() > 0 and Game.s.time >= clock + 20, "namazdan sonra kapıya çıkılır")
 	await frames(10)
 	await snap("67_avlu")
+	# Kilise caminin yanında: kapıdan girilir, mum yakılır, dua edilir.
+	Game.s.time = 860.0
+	m.outside.pos = Kilise.door()
+	await frames(20)
+	expect(m.outside.free_at(m.outside.pos) and Kilise.door().distance_to(Cami.door()) < 60, "kilise camiye komşu, kapısı açık")
+	await press("Mahalle Kilisesi")
+	await frames(8)
+	expect(m.screen == "kilise" and not m.hud.visible, "kilisede para göstergesi yok")
+	await snap("67_kilise")
+	await press("Mum yak")
+	n = 0
+	while m.kilise.phase == "mum" and n < 900:
+		n += 1
+		await frames(1)
+	expect(m.kilise.phase == "" and Game.candles() == 1, "mum yakılır")
+	var resp: float = Game.respect()
+	await press("Otur, dua et")
+	n = 0
+	while m.kilise.phase == "dua" and n < 2400:
+		n += 1
+		await frames(1)
+		if n == 400:
+			await snap("67_dua")
+	expect(m.kilise.phase == "" and Game.worshipped() and Game.respect() >= resp, "dua edilir")
+	await press("Çık")
+	await wait_veil()
+	expect(m.screen == "walk" and m.outside.free_at(m.outside.pos), "kiliseden meydana çıkılır")
 	# İkindi vakti girince ezan okunur, saat ağırlaşır.
 	Game.s.time = 928.0
 	await frames(150)
@@ -1765,7 +1792,7 @@ func _part_places() -> void:
 	close()
 	# Yedek parçacı
 	for id in ["parts", "bank", "mechanic", "expert", "scrap"]:
-		m.outside.pos = m.outside.place_at(id) + Vector3(0, 0, 1.2)
+		m.outside.pos = m.outside.place_at(id) + Vector3(0, 0, 1.2) if id != "scrap" else Hurda.door()
 		m.outside.cyaw = PI
 		m.outside.face = PI
 		await frames(25)
@@ -1880,8 +1907,10 @@ func _part_places() -> void:
 	close()
 	Game.s.time = 660.0
 	Game._make_wrecks()
-	m.outside.pos = m.outside.place_at("scrap")
+	m.outside.pos = Hurda.door()
 	m.outside.enter()
+	await frames(10)
+	expect(m.outside.act.text.begins_with("Hurdacı"), "barakanın kapısı")
 	m.outside._visit_place("scrap")
 	await frames(20)
 	await snap("77_hurdaci")
@@ -2484,13 +2513,9 @@ func _part_crash() -> void:
 	while not Game.yard_has("sahin"):
 		Game.s.day += 1
 	m.cur = c
-	m.go("scrap")
-	await frames(8)
-	await snap("75_hurdaci")
-	await press("Ön tampon çıkart")
-	await wait_veil()
-	await frames(4)
-	expect(c.parts.get("bumper_off", "") == "used", "tampon bagajda")
+	while "tampon" in Hurda.donor("sahin").get("sokuk", ["tampon"]):
+		Game.s.day += 1
+	await _wreck_part(c)
 	m.go("garage", c)
 	m.go("mechanic", c)
 	await frames(6)
@@ -2525,7 +2550,65 @@ func _part_crash() -> void:
 		Game.s.day += 1
 	m.go("scrap")
 	await frames(6)
-	expect(find_label("Hurdalıkta bugün Şahan"), "o model yoksa söylenir")
+	expect(find_label("Bugün Şahan 1.6 yok"), "o model yoksa söylenir")
+	await press("Gelince ara")
+	expect("sahin" in Game.s.ister, "Şeref'e haber bırakılır")
+	# Araba hurdaya satılır: pazarlık, onay; araba bahçede kalır.
+	var cash: int = Game.s.cash
+	var junk := Game.make_car("yoruk")
+	junk["paid"] = 1
+	junk["spent"] = 0
+	junk["buyers"] = []
+	Game.s.garage.append(junk)
+	m.draw_screen()
+	await frames(4)
+	var before: Array = Game.s.garage.duplicate()
+	await press("Biraz daha ver")
+	await press("Sat: ")
+	find_button(m.modal, "Sat").pressed.emit()
+	await frames(4)
+	var sold: Array = before.filter(func(q): return not q in Game.s.garage)
+	expect(Game.s.cash > cash and sold.size() == 1 and Hurda.cars().any(func(q): return q.id == sold[0].id), "araba Şeref'e satılır, hurdalıkta durur")
+
+## Hurdalıkta gezip hurdanın üstünden tampon sökmek.
+func _wreck_part(c: Dictionary) -> void:
+	Game.s.time = 700.0
+	m.show_car({})
+	m.where = "out"
+	m.set_world("town")
+	m.outside.enter(Hurda.gate() + Vector3(0, 0, -2), PI)
+	await frames(120)
+	close()
+	var q := {}
+	for t in m.world.yard.things:
+		if t.w.model == "sahin" and not t.whole:
+			q = t
+	expect(not q.is_empty() and q.car != null, "hurdalar bahçede")
+	await snap("75_hurdalik")
+	m.outside.pos = q.pos + Vector3(0.6, 0, 1.9)
+	await frames(30)
+	expect(m.outside.free_at(m.outside.pos) and not m.outside.free_at(q.pos), "hurdanın yanında durulur, içinden geçilmez")
+	await press("Şahan 1.6: bak")
+	await frames(40)
+	expect(m.screen == "hurda" and not q.car.lite, "hurdanın başına geçilir")
+	close()
+	await snap("75_hurda")
+	m.places.want_part("tampon")
+	await frames(4)
+	await press("Sök, al")
+	await wait_veil()
+	await frames(6)
+	expect(c.parts.get("bumper_off", "") == "used" and "tampon" in q.w.sokuk, "tampon bagajda, hurdadan eksildi")
+	# Arabanın üstüne dokununca da parça sorulur.
+	m.yaw = 0.0
+	await frames(60)
+	m.places.tap_wreck(m.cam.unproject_position(q.pos + Vector3(0, 1.0, 0)))
+	await frames(6)
+	expect(m.modal.visible or m.toast_l.text != "", "parçaya dokununca sorulur")
+	m.modal.visible = false
+	await press("Geri")
+	await frames(6)
+	expect(m.screen == "walk", "geri çıkılır")
 
 func _part_crash2() -> void:
 	close()

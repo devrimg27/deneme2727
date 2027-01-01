@@ -117,4 +117,9 @@ i = SRC.index("sc = bpy.context.scene; sc.render.engine")
 exec(SRC[SRC.index("# === Örgü ==="):i])
 COL.update({"ortu": (.62, .52, .36), "kum": (.55, .45, .3)}); TEX = {m: ART + "/" + m + ".png" for m in ("serit", "vitray", "vitray2", "zemin", "gok", "ikona", "oyma", "tahta", "mozaik")}; TEX["kapi"] = ART + "/kapi.png"; TEX["mermer"] = PH + "/marble_01_Diffuse.jpg"
 tail = SRC[i:].replace('m in ("isik", "vitray")', 'm in ("isik", "vitray", "vitray2")').replace('if m == "vitray":', 'if m.startswith("vitray"):').replace('emis["vitray"].inputs[1].default_value = winE;', 'emis["vitray"].inputs[1].default_value = emis["vitray2"].inputs[1].default_value = winE;')
+# Mum alevleri çok küçüktür; avizelerin dolgun ışığını görünmez birkaç lamba verir.
+tail = tail.replace("def bake(name,", """FILL = []
+for x, y, z, k in ((0, 4.5, 1.2, 1.5), (-5.4, 3.4, -4.4, .8), (5.4, 3.4, -4.4, .8), (-5.4, 3.4, 3.2, .8), (5.4, 3.4, 3.2, .8), (0, 3.6, -5.3, 1.0), (0, 2.9, -8.6, .6), (0, 8.2, -2.0, .8)):
+    l = bpy.data.objects.new("f", bpy.data.lights.new("f", "POINT")); bpy.context.collection.objects.link(l); l.location = (x, -z, y); l.data.color = (1, .76, .48); l.data.shadow_soft_size = .35; FILL.append((l, k))
+def bake(name,""").replace("    sun.data.energy = sunE;", "    for l, k in FILL: l.data.energy = bulbE * k * (11 if winE > 1 else 4.2)\n    winE *= 2.0; bulbE *= .35; sun.data.energy = sunE;")
 exec(tail)

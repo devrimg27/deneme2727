@@ -38,6 +38,7 @@ func step(dt: float) -> void:
 	if day != Game.s.day or now < seen or now - seen > 12.0:
 		day = Game.s.day
 		seen = now
+	_bell(dt, now)
 	for i in Game.VAKIT.size():
 		if seen < Game.VAKIT[i][1] and now >= Game.VAKIT[i][1] and mode() != "kapali" and not playing():
 			if quiet > 0:
@@ -57,6 +58,36 @@ func step(dt: float) -> void:
 		stop()
 		return
 	p.volume_db = loud(m.cam.global_position.distance_to(Cami.center()) if m.world_kind == "town" else 90.0, m.world_kind != "town", m.screen == "drive") + linear_to_db(maxf(1.0 - fade, 0.001)) if Game.s.sound else -80.0
+
+# --- Kilise çanı ---
+## Sabah 10:00 ve akşamüstü 18:00. Ezan vakitlerine en az kırk dakika uzaktır; ezan okunurken zaten çalmaz.
+const BELL := [600.0, 1080.0]
+const GAP := 2.7
+var bell: AudioStreamPlayer
+var strokes := 0
+var next_in := 0.0
+
+func _bell(dt: float, now: float) -> void:
+	for at in BELL:
+		if seen < at and now >= at and Game.s.get("can", true):
+			strokes = 10 if Game.weekday() == 6 else 6
+			next_in = 0.0
+	if strokes <= 0:
+		return
+	if playing() or m.screen in ["race", "tanit", "job"]:
+		strokes = 0
+		return
+	if bell == null:
+		bell = AudioStreamPlayer.new()
+		bell.stream = load("res://audio/can.wav")
+		bell.max_polyphony = 3
+		add_child(bell)
+	bell.volume_db = loud(m.cam.global_position.distance_to(Kilise.tower()) if m.world_kind == "town" else 90.0, m.world_kind != "town", m.screen == "drive") if Game.s.sound else -80.0
+	next_in -= dt
+	if next_in <= 0.0:
+		next_in = GAP
+		strokes -= 1
+		bell.play()
 
 ## Uzaklaştıkça kısılır; içeride ve arabada daha boğuk gelir.
 static func loud(d: float, inside: bool, car: bool) -> float:

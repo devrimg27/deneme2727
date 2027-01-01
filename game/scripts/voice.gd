@@ -56,7 +56,11 @@ static func horn_of(model: String) -> AudioStream:
 
 static func voice_of(c: Dictionary) -> String:
 	var e := Game.engine(c)
-	return Data.ENGINES[e].voice if Data.ENGINES.has(e) else Data.MODELS[c.model].voice
+	return Data.ENGINES[e].voice if Data.ENGINES.has(e) else Data.MODELS[heart(c)].voice
+
+## Motoru hangi modelden? Hurdadan başka motor takılmış olabilir.
+static func heart(c: Dictionary) -> String:
+	return c.get("swap", {}).get("model", c.model)
 
 func setup(c: Dictionary, exhaust := "") -> void:
 	# Dinletme sürerken yola çıkılırsa iki ses birbirine karışmasın.
@@ -71,10 +75,10 @@ func setup(c: Dictionary, exhaust := "") -> void:
 	lift = 4.0 if top else (2.0 if own else 0.0)
 	var v := voice_of(c)
 	# Orijinal motorda her arabanın kendi kaydı var; takılan motorda o motorun sesi.
-	var file: String = v if own else "m_" + String(c.model)
+	var file: String = v if own else "m_" + heart(c)
 	base = RPMS.get(v, [950.0, 2800.0, 5600.0])
 	# Aynı motor her arabada biraz başka duyulur.
-	tone = (Data.MODELS[c.model].tone if own else 1.0 + (Data.MODELS[c.model].tone - 1.0) * 0.5) * (1.0 + (int(c.get("id", 0)) * 37 % 11 - 5) * 0.006)
+	tone = (Data.MODELS[c.model].tone if own else 1.0 + (Data.MODELS[heart(c)].tone - 1.0) * 0.5) * (1.0 + (int(c.get("id", 0)) * 37 % 11 - 5) * 0.006)
 	ex = Data.EXHAUSTS[exhaust if exhaust != "" else Game.exhaust(c)]
 	varex = ex == Data.EXHAUSTS.varex
 	for i in 3:
@@ -138,6 +142,27 @@ var demo_rpm := 900.0
 var demo_gas := 0.0
 
 ## Mağazada dinletmek için: rölanti, iki gaz, bırak.
+## Hurdadaki motor akü bağlanıp çalıştırılır. Yorgunsa tekler, devri oynar, patlatır.
+func bench(model: String, tired: bool) -> void:
+	setup({"model": model, "id": 0})
+	if _tw:
+		_tw.kill()
+	demo_rpm = 300.0
+	demo_gas = 0.3
+	_tw = create_tween()
+	var way := [[950, 0.0, 0.8], [950, 0.0, 1.0], [3400, 1.0, 0.6], [1500, 0.0, 0.6], [950, 0.0, 1.4]]
+	if tired:
+		way = [[1000, 0.2, 0.7], [520, 0.0, 0.18], [1050, 0.3, 0.16], [600, 0.0, 0.2], [980, 0.1, 0.15], [480, 0.0, 0.22], [2300, 1.0, 0.5], [1100, 0.1, 0.16], [2100, 0.9, 0.2], [700, 0.0, 0.3], [1000, 0.2, 0.15], [500, 0.0, 0.25], [860, 0.1, 0.2], [420, 0.0, 0.5]]
+	for q in way:
+		_tw.tween_callback(func():
+			demo_gas = q[1]
+			if tired and q[0] in [520, 1100, 700]:
+				pop(-9.0))
+		_tw.tween_property(self, "demo_rpm", float(q[0]), q[2])
+	_tw.tween_callback(stop)
+	_tw.tween_callback(set_process.bind(false))
+	set_process(true)
+
 func demo(c: Dictionary, exhaust := "") -> void:
 	setup(c, exhaust)
 	if _tw:

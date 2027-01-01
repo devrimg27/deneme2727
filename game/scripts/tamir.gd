@@ -4,7 +4,7 @@ class_name Tamir
 
 const SHOP := {"lv": 0}
 ## Uzun işler: [kaç gün sonra, saat]. Ötekiler çalışma saatiyle dakika (MINS).
-const DAYS := {"dent": [1, 480], "rust": [1, 480], "renk": [1, 480], "gearbox": [1, 840], "gasket": [1, 840], "oil": [2, 480], "olu": [2, 480]}
+const DAYS := {"dent": [1, 480], "rust": [1, 480], "renk": [1, 480], "gearbox": [1, 840], "gasket": [1, 840], "oil": [2, 480], "olu": [2, 480], "takas": [2, 480]}
 const MINS := {"lamp": 60, "fog": 45, "rims": 60, "brakes": 90, "tires": 60, "electric": 90, "bumper": 60, "bumper_off": 90, "cam": 90, "radiator": 150}
 ## Ekspreste normal fiyatın kaç katı: bütün ekip öteki işleri bırakır.
 const EXPRESS := [1.8, 2.3, 3.0]
@@ -91,6 +91,8 @@ static func long(ds: Array) -> String:
 
 ## Parçası bagajda olan iş yalnız işçiliktir.
 static func cost(c: Dictionary, d: String) -> int:
+	if d == "takas":
+		return Hurda.labour(c)
 	return Game.fit_cost(c, d) if c.get("parts", {}).has(d) else Game.fix_cost(c, d)
 
 static func price(c: Dictionary, ds: Array, how := "normal") -> int:
@@ -109,6 +111,8 @@ static func drop(c: Dictionary, ds: Array, cheap := false) -> String:
 		return "dolu"
 	if not _take(c, price(c, ds, "kalfa" if cheap else "normal")):
 		return "para"
+	if "takas" in ds:
+		Game.s.raf.erase(c.takas)
 	var used: Array = Game.s.garage.filter(func(x): return x.has("tamir")).map(func(x): return int(x.tamir.bay))
 	var b := 0
 	while b < 2 and b in used:
@@ -135,6 +139,8 @@ static func _take(c: Dictionary, n: int) -> bool:
 static func express(c: Dictionary, ds: Array) -> Array:
 	if not _take(c, price(c, ds, "ekspres")):
 		return ["para"]
+	if "takas" in ds:
+		Game.s.raf.erase(c.takas)
 	var bad := _mend(c, ds, false)
 	Game.commit()
 	return bad
@@ -142,6 +148,9 @@ static func express(c: Dictionary, ds: Array) -> Array:
 static func _mend(c: Dictionary, ds: Array, cheap: bool) -> Array:
 	var bad := []
 	for d in ds:
+		if d == "takas":
+			Hurda.swap(c)
+			continue
 		if not d in c.defects:
 			continue
 		if c.get("parts", {}).has(d):

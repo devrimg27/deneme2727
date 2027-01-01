@@ -86,6 +86,7 @@ var room: Room
 var places: Places
 var race: Race
 var cami: Cami
+var kilise: Kilise
 var social: Social
 var note_b: Button
 var note_t := 0.0
@@ -97,7 +98,7 @@ var styler: Style
 var outside: Outside
 ## "in": garajda, "out": sokakta.
 var where := "in"
-const OUT := ["walk", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "deals", "estate", "gallery", "reviews", "sevgili", "fiyat", "giyim", "tabela", "kart", "kartlar", "cokoyuncu", "hikaye", "dava", "atolye"]
+const OUT := ["walk", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "deals", "estate", "gallery", "reviews", "sevgili", "fiyat", "giyim", "tabela", "kart", "kartlar", "cokoyuncu", "hikaye", "dava", "atolye", "hurda"]
 ## Bu ekranlarda seviye atlama ve kapı haberleri araya girebilir.
 const CALM := ["room", "garage", "walk", "apps", "market", "buyers", "msgs", "mechanic", "atolye"]
 var town: World
@@ -126,8 +127,8 @@ func _ready() -> void:
 	outside = Outside.new()
 	outside.m = self
 	add_child(outside)
-	for k in ["room", "places", "race", "cami", "social"]:
-		set(k, {"room": Room, "places": Places, "race": Race, "cami": Cami, "social": Social}[k].new())
+	for k in ["room", "places", "race", "cami", "kilise", "social"]:
+		set(k, {"room": Room, "places": Places, "race": Race, "cami": Cami, "kilise": Kilise, "social": Social}[k].new())
 		get(k).m = self
 		add_child(get(k))
 	_layout()
@@ -587,7 +588,7 @@ func set_world(kind: String) -> void:
 		Ic.tone(get_tree(), env)
 		env.sky.sky_material = town_sky
 		return
-	RenderingServer.global_shader_parameter_set("night", Game.night() if kind == "cami" else 0.0)
+	RenderingServer.global_shader_parameter_set("night", Game.night() if kind in ["cami", "kilise"] else 0.0)
 	RenderingServer.global_shader_parameter_set("lamba", 0.0)
 	sun.light_color = Color("fff0d8")
 	if kind == "strip":
@@ -705,8 +706,8 @@ func _frame(dt: float) -> void:
 		_place(ui.size)
 		_pins()
 		return
-	if screen in ["cami", "abdest"]:
-		cami.step(dt)
+	if screen in ["cami", "abdest", "kilise"]:
+		(kilise if screen == "kilise" else cami).step(dt)
 		_place(ui.size)
 		return
 	if screen in ["kafe", "kuafor", "bulusma"]:
@@ -892,13 +893,13 @@ func _input(e: InputEvent) -> void:
 		else:
 			touches.erase(e.index)
 	elif e is InputEventScreenDrag and touches.has(e.index):
-		if touches.size() == 2 and screen in ["garage", "work", "paint", "catalog", "sell", "plate", "isik", "mechanic"]:
+		if touches.size() == 2 and screen in ["hurda", "garage", "work", "paint", "catalog", "sell", "plate", "isik", "mechanic"]:
 			var o: Vector2 = touches.values()[0] if touches.keys()[1] == e.index else touches.values()[1]
 			pinch = clampf(pinch * touches[e.index].distance_to(o) / maxf(20, e.position.distance_to(o)), 0.42, 1.25)
 		touches[e.index] = e.position
 
 func _unhandled_input(e: InputEvent) -> void:
-	if modal.visible or not ride.is_empty() or (where == "out" and screen in OUT) or touches.size() > 1 or screen in ["room", "race", "parts", "bank", "cami", "abdest", "kafe", "kuafor", "bulusma"]:
+	if modal.visible or not ride.is_empty() or (where == "out" and screen in OUT and screen != "hurda") or touches.size() > 1 or screen in ["room", "race", "parts", "bank", "cami", "abdest", "kilise", "kafe", "kuafor", "bulusma"]:
 		return
 	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		pinch = clampf(pinch * (0.93 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.07), 0.42, 1.25)
@@ -941,6 +942,9 @@ func pick(p: Vector2) -> Dictionary:
 
 ## Parçaya dokununca o parça oynar: kapı, kaput, bagaj, far, teker.
 func tap_part(p: Vector2) -> void:
+	if screen == "hurda":
+		places.tap_wreck(p)
+		return
 	if screen == "walk" and outside.near.get("car") != null:
 		car_node = outside.near.car
 		cur = outside.near.c
@@ -1090,6 +1094,8 @@ func back() -> void:
 		go("room")
 	elif screen in ["cami", "abdest"]:
 		cami.leave()
+	elif screen == "kilise":
+		kilise.leave()
 	elif screen in ["kafe", "kuafor"]:
 		social.leave()
 	elif screen == "bulusma":
@@ -1348,7 +1354,7 @@ func _clock(dt: float) -> void:
 	note_t -= dt
 	if note_b.visible and (note_t <= 0 or not screen in CALM + ["drive"]):
 		note_b.visible = false
-	if modal.visible or veil or screen in ["race", "job", "bank", "parts", "cami", "abdest", "kafe", "kuafor", "bulusma", "tanit"] or not ride.is_empty():
+	if modal.visible or veil or screen in ["race", "job", "bank", "parts", "cami", "abdest", "kilise", "kafe", "kuafor", "bulusma", "tanit"] or not ride.is_empty():
 		return
 	ezan.step(dt)
 	Game.tick(dt * SPEED * ezan.pace())
@@ -1372,6 +1378,8 @@ func _clock(dt: float) -> void:
 		_sued(Game.open_cases().filter(func(q): return not q.told)[0])
 	elif screen in CALM and not Tamir.call_due().is_empty():
 		_usta_call(Tamir.call_due())
+	elif screen in CALM and Hurda.call_due() != "":
+		_seref_call(Hurda.call_due())
 	elif screen in CALM and not guide.active() and Story.call_due() >= 0: # önce ilk günün görevleri bitsin
 		_saga_call(Story.call_due())
 	elif Game.s.time >= Game.LATE and screen in CALM + ["drive"] and not visit.busy() and takla == null:
@@ -1462,6 +1470,15 @@ func _usta_call(q: Array) -> void:
 				else:
 					toast("Paran yetmiyor.")], ["Sonra alırım", Callable()]])
 			Konus.say(t, "necati", "telefon")
+
+## Hurdacı arar: beklediğin model geldi.
+func _seref_call(model: String) -> void:
+	Game.s.seref = ""
+	Game.commit()
+	play("mesaj")
+	var t := "Alo! Beklediğin %s geldi, hurdalıkta duruyor. Gel parçanı sök, yarına kalmaz." % Data.MODELS[model].name
+	ask("Hurdacı Şeref arıyor", t, [["Yol tarifi ver", func(): harita.show_place("scrap")], ["Tamam", Callable()]])
+	Konus.say(t, "y10", "telefon")
 
 ## Araba ustadan alınırken emanet geri verilir, çiziğinin parası kesilir.
 func _from_usta(c: Dictionary) -> void:
@@ -1660,7 +1677,7 @@ func go(name: String, c := {}) -> void:
 	foam.queue_redraw()
 	toast_l.modulate.a = 0
 	pad.visible = name == "drive"
-	hud.visible = not name in ["cami", "abdest", "tanit"]
+	hud.visible = not name in ["cami", "abdest", "kilise", "tanit"]
 	if not hud.visible:
 		note_b.visible = false
 	if name != "drive":
@@ -1731,6 +1748,9 @@ func _s_cokoyuncu() -> void:
 
 func _s_cami() -> void:
 	cami.draw()
+
+func _s_kilise() -> void:
+	kilise.draw()
 
 func _s_tanit() -> void:
 	guide.draw_film()
@@ -1815,6 +1835,9 @@ func _s_report() -> void:
 
 func _s_scrap() -> void:
 	places.scrap()
+
+func _s_hurda() -> void:
+	places.wreck_sheet()
 
 func _s_tools() -> void:
 	places.tools()
@@ -2210,7 +2233,7 @@ func leave_bay(by_tow := false) -> void:
 
 # --- Oto yıkama ---
 func _to_wash(c: Dictionary) -> void:
-	ask("Oto yıkama", "Yıkama yeri benzinliğin yanında. Kendin götürüp yıkarsan jeton %s. İstersen yıkamacı gelip alır, yıkayıp getirir." % Data.money(Game.JETON), [
+	ask("Oto yıkama", "Yıkama yeri sanayide, ekspertizin orada. Kendin götürüp yıkarsan jeton %s. İstersen yıkamacı gelip alır, yıkayıp getirir." % Data.money(Game.JETON), [
 		["Kendim götüreyim", func():
 			enter_car(func():
 				start_drive(c)
@@ -3157,7 +3180,7 @@ func _drive_step(dt: float) -> void:
 		n += 1
 	var near := _drive_near()
 	act.visible = near != "" and v < 25 and ctl.on
-	act.text = {"garage": "Garaja gir", "fuel": "Benzin doldur: %s" % Data.money((100 - float(c.fuel)) * Game.FULL_TANK / 100.0), "depot": "Mezata gir", "wash": "Arabayı yıka", "mechanic": "Tamirciye sok", "expert": "Ekspertize sok: %s" % Data.money(Game.expert_cost(c) if trip == "test" else 2500), "scrap": "Hurdacıya gir", "gallery": "Galeriye koy", "race": "Yarışa gir", "pist": "Test pistine gir: %s" % Data.money(Dogu.FEE), "": ""}[near]
+	act.text = {"garage": "Garaja gir", "fuel": "Benzin doldur: %s" % Data.money((100 - float(c.fuel)) * Game.FULL_TANK / 100.0), "depot": "Mezata gir", "wash": "Arabayı yıka", "mechanic": "Tamirciye sok", "expert": "Ekspertize sok: %s" % Data.money(Game.expert_cost(c) if trip == "test" else 2500), "scrap": "Hurdacıda in", "gallery": "Galeriye koy", "race": "Yarışa gir", "pist": "Test pistine gir: %s" % Data.money(Dogu.FEE), "": ""}[near]
 	act.size = Vector2(620, 110)
 	act.position = Vector2(ctl.mid - 310, ctl.start_b.position.y)
 	if c.fuel <= 0 and v < 1 and not modal.visible and trip == "test":
@@ -3864,8 +3887,8 @@ func _drive_act() -> void:
 			_expert_here()
 		"scrap":
 			outside.get_out()
-			places.back_to = Callable()
-			go("scrap")
+			if Game.can_scrap(Game.s.garage):
+				toast("Araban kapıda. Satmak istersen barakada Şeref'le konuş.", 3.5)
 		"race":
 			race.lobby(cur)
 		"pist":
@@ -4070,6 +4093,8 @@ func _s_sell() -> void:
 	body.add_child(row([_small("-5.000", func(): sl.value -= 5000), sl, _small("+5.000", func(): sl.value += 5000)]))
 	body.add_child(phone.ask_price(c))
 	var hidden: Array = c.defects.filter(func(d): return Data.DEFECTS[d].spot != "")
+	if Game.unlocked("scrap") and Hurda.can_sell(c):
+		body.add_child(card([row([label("Kimse almazsa Hurdacı Şeref her arabayı alır, ama en az parayı o verir.", 29, MUTED), _fit(button("Hurdacıya sor", func(): harita.show_place("scrap"), Color("e6d9b8")))])], Color("efe6d2")))
 	if hidden.is_empty():
 		foot.add_child(button("Geri", back, PETROL))
 		foot.add_child(button("İlanı yayınla", func(): publish(true), GREEN))
@@ -4170,12 +4195,13 @@ func sound_settings() -> void:
 		sound_settings.call_deferred()
 	var talk: bool = Game.s.get("speech", true)
 	var e := Ezan.mode()
-	var text := "İnsanlar senin telefonunun Türkçe sesiyle konuşur. Mahallede arada bir ezan okunur (en çok 15 dakikada bir); öteki vakitler yazıyla haber verilir."
+	var text := "İnsanlar senin telefonunun Türkçe sesiyle konuşur. Mahallede arada bir ezan okunur (en çok 15 dakikada bir); öteki vakitler yazıyla haber verilir. Kilisenin çanı sabah ve akşamüstü çalar, ezanla hiç çakışmaz."
 	if not Konus.ready():
 		text += "\n\nTelefonunda Türkçe konuşma sesi bulunamadı. Telefonun Ayarlar bölümünde \"Metin okuma\" yaz, Türkçe sesi indir."
 	ask("Ses, konuşma ve ezan", text, [["Tamam", Callable()],
 		["Bütün sesler: " + ("açık" if Game.s.sound else "kapalı"), flip.bind("sound", not Game.s.sound)],
 		["İnsanların konuşması: " + ("açık" if talk else "kapalı"), flip.bind("speech", not talk)],
+		["Çan: " + ("açık" if Game.s.get("can", true) else "kapalı"), flip.bind("can", not Game.s.get("can", true))],
 		["Ezan: " + {"kisa": "kısa", "tam": "tamamı", "kapali": "kapalı"}[e], flip.bind("ezan", {"kisa": "tam", "tam": "kapali", "kapali": "kisa"}[e])],
 		["Sesi dene", func(): Konus.say("Selam usta, hayırlı işler. Araba kaç para?", "kemal")]])
 

@@ -26,7 +26,7 @@ func _ready() -> void:
 		new_game()
 
 ## Sonradan eklenen alanlar: eski kayıtlara da aynen eklenir.
-const FRESH := {"ilk": [], "time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "pist": 0.0, "level_seen": 1, "bank_bad": 0, "gifts": {}, "friends": [], "deals": [], "park": -1, "gal": 0, "trend": {}, "gal_day": 0, "staff": {}, "reviews": [], "soon": [], "votes": 0, "faith": {"day": 0, "done": [], "wudu": 0, "respect": 0, "streak": 0, "last": 0, "seen": 0}, "place": {"name": "Usta Garaj", "shut": false}, "book": {"last": null, "days": []}, "fiyat": {"until": 0, "renew": false, "plan": 0}, "story": {"at": 0, "day": 0, "picks": []}, "yol": Story.YOL, "shop": Tamir.SHOP, "cases": [], "guide": -1, "love": Bonds.LOVE, "cafe": Bonds.CAFE, "vault": {}, "pack_wait": {}, "pack_on": [], "me": {"on": {}, "own": []}, "sign": {"zemin": "stok", "yazi": "stok", "neon": false, "slogan": ""}, "card": {"theme": "petrol", "car": 0, "friends": []}}
+const FRESH := {"ilk": [], "time": 480.0, "tools": {}, "loan": {}, "chats": [], "next_chat": 1, "wrecks": [], "yard": {"day": 0, "cars": [], "kept": []}, "raf": [], "ister": [], "seref": "", "races": {"fun": 0, "bet": 0, "pink": 0}, "wins": 0, "raced": 0, "pist": 0.0, "level_seen": 1, "bank_bad": 0, "gifts": {}, "friends": [], "deals": [], "park": -1, "gal": 0, "trend": {}, "gal_day": 0, "staff": {}, "reviews": [], "soon": [], "votes": 0, "faith": {"day": 0, "done": [], "wudu": 0, "respect": 0, "streak": 0, "last": 0, "seen": 0, "dday": 0, "dua": [], "mday": 0, "mum": 0, "cami": 0, "kilise": 0}, "place": {"name": "Usta Garaj", "shut": false}, "book": {"last": null, "days": []}, "fiyat": {"until": 0, "renew": false, "plan": 0}, "story": {"at": 0, "day": 0, "picks": []}, "yol": Story.YOL, "shop": Tamir.SHOP, "cases": [], "guide": -1, "love": Bonds.LOVE, "cafe": Bonds.CAFE, "vault": {}, "pack_wait": {}, "pack_on": [], "me": {"on": {}, "own": []}, "sign": {"zemin": "stok", "yazi": "stok", "neon": false, "slogan": ""}, "card": {"theme": "petrol", "car": 0, "friends": []}}
 
 func new_game() -> void:
 	s = {"cash": START_CASH, "day": 1, "xp": 0, "rep": 50, "next_id": 1, "debt": 0, "sold": 0,
@@ -745,7 +745,7 @@ func power(c: Dictionary) -> float:
 	return base_hp(c) * k
 
 func base_hp(c: Dictionary) -> float:
-	return c.hp if c.has("hp") else float(Data.ENGINES[engine(c)].hp if engine(c) != "stok" else Data.MODELS[c.model].hp)
+	return c.hp if c.has("hp") else float(Data.ENGINES[engine(c)].hp if engine(c) != "stok" else Data.MODELS[c.get("swap", {}).get("model", c.model)].hp)
 
 ## Motor bölmesinin büyüklüğü 1..3.
 func bay(c: Dictionary) -> int:
@@ -769,7 +769,14 @@ func figures(c: Dictionary) -> Array:
 	return [t + 0.6, pow(p / (0.6 * cda), 1.0 / 3.0) * 3.6 * 0.97]
 
 func clean_value(c: Dictionary) -> float:
-	return stock_value(c) + mods_cost(c) * 0.7 + special_worth(c)
+	return stock_value(c) * swap_rate(c) + mods_cost(c) * 0.7 + special_worth(c)
+
+## Çıkma motorun değere etkisi: güçlüsü biraz artırır, başka modelinki azıcık düşürür.
+func swap_rate(c: Dictionary) -> float:
+	var q: Dictionary = c.get("swap", {})
+	if q.is_empty() or q.model == c.model:
+		return 1.0
+	return clampf(0.97 + 0.12 * log(float(Data.MODELS[q.model].hp) / Data.MODELS[c.model].hp) / log(2.0), 0.85, 1.1)
 
 func stock_value(c: Dictionary) -> float:
 	var base: float = Data.MODELS[c.model].base
@@ -1261,7 +1268,7 @@ func part_cost(c: Dictionary, d: String, used: bool) -> int:
 	return maxi(100, _round(fix_cost(c, d) * (USED if used else BY_HAND), 100))
 
 ## Yedek parçacı sıfır, hurdacı çıkma satar. Parça o arabanın bagajında bekler.
-func buy_part(c: Dictionary, d: String, used: bool) -> bool:
+func buy_part(c: Dictionary, d: String, used: bool, color := "") -> bool:
 	var cost := part_cost(c, d, used)
 	if not d in c.defects or c.get("parts", {}).has(d) or s.cash < cost:
 		return false
@@ -1269,7 +1276,7 @@ func buy_part(c: Dictionary, d: String, used: bool) -> bool:
 	_log("tamir")
 	c.spent += cost
 	if used and d in ["bumper", "bumper_off"]:
-		c["tampon_yeni"] = donor(c).color
+		c["tampon_yeni"] = color if color != "" else donor(c).get("color", c.color)
 	c.get_or_add("parts", {})[d] = "used" if used else "new"
 	commit()
 	return true
@@ -1294,6 +1301,10 @@ func _put(c: Dictionary, d: String) -> bool:
 	if ok:
 		c.defects.erase(d)
 		c.known.erase(d)
+		if d == "dent":
+			c["dents"] = []
+			c.erase("tavan")
+			c.erase("burun")
 		if d in ["bumper", "bumper_off"]:
 			_tone(c, String(c.get("tampon_yeni", c.color)) if used else "")
 			if "dent" in c.defects:
@@ -1314,9 +1325,10 @@ func _tone(c: Dictionary, color: String) -> void:
 
 ## Alet yoksa bagajdaki parçayı Necati Usta takar, yalnız işçilik alır.
 const FIT := 0.2
+const FIT_BODY := 0.45 # kaporta ölçüye getirilir, boyanır
 
 func fit_cost(c: Dictionary, d: String) -> int:
-	return maxi(100, _round(fix_cost(c, d) * FIT, 100))
+	return maxi(100, _round(fix_cost(c, d) * (FIT_BODY if d == "dent" else FIT), 100))
 
 func fit(c: Dictionary, d: String) -> String:
 	if not d in c.defects or not c.get("parts", {}).has(d):
@@ -1328,18 +1340,13 @@ func fit(c: Dictionary, d: String) -> String:
 	c.spent += fit_cost(c, d)
 	return "ok" if _put(c, d) else "bad"
 
-## Hurdalıkta bugün bu modelden sökülecek araba var mı? Her gün başka arabalar gelir; vitrindeki pertler de sayılır.
+## Hurdalıkta bugün bu modelden sökülecek araba var mı? Her gün başka arabalar gelir.
 func yard_has(model: String) -> bool:
-	return s.wrecks.any(func(w): return w.model == model) or posmod(hash([model, int(s.day), "hurda"]), 100) < 65
+	return Hurda.has(model)
 
-## Parçanın söküleceği hurda: aynı model, rengi çoğunlukla başka.
+## Parçanın söküleceği hurda: aynı model, rengi çoğunlukla başka. Yoksa boş döner.
 func donor(c: Dictionary) -> Dictionary:
-	for w in s.wrecks:
-		if w.model == c.model:
-			return w
-	var names_: Array = Data.COLORS.keys()
-	var k := posmod(hash([c.model, int(s.day)]), 100000)
-	return {"id": -70000 - k, "model": c.model, "color": names_[k % names_.size()], "year": c.year, "km": 310000, "defects": ["dent", "dirt", "bumper_off" if k % 2 else "lamp"], "known": [], "dents": [[-1.9, 0.6, 0.4, 0.4], [0.6, 0.7, 0.8, 0.3]], "mods": {}}
+	return Hurda.donor(c.model)
 
 ## Bu hızın üstünde duvara dik vuran motor bir daha çalışmaz (m/sn, yaklaşık 70 km/sa).
 const DEAD_AT := 19.0
@@ -2207,9 +2214,9 @@ func _judge(q: Dictionary, news: Array) -> void:
 func _review(who: String, car: String, stars: int, lied := false) -> void:
 	var kind = stars
 	if stars == 5 and respect() >= 40 and rng.randf() < 0.55:
-		kind = "dindar"
+		kind = "inancli" if by_church() else "dindar"
 	elif lied and respect() >= 15:
-		kind = "ayip"
+		kind = "yazik" if by_church() else "ayip"
 		s.faith.respect = maxf(0, respect() - 25)
 		s.rep = maxi(0, s.rep - 6)
 	var t: String = Data.REVIEWS[kind][rng.randi() % Data.REVIEWS[kind].size()]
@@ -2224,7 +2231,7 @@ func _thanks(c: Dictionary, b: Dictionary) -> void:
 	if c.has("gal") or rng.randf() > 0.06 + respect() * 0.005 + maxf(0, trust()) * 0.12:
 		return
 	b["tip"] = clampi(_round(b.offer * 0.004 * (1.0 + respect() * 0.02), 50), 250, 7500)
-	b["thanks"] = ["Senin gibi ehli Müslüman adam az kaldı, üstü kalsın.", "Camide yan yana saf tuttuk, hakkını yemem. Bu da çocuklara.", "Kul hakkı gözeten usta, bu senin."][rng.randi() % 3] if respect() >= 40 and rng.randf() < 0.7 else ["Üstü kalsın usta.", "Dürüst davrandın, bu da çay parası.", "Uğraştın, emeğine sağlık."][rng.randi() % 3]
+	b["thanks"] = (["Senin gibi inançlı, sözü doğru insan az kaldı, üstü kalsın.", "Kilisede yan yana dua ettik, hakkını yemem. Bu da çocuklara.", "Kul hakkı gözeten usta, bu senin."] if by_church() else ["Senin gibi ehli Müslüman adam az kaldı, üstü kalsın.", "Camide yan yana saf tuttuk, hakkını yemem. Bu da çocuklara.", "Kul hakkı gözeten usta, bu senin."])[rng.randi() % 3] if respect() >= 40 and rng.randf() < 0.7 else ["Üstü kalsın usta.", "Dürüst davrandın, bu da çay parası.", "Uğraştın, emeğine sağlık."][rng.randi() % 3]
 	s.cash += b.tip
 	_log("bahsis")
 
@@ -2267,12 +2274,55 @@ func pray() -> void:
 		f.done = []
 	if i >= 0 and not i in f.done:
 		f.done.append(i)
-		if f.last != s.day:
-			f.streak = f.streak + 1 if f.last == s.day - 1 else 1
-			f.last = s.day
-		f.respect = minf(100, respect() + 1.0 + 0.25 * mini(f.streak, 7) + (1.0 if vakit_name(i) == "Cuma" else 0.0))
+		f.cami += 1
+		_devout(vakit_name(i) == "Cuma")
 	tick(20)
 	commit()
+
+## Mahalle düzenli gideni fark eder: camiyle kilise bir sayılır, günde en çok dördü.
+func _devout(big: bool) -> void:
+	var f: Dictionary = s.faith
+	if (f.done.size() if f.day == s.day else 0) + (f.dua.size() if f.dday == s.day else 0) > VAKIT.size():
+		return
+	if f.last != s.day:
+		f.streak = f.streak + 1 if f.last == s.day - 1 else 1
+		f.last = s.day
+	f.respect = minf(100, respect() + 1.0 + 0.25 * mini(f.streak, 7) + (1.0 if big else 0.0))
+
+# --- Kilise ---
+## Günün dört bölümü: sabah, öğle, ikindi, akşam. Her bölümde bir dua sayılır.
+func _part() -> int:
+	return clampi(int((s.time - 540.0) / 195.0), 0, 3)
+
+func worshipped() -> bool:
+	return s.faith.dday == s.day and _part() in s.faith.dua
+
+## Kilisede dua: yirmi dakika geçer; para ve seviye vermez.
+func worship() -> void:
+	var f: Dictionary = s.faith
+	if f.dday != s.day:
+		f.dday = s.day
+		f.dua = []
+	if not _part() in f.dua:
+		f.dua.append(_part())
+		f.kilise += 1
+		_devout(weekday() == 6)
+	tick(20)
+	commit()
+
+## Bugün yaktığın mumlar (mumlukta en çok on tanesi durur).
+func candles() -> int:
+	return int(s.faith.mum) if s.faith.mday == s.day else 0
+
+func light_candle() -> void:
+	s.faith.mum = mini(candles() + 1, 10)
+	s.faith.mday = s.day
+	tick(3)
+	commit()
+
+## Mahalle seni kiliseden mi tanıyor?
+func by_church() -> bool:
+	return int(s.faith.kilise) > int(s.faith.cami)
 
 func charity(n: int) -> bool:
 	if s.cash < n:
@@ -2283,14 +2333,17 @@ func charity(n: int) -> bool:
 	return true
 
 func _noticed() -> void:
-	while s.faith.seen < Data.RESPECT.size() and respect() >= Data.RESPECT[s.faith.seen][0]:
-		post(Data.RESPECT[s.faith.seen][1], Data.RESPECT[s.faith.seen][2])
+	var list: Array = Data.RESPECT2 if by_church() else Data.RESPECT
+	while s.faith.seen < list.size() and respect() >= list[s.faith.seen][0]:
+		post(list[s.faith.seen][1], list[s.faith.seen][2])
 		s.faith.seen += 1
 
 ## Alıcının ilk sözü: seni camiden ya da yorumlardan tanıyorsa söyler.
 func _greeting(line: String) -> String:
 	var n: int = s.reviews.size()
 	if respect() >= 40 and rng.randf() < 0.3:
+		if by_church():
+			return ["Seni kiliseden tanırım usta, sözüne güvenirim.", "Mahallede inançlı, doğru insan diyorlar senin için, ona geldim."][rng.randi() % 2]
 		return ["Seni camiden tanırım usta, sözüne güvenirim.", "Mahallede ehli Müslüman adam diyorlar senin için, ona geldim."][rng.randi() % 2]
 	if guilty() > 0 and rng.randf() < 0.4:
 		return "Seninle mahkemelik olan varmış, duydum. Ekspertize sokmadan almam."
@@ -2642,6 +2695,7 @@ func next_day() -> Array:
 	_fill_market()
 	_make_lots()
 	_make_wrecks()
+	Hurda.morning(news)
 	Tamir.morning(news)
 	if not s.lots.is_empty():
 		news.append("Bugün depo mezadı var! %d depo açılacak, %s." % [s.lots.size(), hours("depot")])
@@ -2704,15 +2758,20 @@ func buy_wreck(c: Dictionary) -> String:
 	_buy(c, c.ask)
 	return "ok"
 
-func scrap_price(c: Dictionary) -> int:
-	return _round(real_value(c) * 0.5, 500)
+func can_scrap(list: Array) -> bool:
+	return list.any(func(c): return Hurda.can_sell(c) and Hurda.fetch(c) == 0)
 
-func scrap(c: Dictionary) -> void:
+func scrap_price(c: Dictionary) -> int:
+	return Hurda.worth(c)
+
+func scrap(c: Dictionary, got := -1) -> void:
 	if gifted(c):
 		return
-	_deal(c, scrap_price(c), "hurda")
-	s.profit += scrap_price(c) - int(c.get("paid", 0)) - int(c.get("spent", 0))
-	s.cash += scrap_price(c)
+	var n := scrap_price(c) if got < 0 else got
+	_deal(c, n, "hurda")
+	s.profit += n - int(c.get("paid", 0)) - int(c.get("spent", 0))
+	s.cash += n
+	Hurda.keep(c)
 	_log("hurda")
 	s.garage.erase(c)
 	s.chats = s.chats.filter(func(q): return q.car != c.id)

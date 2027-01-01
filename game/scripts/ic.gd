@@ -12,7 +12,7 @@ const ODA := {
 }
 
 ## Sokaktaki binanın içine oturan odalar: [oda, yer, yön]
-const STREET := [["galeri", Vector3(168, 0.05, -3.5), PI], ["galeri", Vector3(686, 0.05, -3.5), PI], ["tamir", Vector3(-28, 0.04, 39.46), 0.0], ["eksper", Vector3(-14, 0.04, 39.55), 0.0], ["yikama", Vector3(-14, 0.035, 28.34), PI], ["market", Vector3(-28, 0.055, 33.15), PI]]
+const STREET := [["galeri", Vector3(168, 0.05, -3.5), PI], ["galeri", Vector3(686, 0.05, -3.5), PI], ["tamir", Vector3(-28, 0.04, 39.46), 0.0], ["eksper", Vector3(266, 0.04, -44.45), 0.0], ["yikama", Vector3(266, 0.035, -13.66), PI], ["market", Vector3(-28, 0.055, 33.15), PI]]
 const SIZE := {"galeri": [Vector3(18.4, 5.1, 8.95), 1.3], "tamir": [Vector3(6.7, 3.8, 3.0), 0.9], "eksper": [Vector3(6.7, 3.6, 2.88), 0.75], "yikama": [Vector3(6.64, 2.98, 3.8), 0.85], "market": [Vector3(5.1, 3.08, 1.65), 1.0]}
 const LAMP := {"galeri": [[Vector3(-12, 4.6, 1.5), 10.0, 3.0], [Vector3(-4, 4.6, 1.5), 10.0, 3.0], [Vector3(4, 4.6, 1.5), 10.0, 3.0], [Vector3(12, 4.6, 1.5), 10.0, 3.0]], "yikama": [[Vector3(-4.5, 2.8, 0), 5.0, 1.6], [Vector3(0, 2.8, 0), 5.0, 1.6], [Vector3(4.5, 2.8, 0), 5.0, 1.6]]}
 const USTA := ["tamir", "eksper", "hurda"] # garajın eşya resmini kullanır

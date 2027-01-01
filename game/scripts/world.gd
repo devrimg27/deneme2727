@@ -7,6 +7,7 @@ var walls := []
 ## Fotoğraf ortamı: görüntü jpg, ışık ve yansıma hdr.
 var photo := ""
 var city: City
+var yard: Hurda
 var rules: Kural
 var dogu: Dogu # köprü yolu ve test pisti
 
@@ -54,15 +55,15 @@ const TOWN := [
 	"hn=VVVVVVnnnnnnnnnnV#tZZZZnCCC#OOPOO#OOPOO#bbtnnn=nntTd#EEEpp#aTTTa#OOPOO#QQQQQ#cTTc=nhh",
 	"hn=#######nnnntttTtt#TtttttCCC#ppPpp#ppPpp#bbtnnn=nnddd#ttTtt#aaaaa#ppPpp#QQQQQ#cccc=nhh",
 	"hn=VVVVVV#VnnntTcbcT#cbcTtTCCC#############bbtnnn=########################QQQQQ#####=nhh",
-	"hn=nttttV#VnnnTb#########cTccc#OOTOO#OOTOO#bbtnnn=nnVVV#AAAgt#PPPPP#OOPOO#QQQQQ#bbbb=nhh",
-	"hn=nttttV#Vnnntc#abaPcda#btccc#OOTOO#OOTOO#bbtnnn=nnttV#AAAtt#PPKPP#OOPOO#QQQQQ#bTTb=nhh",
-	"hn=nVVVVV#VnnnTd#cTYGBTb#cTccc#ppTpp#aaTaa#bbtnnn=nnVVV#tTttt#PPPPP#TtPtT#QQQQQ#bbbb=nhh",
+	"hn=nttttV#VnnnTb#########cTRRR#OOTOO#OOTOO#bbtnnn=nnVVV#AAAgt#PPPPP#OOPOO#QQQQQ#bbbb=nhh",
+	"hn=nttttV#Vnnntc#abaPcda#btRRR#OOTOO#OOTOO#bbHHHn=nnttV#AAAtt#PPKPP#OOPOO#QQQQQ#bTTb=nhh",
+	"hn=nVVVVV#VnnnTd#cTaGdTb#cTRRR#ppBpp#aaXaa#bbHHHn=nnVVV#tTttt#PPPPP#TtPtT#QQQQQ#bbbb=nhh",
 	"hn=##############################################=##################################=nhh",
-	"hn=nVVVVV#VVVVTa#dab#cda#aTddd#LLLpp#ccccc#IIInnn=nnVVV#dcdcd#abcba#JJJpp#IIIpp#aaaa=nhn",
+	"hn=nVVVVV#VVVVTa#dab#cda#aTddd#LLLpp#ccWcc#IIInnn=nnVVV#dcdcd#abcba#JJJpp#IIIpp#aaaa=nhn",
 	"hn=nnnnnV#tttttc#TgF#PTb#ctddd#LLLpp#ggggg#IIInnn=nnttV#dTTTd#bTgTb#JJJpp#IIIpp#aTTa=nhn",
-	"hn=nnnnnV#VVVVTb#########bTddd#ppppp#bbbbb#pppppn=nnVVV#cdcdc#abcba#ppppp#ppppp#aaaa=nhn",
-	"hn==nnnnV########aSW#bad#########################=##################################=nhn",
-	"hnn==fnnV#VVVVTa#TMX#DHc#aTaaa#IIIpp#IIIpp#IIInnn=nnVVV#PPtttPtttPP#IIIppIIIppnttttn=nhn",
+	"hn=nnnnnV#VVVVTb#########bTddd#ppYpp#bbbbb#pppppn=nnVVV#cdcdc#abcba#ppppp#ppppp#aaaa=nhn",
+	"hn==nnnnV########aSd#bad#########################=##################################=nhn",
+	"hnn==fnnV#VVVVTa#TMc#Dtc#aTaaa#IIIpp#IIIpp#IIInnn=nnVVV#PPtttPtttPP#IIIppIIIppnttttn=nhn",
 	"hnnn==nnV#tnnntT#########Ttaaa#IIIpp#IIIpp#IIInn==nnntt#PPtTtTtTtPP#IIIppIIIppntttn==nhn",
 	"hnnnn==nV#tnnnPPPP#PPP#PPPPttt#ttttt#ttttt#tttn==nntttt#tttgttttgtt#pppppppppppttn==nnhn",
 	"hnnnnn=========###########=========================###############################=nnnnn",
@@ -75,12 +76,12 @@ const ROWS := 29
 const GARAGE := Vector2(20, 18)
 const STATION := Vector2(18, 23)
 const DEPOT := Vector2(21, 24)
-const WASH := Vector2(19, 23)
-const PARTS := Vector2(19, 18)
-const BANK := Vector2(21, 18)
+const WASH := Vector2(39, 20)
+const PARTS := Vector2(33, 22)
+const BANK := Vector2(33, 18)
 const MECHANIC := Vector2(18, 24)
-const EXPERT := Vector2(19, 24)
-const SCRAP := Vector2(22, 24)
+const EXPERT := Vector2(39, 18)
+const SCRAP := Vector2(46, 18)
 const RACE := Vector2(21, 27)
 ## Binanın sol sütunu; orta sütunu +1.
 const GALLERY := Vector2(31, 20)
@@ -89,7 +90,7 @@ const PARK := [[18, 16, 0, -1, "Fırın Sokak"], [22, 16, 0, 1, "Çarşı Caddes
 	[24, 21, 1, -1, "Okul Caddesi"], [22, 22, 0, 1, "Pazar Yolu"], [16, 21, 1, -1, "Değirmen Sokak"], [24, 24, 1, 1, "Sanayi Sokak"],
 	[19, 25, 0, 1, "İskele Sokak"], [20, 21, 1, 1, "Çeşme Meydanı"], [17, 27, 0, 1, "Sahil Yolu"], [18, 19, 0, -1, "Park Karşısı"],
 	[5, 14, 0, 1, "Villalar Sokağı"], [12, 23, 0, -1, "Bahçeli Evler"], [9, 17, 1, 1, "Zeytinlik Yolu"], [33, 15, 0, 1, "İş Merkezi"],
-	[39, 11, 0, -1, "Kuleler Caddesi"], [30, 13, 1, -1, "Cami Sokağı"], [39, 19, 0, 1, "Yeni Mahalle"], [27, 23, 0, -1, "Galeriler Sitesi"],
+	[39, 11, 0, -1, "Kuleler Caddesi"], [30, 13, 1, -1, "Cami Sokağı"], [41, 19, 0, 1, "Yeni Mahalle"], [27, 23, 0, -1, "Galeriler Sitesi"],
 	[42, 20, 1, -1, "Depolar Yolu"], [24, 10, 0, -1, "Halı Saha Yanı"],
 	[58, 11, 0, 1, "Hastane Caddesi"], [64, 19, 0, -1, "Saat Kulesi Meydanı"], [67, 13, 1, -1, "Plaza Caddesi"], [73, 13, 1, 1, "Stadyum Yolu"],
 	[70, 19, 0, -1, "Oto Galericiler"], [79, 21, 1, 1, "Liman Mahallesi"], [58, 15, 0, 1, "Okul Sokağı"], [61, 21, 1, -1, "Çınarlı Sokak"],
@@ -440,7 +441,8 @@ func town() -> World:
 	var top := {"col": "yuzey.jpg", "nor": "yuzey_n.jpg", "glow": "isik.jpg", "shade": "golge.jpg", "leke": "leke.jpg"}
 	var skins := {"yuzey": _skin("sehir", top), "zemin": _skin("sehir", top), "pencere": _skin("resim", {"tex": "pencere.png", "home": 1.0}), "tabela": _skin("resim", {"tex": "tabela.jpg", "lit": 0.12, "lit_night": 0.75}), "levha": _skin("resim", {"tex": "levha.jpg", "lit": 0.1, "lit_night": 0.7}), "kule": _skin("kule"),
 		"raf": _skin("resim", {"tex": "dukkan.jpg", "inside": 0.62}), "vitrin": _skin("cam"), "demir": _skin("demir"), "boya": _skin("boya", top), "isik": Car.mat(Color("d8c49a"), 1.0), "afis": _skin("afis", {"tex": "afis.png"}),
-		"cami": _skin("resim", {"tex": "../cami/dis.jpg", "lit_night": 0.1}), "camicam": _skin("resim", {"tex": "../cami/dis.jpg", "lit": 0.05, "lit_night": 0.75})}
+		"cami": _skin("resim", {"tex": "../cami/dis.jpg", "lit_night": 0.1}), "camicam": _skin("resim", {"tex": "../cami/dis.jpg", "lit": 0.05, "lit_night": 0.75}),
+		"kilise": _skin("resim", {"tex": "../kilise/dis.jpg", "lit_night": 0.1}), "kilisecam": _skin("resim", {"tex": "../kilise/dis.jpg", "lit": 0.05, "lit_night": 0.75})}
 	skins.zemin.set_shader_parameter("ground", true)
 	skins.isik.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	# Önce yakındakiler, sonra yer, en son ufuk çizilir: arkada kalan nokta boşuna boyanmaz, görüntü aynıdır.
@@ -452,9 +454,6 @@ func town() -> World:
 	var pumps := _apron(6)
 	pumps.position = Vector3(-28, 0, 26.2)
 	add_child(pumps)
-	var yard := _apron(7)
-	yard.position = Vector3(28, 0, 42)
-	add_child(yard)
 	for q in [[158.8, 4.4, 1.1], [156.4, 3.5, 0.45], [161.1, 3.5, 0.45], [185.6, 4.7, 0.4], [150.4, 4.7, 0.4]]: # galerideki koltuklar, saksılar
 		_post(Vector3(q[0], q[1], q[2]))
 	for m: MeshInstance3D in all.find_children("*", "MeshInstance3D", true, false):
@@ -537,7 +536,11 @@ func town() -> World:
 	_murals()
 	front()
 	Cami.street(self)
+	Kilise.street(self)
 	Venue.street(self)
+	yard = Hurda.new()
+	add_child(yard)
+	yard.setup(self)
 	return self
 
 ## Binaların arkasında kalan hiçbir şey çizilmez: görüntü aynı kalır, telefon rahatlar.
@@ -737,7 +740,7 @@ func _yard() -> void:
 		["sandalye", _bit("plastic_monobloc_chair_01"), [at.call(3.6, -38.05, 0.0, 0.25)]],
 		["tabure", _bit("wooden_stool_01"), [at.call(4.2, -37.6, 0.0, 0.5)]],
 		["duba", _cone(), [at.call(-6.8, -34.2), at.call(6.8, -34.2)]],
-		["top", _ball(), [at.call(5.9, -36.6)]]]:
+		["top", _ball(), [at.call(5.9, -35.4)]]]:
 		_crowd(q[1], q[2], 0, 60, true, Vector3(0, 0, -37))
 		if q[0] in ["varil", "lastik"]:
 			_post(Vector3(q[2][0].origin.x, q[2][0].origin.z, 0.3))
@@ -1063,6 +1066,11 @@ func kuafor() -> World:
 ## Mahalle camiinin içi.
 func cami() -> World:
 	Cami.build(self)
+	return self
+
+## Mahalle kilisesinin içi.
+func kilise() -> World:
+	Kilise.build(self)
 	return self
 
 func hits(p: Vector3, rad: float) -> bool:

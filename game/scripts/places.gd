@@ -93,7 +93,7 @@ func parts() -> void:
 		var own := Game.has(pick) and not q.has("uses")
 		var b: Button = m.button("Sende var" if own else ("Seviye %d olunca" % q.level if Game.level() < q.level else "Al: " + Data.money(q.price)), buy, m.GREEN, not own and Game.level() >= q.level)
 		m.body.add_child(m.card([m.label(q.name + left, 38, m.INK, true), m.label(q.about, 32), b]))
-	_spares(false)
+	_spares()
 	m.foot.add_child(m.button("Çık", leave, m.PETROL))
 	m.tip("parts", "Yedek Parçacı", "Boya ölçüm cihazı, arıza cihazı, far kiti, yıkama pompası... Hepsi burada. Aletin olursa işi kendi garajında yaparsın, para cebinde kalır.")
 
@@ -113,8 +113,8 @@ func buy() -> void:
 			m.toast("Bundan zaten var.")
 	m.draw_screen()
 
-## Arabalarına lazım olan parçalar: burada sıfır, hurdacıda çıkma.
-func _spares(used: bool) -> void:
+## Arabalarına lazım olan sıfır parçalar. Çıkması hurdalıkta, arabanın üstünden sökülür.
+func _spares() -> void:
 	var any := false
 	for c in Game.s.garage:
 		for d in c.known:
@@ -122,21 +122,15 @@ func _spares(used: bool) -> void:
 				continue
 			if not any:
 				any = true
-				note("Arabalarına çıkma parça" if used else "Arabalarına sıfır parça", m.INK, 36)
-			# Kaporta parçası yalnız aynı modelden olur: hurdalıkta o araba varsa üstünden sökülür.
-			if used and Data.DEFECTS[d].has("yard"):
-				_strip(c, d)
-				continue
-			var b: Button = m.button(Data.money(Game.part_cost(c, d, used)), func():
-				if Game.buy_part(c, d, used):
+				note("Arabalarına sıfır parça", m.INK, 36)
+			var b: Button = m.button(Data.money(Game.part_cost(c, d, false)), func():
+				if Game.buy_part(c, d, false):
 					m.play("cash")
 					m.toast("Parça %s bagajına kondu. Garajda takarsın." % Data.MODELS[c.model].name)
 				else:
 					m.toast("Paran yetmiyor.")
 				m.draw_screen(), m.PETROL)
 			_row(Data.DEFECTS[d].name, Data.MODELS[c.model].name, b)
-	if any and used:
-		note("Çıkma parça ucuz ama dörtte bir bozuk çıkar.", m.MUTED, 28)
 	if any and Game.missing("lamp") != "":
 		note("Far, tampon, balata ve lastiği tamir çantasıyla kendin takarsın. Motoru yalnız usta indirir.", m.MUTED, 28)
 
@@ -241,14 +235,20 @@ func mechanic() -> void:
 	m.in_bay(c)
 	head("Necati Usta", Data.money(Game.s.cash))
 	note("%s   %d beygir" % [m.model_name(c), roundi(Game.power(c))], m.MUTED, 30)
+	var got_ := Hurda.claim()
+	if not got_.is_empty():
+		m.toast("Rafındaki parça işe yarıyor: %s." % ", ".join(got_).to_lower(), 4)
 	var all := Tamir.jobs(c)
 	if pick_of != int(c.id):
+		c.erase("takas")
 		pick_of = int(c.id)
 		picked = []
 		offered = []
 		kalfa = false
 	picked = picked.filter(func(d): return d in all) + all.filter(func(d): return not d in offered and not d in picked)
 	offered = all.duplicate()
+	if c.has("takas"):
+		picked = picked.filter(func(d): return not d in Hurda.P.motor.fix) + ["takas"]
 	if not c.get("mastered", false):
 		m.body.add_child(m.button("Lifte al, her yerine bak: " + Data.money(Game.CHECKUP), func():
 			var got := Game.checkup(c)
@@ -268,7 +268,9 @@ func mechanic() -> void:
 	if not all.is_empty():
 		note("Yapılacak işler: dokun, seç ya da çıkar", m.INK, 34)
 	for d in all:
-		_job(c, d)
+		if not (c.has("takas") and d in Hurda.P.motor.fix):
+			_job(c, d)
+	_engines_in_hand(c)
 	m.body.add_child(m.button("Modifiye: motor, egzoz, boya", func(): m.go("work"), m.GREEN))
 	if Game.level() < 6:
 		note("Oyun parasıyla alınan parçalar seviye 6'da açılmaya başlar.", m.MUTED, 28)
@@ -276,6 +278,32 @@ func mechanic() -> void:
 	if m.towed:
 		m.foot.add_child(m.button("Çekici eve götürsün", m.leave_bay.bind(true), BEIGE))
 	m.tip("mechanic", "Necati Usta", "Hoş geldin evlat! Yapılacak işleri seç, arabayı bana bırak. Küçük iş aynı gün biter, motor inerse iki gün sürer. Bitince ararım, gelir kapıdan alırsın.\n\nAcelen varsa ekspres yaparım ama pahalıdır.")
+
+## "Elimde motor var, bunu tak": hurdalıktan alınan motorlar ustada bekler, yalnız işçilik ödenir.
+func _engines_in_hand(c: Dictionary) -> void:
+	var list := Hurda.motors_for(c)
+	if list.is_empty():
+		var idle: Array = Game.s.raf.filter(func(q): return q.key == "motor" and not q.get("bad", false))
+		if not idle.is_empty():
+			note("Buradaki %s bu arabaya olmaz: %s." % [Hurda.raf_name(idle[0]), "üstünde başka motor takılı" if Game.engine(c) != "stok" else Hurda.fits(idle[0].model, c)], m.MUTED, 28)
+		return
+	note("Elimde motor var, bunu tak", m.INK, 34)
+	for q in list:
+		var on: bool = c.get("takas", {}) == q
+		var x := c.duplicate()
+		x["takas"] = q
+		_row(Hurda.raf_name(q), "%d beygir, %s. %s   Süre: %s" % [Data.MODELS[q.model].hp, m.km(q), ("Tekliyordu, yorgun." if q.tired else "Dinledin, sağlam.") if q.heard else "Dinlemedin, usta da bilmiyor.", Tamir.long(["takas"])], m.button(("✓ " if on else "") + Data.money(Hurda.labour(x)), func():
+			c.erase("takas")
+			if not on:
+				c["takas"] = q
+				picked = picked.filter(func(d): return not d in Hurda.P.motor.fix)
+			else:
+				offered = offered.filter(func(d): return not d in Hurda.P.motor.fix)
+			m.play("click")
+			m.draw_screen(), m.GREEN if on else BEIGE))
+		if Hurda.fits(q.model, c) == "uyar":
+			note("Başka modelin motoru: takoz, tesisat ve egzoz bağlantısı değişir, o yüzden işçiliği fazla.", m.MUTED, 27)
+	note("Eski motorun sana kalır, istersen Şeref'e satarsın.", m.MUTED, 27)
 
 func _job(c: Dictionary, d: String) -> void:
 	var on: bool = d in picked
@@ -478,29 +506,231 @@ class Scheme extends Control:
 			draw_line(o + Vector2(80, 0) * k, o + Vector2(740, 0) * k, red, 10)
 
 # --- Hurdacı ---
-const PART_NAMES := {"bumper": "Ön tampon", "bumper_off": "Ön tampon", "lamp": "Far", "cam": "Ön cam", "radiator": "Radyatör", "olu": "Motor"}
-const STRIP_MINS := {"cam": 40, "radiator": 40, "olu": 90}
-
-## Hurdalıktaki aynı model arabadan parça sökme.
-func _strip(c: Dictionary, d: String) -> void:
-	var name_: String = Data.MODELS[c.model].name
-	if not Game.yard_has(c.model):
-		m.body.add_child(m.card([m.label("%s: %s" % [name_, PART_NAMES[d]], 36, m.INK, true),
-			m.label("Hurdalıkta bugün %s yok, parçası başka arabadan uymaz. Yarın yine bak ya da sıfırını Necati Usta'ya taktır." % name_, 29, m.RED)]))
+## Hurdalıkta bir hurdanın başına geçmek.
+func look_wreck(q: Dictionary) -> void:
+	if q.car == null:
 		return
-	var w := Game.donor(c)
-	var cost := Game.part_cost(c, d, true)
-	m.body.add_child(m.card([m.row([m.phone.photo(w, Vector2(300, 192)), m.phone._lines([m.label("Hurda %s" % name_, 38, m.INK, true),
-		m.label("%s sağlam, sökülür." % PART_NAMES[d] + (" Rengi %s, seninkine uymaz; sonra boyatırsın." % String(w.color).to_lower() if d in ["bumper", "bumper_off"] and w.color != c.color and c.model in Data.PAINTED_NOSE else ""), 28, m.MUTED)])], 22),
-		m.button("%s çıkart: %s" % [PART_NAMES[d], Data.money(cost)], func():
-			if not Game.buy_part(c, d, true):
-				m.toast("Paran yetmiyor.")
-				return
-			m.play("ratchet")
-			work_time(STRIP_MINS.get(d, 25), "%s hurdadan sökülüyor" % PART_NAMES[d], func():
-				m.play("clunk")
-				m.draw_screen()
-				m.toast("%s bagajında! Alet takımın varsa garajda kendin tak, yoksa Necati Usta takar." % PART_NAMES[d], 4)), m.PETROL)]))
+	m.world.yard.focus = q
+	if q.car.lite:
+		m.world.yard.body(q, false)
+	var side: Vector3 = (m.outside.pos - q.pos).normalized()
+	m.yaw = atan2(side.z, side.x)
+	m.pitch = 0.5
+	m.pinch = 1.0
+	m.auto_turn = false
+	m.go("hurda")
+
+func _yard_open() -> bool:
+	if Game.unlocked("scrap") and Game.open("scrap"):
+		return true
+	m.toast("Şeref ortada yok. %s." % Game.hours("scrap") if Game.unlocked("scrap") else "Şeref seni daha tanımıyor. Seviye %d olunca gel." % Data.PLACE_LEVEL.scrap, 3)
+	return false
+
+func wreck_sheet() -> void:
+	var q: Dictionary = m.world.yard.focus
+	var w: Dictionary = q.w
+	var n: Car = q.car
+	head(Data.MODELS[w.model].name, Data.money(Game.s.cash))
+	m.foot.add_child(m.button("Geri", func():
+		n.close_all()
+		m.world.yard.focus = {}
+		m.go("walk"), m.PETROL))
+	if q.whole:
+		note("%s, %s. Pert kayıtlı, komple satılık." % [m.model_name(w), m.km(w)], m.MUTED, 30)
+		note(Game.names(w.known.filter(func(d): return d != "heavy")), m.RED, 30)
+		m.body.add_child(m.button("Al, çekici garaja götürsün: %s" % Data.money(w.ask), func():
+			if _yard_open():
+				_wreck(w), m.GREEN))
+		return
+	note("%s, %s, %s. Parçaya ya da listeye dokun." % [m.model_name(w), m.km(w), String(w.color).to_lower()], m.MUTED, 29)
+	# Sana lazım olanlar üstte.
+	var order: Array = Hurda.P.keys().filter(func(k): return _wants(w, k))
+	for k in order + Hurda.P.keys().filter(func(k): return not k in order):
+		var gone: bool = Hurda.sold(w, k)
+		var own := [] if k == "motor" or gone else Hurda.need(w.model, k)
+		var t := ""
+		if gone:
+			t = "Sökülmüş"
+		elif not own.is_empty():
+			t = "Sana lazım: %s" % Data.MODELS[own[0].model].name
+		elif k == "motor":
+			t = _motor_word(w)
+		if not gone:
+			_row(Hurda.P[k].name, t, m.button(Data.money(Hurda.price(w, k)), want_part.bind(k), m.GREEN if not own.is_empty() else BEIGE))
+			if k in ["kaput", "tampon", "far", "cam", "kapi", "teker", "motor"]:
+				m._pin(Hurda.P[k].name, n.chassis.to_global(Hurda.anchor(n, k)), m.GREEN if not own.is_empty() else m.YELLOW, want_part.bind(k))
+		elif k in ["motor", "kaput", "kapi", "tampon"]:
+			note("%s sökülmüş." % Hurda.P[k].name, m.MUTED, 27)
+	m.tip("hurda", "Hurdacı Şeref", "Gez, bak, beğendiğin hurdanın üstünden parçanı seç. Kaporta parçası gözle görülür ama motor aldatır: almadan önce akü bağlayıp dinle!\n\nHurdalar her gün değişir, bugün gördüğün yarın gitmiş olabilir.")
+
+func _wants(w: Dictionary, k: String) -> bool:
+	return k != "motor" and not Hurda.sold(w, k) and not Hurda.need(w.model, k).is_empty()
+
+func _motor_word(w: Dictionary) -> String:
+	if not w.motor.heard:
+		return "%s, sesi dinlenmedi" % m.km(w.motor)
+	return "Basmıyor, yatak sarmış" if w.motor.dead else ("Tekliyor, yorgun motor" if w.motor.tired else "Dinledin: tıkır tıkır çalışıyor")
+
+## Arabanın üstüne dokununca hangi parçaya denk geldiyse o sorulur.
+func tap_wreck(p: Vector2) -> void:
+	var q: Dictionary = m.world.yard.focus
+	if q.is_empty() or q.whole or q.car == null:
+		return
+	m.car_node = q.car
+	q.car.solid()
+	await get_tree().physics_frame
+	if m.screen != "hurda" or not is_instance_valid(q.car):
+		return
+	var h: Dictionary = m.pick(p)
+	m.car_node = null
+	if h.is_empty():
+		return
+	var k := Hurda.part_of(q.car, h)
+	if k == "kaput" and Hurda.sold(q.w, k):
+		k = "motor"
+	if Hurda.sold(q.w, k):
+		m.toast("%s sökülmüş, yerinde yok." % Hurda.P[k].name)
+	else:
+		want_part(k)
+
+func want_part(k: String) -> void:
+	if not _yard_open():
+		return
+	var q: Dictionary = m.world.yard.focus
+	var w: Dictionary = q.w
+	m.play("click")
+	if k == "motor":
+		_want_motor(q)
+		return
+	var own := Hurda.need(w.model, k)
+	var model: String = Data.MODELS[w.model].name
+	var t := ""
+	if own.is_empty():
+		t = "Arabalarından hiçbirinin şu an buna ihtiyacı yok. Alırsan rafında bekler; %s lazım olunca takılır." % ("aynı boy bir arabaya" if k == "teker" else "bir %s" % model)
+	else:
+		t = "%s arabana uyar. Parça bagajına konur." % Data.MODELS[own[0].model].name
+		if k in ["tampon", "kaput", "kapi"] and w.color != own[0].color:
+			t += " Rengi %s, seninkine uymaz%s." % [String(w.color).to_lower(), "; sonra boyatırsın" if k == "tampon" else ", usta takarken boyar"]
+	if k in ["vites", "fren", "teker", "beyin"]:
+		t += "\n\nİçi görünmez: çıkma mekanik parçanın dörtte biri bozuk çıkar."
+	m.ask("%s %s" % [model, Hurda.P[k].name.to_lower()], t, [["Sök, al: %s" % Data.money(Hurda.price(w, k)), func():
+		_taken(Hurda.buy(w, k), q, k, "%s %s." % [Hurda.P[k].name, "bagajında, garajda ya da ustada takılır" if not own.is_empty() else "rafında"])], ["Kalsın", Callable()]])
+
+func _taken(r: String, q: Dictionary, k: String, t: String) -> void:
+	if r == "ok":
+		_took(q, k, t)
+	elif r == "cash":
+		m.toast("Paran yetmiyor.")
+
+func _took(q: Dictionary, k: String, t: String) -> void:
+	m.play("cash")
+	work_time(Hurda.P[k].mins, "%s sökülüyor" % Hurda.P[k].name, func():
+		m.play("clunk")
+		m.world.yard.body(q, false)
+		m.draw_screen()
+		m.toast(t, 4))
+
+func _want_motor(q: Dictionary) -> void:
+	var w: Dictionary = q.w
+	q.car.open_hood(true)
+	var model: String = Data.MODELS[w.model].name
+	var rows := []
+	for c in Game.s.garage:
+		if c.has("emanet"):
+			continue
+		var f := Hurda.fits(w.model, c)
+		rows.append("%s: %s" % [Data.MODELS[c.model].name, "aynı motor, direkt takılır" if f == "ayni" else ("uyar, takoz ve tesisat değişir, işçiliği fazla" if f == "uyar" else f)])
+	var t := "%d beygir, %s. %s.\n\n" % [Data.MODELS[w.model].hp, m.km(w.motor), _motor_word(w) if w.motor.heard else "Dinlemeden alırsan yorgun çıkabilir"]
+	t += "\n".join(rows.slice(0, 5)) if not rows.is_empty() else "Takacak araban yok, rafında bekler."
+	var free := Hurda.truck()
+	t += "\n\nMotor ağırdır, bagaja girmez. " + ("Kamyonetin kapıda, kasasına atıp ustaya bırakırsın." if free else "Çekici %s'ye Necati Usta'ya götürür." % Data.money(Hurda.TOW))
+	var bs := [["Al: %s" % Data.money(Hurda.motor_price(w.model) + (0 if free else Hurda.TOW)), func():
+		_taken(Hurda.buy_motor(w), q, "motor", "%s motoru Necati Usta'da. Arabanı götür, “elimde motor var” de." % model)]]
+	if not w.motor.heard:
+		bs.append(["Akü bağla, dinle", func():
+			w.motor.heard = true
+			Game.tick(10)
+			Game.commit()
+			if w.motor.dead:
+				m.play("bad")
+			else:
+				m.voice.bench(w.model, w.motor.tired)
+			m.draw_screen()
+			m.toast("Marş basıyor ama motor dönmüyor, yatak sarmış." if w.motor.dead else ("Tekliyor, devri oynuyor: yorgun motor bu!" if w.motor.tired else "Düzgün çalışıyor, sesi temiz."), 5)])
+	bs.append(["Kalsın", Callable()])
+	m.ask("%s motoru" % model, t, bs)
+
+## Aradığın model: geldiyse nerede olduğu, gelmediyse "gelince ara".
+func _wanted() -> void:
+	var seen := {}
+	for c in Game.s.garage:
+		if seen.has(c.model) or c.has("emanet"):
+			continue
+		seen[c.model] = true
+		var n: String = Data.MODELS[c.model].name
+		var w := Hurda.donor(c.model)
+		if not w.is_empty():
+			var ks: Array = Hurda.P.keys().filter(func(k): return _wants(w, k))
+			_row("Bahçede %s var" % n, "Sana lazım: " + ", ".join(ks.map(func(k): return Hurda.P[k].name.to_lower())) if not ks.is_empty() else "Başına git, parçasını seç", m.button("Göster", func():
+				_point(w.id)
+				m.outside.enter(), m.GREEN))
+		elif c.model in Game.s.ister:
+			_row("%s bekleniyor" % n, "Gelince Şeref arayacak", m.button("Vazgeç", func():
+				Game.s.ister.erase(c.model)
+				m.draw_screen(), BEIGE))
+		else:
+			_row("Bugün %s yok" % n, "Yarın yine bak ya da haber bırak", m.button("Gelince ara", func():
+				Game.s.ister.append(c.model)
+				Game.commit()
+				m.draw_screen(), m.YELLOW))
+
+func _point(id: int) -> void:
+	var i := 2
+	for w in Hurda.cars():
+		if int(w.id) == id and i < Hurda.SLOTS.size():
+			m.outside.set_goal(Hurda.AT + Vector3(Hurda.SLOTS[i][0], 0, Hurda.SLOTS[i][1]), Data.MODELS[w.model].name)
+		i += 1
+
+## Elindeki çıkma parçalar: Şeref geri alır.
+func _shelf() -> void:
+	Hurda.claim()
+	if Game.s.raf.is_empty():
+		return
+	note("Elindeki çıkma parçalar", m.INK, 36)
+	for q in Game.s.raf:
+		_row(Hurda.raf_name(q), ("Necati Usta'da duruyor" if not q.get("bad", false) else "Eski motorun, bozuk") if q.key == "motor" else "Rafında duruyor", m.button("Sat: " + Data.money(Hurda.raf_price(q)), func():
+			Hurda.sell_part(q)
+			m.play("cash")
+			m.draw_screen(), BEIGE))
+
+## Şeref'le araba pazarlığı.
+func _bargain(c: Dictionary) -> void:
+	var q := Hurda.offer(c)
+	var far := Hurda.fetch(c)
+	var good := Hurda.count(c)
+	var fine: Array = good.slice(1).filter(func(r): return r[2]).map(func(r): return "%s +%s" % [r[0], Data.money(r[1])])
+	var rows := [m.row([m.label(m.model_name(c), 36, m.INK, true), m._right(m.label(Data.money(q.price), 42, m.GREEN, true))]),
+		m.label("%s: %s" % [good[0][0], Data.money(good[0][1])], 28, m.MUTED),
+		m.label("Sağlam: " + ", ".join(fine) if not fine.is_empty() else "Sağlam parçası yok.", 28, m.MUTED)]
+	if far > 0:
+		rows.append(m.label("Araba burada değil: çekici için %s düşer. Kendin getirirsen düşmez." % Data.money(far), 28, m.RED))
+	rows.append(m.row([m.button("Son fiyat" if q.done else "Biraz daha ver", func():
+		if Hurda.ask_more(c):
+			m.play("good")
+			tell(["Haydi senin hatırın için biraz daha koydum.", "Yahu iliğimi kuruttun! Al şu fiyata."][mini(int(q.n) - 1, 1)], "y10")
+		else:
+			tell("Son sözüm bu. İster ver, ister verme.", "y10")
+		m.draw_screen(), BEIGE, not q.done), m.button("Sat: %s" % Data.money(maxi(0, q.price - far)), func():
+		m.ask("Emin misin?", "%s hurdalıkta kalacak, bir daha geri gelmez. Birkaç gün bahçede durur, sonra preslenir." % m.model_name(c), [["Kalsın", Callable()], ["Sat", func():
+			Hurda.sell(c)
+			if m.cur == c:
+				m.cur = {}
+			if m.outside.city():
+				m.outside.city().sync()
+			m.play("cash")
+			tell("Hayrını gör!", "y10")
+			m.draw_screen()]]), m.RED)], 14))
+	m.body.add_child(m.card(rows))
 
 func scrap() -> void:
 	if m.world_kind != "scrap":
@@ -516,19 +746,14 @@ func scrap() -> void:
 	for c in Game.s.wrecks:
 		m.body.add_child(m.card([m.row([m.phone.photo(c, Vector2(300, 192)), m.phone._lines([m.label(m.model_name(c), 38, m.INK, true), m.label("Pert kayıtlı. " + Game.names(c.known.filter(func(d): return d != "heavy")), 27, m.RED), m.label(Data.money(c.ask), 42, m.INK, true)])], 22),
 			m.button("Al, çekici garaja götürsün", _wreck.bind(c), m.PETROL)]))
-	_spares(true)
-	var home: Array = Game.s.garage.filter(func(c): return not Game.gifted(c) and not c.has("tamir"))
+	_wanted()
+	_shelf()
+	var home: Array = Game.s.garage.filter(Hurda.can_sell)
 	if not home.is_empty():
-		note("Araba hurdaya ver", m.INK, 36)
+		note("Arabanı Şeref'e sat", m.INK, 36)
+		note("Galericiden de alıcıdan da az verir ama her hâliyle alır. Sağlam parçası çok olana fazla öder.", m.MUTED, 28)
 	for c in home:
-		_row(Data.MODELS[c.model].name, "Hurda fiyatı", m.button(Data.money(Game.scrap_price(c)), func():
-			m.ask("Emin misin?", "%s hurdaya gidecek, bir daha geri gelmez." % m.model_name(c), [["Kalsın", Callable()], ["Hurdaya ver: " + Data.money(Game.scrap_price(c)), func():
-				Game.scrap(c)
-				if m.cur == c:
-					m.cur = {}
-				m.outside.city().sync()
-				m.play("cash")
-				m.draw_screen()]]), m.RED))
+		_bargain(c)
 	m.foot.add_child(m.button("Çık", leave, m.PETROL))
 
 ## Ortada bugünün ilk pert arabası, o satılınca sıradaki durur; hiç yoksa parça sökülen araba.
@@ -571,7 +796,7 @@ func tools() -> void:
 		var on := Game.has(id)
 		var t: String = ("Var" if not q.has("uses") else "%d kullanım" % Game.s.tools[id]) if on else ("Seviye %d" % q.level if Game.level() < q.level else Data.money(q.price))
 		m.body.add_child(m.card([m.row([m.phone._lines([m.label(q.name, 35, m.INK if on else m.MUTED, true), m.label(q.about, 28, m.MUTED)]), _tag(t, m.GREEN if on else m.MUTED)])], Color("fffdf7") if on else Color("efe6d2")))
-	note("Eksikleri oto yedek parçacıdan alırsın, garajın hemen yanında.", m.MUTED, 29)
+	note("Eksikleri oto yedek parçacıdan alırsın, yerini haritada görürsün.", m.MUTED, 29)
 	m.foot.add_child(m.button("Kapat", func(): m.go("room"), m.PETROL))
 
 func _tag(t: String, c: Color) -> Label:

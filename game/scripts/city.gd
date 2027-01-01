@@ -117,6 +117,7 @@ func _people() -> void:
 			folk.append({"pos": p, "turn": a + (PI if k else 0.0), "look": extra(n * 3 + k * 4), "pose": "" if pair else ["mesaj", "ara", "bekle"][n % 3], "chat": n + k if pair else -1, "car": null, "man": null})
 		n += 1
 
+	folk.append_array(Kilise.neighbours())
 	var y := world.town_pos(World.WASH.x, World.WASH.y)
 	folk.append({"pos": y + Vector3(4.6, 0, -3.9), "turn": PI + 0.3, "look": "yikamaci", "pose": "bekle", "chat": -1, "car": null, "man": null})
 
@@ -315,6 +316,8 @@ var live := []
 
 func step(dt: float, me: Vector3, cars_only := false) -> void:
 	busy = false
+	if world.yard:
+		world.yard.step(me)
 	eye = get_viewport().get_camera_3d() if is_inside_tree() else null
 	for q in stands.values():
 		var d: float = q.pos.distance_to(me)
@@ -387,6 +390,8 @@ func step(dt: float, me: Vector3, cars_only := false) -> void:
 					o.light_energy = 1.3
 					o.light_color = Color("fff0d2")
 			q.man.pose = q.pose
+			if q.has("giysi"):
+				Kilise.robe(q.man) if q.giysi == "papaz" else Kilise.imam(q.man)
 			live.append(q)
 	for i in range(live.size() - 1, -1, -1):
 		var q: Dictionary = live[i]
@@ -396,7 +401,7 @@ func step(dt: float, me: Vector3, cars_only := false) -> void:
 			var d: float = q.pos.distance_to(me)
 			if q.chat >= 0:
 				q.man.talking = 1.0 if int(clock / 3.7) % 2 == q.chat % 2 else 0.0
-				if q.man.talking == 0:
+				if q.man.talking == 0 and q.pose != "otur":
 					q.man.pose = "dinle"
 			q.man.tick(dt, d, _seen(q.man))
 	clock += dt
@@ -1765,7 +1770,7 @@ static func in_box(p: Vector3, at: Vector3, angle: float, hx: float, hz: float) 
 ## Çarpışma için: noktanın çevresinde duran her şey. Sekiz köşe tek tek bütün mahalleye bakmasın.
 func around(p: Vector3, far: float) -> Array:
 	var out := []
-	for list in [stands.values(), traffic, parked, folk, walkers]:
+	for list in [stands.values(), traffic, parked, folk, walkers] + ([world.yard.things, world.yard.heaps] if world.yard else []):
 		for q in list:
 			if (q.get("car") or q.get("man")) and absf(q.pos.x - p.x) < far and absf(q.pos.z - p.z) < far:
 				out.append(q)
@@ -1787,7 +1792,7 @@ func thing_at(p: Vector3, r: float, people := true) -> Dictionary:
 			return q
 		if people and q.man and Vector2(p.x - q.man.position.x, p.z - q.man.position.z).length() < 0.3 + r:
 			return q
-	for a in traffic + parked:
+	for a in traffic + parked + (world.yard.things + world.yard.heaps if world.yard else []):
 		if a.car and in_box(p, a.pos, a.get("angle", 0.0), a.car.half + r, a.car.extent.z + r):
 			return a
 	if people:

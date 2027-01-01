@@ -152,7 +152,7 @@ func step(dt: float) -> void:
 		_play("kos", speed / PACE.kos[int(girl)])
 	elif speed > 0.12:
 		_play(walk, clampf(speed / PACE[walk][int(girl)], 0.6, 1.7))
-	elif talking > 0.4:
+	elif talking > 0.4 and pose != "otur":
 		_play("kiz" if pose == "sinir" else talk_as)
 	elif phone:
 		_play("mesaj")

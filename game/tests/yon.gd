@@ -41,6 +41,9 @@ func _ready() -> void:
 				lost += 1
 				print("   kayboldu: ", Yon.NAMES[r[1]], " tabela ", q[0], " yön ", q[1], " -> ", c)
 	expect(lost == 0, "her tabela oraya götürür")
+	for i in to.size():
+		if not seen.has(i):
+			print("   yazılmamış: ", Yon.NAMES[i])
 	expect(seen.size() == to.size(), "bütün yerler yazılı")
 	var wall := 0
 	for q in YonData.SIGNS:

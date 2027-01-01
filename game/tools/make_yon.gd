@@ -1,12 +1,12 @@
 extends Node
 ## Yön tabelalarının yerlerini ve yazılarını çıkarır: godot --headless --path . res://tools/make_yon.tscn -> scripts/yon_data.gd
 ## Kural: tabelada olmayan yer için düz gidilir. Bu yüzden bir yer, sapılacak her kavşakta yazılıdır.
-const MOST := 4
+const MOST := 5
 ## Önce en çok aranan yerler yer kapar (Yon.NAMES sırası).
-const TIERS := [[0], [5, 1], [2, 9], [4], [8, 3, 16], [14, 13, 17, 15, 12], [6, 7, 10, 11, 18, 19]]
+const TIERS := [[0], [5, 1], [9, 10, 6, 7], [2], [4], [8, 3, 16], [14, 13, 17, 15, 12], [11, 18, 19]]
 const EXTRA := {Vector2i(85, 19): Vector2i(84, 19), Vector2i(85, 15): Vector2i(84, 15)} # pist ve köprü yolu: şehrin karelerinde yok
 ## Aynı mahalledeki yerler uzak tabelalarda birbirinin yerini almasın.
-const CAP := {9: 12, 4: 40, 5: 45, 2: 60, 16: 32}
+const CAP := {9: 7, 4: 40, 5: 45, 2: 60, 16: 32, 6: 9, 7: 7, 10: 9}
 var w: World
 
 static func road(v: World, c: Vector2i) -> bool:
@@ -65,7 +65,7 @@ func _ready() -> void:
 					var best := next_to(w, j).filter(func(k): return dist[i][j + World.DIRS[k]] < dist[i][j])
 					way[i] = d if d in best else best[0]
 				ins.append({"j": j, "d": d, "way": way})
-	# Her yerin tabelası ne kadar uzaktan başlasın? Hiçbir tabelada dörtten çok sapak olmayacak kadar.
+	# Her yerin tabelası ne kadar uzaktan başlasın? Hiçbir tabelada beşten çok satır olmayacak kadar.
 	var far := []
 	far.resize(to.size())
 	far.fill(0)

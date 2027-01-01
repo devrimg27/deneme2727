@@ -197,7 +197,7 @@ func reviews() -> void:
 		m.body.add_child(m.card([m.row([m.label(q.who, 35, m.INK, true), stars(q.stars, 34)]), m.label("“%s”" % q.text, 32), m.label("%s, %d. gün" % [q.car, q.day], 26, m.MUTED)], Color("fffdf7") if q.stars > 2 else Color("fbe9e4")))
 	var w := Game.respect()
 	if w >= Data.RESPECT[0][0]:
-		m.body.add_child(m.label("Mahalle: “%s”" % ("Ehli Müslüman, sözüne güvenilir adam." if w >= 75 else ("Camiye gelip giden, düzgün adam." if w >= 40 else "Camide görüyoruz, Allah kabul etsin.")), 31, m.GREEN, true))
+		m.body.add_child(m.label("Mahalle: “%s”" % (["İnancı sağlam, sözüne güvenilir insan.", "Kiliseye gelip giden, düzgün insan.", "Kilisede görüyoruz, Allah kabul etsin."] if Game.by_church() else ["Ehli Müslüman, sözüne güvenilir adam.", "Camiye gelip giden, düzgün adam.", "Camide görüyoruz, Allah kabul etsin."])[0 if w >= 75 else (1 if w >= 40 else 2)], 31, m.GREEN, true))
 	m.foot.add_child(m.button("Geri", m.back, m.PETROL))
 
 func _tab(t: String) -> void:

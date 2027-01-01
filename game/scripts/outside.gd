@@ -88,7 +88,7 @@ func door() -> void:
 func place_at(id: String) -> Vector3:
 	if id in ["kafe", "kuafor"]:
 		return Venue.door(id)
-	var q: Array = {"parts": [World.PARTS, 5.7], "bank": [World.BANK, 5.7], "mechanic": [World.MECHANIC, 4.6], "expert": [World.EXPERT, 4.6], "scrap": [World.SCRAP, 5.2], "depot": [World.DEPOT + Vector2(-0.5, 0), 0.0], "race": [World.RACE, 0.0], "gallery": [World.GALLERY + Vector2(1, 0), -7.6], "cami": [Vector2(28, 14), 8.0]}[id]
+	var q: Array = {"parts": [World.PARTS, 5.7], "bank": [World.BANK, 5.7], "mechanic": [World.MECHANIC, 4.6], "expert": [World.EXPERT, 4.6], "scrap": [World.SCRAP, 5.2], "depot": [World.DEPOT + Vector2(-0.5, 0), 0.0], "race": [World.RACE, 0.0], "gallery": [World.GALLERY + Vector2(1, 0), -7.6], "cami": [Vector2(28, 14), 8.0], "kilise": [Vector2(28, 17), -6.9]}[id]
 	return World.new_pos(q[0].x, q[0].y) + Vector3(0, 0, q[1])
 
 ## Kapıdaki düğme: kapalıysa saatini, kilitliyse seviyesini söyler.
@@ -264,6 +264,15 @@ func _camera(dt: float) -> void:
 		to = Transform3D(Basis.IDENTITY, h + d * 2.1 + side * 0.25 + Vector3(0, 0.05, 0)).looking_at(h + side * 0.21 + Vector3(0, -0.5, 0))
 		me.visible = false
 		m.frame(2.1)
+	elif m.screen == "hurda" and not m.world.yard.focus.is_empty():
+		# Hurdanın başında: parmakla çevresinde dönülür, yandaki arabaların üstünden bakılır.
+		var q: Dictionary = m.world.yard.focus
+		var a: Vector3 = q.pos + Vector3(0, 0.65, 0)
+		var e: float = clampf(m.pitch, 0.4, 0.95)
+		var far2: float = clampf(5.4 * m.pinch, 3.6, 6.5)
+		to = Transform3D(Basis.IDENTITY, a + Vector3(cos(m.yaw) * cos(e), sin(e), sin(m.yaw) * cos(e)) * far2).looking_at(a)
+		me.visible = false
+		m.frame(far2)
 	elif m.screen == "atolye":
 		# Atölyenin içi: lift, arabalar ve çalışan ustalar karşıda.
 		var a := Tamir.inside()
@@ -311,6 +320,10 @@ func _context() -> void:
 		var id := _place_near()
 		t = Game.name_of(id) + ("" if id == "race" or Game.open(id) and Game.unlocked(id) else ": kapalı")
 		act_do = _visit_place.bind(id)
+	elif not m.world.yard.near(pos).is_empty():
+		var q: Dictionary = m.world.yard.near(pos)
+		t = ("%s: satılık" if q.whole else "%s: bak") % Data.MODELS[q.w.model].name
+		act_do = func(): m.places.look_wreck(q)
 	elif Cami.tap_near(pos):
 		t = "Abdestin var" if Game.washed() else "Abdest al"
 		act_do = Callable(m, "toast").bind("Abdestin var, cami kapısı karşıda.") if Game.washed() else m.cami.wash
@@ -332,8 +345,8 @@ func _context() -> void:
 	act.visible = t != ""
 
 func _place_near() -> String:
-	for id in ["parts", "bank", "mechanic", "expert", "scrap", "race", "gallery", "cami", "kafe", "kuafor"]:
-		if pos.distance_to(place_at(id)) < {"race": 6.0, "gallery": 5.0}.get(id, 3.4):
+	for id in ["parts", "bank", "mechanic", "expert", "scrap", "race", "gallery", "cami", "kilise", "kafe", "kuafor"]:
+		if pos.distance_to(place_at(id) if id != "scrap" else Hurda.door()) < {"race": 6.0, "gallery": 5.0}.get(id, 3.4):
 			return id
 	return ""
 
@@ -346,7 +359,8 @@ func _hud(dt: float) -> void:
 	draw_map(pos, face, dt)
 	draw_panel()
 	# Etiketler yalnızca uzanabileceğin kadar yakındakiler için çıkar: arabanın etrafında dolaşman gerekir.
-	var key := "%d %s" % [near.c.id if not near.is_empty() and near.car else -1, goal_name]
+	var yard: Array = m.world.yard.things.filter(func(q): return q.car and q.pos.distance_to(pos) < 9.5) if Hurda.inside(pos) else []
+	var key := "%d %s %s" % [near.c.id if not near.is_empty() and near.car else -1, goal_name, str(yard.map(func(q): return q.w.id))]
 	if key != sig:
 		sig = key
 		m.pin_clear()
@@ -355,6 +369,9 @@ func _hud(dt: float) -> void:
 				if sp in Data.SPOTS and not sp in near.c.checked:
 					m._pin(Data.SPOTS[sp].name, near.car.to_global(near.car.spots[sp]), m.YELLOW, func(): look(sp))
 					m.pins.get_child(-1).set_meta("reach", 3.0)
+		for q in yard:
+			m._pin(("%s\nkomple satılık" if q.whole else "%s") % Data.MODELS[q.w.model].name, q.car.position + Vector3(0, q.car.top + 0.35, 0), m.YELLOW if q.whole else Color("e6d9b8"), func(): m.places.look_wreck(q))
+			m.pins.get_child(-1).set_meta("reach", 9.5)
 		if goal != null:
 			m._pin(goal_name, goal + Vector3(0, 3.2, 0), Color("2f6fd0"), Callable())
 			m.pins.get_child(-1).set_meta("edge", true)
@@ -379,7 +396,7 @@ func draw_map(at: Vector3, f: float, dt: float) -> void:
 	if map_t <= 0:
 		map_t = 0.05
 		map.marks = [[at_garage(), Color("e8694f")]]
-		for id in ["parts", "bank", "mechanic", "expert", "scrap", "gallery", "cami", "kafe", "kuafor"]:
+		for id in ["parts", "bank", "mechanic", "expert", "scrap", "gallery", "cami", "kilise", "kafe", "kuafor"]:
 			if Game.unlocked(id):
 				map.marks.append([place_at(id), Color("5fa9dc") if Game.open(id) else Color("8b8f8c")])
 		for q in city().stands.values():

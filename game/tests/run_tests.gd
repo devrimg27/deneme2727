@@ -1039,6 +1039,110 @@ func _people() -> void:
 	check(Game.respect() == 55 and ("ami" in Game.s.reviews[0].text or "amaz" in Game.s.reviews[0].text), "kusur saklayan yüzüne vurulur")
 	Game._open(JSON.parse_string(JSON.stringify(Game.s)))
 	check(Game.respect() == 55 and Game.s.reviews.size() == 1, "kayıttan aynen döner")
+	_church()
+	_yard()
+
+## Hurdalık: parça hurdadan eksilir, elde bekler, motor takılır, araba satılır.
+func _yard() -> void:
+	Game.rng.seed = 5
+	Game.new_game()
+	Game.s.xp = Game.xp_for(12)
+	Game.s.cash = 900000
+	var c := Game.make_car("yoruk")
+	c.defects = ["olu", "gasket", "brakes"]
+	c.known = ["olu", "gasket", "brakes"]
+	c["dents"] = []
+	c["paid"] = 1
+	c["spent"] = 0
+	Game.s.garage = [c]
+	var full := 0
+	for d in 40:
+		Game.s.day = 50 + d
+		full += Hurda.cars().size()
+		if Hurda.cars().size() > Hurda.MOST:
+			check(false, "hurdalık taşmaz")
+	check(full / 40.0 > 5.0, "hurdalık boş kalmaz: ortalama %.1f" % (full / 40.0))
+	var w := {}
+	while w.is_empty() or "fren" in w.sokuk or "motor" in w.sokuk or "kaput" in w.sokuk:
+		Game.s.day += 1
+		w = Hurda.donor("yoruk")
+	check(str(Hurda.cars()) == str(Hurda.cars()), "gün içinde aynı hurdalar durur")
+	check(Hurda.buy(w, "fren") == "ok" and c.parts.brakes == "used" and Hurda.sold(w, "fren") and Hurda.buy(w, "fren") == "gone", "parça arabaya gider, hurdadan eksilir")
+	check(Hurda.buy(w, "kaput") == "ok" and Game.s.raf.size() == 1, "lazım olmayan parça rafta bekler")
+	c.defects.append("dent")
+	c.known.append("dent")
+	check(Hurda.claim() == ["Kaput"] and c.parts.dent == "used" and Game.s.raf.is_empty(), "lazım olunca raftan iner")
+	w.motor = {"km": 210000, "tired": false, "dead": false, "heard": true}
+	var cash: int = Game.s.cash
+	check(Hurda.buy_motor(w) == "ok" and Game.s.cash == cash - Hurda.motor_price("yoruk") - Hurda.TOW, "motor çekiciyle gider")
+	check(Hurda.motors_for(c).size() == 1 and Hurda.fits("fistik", c) not in ["ayni", "uyar"] and Hurda.fits("firtina", c) == "uyar", "uymayan motor takılmaz")
+	c["takas"] = Hurda.motors_for(c)[0]
+	check(Hurda.labour(c) < Game.fix_cost(c, "olu"), "motor elindeyse usta yalnız işçilik alır")
+	check(Tamir.drop(c, ["takas", "brakes"]) == "" and not Game.s.raf.any(func(q): return not q.get("bad", false)), "motor ustaya verilir")
+	Game.s.day += 3
+	Tamir.step()
+	check(Tamir.ready(c) and not "olu" in c.defects and not "gasket" in c.defects and c.swap.km == 210000, "motor takılır, dertleri gider")
+	check(Game.s.raf.size() == 1 and Game.s.raf[0].bad and Hurda.motors_for(c).is_empty(), "eski motor sana kalır, yeniden takılmaz")
+	cash = Game.s.cash
+	Hurda.sell_part(Game.s.raf[0])
+	check(Game.s.cash > cash and Game.s.raf.is_empty(), "eski motor hurdaya satılır")
+	# Başka modelin motoru: güç, ses ve değer değişir; yorgunsa yağ yakar.
+	Tamir.collect(c)
+	var v := Game.clean_value(c)
+	c["takas"] = {"key": "motor", "model": "firtina", "km": 99000, "tired": true, "heard": false}
+	Game.s.raf.append(c.takas)
+	check(Tamir.express(c, ["takas"]).is_empty() and Game.base_hp(c) == 145.0 and Voice.voice_of(c) == Data.MODELS.firtina.voice, "çıkma motorun gücü ve sesi gelir")
+	check("oil" in c.defects and not "oil" in c.known and absf(Game.clean_value(c) / v - 1.0) < 0.11, "dinlenmeyen yorgun motor sonradan belli olur")
+	# Arabayı hurdaya satmak
+	var price: int = Hurda.offer(c).price
+	check(price > 0 and price <= Game.real_value(c) * 0.5 + 500, "hurdacı en az veren: %s" % Data.money(price))
+	while not Hurda.offer(c).done:
+		Hurda.ask_more(c)
+	check(Hurda.offer(c).price >= price and Hurda.offer(c).price < price * 1.2, "pazarlık biraz artırır")
+	cash = Game.s.cash
+	var got := Hurda.sell(c)
+	check(Game.s.cash == cash + got and Game.s.garage.is_empty() and Hurda.cars().any(func(x): return x.id == c.id), "satılan araba hurdalıkta durur")
+	Game.s.day += 6
+	check(not Hurda.cars().any(func(x): return x.id == c.id), "birkaç gün sonra preslenir")
+	# Beklenen model gelince arar.
+	Game.s.ister = ["toros"]
+	var n := 0
+	while Game.s.seref == "" and n < 60:
+		n += 1
+		Game.s.day += 1
+		Hurda.morning([])
+	Game.s.time = 700.0
+	check(Hurda.call_due() == "toros" and Game.s.ister.is_empty(), "beklenen model gelince Şeref arar")
+	Game._open(JSON.parse_string(JSON.stringify(Game.s)))
+	check(Hurda.has("toros") and Hurda.call_due() == "toros", "hurdalık kayıttan aynen döner")
+
+## Kilise camiyle eşittir: aynı ibadet aynı saygıyı getirir, ikisi bir arada günlük sınırı aşmaz.
+func _church() -> void:
+	var got := []
+	for k in 2:
+		Game.new_game()
+		Game.s.faith.respect = 0
+		for d in 3:
+			Game.s.day = 1 + d
+			for h in [800.0, 1000.0]:
+				Game.s.time = h
+				if k == 0:
+					Game.pray()
+				else:
+					Game.worship()
+		got.append(Game.respect())
+	check(is_equal_approx(got[0], got[1]) and got[0] > 0, "kilise ve cami eşit: %s" % str(got))
+	check(Game.by_church() and Game.worshipped(), "kiliseye giden oradan tanınır")
+	var r := Game.respect()
+	Game.s.time = 1000.0
+	Game.worship()
+	check(Game.respect() == r, "aynı vakitte ikinci dua sayılmaz")
+	for i in 14:
+		Game.light_candle()
+	check(Game.candles() == 10, "mumlukta en çok on mum")
+	Game.s.day += 1
+	check(Game.candles() == 0, "ertesi gün mumlar söner")
+	check(Ezan.BELL.all(func(b): return Game.VAKIT.all(func(v): return absf(v[1] - b) >= 40.0)), "çan ezan vaktine denk gelmez")
 
 func _manage() -> void:
 	print("  -- garajın adı, kapısı, hesabı")

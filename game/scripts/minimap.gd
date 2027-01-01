@@ -12,7 +12,7 @@ var world: World
 var bends := []
 ## Harf -> renk; kır ve park zemin renginde kalır.
 const INK := {"#": Color("c9c6bb"), "~": Color("4d86a8"), "s": Color("d8c48e"), "h": Color("49633a"), "f": Color("a99a4e"), "a": Color("7d7f7c"), "b": Color("7d7f7c"), "c": Color("7d7f7c"), "d": Color("7d7f7c"), "O": Color("5f7689"), "V": Color("9a8a78"), "C": Color("8d99a3"), "I": Color("6f7378"), "L": Color("d9a21c"), "p": Color("9b9a94"), "P": Color("b3a894"), "Z": Color("3f8a46"),
-	"G": Color("7d7f7c"), "S": Color("7d7f7c"), "W": Color("7d7f7c"), "M": Color("7d7f7c"), "X": Color("7d7f7c"), "H": Color("7d7f7c"), "D": Color("7d7f7c"), "Y": Color("7d7f7c"), "B": Color("7d7f7c"), "F": Color("b3a894"),
+	"G": Color("7d7f7c"), "S": Color("7d7f7c"), "W": Color("7d7f7c"), "M": Color("7d7f7c"), "X": Color("7d7f7c"), "H": Color("8f6f52"), "R": Color("a98a7a"), "D": Color("7d7f7c"), "Y": Color("7d7f7c"), "B": Color("7d7f7c"), "F": Color("b3a894"),
 	"K": Color("b3a894"), "Q": Color("3f8a46"), "E": Color("c98f8f"), "A": Color("c9a08f"), "J": Color("8f3b3b"), "U": Color("a3a29a")}
 
 signal tapped

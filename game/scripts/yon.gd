@@ -4,7 +4,7 @@ extends Node3D
 ## tools/make_yon.gd çıkarır (scripts/yon_data.gd), resmini tools/make_yon.py çizer (models/sehir/yon.png).
 
 ## Sıra yon.png ile aynıdır.
-const NAMES := ["Garaj", "Yeni Şehir", "Test Pisti", "Köprü", "Benzinlik", "Necati Usta", "Ekspertiz", "Hurdacı", "Mezat", "Oto Galeri", "Banka", "Yedek Parça", "Cami", "Sahil", "Hastane", "Stadyum", "Liman", "İş Merkezi", "Tepe Villaları", "Yarış Alanı"]
+const NAMES := ["Garaj", "Yeni Şehir", "Test Pisti", "Köprü", "Benzinlik", "Necati Usta", "Ekspertiz", "Hurdacı", "Mezat", "Oto Galeri", "Banka", "Yedek Parça", "Cami · Kilise", "Sahil", "Hastane", "Stadyum", "Liman", "İş Merkezi", "Tepe Villaları", "Yarış Alanı"]
 const BROWN := [2, 3, 12, 13, 15, 19]
 const STEPS := [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1200, 1500, 2000, 2500, 3000, 4000]
 const ROW := 0.56

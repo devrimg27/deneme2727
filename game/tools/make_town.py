@@ -1131,19 +1131,17 @@ def scrapyard(c, r):
         n = max(1, int(round((abs(x1 - x0) + abs(z1 - z0)) / .95))); hz = x0 != x1
         for i in range(n):
             a, b = x0 + (x1 - x0) * (i + .5) / n, z0 + (z1 - z0) * (i + .5) / n; hh = F + Q.uniform(-.18, .18); w = abs(x1 - x0 + z1 - z0) / n; t = Q.choice([23, 18, 17, 11, 23, 9, 13, 23])
-            box((a, hh / 2, b), (w - .02, hh, .05) if hz else (.05, hh, w - .02), SIVA, t, skip="d")
-            for k in range(3): d = (k - 1) * w * .3; box((a + (d if hz else 0), hh / 2, b + (0 if hz else d)), (.07, hh - .04, .11) if hz else (.11, hh - .04, .07), SIVA, t, skip="d")   # oluklar
-            if i % 3 == 0: box((a - (w / 2 if hz else 0), 1.6, b - (0 if hz else w / 2)), (.12, 3.2, .12), SIVA, 16)
+            box((a, hh / 2, b), (w, hh, .05) if hz else (.05, hh, w), 17, 10, skip="d")
+            if i % 3 == 0: box((a - (w / 2 if hz else 0), 1.6, b - (0 if hz else w / 2)), (.12, 3.2, .12), SIVA, 13)
         solid.append([min(x0, x1) - .1, min(z0, z1) - .1, max(x0, x1) + .1, max(z0, z1) + .1])
     fence(X0, Z0, X1, Z0); fence(X0, Z0, X0, Z1); fence(X1, Z0, X1, Z1); fence(X0, Z1, x - 4.6, Z1); fence(x + 4.6, Z1, X1, Z1)
     for s in (-1, 1):
-        box((x + s * 4.6, 2.7, Z1), (.3, 5.4, .3), SIVA, 17); post(x + s * 4.6, Z1, .3)
+        box((x + s * 4.6, 2.7, Z1), (.3, 5.4, .3), SIVA, 29); post(x + s * 4.6, Z1, .3)
         for k in range(8): box((x + s * (4.75 + k * .5), 1.35, Z1 - .2), (.06, 2.5, .05), SIVA, 16)   # içeri açık duran kapı kanadı
         for y in (.2, 1.4, 2.6): box((x + s * 6.5, y, Z1 - .2), (3.7, .07, .07), SIVA, 16)
-    box((x, 4.95, Z1), (9.6, 1.3, .16), SIVA, 16); picture("tabela", V(x - 4.5, 0, Z1 + .09), V(1, 0, 0), 9.0, 4.38, 5.5, 31, 2, 16); picture("tabela", V(x + 4.5, 0, Z1 - .09), V(-1, 0, 0), 9.0, 4.38, 5.5, 31, 2, 16)
+    box((x, 4.95, Z1), (9.6, 1.3, .16), SIVA, 29); picture("tabela", V(x - 4.5, 0, Z1 + .09), V(1, 0, 0), 9.0, 4.38, 5.5, 31, 2, 16); picture("tabela", V(x + 4.5, 0, Z1 - .09), V(-1, 0, 0), 9.0, 4.38, 5.5, 31, 2, 16)
     # Şeref'in barakası: kapının solunda, sundurmalı
-    a, b = X0 + 4.6, z + 2.6; box((a, 1.5, b), (6.4, 3.0, 4.2), SIVA, 26, skip="d"); u = V(1, 0, 0); 
-    for i in range(16): box((a - 3.0 + i * .4, 1.5, b - 2.12), (.05, 2.9, .05), SIVA, 23); box((a + 3.22, 1.5, b - 1.9 + i * .25), (.05, 2.9, .05), SIVA, 23)
+    a, b = X0 + 4.6, z + 2.6; box((a, 1.5, b), (6.4, 3.0, 4.2), 17, 10, skip="d"); u = V(1, 0, 0); 
     B("yuzey").q(V(a - 3.6, 2.95, b + 2.5), V(a + 3.9, 2.95, b + 2.5), V(a + 3.9, 3.5, b - 3.9), V(a - 3.6, 3.5, b - 3.9), [(0, 0), (4, 0), (4, 3), (0, 3)], SIVA, 11); B("yuzey").q(V(a - 3.6, 3.42, b - 3.9), V(a + 3.9, 3.42, b - 3.9), V(a + 3.9, 2.87, b + 2.5), V(a - 3.6, 2.87, b + 2.5), [(0, 0), (4, 0), (4, 3), (0, 3)], SIVA, 23); box((a + .15, 3.46, b - 3.9), (7.5, .14, .06), SIVA, 16)
     for s in (-1, 1): box((a + .1 + s * 3.4, 1.7, b - 3.7), (.12, 3.4, .12), SIVA, 23); post(a + .1 + s * 3.4, b - 3.7, .12)
     picture("pencere", V(a + 1.0, 0, b - 2.16), -u, 1.0, .02, 2.2, 13, 8, 2); picture("pencere", V(a + 3.0, 0, b - 2.16), -u, 1.5, .95, 2.15, 3, 8, 2); picture("pencere", V(a + 3.26, 0, b + .8), V(0, 0, -1), 1.5, .95, 2.15, 5, 8, 2)
@@ -1515,7 +1513,7 @@ keys = [k for k in chunks if chunks[k].p]
 P = np.concatenate([np.array(chunks[k].p) for k in keys]); LT = np.concatenate([np.array(chunks[k].lt) for k in keys]); UV = np.concatenate([np.array(chunks[k].uv, float) for k in keys]); CN = [n for k in keys for n in chunks[k].n]
 cid = np.concatenate([np.full(len(chunks[k].p), i) for i, k in enumerate(keys)]); nq = len(P)
 print("DÖRTGEN", nq, "yerleşim", {k: len(v) for k, v in place.items()}, flush=True)
-MEAN = {ASF: (.12, .12, .12), ASF2: (.12, .12, .13), PARKE: (.24, .23, .21), PLAKA: (.2, .16, .12), BETON: (.33, .33, .27), SIVA: (.75, .75, .75), ESKI: (.5, .5, .47), TUGLA: (.2, .09, .07), KIREMIT: (.38, .12, .05), CIM: (.1, .13, .04), GRANIT: (.05, .05, .06), MOZAIK: (.7, .68, .6), MERMER: (.5, .4, .25), CAKIL: (.45, .37, .27), KUM: (.5, .42, .3), ORMAN: (.13, .11, .06), YAMA: (.08, .08, .08)}
+MEAN = {17: (.3, .27, .23), ASF: (.12, .12, .12), ASF2: (.12, .12, .13), PARKE: (.24, .23, .21), PLAKA: (.2, .16, .12), BETON: (.33, .33, .27), SIVA: (.75, .75, .75), ESKI: (.5, .5, .47), TUGLA: (.2, .09, .07), KIREMIT: (.38, .12, .05), CIM: (.1, .13, .04), GRANIT: (.05, .05, .06), MOZAIK: (.7, .68, .6), MERMER: (.5, .4, .25), CAKIL: (.45, .37, .27), KUM: (.5, .42, .3), ORMAN: (.13, .11, .06), YAMA: (.08, .08, .08)}
 def mesh_of(pp, name, uv=None):
     me = bpy.data.meshes.new(name); n = len(pp); v = pp.reshape(-1, 3)
     co = np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1)

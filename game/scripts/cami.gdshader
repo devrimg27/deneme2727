@@ -10,6 +10,8 @@ uniform vec3 tint = vec3(1.0);
 // Parlaklık: çini, mermer, yaldız
 uniform float gloss = 0.0;
 uniform float metal = 0.0;
+// Açık renkli duvarlar gündüz patlamasın: parlak ışık yumuşakça kısılır, loş yer açılır.
+uniform float soft = 0.0;
 uniform bool carpet = false;
 // Kendi ışığı: vitray, kandil
 uniform float glow_day = 0.0;
@@ -41,6 +43,7 @@ void fragment() {
 	vec3 a = textureLod(day, UV2, 0.0).rgb;
 	vec3 b = textureLod(dark, UV2, 0.0).rgb;
 	vec3 l = mix(a * a * vec3(1.0, 1.06, 1.16), b * b * vec3(1.0, 1.12, 1.3), night) * 4.0 * mix(0.62, 0.95, night) + vec3(0.03, 0.028, 0.026);
+	l = mix(l, l * 1.0 / (0.55 + max(l.r, max(l.g, l.b))), soft);
 	vec3 n = normalize(wn);
 	vec3 v = normalize(CAMERA_POSITION_WORLD - wp);
 	if (carpet) {

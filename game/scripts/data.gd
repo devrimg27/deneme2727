@@ -46,6 +46,7 @@ const DEFECTS := {
 	"cam": {"name": "Ön cam kırık", "loss": 0.05, "fix": 0.03, "spot": "", "p": 0.0, "yard": true},
 	"radiator": {"name": "Radyatör delik", "loss": 0.08, "fix": 0.045, "spot": "engine", "p": 0.0, "yard": true},
 	"olu": {"name": "Motor çalışmıyor", "loss": 0.16, "fix": 0.085, "spot": "engine", "p": 0.0, "yard": true},
+	"takas": {"name": "Motor değişimi", "loss": 0.0, "fix": 0.06, "spot": "", "p": 0.0}, # kusur değil, ustaya verilen iş (Hurda.swap)
 	"renk": {"name": "Tampon rengi tutmuyor", "loss": 0.02, "fix": 0.012, "spot": "", "p": 0.0},
 	"rust": {"name": "Marşpiyeller çürük", "loss": 0.09, "fix": 0.04, "spot": "", "p": 0.25},
 	"oil": {"name": "Motor yağ yakıyor", "loss": 0.18, "fix": 0.09, "spot": "exhaust", "p": 0.22, "job": "engine"},
@@ -149,7 +150,7 @@ const NEEDS := {"hood": "boyaolcer", "door": "boyaolcer", "obd": "obd"}
 ## Açılış saatleri (dakika). Yazmayan yer hep açıktır.
 const HOURS := {"parts": [510, 1140], "bank": [540, 1020], "mechanic": [480, 1080], "expert": [540, 1080], "scrap": [600, 960], "depot": [720, 1080], "race": [1200, 1500], "kuafor": [540, 1200], "kafe": [510, 1320], "seller": [480, 1320]}
 const PLACE_LEVEL := {"bank": 3, "expert": 5, "scrap": 2, "depot": 10, "race": 6, "gallery": 15}
-const PLACES := {"parts": "Oto Yedek Parça", "bank": "Banka", "mechanic": "Necati Usta Tamirhane", "expert": "Oto Ekspertiz", "scrap": "Hurdacı Şeref", "depot": "Depo Mezadı", "race": "Yarış", "gallery": "Oto Galeri", "cami": "Mahalle Camii", "kuafor": "Nazar Bayan Kuaförü", "kafe": "Züleyha Sare Kafe"}
+const PLACES := {"parts": "Oto Yedek Parça", "bank": "Banka", "mechanic": "Necati Usta Tamirhane", "expert": "Oto Ekspertiz", "scrap": "Hurdacı Şeref", "depot": "Depo Mezadı", "race": "Yarış", "gallery": "Oto Galeri", "cami": "Mahalle Camii", "kilise": "Mahalle Kilisesi", "kuafor": "Nazar Bayan Kuaförü", "kafe": "Züleyha Sare Kafe"}
 const DAYS := ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
 const RACE_DAYS := [2, 4, 6]
 
@@ -170,12 +171,19 @@ const REVIEWS := {
 	2: ["%s aldım, sonradan masraf çıktı. Bilmiyordum dedi, parasını ödedi neyse ki.", "Arabanın kusurunu sonradan öğrendim. Zararımı karşıladı ama canım sıkıldı."],
 	1: ["%s için hatasız dedi, kusurlu çıktı! Sakın güvenmeyin.", "Kusurunu bile bile sakladı. Tazminatını aldım ama bir daha asla.", "Yüzüme bakıp tertemiz dedi. %s aldığıma pişmanım."],
 	"dindar": ["Ehli Müslüman adam, hakkı hukuku bilir. %s dediği gibi çıktı.", "Namazında niyazında, sözüne güvenilir bir usta. Allah razı olsun.", "Kul hakkından korkan esnaf kalmadı derdim, varmış. %s için teşekkürler."],
-	"ayip": ["Camide ön safta görüyoruz, arabada kusur saklıyor. Yakışmadı.", "Namaz kılan adam %s için yalan söyler mi? Çok üzüldüm."]}
+	"ayip": ["Camide ön safta görüyoruz, arabada kusur saklıyor. Yakışmadı.", "Namaz kılan adam %s için yalan söyler mi? Çok üzüldüm."],
+	"inancli": ["İnancı sağlam, sözü doğru insan. %s dediği gibi çıktı.", "Pazar günleri kilisede görürüz, elinden haram geçmez. Sağ olsun.", "Kalbi temiz esnaf kalmadı derdim, varmış. %s için teşekkürler."],
+	"yazik": ["Kilisede mum yakıyor, arabada kusur saklıyor. Yakışmadı.", "Kilisede dua eden insan %s için yalan söyler mi? Çok üzüldüm."]}
 ## Camiye düzenli gidince mahallenin sana bakışı: saygı eşiği, kimden, ne der.
 const RESPECT := [
 	[15, "Bakkal Hüseyin", "Usta, seni camide görür olduk. Allah kabul etsin."],
 	[40, "Emekli Rıza Bey", "Evladım, mahallede güzel konuşuyorlar senin için. Böyle devam et."],
 	[75, "Cami cemaati", "Herkes aynı şeyi söylüyor: ehli Müslüman, işinin ehli adam. Arabaya bakacak olanı sana yolluyoruz."]]
+## Aynısı kiliseye düzenli gidince.
+const RESPECT2 := [
+	[15, "Bakkal Hüseyin", "Usta, seni kilisede görür olduk. Allah kabul etsin."],
+	[40, "Emekli Rıza Bey", "Evladım, mahallede güzel konuşuyorlar senin için. Böyle devam et."],
+	[75, "Kilise cemaati", "Herkes aynı şeyi söylüyor: inancı sağlam, sözü doğru insan. Arabaya bakacak olanı sana yolluyoruz."]]
 ## Seviye yolunda arabalar ve aletler dışında açılanlar (arabalar, motorlar, egzozlar kendi listelerinden eklenir).
 const UNLOCKS := {
 	2: ["Hurdacı Şeref: çıkma parça"], 3: ["Banka: kredi çekebilirsin"], 4: ["Garajını genişletebilirsin"], 5: ["Oto ekspertiz"], 6: ["Hurdacıda pert arabalar", "Modifiye parçaları", "Gece yarışları: eğlencesine"],

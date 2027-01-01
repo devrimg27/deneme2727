@@ -49,6 +49,10 @@ Reklam ve satın alma eklentileri: `addons/admob` (godot-admob-plugin 5.1.0, Poi
 
 Cami (`cami/`, dışı `sehir/mahalle.glb` içinde): yapı, çini, halı, kubbe süslemesi, vitray ve ahşap desenleri bu proje için çizildi (`tools/make_mosque.py`, `tools/make_mosque_art.js`). Mermer ve yün dokusu Poly Haven marble_01 ve dirty_carpet (CC0). Yazılar Amiri yazı tipiyle dizildi (The Amiri Project Authors, SIL OFL 1.1); yazı tipi oyuna konmadı.
 
+Kilise (`kilise/`, dışı `sehir/mahalle.glb` içinde): yapı, ikonalar, vitray, mozaik, oyma ve süslemeler bu proje için çizildi, ışığı bu projede pişirildi (`tools/make_kilise.py`, `tools/make_kilise_art.js`). Mermer ve ahşap dokusu Poly Haven (CC0). Çan sesi (`../audio/can.wav`) kayıt değildir, `tools/make_can.py` ile hesaplanarak üretildi.
+
+Hurdalıktaki ezilmiş araba yığınları (`hurda/yigin.glb`): oyundaki arabaların hafif hâllerinden `tools/make_yigin.py` ile üretildi; kaynak modellerin sahipleri ve lisansları bu dosyadaki araba listesindedir.
+
 Ezan (`../audio/ezan.ogg`): "mardin_ezan" - emrahddd, CC0, https://freesound.org/s/168652/. Ayak sesleri (`../audio/adim/`): kaldırım "Walking on pavement" - JohnsonBrandEditing (https://freesound.org/s/244310/), garaj ve asfalt "Footsteps in a Garage", "Footsteps on Asphalt" - tonu.muzic (https://freesound.org/s/877221/, https://freesound.org/s/877223/), çim Kenney Impact Sounds (https://kenney.nl). Hepsi CC0; adımlar tek tek kesildi.
 
 Kaza sesleri (`../audio/kaza1..3.wav`): "Car Crash" - squareal (https://freesound.org/s/237375/), "Car Crash (with Glass)" - magnuswaker (https://freesound.org/s/592388/), "S37-34 Big auto car crash with glass" - craigsmith (https://freesound.org/s/675901/). Hepsi CC0; kısaltıldı.

@@ -112,4 +112,5 @@ func _street() -> void:
 	expect(ball.out, "top ayakla itilir")
 	for i in 90:
 		await get_tree().physics_frame
+	print("   top ", ball.at.origin, " -> ", w.loose.free_[0].body.global_position)
 	expect(w.loose.free_[0].body.global_position.x > ball.at.origin.x + 1, "top yuvarlanır")

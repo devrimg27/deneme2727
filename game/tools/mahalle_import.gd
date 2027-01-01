@@ -220,10 +220,10 @@ func _garage(all: Node) -> void:
 ## Galeri, tamirci ve ekspertizin içi oyunda pişmiş odayla dolar (Ic.street): eski kaba iç kalkar. Camlar ve ön cephe kalır.
 const ROOMS := {"p_7_5": [AABB(Vector3(149.46, 0.04, -12.51), Vector3(37.08, 5.17, 18.03))],
 	"p_17_5": [AABB(Vector3(667.46, 0.04, -12.51), Vector3(37.08, 5.17, 18.03))],
-	"p_4_6": [AABB(Vector3(-34.91, 0.03, 36.35), Vector3(13.82, 3.85, 6.1)), AABB(Vector3(-20.91, 0.03, 36.55), Vector3(13.82, 3.66, 5.9))],
-	"p_4_5": [AABB(Vector3(-20.7, 0.0, 24.55), Vector3(13.4, 3.005, 7.67)), AABB(Vector3(-33.25, -0.02, 31.42), Vector3(10.5, 3.16, 1.95)),
+	"p_4_6": [AABB(Vector3(-34.91, 0.03, 36.35), Vector3(13.82, 3.85, 6.1))],
+	"p_4_5": [AABB(Vector3(-33.25, -0.02, 31.42), Vector3(10.5, 3.16, 1.95)),
 		AABB(Vector3(-31.9, -0.02, 23.55), Vector3(1.4, 2.25, 5.3)), AABB(Vector3(-25.5, -0.02, 23.55), Vector3(1.4, 2.25, 5.3))],
-	"p_5_6": [AABB(Vector3(20.9, -0.02, 34.9), Vector3(14.1, 2.95, 13.85)), AABB(Vector3(30.0, -0.02, 37.0), Vector3(4.6, 5.75, 2.1))]}
+	"p_9_4": [AABB(Vector3(259.09, 0.03, -47.45), Vector3(13.82, 3.66, 5.9))], "p_9_5": [AABB(Vector3(259.3, 0.0, -17.45), Vector3(13.4, 3.005, 7.67))]}
 func _rooms(all: Node) -> void:
 	for id in ROOMS:
 		var m: MeshInstance3D = all.get_node_or_null(id)
