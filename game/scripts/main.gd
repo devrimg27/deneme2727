@@ -101,6 +101,7 @@ var styler: Style
 var outside: Outside
 ## "in": garajda, "out": sokakta.
 var where := "in"
+var bay := {} # tamircide liftteki araba: telefonda başka arabaya bakılsa da değişmez
 const OUT := ["walk", "lunapark", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "zirve", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "deals", "estate", "gallery", "reviews", "sevgili", "fiyat", "giyim", "tabela", "kart", "kartlar", "cokoyuncu", "hikaye", "dava", "atolye", "hurda", "hesap", "evrak", "hava", "zincir"]
 ## Bu ekranlarda seviye atlama ve kapı haberleri araya girebilir.
 const CALM := ["room", "garage", "walk", "apps", "market", "buyers", "msgs", "mechanic", "atolye"]
@@ -187,6 +188,42 @@ func _ready() -> void:
 		lab.run(self)
 	elif Game.autosave:
 		guide.boot()
+		if screen != "tanit":
+			back_to_place()
+
+## Telefon oyunu arka planda kapatabilir: nerede olduğun yazılır, açılınca oradan sürer.
+func keep_place() -> void:
+	if booting or Game.s.is_empty():
+		return
+	Game.s.erase("yer")
+	if where == "mech" and bay in Game.s.garage:
+		Game.s["yer"] = {"w": "mech", "id": int(bay.id), "cekici": towed, "ev": tow_from}
+	elif screen == "drive" and trip == "free" and cur in Game.s.garage:
+		Game.s["yer"] = {"w": "drive", "id": int(cur.id), "at": [drive.pos.x, drive.pos.y, drive.angle]}
+	elif where == "out" and outside.pos != Vector3.ZERO:
+		Game.s["yer"] = {"w": "out", "at": [outside.pos.x, outside.pos.z, outside.face]}
+	if Game.autosave:
+		Game.save_game()
+
+func back_to_place() -> void:
+	var y: Dictionary = Game.s.get("yer", {})
+	Game.s.erase("yer")
+	if y.is_empty():
+		return
+	if y.w == "out":
+		outside.enter(Vector3(y.at[0], 0, y.at[1]), y.at[2])
+		return
+	var c := Game.find(int(y.id), "garage")
+	if c.is_empty() or c.has("tamir") or c.has("gal"):
+		return
+	if y.w == "mech":
+		towed = y.cekici
+		tow_from = y.ev
+		where = "mech"
+		yaw = 1.5
+		go("mechanic", c)
+	else:
+		start_drive(c, y.at)
 
 ## Açılış: bütün modeller arka planda yüklenir, her malzeme bir kere perde arkasında çizilir.
 ## Böylece oyunda ilk kez görünen araba ya da insan takılma yapmaz.
@@ -737,7 +774,10 @@ func home() -> void:
 	if where == "out":
 		outside.enter()
 	elif where == "mech":
-		go("mechanic")
+		if bay in Game.s.garage:
+			go("mechanic", bay)
+		else: # liftteki araba telefondan satıldı
+			outside.enter(outside.place_at("mechanic") + Vector3(0, 0, 1.4), PI)
 	else:
 		go("room")
 
@@ -1137,10 +1177,11 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		back()
 	elif what == NOTIFICATION_APPLICATION_PAUSED and not Game.s.is_empty() and Game.autosave:
-		Game.save_game()
+		keep_place()
 		_mark(false)
 	elif what == NOTIFICATION_APPLICATION_RESUMED and is_node_ready():
 		_mark(true)
+		Game.s.erase("yer")
 		slow_t = 0
 		slow_n = 0
 	elif what == NOTIFICATION_OS_MEMORY_WARNING and is_node_ready() and Game.autosave:
@@ -1228,7 +1269,7 @@ func back() -> void:
 	elif screen in ["visit", "deal"]:
 		if visit.phase in ["look", "talk"]:
 			visit.end()
-	elif screen in ["ad", "sell", "buyers"] and (where == "out" or screen == "ad"):
+	elif screen in ["ad", "sell", "buyers"] and (where != "in" or screen == "ad"):
 		go("market")
 	elif screen == "chat":
 		go("ad")
@@ -1241,7 +1282,9 @@ func back() -> void:
 	elif screen in ["catalog", "depot"]:
 		home()
 	else:
-		ask("Oyundan çık", "Kaydın hazır, kaldığın yerden devam edersin.", [["Çık", func(): get_tree().quit()], ["Kal", Callable()]])
+		ask("Oyundan çık", "Kaydın hazır, kaldığın yerden devam edersin.", [["Çık", func():
+			keep_place()
+			get_tree().quit()], ["Kal", Callable()]])
 
 # --- Arayüz parçaları ---
 func style(c: Color, r := 26, pad := 24) -> StyleBoxFlat:
@@ -1602,7 +1645,10 @@ func _usta_call(q: Array) -> void:
 					toast("Garajda yer yok.")
 				elif Game.pay(Game.tow_cost(c), "yol"):
 					_from_usta(c)
-					_towed(c)
+					if where == "in":
+						_towed(c)
+					else:
+						send_home(c)
 				else:
 					toast("Paran yetmiyor.")], ["Sonra alırım", Callable()]])
 			Konus.say(t, "necati", "telefon")
@@ -1826,7 +1872,7 @@ func go(name: String, c := {}) -> void:
 			if is_instance_valid(q):
 				q.emitting = false
 	outside.hide()
-	if name in ["room", "garage", "catalog"]:
+	if name in ["room", "garage"]:
 		where = "in"
 	if name in ["msgs", "thread"]:
 		note_b.visible = false
@@ -2179,6 +2225,18 @@ func _towed(c: Dictionary) -> void:
 	Game.commit()
 	go("garage", c)
 
+## Telefondan çağrılan çekici: araba garaja gider, oyuncu olduğu yerde kalır.
+func send_home(c: Dictionary) -> void:
+	c.erase("out")
+	c.erase("gal")
+	Game.commit()
+	if town:
+		town.city.sync()
+	play("cash")
+	toast("Çekici %s arabanı garajına bıraktı." % Data.MODELS[c.model].name, 3)
+	if screen != "drive":
+		draw_screen()
+
 func _to_gallery(c: Dictionary) -> void:
 	if Game.free_stand() < 0 or not Game.pay(Game.tow_cost(c), "yol"):
 		toast("Paran yetmiyor.")
@@ -2383,6 +2441,7 @@ func drive_to_mech() -> void:
 ## Arabayı tamircinin atölyesine koyar.
 func in_bay(c: Dictionary) -> void:
 	where = "mech"
+	bay = c
 	set_world("usta")
 	if town:
 		town.city.skip = int(c.id)
@@ -4521,10 +4580,9 @@ func settings() -> void:
 		["Bize yaz: hata, öneri", Bildir.open.bind(self)],
 		["Sürüş ve jiroskop", drive_settings],
 		["Görüntü ve hız", gfx_settings],
-		["Araba kataloğu", func(): go("catalog")],
 		["Kayıt ve gizlilik", save_menu],
 		["Emeği geçenler", func(): ask("Emeği geçenler", Data.CREDITS, [["Kapat", Callable()]])],
-		["Ses, konuşma ve ezan", sound_settings],
+		["Ses, konuşma ve ezan", sound_settings]] + ([["Araba kataloğu", func(): go("catalog")]] if screen in CALM else []) + [
 		["Baştan başla", func(): ask("Emin misin?", "Paran, arabaların ve seviyen silinir. Geri alınamaz.", [
 			["Hayır, kalsın", Callable()],
 			["Evet, sil", func():
@@ -4602,7 +4660,7 @@ func _s_catalog() -> void:
 	foot.add_child(button("Önceki", func():
 		catalog -= 1
 		go("catalog"), PETROL))
-	foot.add_child(button("Garaj", func(): go("room"), YELLOW))
+	foot.add_child(button("Kapat", home, YELLOW))
 	foot.add_child(button("Sonraki", func():
 		catalog += 1
 		go("catalog"), PETROL))

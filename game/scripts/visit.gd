@@ -30,6 +30,7 @@ var away := Vector3.ZERO
 var side := 1.0
 var home := false
 var left_scene := false
+var came := {} # alıcıyı karşılamadan önce oyuncunun olduğu yer: iş bitince oraya döner
 var v := 0.0
 var gone_m := 0.0
 
@@ -70,6 +71,7 @@ func begin(car_: Dictionary, buyer: Dictionary) -> void:
 		b.max -= Game.clean_value(c) * Game.loss(c, d) * 0.7
 		b.offer = mini(b.offer, maxi(1000, Game._round(b.max * 0.93, 1000)))
 	home = not c.has("out")
+	came = {"w": m.where, "pos": m.outside.pos, "face": m.outside.face}
 	m.set_world("town")
 	if home:
 		# Araba dükkânın önüne çekilir.
@@ -362,7 +364,7 @@ func draw_visit() -> void:
 	if phase == "look":
 		m.foot.add_child(m.button("Beklemeden konuş", skip, m.PETROL))
 	elif phase == "leave":
-		m.foot.add_child(m.button("Garaja dön" if home else "Tamam", end, m.PETROL))
+		m.foot.add_child(m.button("Garaja dön" if home and came.w == "in" else "Tamam", end, m.PETROL))
 	elif phase == "take" and not get_meta("ask", false):
 		m.foot.add_child(m.button("Geç", skip, m.PETROL))
 
@@ -526,7 +528,12 @@ func end() -> void:
 		c.buyers.erase(b)
 	Game.tick(12)
 	m.world.city.sync()
-	if was_home:
+	if was_home and came.w == "mech":
+		m.where = "mech"
+		m.home()
+	elif was_home and came.w == "out" and came.pos != Vector3.ZERO:
+		m.outside.enter(came.pos, came.face)
+	elif was_home:
 		if mine:
 			m.go("garage", c)
 		else:

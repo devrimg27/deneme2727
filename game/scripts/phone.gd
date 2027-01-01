@@ -836,7 +836,7 @@ func gallery() -> void:
 			if Game.full():
 				m.toast("Garajda yer yok.")
 			elif Game.pay(Game.tow_cost(c), "yol"):
-				m._towed(c), BEIGE)])]))
+				m.send_home(c), BEIGE)])]))
 	if g > 0:
 		var e := LineEdit.new()
 		e.text = Game.s.place.get("galeri", "")
@@ -1036,6 +1036,8 @@ func pack(id: String) -> void:
 ## Paketle gelen arabayı garaja getirir ya da nerede olduğunu gösterir.
 func _bring_b(model: String) -> Button:
 	if not Game.gift_of(model).is_empty():
+		if m.where != "in":
+			return m.button("Garajında duruyor", func(): m.harita.show_place("garaj"), m.GREEN)
 		return m.button("Garajında, git", func(): m.go("garage", Game.gift_of(model)), m.GREEN)
 	return m.button("Garajıma getir", _bring.bind(model), m.YELLOW)
 

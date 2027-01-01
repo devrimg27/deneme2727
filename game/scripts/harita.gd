@@ -106,6 +106,8 @@ func driving() -> bool:
 func me() -> Vector3:
 	if driving():
 		return m.car_node.position
+	if m.where == "mech":
+		return m.outside.place_at("mechanic")
 	return m.outside.pos if m.where == "out" else home_pos()
 
 static func home_pos() -> Vector3:
