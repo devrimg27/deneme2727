@@ -44,6 +44,9 @@ func _springs() -> void:
 			y.step(dt, Vector3(0.15 * float(i % 40 < 20), 0, 0), 5, -5, 40, 1.8)
 		expect(is_finite(y.y) and absf(y.y) <= Yay.TRAVEL + 0.001, "hesap patlamaz (%.0f kare/sn)" % (1 / dt))
 
+## En çok bu kadar savrulur (metre): araba gövdesi bir anda yer değiştirince eşya elli metre uçuyordu.
+const FARTHEST := {"top": 22.0}
+
 func _street() -> void:
 	var w := World.new()
 	add_child(w)
@@ -84,6 +87,7 @@ func _street() -> void:
 				room = free
 				dir = d
 		var v := dir * 9.0
+		seed(1) # dönüşü hep aynı
 		var lost := w.loose.ram(p - dir * (2.0 + q.r), atan2(-dir.z, dir.x), 2.1, 0.85, v, 1100, 0.05)
 		if not q.out:
 			expect(false, "%s araba çarpınca sökülmedi" % k)
@@ -101,7 +105,7 @@ func _street() -> void:
 			await get_tree().physics_frame
 		var g: float = w.ground(b.global_position)
 		var moved := Vector2(b.global_position.x - p.x, b.global_position.z - p.z).length()
-		expect(lost > 0 and lost < 0.12 and moved > 1.0 and b.global_position.y > g - 0.12 and b.global_position.y < g + 1.6, "%s: %.1f m savruldu, yerde (%.2f), araba %%%.1f yavaşladı, hızı %.2f" % [k, moved, b.global_position.y - g, lost * 100, b.linear_velocity.length()])
+		expect(lost > 0 and lost < 0.12 and moved > 1.0 and moved < FARTHEST.get(k, 14.0) and b.global_position.y > g - 0.12 and b.global_position.y < g + 1.6, "%s: %.1f m savruldu, yerde (%.2f), araba %%%.1f yavaşladı, hızı %.2f" % [k, moved, b.global_position.y - g, lost * 100, b.linear_velocity.length()])
 		if q.post != null:
 			expect(not q.post in w.posts_at(p), k + " eski yerinde engel bırakmaz")
 	w.loose.step(Vector3(5000, 0, 5000), [])

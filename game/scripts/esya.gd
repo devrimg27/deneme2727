@@ -175,7 +175,11 @@ func step(p: Vector3, cars: Array) -> void:
 
 ## Bir arabadan ötekine geçen gövde o an kimseye değmez; yoksa sıçrayışı hız sanılır ve değdiğini fırlatır.
 func _put(b: AnimatableBody3D, at: Transform3D) -> void:
-	(b.get_child(0) as CollisionShape3D).disabled = at.origin.y < -10 or b.position.distance_to(at.origin) > 1.5
+	var tik := Engine.get_physics_frames()
+	if b.position.distance_to(at.origin) > 1.5:
+		b.set_meta("tik", tik)
+	# Fizik yeni yeri görmeden açılmaz: bir fizik adımına iki kare sığınca sandalye elli metre uçuyordu.
+	(b.get_child(0) as CollisionShape3D).disabled = at.origin.y < -10 or tik - int(b.get_meta("tik", tik)) < 2
 	b.transform = at
 
 func _mover(size: Vector3) -> AnimatableBody3D:
