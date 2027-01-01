@@ -79,13 +79,6 @@ func cabin(c: Dictionary, quick: float) -> void:
 	Game.s.gfx = "sabit" # kademe kendiliğinden değişmesin
 	m.quality(4)
 	var car: Car = m.car_node
-	var parts := {}
-	for q: MeshInstance3D in car.find_children("*", "MeshInstance3D", true, false):
-		if q.is_visible_in_tree() and q.material_override is ShaderMaterial:
-			parts.get_or_add(q.material_override.shader.resource_path.get_file(), []).append(q)
-	var show := func(l: Array, on: bool):
-		for q in l:
-			q.visible = on
 	# Aynı telefonda eskiyle yeni yan yana ölçülsün: arkayı eleyemeyen araba programları, tek tek çizilen düğmeler.
 	var silen := func(on: bool):
 		for q: MeshInstance3D in car.find_children("*", "MeshInstance3D", true, false):
@@ -103,24 +96,15 @@ func cabin(c: Dictionary, quick: float) -> void:
 		Tus.plain = on
 		for b in m.ui.find_children("*", "Button", true, false):
 			b.queue_redraw()
-	var steps := [["hepsi", Callable(), Callable()],
-		["eski araba programları", silen.bind(true), silen.bind(false)],
+	# Telefon ısındıkça yavaşlar: yeni ile eski hep art arda ölçülür, sonunda ortalamalar karşılaştırılır.
+	var steps := [["yeni", Callable(), Callable()],
+		["eski", func(): silen.call(true); tek.call(true), func(): silen.call(false); tek.call(false)],
 		["eski düğmeler", tek.bind(true), tek.bind(false)],
-		["kabin eski boya", func(): RenderingServer.global_shader_parameter_set("ince", 1.0), func(): RenderingServer.global_shader_parameter_set("ince", 0.0)],
 		["eski konsol", func(): car._konsol(false), func(): car._konsol(true)],
-		["lamba açık", func(): m.ctl.dome = true, func(): m.ctl.dome = false],
-		["kadran donuk", func(): m.ctl.dial_t = -1e9, func(): m.ctl.dial_t = 1.0],
-		["sürüş hesabı kapalı", func(): m.ctl.car = null, func(): m.ctl.car = car],
-		["oyun durur", func(): m.set_process(false), func(): m.set_process(true)],
 		["arayüz kapalı", func(): m.ui.visible = false, func(): m.ui.visible = true],
-		["hepsi", Callable(), Callable()],
-		["dışarıdan", func(): m.cabin = false, func(): m.cabin = true],
-		["araba kapalı", func(): car.visible = false, func(): car.visible = true],
-		["şehir kapalı", func(): m.town.visible = false, func(): m.town.visible = true],
-		["3 boyut kapalı", func(): get_viewport().disable_3d = true, func(): get_viewport().disable_3d = false]]
-	for k in parts.keys().filter(func(x): return x.begins_with("metal")):
-		steps.append(["%s kapalı (%d)" % [k, parts[k].size()], show.bind(parts[k], false), show.bind(parts[k], true)])
-	for tur in 2:
+		["dışarıdan", func(): m.cabin = false, func(): m.cabin = true]]
+	var sums := {}
+	for tur in 6:
 		for q in steps:
 			if q[1].is_valid():
 				q[1].call()
@@ -131,9 +115,14 @@ func cabin(c: Dictionary, quick: float) -> void:
 			while Time.get_ticks_usec() - from < 1.6e6 * quick or n < 3:
 				await get_tree().process_frame
 				n += 1
+			if tur > 0: # ilk turda programlar hazırlanır
+				sums.get_or_add(q[0], []).append((Time.get_ticks_usec() - from) / 1000.0 / n)
 			say("Kabin, %s: %.1f ms (çizim ve bekleme %.1f ms)" % [q[0], (Time.get_ticks_usec() - from) / 1000.0 / n, draw_us / 1000.0 / n])
 			if q[2].is_valid():
 				q[2].call()
+	for k in sums:
+		sums[k].sort()
+		say("Ortanca, %s: %.1f ms" % [k, sums[k][sums[k].size() / 2]])
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 	Engine.max_fps = 30 if m.level == 4 else 60
 	Game.s.gfx = "oto"
@@ -150,7 +139,6 @@ func run(main: Node) -> void:
 	Game.s.tips = ["welcome", "drive", "smoke", "walk"]
 	var c := {"id": 900, "model": "sahin", "color": "Beyaz", "defects": [], "known": [], "plate": "34 LAB 34", "fuel": 60.0, "km": 84210, "paid": 1, "spent": 1, "listed": 0, "bay": 0, "buyers": [], "year": 1998}
 	Game.s.garage = [c]
-	await cabin(c, quick)
 	for inside in [true, false]:
 		m.ctl.auto = true
 		m.cabin = inside
@@ -159,6 +147,7 @@ func run(main: Node) -> void:
 		m.pad.set_process(false)
 		m.pad.gas = 0.5
 		await watch("Sürüş, içeriden" if inside else "Sürüş, dışarıdan", 25 * quick)
+	await cabin(c, quick)
 	# Kare sınırı sürerken değişince telefon takılıyor mu?
 	for k in [60, 30]:
 		Engine.max_fps = k

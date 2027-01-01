@@ -1,3 +1,3 @@
 # Her satır bir telefon; virgülle yedekleri yazılır, depoda en bol olanı alınır. Bu dosya değişince deneme başlar (günde en çok 5 telefon).
-# 14. deneme: eski ve yeni araba programları ile düğmeler yan yana (içeriden sürüş hızı)
+# 15. deneme: önce temiz sürüş (takılma var mı), sonra eski ve yeni art arda, ortancalarıyla
 Galaxy A14 5G, Galaxy A15, Galaxy A16   # G57
