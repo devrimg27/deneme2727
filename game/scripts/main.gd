@@ -1359,6 +1359,8 @@ func back() -> void:
 	else:
 		ask("Oyundan çık", "Kaydın hazır, kaldığın yerden devam edersin.", [["Çık", func():
 			keep_place()
+			Kilit.settle()
+			_mark(false) # düğmeyle çıkınca arka plan haberi gelmeyebilir: çökmüş sanılıp görüntü düşürülmesin
 			get_tree().quit()], ["Kal", Callable()]])
 
 # --- Arayüz parçaları ---
