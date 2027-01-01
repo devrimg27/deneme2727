@@ -39,6 +39,12 @@ func _ready() -> void:
 			"hurda":
 				Game._make_wrecks()
 				m.go("scrap")
+			"dugun":
+				Aile.data().merge({"tier": 1, "wed": Game.s.day, "step": 1}, true)
+				m.yuva.begin()
+			"ev":
+				Aile.data().married = Game.s.day
+				m.yuva.enter_home()
 		calm()
 		await frames(20)
 		var w: World = m.world
@@ -46,7 +52,10 @@ func _ready() -> void:
 		expect(w.photo == "mekan_" + id and ResourceLoader.exists("res://env/%s.hdr" % w.photo) and ResourceLoader.exists("res://env/yansima_%s.jpg" % w.photo), "%s çevre ışığı var" % id)
 		expect(w.find_children("*", "Human", true, false).size() > 0 or not w.get_children().filter(func(x): return x is Human).is_empty(), "%s içinde insan var" % id)
 		await snap("m_" + id)
-		m.home()
+		if id in ["dugun", "ev"]:
+			m.yuva.leave()
+		else:
+			m.home()
 		await frames(8)
 		expect(not is_instance_valid(w) or m.world != w, "%s çıkılır" % id)
 	print("MEKAN TAMAM" if bad == 0 else "MEKAN BOZUK %d" % bad)
