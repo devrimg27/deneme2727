@@ -5,7 +5,7 @@ class_name Sesli
 const DIR := "res://audio/ses/"
 ## görünüş -> ses. Alıcıyla pazarlıkta (BUYER) altı ana ses kullanılır, çünkü kusur sözleri onlarda kayıtlıdır.
 const VOICE := {"necati": "necati", "y10": "seref", "riza": "riza", "y6": "riza", "cengiz": "cengiz", "mert": "mert", "tolga": "mert", "y4": "mert", "y5": "mert",
-	"haydar": "haydar", "bekir": "bekir", "kemal": "kemal", "y7": "kemal", "y8": "kemal", "nurten": "nurten", "sultan": "nurten", "y1": "nurten", "ece": "ece", "y3": "elif", "y2": "zuleyha", "y9": "nazar", "emre": "emre", "gelin_elif": "elif", "damat_emre": "emre", "kiz": "cocuk", "oglan": "cocuk"}
+	"haydar": "haydar", "bekir": "bekir", "kemal": "kemal", "y7": "kemal", "y8": "kemal", "nurten": "nurten", "sultan": "nurten", "y1": "nurten", "ece": "ece", "y3": "elif", "y2": "zuleyha", "y9": "nazar", "emre": "emre", "gelin_elif": "elif", "damat_emre": "emre", "damat": "mert", "gelin_kadin": "ece", "gelin_ortulu": "ece", "kiz": "cocuk", "oglan": "cocuk"}
 const BUYER := {"riza": "kemal", "y6": "haydar", "cengiz": "kemal", "bekir": "haydar", "y10": "haydar", "y3": "nurten", "y2": "ece", "y9": "ece"}
 const BUY_VOICES := ["kemal", "mert", "haydar", "nurten", "ece"]
 

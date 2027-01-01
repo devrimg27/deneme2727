@@ -54,6 +54,8 @@ func _clear() -> void:
 	love = null
 	kid = null
 	who = null
+	if is_instance_valid(set_on):
+		set_on.queue_free()
 	set_on = null
 	acts = []
 	_hush()
@@ -136,15 +138,16 @@ static func adorn(car: Car) -> void:
 		for i in 15:
 			var k := i / 14.0
 			var at := Vector2(lerpf(x0, x1, k), s * lerpf(car.extent.z * 0.74, 0.07, k))
-			var e := Vector2(s * (car.extent.z * 0.74 - 0.07), x0 - x1).normalized() * 0.035
+			var e := Vector2(s * (car.extent.z * 0.74 - 0.07), x0 - x1).normalized() * 0.045
 			var a: Vector3 = hit.call(at.x + e.x * s, at.y + e.y) + Vector3(0, 0.012, 0)
 			var b: Vector3 = hit.call(at.x - e.x * s, at.y - e.y) + Vector3(0, 0.012, 0)
 			if not was.is_empty():
-				for p in [was[0], was[1], b, was[0], b, a]:
+				for p in [was[0], was[1], b, was[0], b, a, b, was[1], was[0], a, b, was[0]]: # iki yüzü de görünür
 					st.set_normal(Vector3.UP)
 					st.add_vertex(p)
 			was = [a, b]
 	var ribbon := MeshInstance3D.new()
+	st.index()
 	ribbon.mesh = st.commit()
 	ribbon.material_override = satin
 	n.add_child(ribbon)
@@ -217,13 +220,13 @@ func ask_adorn(q: Dictionary) -> void:
 		Game.commit()]])
 
 # --- Konvoy ---
-const CONVOY := ["sahin", "toros", "kartal", "karayel"]
+const CONVOY := ["toros", "sahin", "karayel", "serce", "yoruk"]
 var tail := [] # {car, v}
 var path := []
 var honk := 2.0
 
 func convoy_on() -> bool:
-	return Aile.dressed() and m.cur.has("id") and m.trip == ""
+	return Aile.dressed() and m.cur.has("id") and m.trip == "free"
 
 func convoy_end() -> void:
 	for q in tail:
@@ -638,6 +641,7 @@ func enter_home(why := "") -> void:
 	m.where = "out"
 	m.set_world("ev")
 	_window()
+	_walls()
 	_picture()
 	var b := Aile.baby()
 	var early: bool = Game.s.time < Aile.MORNING
@@ -649,7 +653,10 @@ func enter_home(why := "") -> void:
 		for x in crib.find_children("bebek*", "", true, false):
 			x.visible = b.state == "bebek"
 		if b.state == "bebek":
-			Venue.bead(m.world, CRIB + Vector3(-0.2, 1.06, 0.36).rotated(Vector3.UP, -0.5), 0.05, -0.5)
+			var eye := Node3D.new()
+			eye.transform = Transform3D(Basis(Vector3.UP, PI / 2 - 0.5) * Basis.from_scale(Vector3(1, 1, 0.3)), CRIB + Vector3(-0.56, 0.9, 0.0).rotated(Vector3.UP, -0.5))
+			m.world.add_child(eye)
+			Venue.bead(eye, Vector3.ZERO, 0.036)
 	elif b.state == "cocuk" and not Aile.kid_here():
 		Human.party()
 		kid = _put(b.kim, Vector3(-1.75, 0, -0.95), 0.5, "")
@@ -699,6 +706,27 @@ func _window() -> void:
 	m.world.add_child(n)
 	Venue._window(n, "deniz", 0, 2.1, 0.875, 1.45, 0.0, 1.0, Car.mat(Color("f4efe4"), 0.5))
 	(n.get_child(0).material_override as StandardMaterial3D).albedo_color = Color(1.5, 1.5, 1.5).lerp(Color(0.12, 0.15, 0.27), Game.night())
+
+## Çerçevelerin resmi ve aynanın camı.
+func _walls() -> void:
+	for q in [["res://env/deniz.jpg", Vector3(-1.2, 1.76, -3.95), 0.0, Vector2(0.56, 0.56)], ["res://env/pencere_ev.jpg", Vector3(-5.23, 1.8, -2.6), PI / 2, Vector2(0.64, 0.82)], ["res://env/vitrin_kafe.jpg", Vector3(-5.23, 1.8, -1.75), PI / 2, Vector2(0.64, 0.82)]]:
+		var wood := Car.box(m.world, Vector3(q[3].x + 0.07, q[3].y + 0.07, 0.03), q[1], Car.mat(Color("5b3a22"), 0.45))
+		wood.rotation.y = q[2]
+		var p := MeshInstance3D.new()
+		p.mesh = QuadMesh.new()
+		p.mesh.size = q[3]
+		var mt := StandardMaterial3D.new()
+		mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mt.albedo_texture = load(q[0])
+		mt.albedo_color = Color(0.8, 0.78, 0.74)
+		p.material_override = mt
+		p.position = q[1] + Basis(Vector3.UP, q[2]) * Vector3(0, 0, 0.018)
+		var im: Vector2 = mt.albedo_texture.get_size()
+		var ask: float = q[3].x / q[3].y * im.y / im.x # resim ezilmesin, ortası kesilir
+		mt.uv1_scale = Vector3(minf(1, ask), minf(1, 1 / ask), 1)
+		mt.uv1_offset = Vector3((1 - mt.uv1_scale.x) / 2, (1 - mt.uv1_scale.y) / 2, 0)
+		p.rotation.y = q[2]
+		m.world.add_child(p)
 
 ## Düğün fotoğrafı çerçevede: televizyonun solundaki duvarda.
 func _picture() -> void:
@@ -850,10 +878,13 @@ func _eat() -> void:
 	m.world.add_child(set_on)
 	set_on.position = Vector3(2.5, 0.757, -1.35)
 	Venue.thing(set_on, "cay_takimi", Vector3(0.52, 0, 0.05), 0.6, 0.8)
-	Venue.thing(set_on, "kruvasan", Vector3(-0.42, 0.012, 0.02), 0.4)
-	var dish := Car.mat(Color("f6f3ec"), 0.25)
+	Venue.thing(set_on, "kruvasan", Vector3(-0.42, 0.018, 0.02), 0.4)
+	var dish: StandardMaterial3D = Car.mat(Color("fbf9f4"), 0.3).duplicate()
+	dish.emission_enabled = true
+	dish.emission = Color(0.34, 0.33, 0.31)
 	for q in [Vector3(-0.42, 0, 0.02), Vector3(-0.45, 0, -0.27), Vector3(-0.2, 0, 0.27)]:
-		Car.cyl(set_on, 0.12, 0.01, q + Vector3(0, 0.005, 0), dish, 0.1, 24)
+		Car.cyl(set_on, 0.12, 0.016, q + Vector3(0, 0.008, 0), dish, 0.085, 28)
+		Car.cyl(set_on, 0.092, 0.002, q + Vector3(0, 0.0165, 0), Car.mat(Color("d9d3c6"), 0.3), 0.092, 28)
 	for i in 5: # zeytin, peynir
 		Car.cyl(set_on, 0.012, 0.018, Vector3(-0.49 + 0.02 * i, 0.019, -0.3 + 0.015 * (i % 2)), Car.mat(Color("2c2a1f"), 0.25), 0.008, 10)
 		Car.box(set_on, Vector3(0.03, 0.025, 0.03), Vector3(-0.47 + 0.035 * (i % 3), 0.022, -0.24 + 0.03 * (i / 3)), Car.mat(Color("fbf7ea"), 0.5))
@@ -885,7 +916,7 @@ func _play_kid() -> void:
 	m.play("good")
 	child_t = 7.0
 	if is_instance_valid(kid):
-		kid.pose = "sevin"
+		kid.pose = "sevin2"
 		say(kid, Aile.KID_PLAY[0])
 	else:
 		say(love, "Bak, sana gülüyor!")
@@ -1001,7 +1032,8 @@ func _home_cam(dt: float) -> void:
 		from = to + Vector3(0.9, 0.35, 2.3)
 	elif child_t > 0 or Aile.baby().state == "bebek" and Aile.baby().name == "":
 		to = CRIB + Vector3(0, 0.7, 0)
-		from = to + Vector3(-1.15, 0.95, -1.1)
+		from = CRIB + Vector3(0.30, 1.62, -0.42).rotated(Vector3.UP, -0.5)
+		to = CRIB + Vector3(-0.28, 0.55, 0.0).rotated(Vector3.UP, -0.5)
 	elif love.has_meta("pose"):
 		to = Vector3(-4.2, 0.98, 0.5)
 		from = Vector3(-1.5, 1.42, -0.35)

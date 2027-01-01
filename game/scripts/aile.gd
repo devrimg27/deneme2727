@@ -2,7 +2,7 @@ class_name Aile
 ## Düğün, ortak ev ve çocuk: kurallar ve sözler. Durum Game.s.aile içindedir; sahneler Yuva ve Dugun'dedir.
 
 const START := {"tier": -1, "wed": 0, "step": 0, "car": 0, "asked": false, "married": 0, "gift": 0, "own": false, "due": 0, "ate": 0, "flower": 0, "talk": 0, "done": [], "slept": 0, "visited": 0,
-	"bread": "", "bread_day": 0, "sulk": "", "year": 0, "play": 0, "visit": 0, "out": 0, "cash": 0, "baby": {"state": "", "day": 0, "kim": "", "name": ""}}
+	"bread": "", "bread_day": 0, "sulk": "", "year": 0, "play": 0, "visit": 0, "help": 0, "out": 0, "cash": 0, "baby": {"state": "", "day": 0, "kim": "", "name": ""}}
 ## Düğünün boyu: masraf ve davetli. Takı masrafın bir kısmını geri getirir, kârı yoktur.
 const TIERS := [
 	{"name": "Sade nikâh", "cost": 75000, "guests": 40, "about": "Yakın akraba ve komşular, pasta ve çay."},
@@ -53,10 +53,11 @@ const NIKAH := [
 const EVET := "Evet! Kabul ediyorum!"
 const KARAR := "Ben de sizi belediye başkanımızın verdiği yetkiyle karı koca ilan ediyorum. Mutluluklar!"
 const TAKI := [["riza", "Allah bir yastıkta kocatsın."], ["zuleyha", "Çok mutlu olun! Pasta benden demiştim, sözümü tuttum."], ["nazar", "Maşallah, nazar değmesin size!"], ["haydar", "Hayırlı olsun! Bu da bizden, güle güle harcayın."], ["nurten", "Yuvanız şen olsun, çocuklar!"], ["necati", "Evlat, bugün seninle gurur duydum. Al bakalım, ustandan."]]
-const KID := ["Baba, bana da araba tamir etmeyi öğretir misin?", "Ben büyüyünce yarışçı olacağım!", "Bugün okulda herkese bizim garajı anlattım.", "Bir tur atalım mı, ne olur!", "Ben saydım, tam kırmızı araba en hızlısı.", "Bana tornavidayı ver, ben tutarım!"]
-const KID_PLAY := ["Yaşasın! Bir daha, bir daha!"]
-const KID_GARAGE := ["Sana yardıma geldim! Bu arabayı ben yıkadım, bak ne güzel parlıyor."]
-const KID_THANKS := ["Teşekkür ederim! Dondurma alacağım."]
+const KID := ["Baba, bana da araba tamir etmeyi öğretir misin?", "Baba, ben büyüyünce yarışçı olacağım!", "Bugün okulda herkese bizim garajı anlattım.", "Baba, bir tur atalım mı, ne olur!", "Ben saydım, tam kırmızı araba en hızlısı.", "Bana tornavidayı ver, ben tutarım!"]
+const KID_PLAY := ["Yaşasın! Baba, bir daha!"]
+const KID_GARAGE := ["Baba, sana yardıma geldim! Bu arabayı ben yıkadım, bak ne güzel parlıyor."]
+const KID_HI := ["Baba, okul bitti, sana yardıma geldim! Ne yapalım?"]
+const KID_THANKS := ["Teşekkür ederim baba! Dondurma alacağım."]
 
 static func data() -> Dictionary:
 	return Game.s.aile
@@ -293,6 +294,20 @@ static func play() -> bool:
 ## Çocuk bugün garajda mı?
 static func kid_here() -> bool:
 	return has_kid() and data().visit == Game.s.day and Game.s.time >= 900 and Game.s.time < 1140
+
+## Garaja gelince kirli bir arabayı yıkar. Yıkadığı araba döner, yoksa boş.
+static func kid_help() -> Dictionary:
+	if not kid_here() or data().help == Game.s.day:
+		return {}
+	data().help = Game.s.day
+	for c in Game.s.garage:
+		if not c.has("out") and "dirt" in c.defects:
+			c.defects.erase("dirt")
+			c.known.erase("dirt")
+			Game.commit()
+			return c
+	Game.commit()
+	return {}
 
 static func pocket() -> bool:
 	if data().cash == Game.s.day or not Game.pay(POCKET, "aile"):

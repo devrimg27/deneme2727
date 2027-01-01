@@ -3,6 +3,7 @@ class_name Soz
 
 ## [kalıp, kadın oyuncuda]: sırayla uygulanır.
 const SWAP := [
+	["^(“?)Baba, ", "$1Anne, "], ["Yaşasın! Baba,", "Yaşasın! Anne,"], ["Teşekkür ederim baba!", "Teşekkür ederim anne!"],
 	["abim gibi oldun", "ablam gibi oldun"],
 	["ehli Müslüman adam", "ehli Müslüman kadın"], ["işinin ehli adam", "işinin ehli kadın"], ["Namaz kılan adam", "Namaz kılan kadın"],
 	["sözüne güvenilir adam", "sözüne güvenilir kadın"], ["Camiye gelip giden, düzgün adam", "Camiye gelip giden, düzgün kadın"],

@@ -194,6 +194,8 @@ func _ready() -> void:
 		await _part_crash()
 	if part in ["", "24"]:
 		await _part_crash2()
+	if part in ["", "26"]:
+		await _part_family()
 	if part in ["", "25"]:
 		await _part_her()
 	print("ARAYÜZ TURU TAMAM ", part)
@@ -2857,6 +2859,101 @@ func _part_crash2() -> void:
 	expect(Bildir.draft.begins_with("Ölçüm") and Bildir.draft.split("\n").size() == 18, "ölçüm maile yazılır: " + Bildir.draft)
 	Bildir.draft = ""
 	close()
+
+## Düğün, ev ve çocuk: baştan sona, erkek ve başörtülü kadın oyuncuyla.
+func _part_family() -> void:
+	for who in ["", "ortulu"]:
+		close()
+		Game.new_game()
+		lv(8, 660)
+		Game.s.story = {"at": 99, "day": 0, "picks": []}
+		Game.s.cash = 3000000
+		if who != "":
+			Soz.pick(who)
+		var c := Game.make_car("sahin")
+		c.defects = ["dirt"]
+		c.known = ["dirt"]
+		c["bay"] = 3
+		Game.s.garage = [c]
+		var l: Dictionary = Bonds.love()
+		l.met = true
+		l.ring = true
+		l.engaged = true
+		l.pts = 90
+		m.go("sevgili")
+		await frames(3)
+		await snap("260_plan" + who)
+		Aile.plan(1)
+		Aile.data().wed = Game.s.day
+		Game.s.time = 800.0
+		Aile.decorate(c)
+		Aile.fetch()
+		m.yuva.hall_door()
+		await _until(func(): return m.yuva.phase == "giris")
+		await snap("261_giris" + who)
+		await press("Nikâha geç")
+		await _until(func(): return m.yuva.phase == "imza")
+		await press("Evet!")
+		await _until(func(): return m.yuva.phase == "taki")
+		expect(Aile.married(), "evlendiler")
+		await _until(func(): return find_button(m.ui, "Hepsini al") != null)
+		await press("Hepsini al")
+		await _until(func(): return m.yuva.phase == "foto")
+		await frames(4)
+		await press("Fotoğraf çektir")
+		await _until(func(): return m.yuva.phase == "dans")
+		await snap("262_dans" + who)
+		await press("Evinize gidin")
+		await _until(func(): return m.screen == "ev")
+		await frames(4)
+		await snap("263_ev" + who)
+		await press("Uyu, günü bitir")
+		await _until(func(): return Game.s.day == 2)
+		await wait_veil()
+		await wait_veil()
+		close()
+		expect(m.screen == "ev", "sabah evde uyanılır")
+		Game.s.time = 500.0
+		m.draw_screen()
+		await press("Birlikte kahvaltı et")
+		await frames(6)
+		await snap("264_kahvalti" + who)
+		await press("Afiyet olsun, kalkalım")
+		Aile.data().baby = {"state": "bebek", "day": Game.s.day + 5, "kim": "oglan", "name": ""}
+		m.yuva.enter_home()
+		await frames(4)
+		await snap("265_bebek" + who)
+		await press("Adını koy")
+		Aile.child_name("Deniz")
+		Aile.data().baby.state = "cocuk"
+		Aile.data().visit = Game.s.day
+		m.yuva.enter_home()
+		await frames(3)
+		await press("Çık")
+		await _until(func(): return m.screen == "walk")
+		Game.s.time = 930.0
+		close()
+		m.go("room")
+		await frames(4)
+		expect(is_instance_valid(m.room.kid) and not "dirt" in c.defects, "çocuk garajda, arabayı yıkadı")
+		m.room._kid_talk()
+		await frames(2)
+		await snap("266_garajda" + who)
+		await press("Harçlık ver: " + Data.money(Aile.POCKET))
+		expect(Aile.data().cash == Game.s.day, "harçlık verildi")
+		close()
+		m.go("giyim")
+		await frames(4)
+		await press("Süper kahraman")
+		await frames(4)
+		await snap("267_kahraman" + who)
+
+func _until(ok: Callable) -> void:
+	for i in 3000:
+		if ok.call():
+			return
+		await frames(1)
+	expect(false, "beklenen sahne gelmedi: %s / %s" % [m.screen, m.yuva.phase])
 
 ## Bize yaz: mail hazırlanır, oyuncu kendi uygulamasından gönderir.
 func _part_mail() -> void:

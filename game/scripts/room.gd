@@ -21,6 +21,7 @@ var step_t := 0.0
 var cars := {}
 var came := {} # sokaktan yürüyerek girildiyse: yer, yön, kepenklerin hâli
 var sig := ""
+var kid: Human
 
 func at(c: Dictionary) -> Vector3:
 	return m.world.bays[int(c.bay)]
@@ -74,11 +75,65 @@ func enter(near := {}) -> void:
 		cpitch = came.cpitch
 		m.cam.global_position -= Salon.AT
 		came = {}
+	_kid_in()
 	sig = ""
 	m.world.board.text = "BUGÜN: %s\nYarış: %s\nMezat: %s\nKredi: %s\nKira: %s" % [Data.DAYS[Game.weekday()].to_upper(),
 		"bu akşam 20:00" if Game.weekday() in Data.RACE_DAYS and Game.unlocked("race") else ("yok" if Game.unlocked("race") else "seviye 6"),
 		("bugün" if Game.auction_in() == 0 else "%d gün sonra" % Game.auction_in()) if Game.unlocked("depot") else "seviye 10",
 		"yok" if Game.s.loan.is_empty() else "günde " + Data.money(Game.s.loan.daily), "günde " + Data.money(Game.rent())]
+
+## Büyüyen çocuk bazı günler okuldan sonra gelir, kirli arabayı yıkar.
+func _kid_in() -> void:
+	if is_instance_valid(kid):
+		kid.queue_free()
+	kid = null
+	if not Aile.kid_here():
+		return
+	Human.party()
+	kid = Human.new().build(Aile.baby().kim)
+	var spot := tools() + Vector3(-0.9, 0, 1.0)
+	for q in [Vector3(0, 0, 0), Vector3(0.6, 0, 0.8), Vector3(-0.6, 0, 1.2), Vector3(-1.4, 0, 2.0)]:
+		if clear(spot + q):
+			spot += q
+			break
+	kid.position = spot
+	m.world.add_child(kid)
+	kid.look_at_me = m.outside.me
+	if Aile.data().help == Game.s.day:
+		return
+	var c := Aile.kid_help()
+	var s: String = Aile.KID_HI[0] if c.is_empty() else Aile.KID_GARAGE[0]
+	Konus.say(s, kid.who, m.screen)
+	m.toast("%s: %s" % [Aile.baby().name, Soz.k(s)], 4)
+	if not c.is_empty() and cars.has(int(c.id)):
+		cars[int(c.id)].queue_free() # temizlenmiş hâliyle yeniden kurulur
+		cars.erase(int(c.id))
+
+func _kid_talk() -> void:
+	var s: String = Aile.KID[randi() % Aile.KID.size()]
+	Konus.say(s, kid.who, m.screen)
+	var bs := []
+	if Aile.can_play():
+		bs.append(["Gel, sana bir şey öğreteyim", func():
+			Aile.play()
+			m.play("good")
+			if is_instance_valid(kid):
+				kid.pose = "sevin2"
+				get_tree().create_timer(5).timeout.connect(func():
+					if is_instance_valid(kid):
+						kid.pose = "")
+			Konus.say(Aile.KID_PLAY[0], kid.who, m.screen)
+			m.toast(Aile.KID_PLAY[0])])
+	if Aile.data().cash != Game.s.day:
+		bs.append(["Harçlık ver: " + Data.money(Aile.POCKET), func():
+			if Aile.pocket():
+				m.play("cash")
+				Konus.say(Aile.KID_THANKS[0], kid.who, m.screen)
+				m.toast(Aile.KID_THANKS[0])
+			else:
+				m.toast("Paran yetmiyor.")])
+	bs.append(["Görüşürüz", Callable()])
+	m.ask(Aile.baby().name, Soz.k(s), bs)
 
 func _box(c: Dictionary) -> Array:
 	var p := at(c)
@@ -126,6 +181,11 @@ func step(dt: float) -> void:
 	o.me.phone = false
 	o.me.look_at_me = null
 	o.me.step(dt)
+	if is_instance_valid(kid):
+		var to := pos - kid.position
+		if kid.pose == "" and to.length() < 6.0:
+			kid.rotation.y = lerp_angle(kid.rotation.y, atan2(to.x, to.z), minf(1, dt * 3))
+		kid.tick(dt, kid.global_position.distance_to(m.cam.global_position))
 	_near()
 	var h := pos + Vector3(0, 1.6, 0)
 	var back := Vector3(-sin(cyaw) * cos(cpitch), sin(cpitch), -cos(cyaw) * cos(cpitch))
@@ -158,7 +218,10 @@ func _near() -> void:
 	var t := ""
 	var cb := Callable()
 	var c := nearest()
-	if pos.distance_to(bed()) < 1.35:
+	if is_instance_valid(kid) and pos.distance_to(kid.position) < 1.5:
+		t = "%s konuş" % Soz.ek(Aile.baby().name, "le")
+		cb = _kid_talk
+	elif pos.distance_to(bed()) < 1.35:
 		t = "Yat, günü bitir"
 		cb = m.sleep
 	elif pos.distance_to(door()) < 1.3:

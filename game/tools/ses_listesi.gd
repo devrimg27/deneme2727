@@ -95,6 +95,24 @@ static func lines() -> Array:
 		l.append(["zuleyha", q[0]])
 		for a in q[1]:
 			l.append(["zuleyha", a[2]])
+	for k in Aile.SAY:
+		for s in Aile.SAY[k]:
+			l.append(["elif", s])
+	for q in Aile.HOME_TALKS:
+		l.append(["elif", q[0]])
+		for a in q[1]:
+			l.append(["elif", a[2]])
+	for s in [Aile.EVET, "Çayın tam istediğin gibi, tavşan kanı.", "Bak, sana gülüyor!"]:
+		l.append(["elif", s])
+	l.append(["mert", Aile.EVET])
+	l.append(["ece", Aile.EVET])
+	for q in Aile.NIKAH:
+		l.append([Sesli.voice_of(q[0]), q[1]])
+	l.append(["bekir", Aile.KARAR])
+	for q in Aile.TAKI:
+		l.append([q[0], q[1]])
+	for s in Aile.KID + Aile.KID_PLAY + Aile.KID_GARAGE + Aile.KID_HI + Aile.KID_THANKS:
+		l.append(["cocuk", s])
 	# Kadın oyuncuya söylenenler: değişen sözler ve sevgilisi Emre'nin bütün sözleri.
 	for q in l.duplicate():
 		var s := Soz.turn(q[1])

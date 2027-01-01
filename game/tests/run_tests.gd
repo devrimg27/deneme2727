@@ -1485,6 +1485,105 @@ func _member() -> void:
 	Game._open(d)
 	check(not Game.member() and Game.s.story.at == 0, "eski kayıt açılır")
 
+## Düğün, ortak ev, çocuk.
+func _aile() -> void:
+	print("  -- düğün, ev, çocuk")
+	for her in [false, true]:
+		Game.rng.seed = 21
+		Game.new_game()
+		Game.s.cash = 3000000
+		Game.s.xp = Game.xp_for(8)
+		if her:
+			Soz.pick("ortulu")
+		var l: Dictionary = Bonds.love()
+		var a: Dictionary = Aile.data()
+		check(Aile.plan(0) == "yok" and not Aile.can_child() and not Aile.breakfast_on(), "nişansız düğün yok")
+		l.met = true
+		l.ring = true
+		l.engaged = true
+		l.pts = 90
+		var cash: int = Game.s.cash
+		check(Aile.plan(1) == "ok" and Game.s.cash == cash - Aile.TIERS[1].cost and Aile.plan(0) == "yok", "salon tutulur, iki kere tutulmaz")
+		check(Aile.marry() == 0, "günü gelmeden evlenilmez")
+		for i in Aile.WAIT + 1:
+			Game.next_day()
+		check(Aile.planned() and a.wed == Game.s.day + 1, "düğüne gitmeyince yarına ertelenir")
+		while not Aile.today():
+			Game.next_day()
+		Game.s.time = 700.0
+		check(not Aile.hall_open() and not Aile.dressed(), "salon 13:00'te açılır")
+		Game.s.time = 800.0
+		var c := Game.make_car("sahin")
+		Game.s.garage = [c]
+		check(Aile.decorate(c) and Aile.is_bridal(c), "gelin arabası süslenir")
+		Aile.fetch()
+		check(Aile.dressed() and Bonds.with_me() and Aile.hall_open(), "birlikte çıkılır")
+		cash = Game.s.cash
+		var got := Aile.marry()
+		check(got > 0 and got < Aile.TIERS[1].cost and Game.s.cash == cash + got and Aile.married() and Aile.marry() == 0, "takı masrafı aşmaz: %d" % got)
+		# Ev
+		Game.next_day()
+		check(Aile.breakfast_on() and Aile.breakfast() and not Aile.breakfast(), "günde bir kahvaltı")
+		check(Aile.flowers() and not Aile.flowers(), "günde bir çiçek")
+		check(Aile.can_talk(), "sohbet")
+		Aile.talked(5)
+		check(not Aile.can_talk(), "günde bir sohbet")
+		var asked := false
+		for i in 12:
+			Aile.visited()
+			if a.bread_day == Game.s.day:
+				Game.s.time = 1000.0
+				Aile.step()
+				asked = true
+				check(a.bread == "istedi" and not Aile.give_bread() and Aile.buy_bread() and Aile.give_bread() and a.bread == "", "ekmek istenir, alınır, verilir")
+				break
+			Game.next_day()
+		check(asked, "ekmek isteyen gün gelir")
+		while Aile.days() < Aile.MONTH:
+			Game.next_day()
+			Aile.visited()
+		check(Aile.anniversary() and Aile.celebrate() and not Aile.anniversary(), "yıl dönümü kutlanır")
+		while Aile.days() < Aile.MONTH * 2 + 1:
+			Game.next_day()
+			Aile.visited()
+		check(a.sulk == "yil" and not Aile.can_talk() and not Aile.breakfast_on() and Aile.make_up() and a.sulk == "", "unutulan yıl dönümü küstürür, gönlü alınır")
+		cash = Game.s.cash
+		check(Aile.buy_home() and not Aile.buy_home() and Game.s.cash == cash - Aile.PRICE, "ev bir kere alınır")
+		# Çocuk
+		l.pts = 90
+		check(Aile.can_child() and Aile.want_child() and not Aile.can_child(), "çocuk istenir")
+		var b: Dictionary = Aile.baby()
+		for i in 12:
+			Game.next_day()
+			Aile.visited()
+		check(b.state == "bebek" and b.kim in ["kiz", "oglan"], "bebek gelir: " + b.state)
+		check(not Aile.child_name("  ") and Aile.child_name(" Ali\nCan ") and b.name == "Ali Can", "adı konur")
+		check(Aile.play() and not Aile.play(), "günde bir oyun")
+		for i in Aile.GROW + 1:
+			Game.next_day()
+			Aile.visited()
+		check(Aile.has_kid(), "büyür")
+		var came := false
+		for i in 15:
+			Game.next_day()
+			Aile.visited()
+			Game.s.time = 960.0
+			if Aile.kid_here():
+				came = true
+				c = Game.make_car("toros")
+				c.defects = ["dirt", "lamp"]
+				c.known = ["dirt"]
+				Game.s.garage = [c]
+				check(Aile.kid_help() == c and c.defects == ["lamp"] and c.known.is_empty() and Aile.kid_help().is_empty(), "garajda bir arabayı yıkar")
+				check(Aile.pocket() and not Aile.pocket(), "günde bir harçlık")
+				break
+		check(came, "okuldan sonra garaja uğrar")
+		if her:
+			check(Soz.k(Aile.KID[0]).begins_with("Anne,") and l.name == "Emre", "kadın oyuncuya anne der, eşi Emre")
+		Game.s = JSON.parse_string(JSON.stringify(Game.s))
+		check(Aile.married() and Aile.baby().name == "Ali Can", "kayda yazılır")
+	Game.new_game()
+
 func _bonds() -> void:
 	print("  -- kuaför, sevgili, Züleyha Sare")
 	Game.rng.seed = 14
@@ -1599,6 +1698,7 @@ func _rules() -> void:
 	_worth()
 	_member()
 	_bonds()
+	_aile()
 	_manage()
 	_people()
 	print("  -- 0.8 kuralları")
