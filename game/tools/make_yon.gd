@@ -99,21 +99,34 @@ func _ready() -> void:
 		for l in [[on, 0], [turn.filter(func(k): return (q.way[k] - q.d + 4) % 4 == 3), 2], [turn.filter(func(k): return (q.way[k] - q.d + 4) % 4 == 1), 1]]:
 			for k in l[0]:
 				var m: float = (dist[k][q.j] + 1.5) * World.T
-				var s := 0
-				while s < Yon.STEPS.size() - 1 and absf(Yon.STEPS[s + 1] - m) < absf(Yon.STEPS[s] - m):
-					s += 1
-				rows.append([l[1], k, s])
+				rows.append([l[1], k, step_of(m)])
 		var p := place(q.j, q.d)
 		if p.is_empty():
 			lost += 1
 			print("YER YOK ", q.j, " yön ", q.d, " ", rows)
 			continue
-		lines.append("[Vector2i(%d, %d), %d, %.2f, %.2f, %.2f, %.3f, %.3f, %s, %d]" % [q.j.x, q.j.y, q.d, p[0].x, p[0].y, p[0].z, p[1].x, p[1].z, str(rows), p[2]])
+		# Tabelanın arkası karşıdan gelene bakar: kavşağı geçti, düz gidince nerelere varır?
+		var from: Vector2i = q.j - World.DIRS[q.d]
+		var ahead: Array = range(to.size()).filter(func(k): return dist[k].has(from) and dist[k][from] < dist[k][q.j])
+		ahead.sort_custom(func(a, b): return dist[a][from] < dist[b][from])
+		if 0 in ahead: # evin yolu hep yazar
+			ahead.erase(0)
+			ahead.push_front(0)
+		ahead = ahead.slice(0, mini(3, rows.size()))
+		ahead.sort_custom(func(a, b): return dist[a][from] < dist[b][from])
+		var back: Array = ahead.map(func(k): return [0, k, step_of((dist[k][from] + 0.5) * World.T)])
+		lines.append("[Vector2i(%d, %d), %d, %.2f, %.2f, %.2f, %.3f, %.3f, %s, %d, %s]" % [q.j.x, q.j.y, q.d, p[0].x, p[0].y, p[0].z, p[1].x, p[1].z, str(rows), p[2], str(back)])
 	var f := FileAccess.open("res://scripts/yon_data.gd", FileAccess.WRITE)
-	f.store_string("class_name YonData\n## tools/make_yon.gd yazar, elle değiştirilmez. [kavşak, geliş yönü, x, y, z, gidiş x, gidiş z, [[ok, yer, mesafe]], direk sağda mı (1) solda mı (-1)]\nconst SIGNS := [\n\t" + ",\n\t".join(lines) + "]\n")
+	f.store_string("class_name YonData\n## tools/make_yon.gd yazar, elle değiştirilmez. [kavşak, geliş yönü, x, y, z, gidiş x, gidiş z, [[ok, yer, mesafe]], direk sağda mı (1) solda mı (-1), karşıdan gelenin gördüğü satırlar]\nconst SIGNS := [\n\t" + ",\n\t".join(lines) + "]\n")
 	f.close()
 	print("tabela ", lines.size(), " yer bulunamayan ", lost)
 	get_tree().quit()
+
+static func step_of(m: float) -> int:
+	var s := 0
+	while s < Yon.STEPS.size() - 1 and absf(Yon.STEPS[s + 1] - m) < absf(Yon.STEPS[s] - m):
+		s += 1
+	return s
 
 ## Kavşaktan önce, sağda boş bir direk yeri: [yer, gidiş yönü].
 func place(j: Vector2i, d: int) -> Array:

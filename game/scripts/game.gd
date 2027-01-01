@@ -1634,7 +1634,19 @@ const FULL_TANK := 2500
 ## Çekici arabanın ağırlığına göre para alır; ters dönmüş arabayı vinçle çevirmek ayrıca ücretlidir.
 const TOWS := [[1100, 6000], [1700, 7500], [2600, 9500], [99999, 14000]]
 const CRANE := 2.0
-const TAXI := 250
+## Taksimetre: açılış, metre başı ve indi bindi. Harita küçültülmüş şehirdir, metre ona göre yazar.
+const TAXI := [120.0, 0.6, 200]
+const PACE := 28.0 # arabayla bir oyun dakikasında gidilen metre
+
+static func taxi_cost(far: float) -> int:
+	return maxi(TAXI[2], _round(TAXI[0] + TAXI[1] * far, 10))
+
+static func ride_min(far: float) -> int:
+	return 3 + int(far / PACE)
+
+## Sokaklar köşeli: kuş uçuşu değil, iki kenarın toplamı.
+static func far_of(a: Vector3, b: Vector3) -> float:
+	return absf(a.x - b.x) + absf(a.z - b.z)
 const AUCTION_EVERY := 3
 
 ## Görünüm: renk, boya cinsi, sticker, iki sticker rengi ve kapı numarası.
@@ -1908,7 +1920,37 @@ func refuel(c: Dictionary, gift := false) -> int:
 	commit()
 	return cost
 
+## Kilitlenmeyen fren (ABS) ve denge sistemi (ESP) hangi yıldan beri fabrikadan var? 0: hep vardı, yoksa hiç konmadı.
+const ABS := {"fistik": 2008, "poyraz": 2001, "ruzgar": 0, "yayla": 0, "karayel": 0, "keci": 2003, "bozkir": 0, "atmaca": 1990, "lodos": 0, "kafile": 0, "minibus": 0, "doruk": 0, "kervan": 0, "akbaba": 1992, "makam": 0, "kasirga": 1998, "yirtici": 0, "simsek": 0, "kartalkaya": 0, "zirve": 0}
+const ESP := {"fistik": 2012, "ruzgar": 2011, "yayla": 2007, "karayel": 2006, "keci": 2008, "bozkir": 2011, "lodos": 0, "kafile": 2012, "minibus": 2012, "doruk": 0, "kervan": 2006, "makam": 0, "yirtici": 0, "simsek": 0, "kartalkaya": 0, "zirve": 0}
+static func has_aid(c: Dictionary, aid: Dictionary) -> bool:
+	return aid.has(c.model) and int(c.get("year", Data.MODELS[c.model].years[1])) >= aid[c.model]
+
+static func aids(c: Dictionary) -> String:
+	var a := has_aid(c, ABS)
+	return "ABS ve ESP var" if a and has_aid(c, ESP) else ("ABS var, ESP yok" if a else "ABS yok, teker kilitlenir")
+
+## Sürülen arabanın kimliği ve yeri; yolda kalınca çekici oradan alır (ana sahne yazar).
+static var driven := -1
+static var drive_at := Vector2.ZERO
+
+## Çekicinin garajdan arabaya yolu (m).
+static func tow_far(c: Dictionary) -> float:
+	var at := Vector2.ZERO
+	if c.has("out"):
+		at = Vector2(c.out[0], c.out[1])
+	elif driven >= 0 and driven == int(c.get("id", -2)):
+		at = drive_at
+	else:
+		return 0.0
+	return far_of(Vector3(at.x, 0, at.y), Harita.home_pos())
+
+const TOW_M := 4.0
 static func tow_cost(c: Dictionary) -> int:
+	# Ücret yakın yeri kapsar, sonrası metreyle artar.
+	return _hook(c) + _round(maxf(0.0, tow_far(c) - 150.0) * TOW_M, 100)
+
+static func _hook(c: Dictionary) -> int:
 	var kg: float = Data.MODELS[c.model].kg if c.has("model") else 1200.0
 	for q in TOWS:
 		if kg <= q[0]:
@@ -1916,10 +1958,12 @@ static func tow_cost(c: Dictionary) -> int:
 	return TOWS[-1][1]
 
 static func crane_cost(c: Dictionary) -> int:
-	return int(tow_cost(c) * CRANE)
+	return int(_hook(c) * CRANE)
 
 ## Kasa yetmezse çekici borca yazar; kimse yolda mahsur kalmaz.
+var tow_min := 30
 func tow(c: Dictionary) -> void:
+	tow_min = 20 + int(tow_far(c) / PACE)
 	s.cash -= tow_cost(c)
 	_log("yol")
 	commit()

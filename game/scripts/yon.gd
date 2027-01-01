@@ -21,7 +21,7 @@ func setup(w: World) -> Yon:
 			var s := SurfaceTool.new()
 			s.begin(Mesh.PRIMITIVE_TRIANGLES)
 			parts[k] = s
-		_board(parts[k], at, Vector3(q[5], 0, q[6]), q[7], q[8])
+		_board(parts[k], at, Vector3(q[5], 0, q[6]), q[7], q[8], q[9])
 	var walks := 0
 	for q in Bozuk.walks:
 		var d: Vector2i = World.DIRS[q[1]]
@@ -67,6 +67,7 @@ static func _uv(x: float, y: float, w: float, h: float) -> Rect2:
 	return Rect2((x + 1.5) / 1024.0, (y + 1.5) / 1536.0, (w - 3) / 1024.0, (h - 3) / 1536.0)
 
 const GREY := Rect2(0.96, 0.873, 0.01, 0.007)
+const SAC := Rect2(0.94, 0.44, 0.01, 0.007) # levhaların arkası: galvanizli çıplak sac
 const WHITE := Rect2(0.79, 0.015, 0.02, 0.015)
 
 ## o: sol alt köşe, x: soldan sağa, y: aşağıdan yukarı.
@@ -93,11 +94,11 @@ static func _walk(st: SurfaceTool, at: Vector3, f: Vector3, bump: bool) -> void:
 	_bar(st, at - Vector3.UP * 0.1, at + Vector3.UP * tall, 0.032, f)
 	var o := at + Vector3.UP * 2.05 + f * 0.06
 	_quad(st, o - x * 0.34, x * 0.68, Vector3.UP * 0.68, _uv(520, 1320, 208, 208))
-	_quad(st, o + x * 0.34 - f * 0.015, -x * 0.68, Vector3.UP * 0.68, GREY)
+	_quad(st, o + x * 0.34 - f * 0.015, -x * 0.68, Vector3.UP * 0.68, SAC)
 	if bump:
 		o += Vector3.UP * 0.74
 		var u := _uv(736, 1320, 208, 208)
-		for q in [[x, f, Vector2(u.position.x, u.end.y), Vector2(u.get_center().x, u.position.y), u.end], [-x, -f, GREY.position, GREY.position, GREY.position]]:
+		for q in [[x, f, Vector2(u.position.x, u.end.y), Vector2(u.get_center().x, u.position.y), u.end], [-x, -f, SAC.position, SAC.position, SAC.position]]:
 			var c: Vector3 = o + minf(0.0, q[1].dot(f)) * f * 0.015
 			for v in [[c - q[0] * 0.36, q[2]], [c + Vector3.UP * 0.63, q[3]], [c + q[0] * 0.36, q[4]]]:
 				st.set_normal(q[1])
@@ -106,7 +107,7 @@ static func _walk(st: SurfaceTool, at: Vector3, f: Vector3, bump: bool) -> void:
 				st.add_vertex(v[0])
 
 ## t: gidiş yönü. rows: [ok (0 düz, 1 sağ, 2 sol), yer, mesafe sırası]
-static func _board(st: SurfaceTool, at: Vector3, t: Vector3, rows: Array, hand := 1) -> void:
+static func _board(st: SurfaceTool, at: Vector3, t: Vector3, rows: Array, hand := 1, back := []) -> void:
 	var x := Vector3(-t.z, 0, t.x) # sürücünün sağı
 	var up := Vector3.UP
 	var tall := rows.size() * ROW
@@ -114,8 +115,18 @@ static func _board(st: SurfaceTool, at: Vector3, t: Vector3, rows: Array, hand :
 	for y in [LOW + 0.14, LOW + tall - 0.14]:
 		_bar(st, at + up * y + t * 0.02, at + up * y + t * 0.02 - x * hand * (WIDE + 0.1), 0.045, t)
 	var o := at - x * ((WIDE + 0.15) if hand > 0 else -0.15) + up * LOW - t * 0.1
+	_face(st, o, x, t, tall, rows)
+	# Arkası karşıdan gelenin tabelası; yazısı yoksa çıplak sac.
+	_face(st, o + x * WIDE + t * 0.18 + up * (tall - back.size() * ROW), -x, -t, back.size() * ROW, back)
+	if back.size() < rows.size():
+		_quad(st, o + x * (WIDE + 0.05) - up * 0.05 + t * 0.03, -x * (WIDE + 0.1), up * (tall + 0.1), SAC)
+
+static func _face(st: SurfaceTool, o: Vector3, x: Vector3, t: Vector3, tall: float, rows: Array) -> void:
+	if rows.is_empty():
+		return
+	var up := Vector3.UP
 	_quad(st, o - x * 0.05 - up * 0.05, x * (WIDE + 0.1), up * (tall + 0.1), WHITE)
-	_quad(st, o + x * (WIDE + 0.05) - up * 0.05 + t * 0.03, -x * (WIDE + 0.1), up * (tall + 0.1), GREY)
+	_quad(st, o + x * (WIDE + 0.05) - up * 0.05 + t * 0.03, -x * (WIDE + 0.1), up * (tall + 0.1), SAC)
 	o -= t * 0.015
 	for i in rows.size():
 		var q: Array = rows[i]

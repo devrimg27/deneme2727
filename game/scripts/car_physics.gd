@@ -41,6 +41,12 @@ var bite := 6.0
 var sink := 1.0
 var kor := 0.0
 var _foot := 0.0
+## ABS yoksa sonuna kadar basınca teker kilitlenir: kayan lastik daha az tutar, direksiyon da dinlemez. Ayarlı basmak
+## ya da ayağı çekip yeniden basmak kurtarır. jam: ön tekerler ne kadar kilitli (0..1), pulse: ABS şu an çalışıyor.
+var abs_on := true
+var esp := true
+var jam := 0.0
+var pulse := false
 var rear := false
 var base := 2.5
 var cda := 0.68
@@ -105,6 +111,8 @@ var scrub_r := 0.0
 func setup(c: Dictionary, wheelbase := 2.5) -> CarPhysics:
 	var m: Dictionary = Data.MODELS[c.model]
 	mass = Game.kg(c)
+	abs_on = Game.has_aid(c, Game.ABS)
+	esp = Game.has_aid(c, Game.ESP)
 	var tread: Dictionary = Data.TREADS[c.get("tread", "stok")]
 	hp = Game.power(c)
 	rear = m.drive == "R"
@@ -291,7 +299,7 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 	if shift <= 0.0:
 		drive = torque(maxf(rpm, 1000.0)) * ratio * final * 0.85 / R * pedal * push * zip
 	# Denge kontrolü: arka kayınca gazı kısar.
-	drive *= clampf(1.0 - (slide - 0.09) * 7.0, 0.1, 1.0)
+	drive *= clampf(1.0 - (slide - 0.09) * (7.0 if esp else 3.5), 0.1 if esp else 0.45, 1.0)
 	if back:
 		drive = -drive if vx > -7.0 else 0.0
 	# Çekiş kontrolü ve ABS: lastik kilitlenmez, patinaj sınırda kalır.
@@ -317,6 +325,17 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 	var moving := float(absf(vx) > 0.05)
 	var lean := 1.0 - 0.3 * clampf(absf(steer) / maxf(max_steer(), 0.01), 0, 1) * float(vx > 3.0)
 	var stopk := minf(minf(hold * 0.95, 0.94), brake_g(kor) * minf(_foot, 1.0) / maxf(mu, 0.05)) * lean * moving
+	# Ayağın istediği fren, lastiğin tutabildiğinin kaç katı?
+	var ask := brake_g(kor) * 1.12 * hold / maxf(mu, 0.05)
+	pulse = abs_on and ask > 1.05 and absf(vx) > 2.0
+	if not abs_on:
+		if ask > 1.0 and absf(vx) > 1.5:
+			jam = move_toward(jam, 1.0, dt * 6.0 * minf(ask, 1.5))
+		elif ask < 0.9 or absf(vx) < 1.0:
+			jam = move_toward(jam, 0.0, dt * 9.0)
+		# Kilitli teker kuru yolda beşte bir, ıslakta daha çok tutuş yitirir; karda ve toprakta önüne yığıp durur.
+		var skate := lerpf(lerpf(0.68, 0.79, clampf((yol - 0.5) * 2.5, 0.0, 1.0)), 0.93, maxf(soft, clampf(kar, 0.0, 1.0)))
+		stopk = lerpf(minf(ask, 0.97) * lean, skate, jam) * moving
 	# Duran her metre diski ısıtır, rüzgâr soğutur.
 	kor = clampf(kor + (stopk * mu * G * absf(vx) / (1150.0 * sink) - kor * (0.006 + 0.0005 * absf(vx))) * dt, 0.0, 1.3)
 	var stopf := stopk * mu * n
@@ -341,6 +360,8 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 		long4[i] = go - s * (br + drag4)
 		fx += long4[i]
 		used[i] = clampf((absf(go) + br) / maxf(h4, 1.0), 0.0, (0.88 if i < 2 else 0.8) if stopf > 0.0 else 0.95)
+		if jam > 0.0:
+			used[i] = lerpf(used[i], 0.985 if i < 2 else 0.88, jam)
 		if hand and vx > 3.0 and i >= 2:
 			used[i] = 0.965
 	var a := base * 0.46
@@ -375,12 +396,13 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 		slide = absf(back_slip)
 		# Denge sistemi (ESP): frende ve virajda savrulmayı toplar; el freni çekiliyken karışmaz.
 		if not hand:
+			var care := 1.0 if esp else 0.45 # ESP yoksa toplamak sürücüye kalır
 			var ref := clampf(vx * tan(steer) / base, -0.92 * turn * mu * G / vx, 0.92 * turn * mu * G / vx)
 			if absf(yaw) > absf(ref) or yaw * ref < 0.0:
-				yaw = lerpf(yaw, ref, minf(1.0, help * (5.0 if stopf > 0.0 else 3.0) * clampf(slide * 9.0, 0, 1) * dt))
-			vy = lerpf(vy, yaw * b, minf(1.0, help * 5.0 * clampf((slide - 0.09) * 10.0, 0, 1) * dt))
+				yaw = lerpf(yaw, ref, minf(1.0, help * care * (5.0 if stopf > 0.0 else 3.0) * clampf(slide * 9.0, 0, 1) * dt))
+			vy = lerpf(vy, yaw * b, minf(1.0, help * care * 5.0 * clampf((slide - 0.09) * 10.0, 0, 1) * dt))
 			if stopf > 0.0:
-				vy = lerpf(vy, yaw * b, minf(1.0, 3.0 * dt))
+				vy = lerpf(vy, yaw * b, minf(1.0, 3.0 * care * dt))
 		vx += (fx / mass - ff * sin(steer) / mass + vy * yaw) * dt
 	else:
 		# Düşük hızda kayma modeli titrer, tekerlek izini doğrudan takip et.
@@ -394,7 +416,11 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 	var lock := clampf(((gas if back else brake) - 0.75) * 4.0, 0, 1) * quick
 	var spin := clampf((torque(maxf(rpm, 1000.0)) * ratio * final * 0.85 / R * pedal / (mu * driven) - 0.95) * 1.6, 0, 1) * float(gear == 0 and vx > 0.2 and vx < 9.0)
 	var skew := clampf((slide - 0.11) * 7.0, 0, 1) * quick
-	scrub_f = maxf(maxf(lock * (1.0 if worn else 0.75), skew * 0.6), spin * float(not rear or mode > 0))
+	if abs_on: # ABS'li araba iz bırakmaz denecek kadar az bırakır
+		lock *= 0.5
+	else:
+		lock = jam * quick
+	scrub_f = maxf(maxf(lock * (1.0 if worn or jam > 0.0 else 0.75), skew * 0.6), spin * float(not rear or mode > 0))
 	scrub_r = maxf(maxf(lock * (0.8 if worn else 0.4), skew), maxf(spin * float(rear or mode > 0), float(hand) * quick))
 	_tilt(dt, ay)
 	if drive == 0.0 and s != 0.0 and signf(vx) != s:
@@ -417,6 +443,8 @@ func _spin(dt: float) -> void:
 	ax = lerpf(ax, 0.0, minf(1.0, dt * 6.0))
 	ay = 0.0
 	slide = 0.0
+	jam = 0.0
+	pulse = false
 	scrub_f = clampf(v.length() / 6.0, 0.0, 0.9)
 	scrub_r = scrub_f
 

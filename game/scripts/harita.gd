@@ -195,7 +195,7 @@ func go() -> void:
 		m.home()
 
 func taxi() -> void:
-	if Game.s.cash < Game.TAXI:
+	if Game.s.cash < Game.taxi_cost(Game.far_of(m.outside.here(), sel.pos)):
 		_side("Taksiye paran yetmiyor.")
 		return
 	var q := sel
@@ -227,7 +227,7 @@ func _side(warn := "") -> void:
 		b.append(no)
 		items.append(m.row(b))
 		if not driving() and not Bonds.with_me():
-			var t: Button = m.button("Taksiyle git: %s" % Data.money(Game.TAXI), taxi, m.PETROL)
+			var t: Button = m.button("Taksiyle git: %s, %d dk" % [Data.money(Game.taxi_cost(Game.far_of(m.outside.here(), sel.pos))), Game.ride_min(Game.far_of(m.outside.here(), sel.pos))], taxi, m.PETROL)
 			t.custom_minimum_size.y = 84
 			t.add_theme_font_size_override("font_size", 31)
 			items.append(t)

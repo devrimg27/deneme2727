@@ -152,10 +152,11 @@ func press() -> void:
 		print("  ", trail[-1], "  ", cash)
 	var due := money(t)
 	var day: int = Game.s.day
+	var far: bool = m.where == "out" and m.outside.pos.distance_to(Harita.home_pos()) > 25.0 and m.screen != "drive"
 	b.pressed.emit()
 	var twice := rng.randf() < 0.15 # hızlı çift dokunuş
 	await frames(2)
-	if twice and is_instance_valid(b) and b.is_visible_in_tree() and not b.disabled and not b.text.begins_with("+"):
+	if twice and m.veil == null and is_instance_valid(b) and b.is_visible_in_tree() and not b.disabled and not b.text.begins_with("+"):
 		trail.append("(bir daha)")
 		cash = Game.s.cash
 		t = b.text.replace("\n", " ")
@@ -167,6 +168,8 @@ func press() -> void:
 			break
 		await frames(1)
 	var paid: int = cash - Game.s.cash
+	if far and m.where == "in" and m.veil == null and not ["çek", "Çek", "Uyu", "uyu", "garaja", "Garaja"].any(func(k): return t.contains(k)):
+		wrong("ışınlandı: %s %s" % [from, t.left(24)], "")
 	# Düğmede yazan para ile kasadan çıkan para aynı olmalı.
 	if due.size() == 1 and paid > 0 and paid != due[0] and Game.s.day == day and not t.contains("+"):
 		wrong("yazan %s, alınan başka" % from, "“%s” yazıyor, %d TL gitti. Defter: %s" % [t, paid, Game.s.book.days.slice(-1)])

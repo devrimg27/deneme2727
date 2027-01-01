@@ -15,6 +15,10 @@ static func of(c: Dictionary, p: CarPhysics) -> Array:
 		out.append(["yag", RED, b.yag <= 8])
 	elif b.yag <= Bakim.LOW:
 		out.append(["yag", AMBER, false])
+	if p.pulse:
+		out.append(["abs", AMBER, false])
+	if p.esp and p.slide > 0.12:
+		out.append(["esp", AMBER, true])
 	if "brakes" in c.defects:
 		out.append(["fren", RED, p.braking])
 	elif b.fren <= Bakim.LOW:
@@ -62,6 +66,18 @@ static func draw(on: CanvasItem, k: String, at: Vector2, r: float, col: Color) -
 			Ciz.arc(on, at, r * 0.92, PI - 0.8, PI + 0.8, 12, col, w)
 			line.call([0, -0.34, 0, 0.12])
 			Ciz.circle(on, v.call(0, 0.32), w * 0.65, col)
+		"abs":
+			Ciz.arc(on, at, r * 0.72, 0, TAU, 28, col, w)
+			Ciz.arc(on, at, r * 1.0, -0.7, 0.7, 12, col, w)
+			Ciz.arc(on, at, r * 1.0, PI - 0.7, PI + 0.7, 12, col, w)
+			line.call([-0.5, 0.25, -0.36, -0.25, -0.22, 0.25])
+			line.call([-0.44, 0.08, -0.28, 0.08])
+			line.call([-0.1, 0.25, -0.1, -0.25, 0.08, -0.2, -0.1, 0, 0.1, 0.12, -0.1, 0.25])
+			line.call([0.45, -0.22, 0.24, -0.2, 0.24, -0.02, 0.46, 0.04, 0.44, 0.24, 0.22, 0.24])
+		"esp":
+			line.call([-0.45, 0.0, -0.32, -0.5, 0.32, -0.5, 0.45, 0.0, 0.5, 0.35, -0.5, 0.35], true)
+			line.call([-0.3, 0.5, -0.05, 0.65, -0.35, 0.8, -0.1, 0.95])
+			line.call([0.25, 0.5, 0.5, 0.65, 0.2, 0.8, 0.45, 0.95])
 		"vites":
 			Ciz.arc(on, at, r * 0.6, 0, TAU, 28, col, w)
 			for i in 8:

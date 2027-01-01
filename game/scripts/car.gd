@@ -303,9 +303,10 @@ static func _turn(w: MeshInstance3D, spin: float, steer := 0.0) -> void:
 	w.basis = Basis(Vector3.UP, steer) * Basis(Vector3.BACK, spin) * Basis.from_scale(w.get_meta("sz"))
 
 ## Tekerlekleri m metre yol kadar döndürür.
-func roll(m: float, steer := 0.0) -> void:
+## jam: ön ve arka teker kilitliyse dönmez, sürünür.
+func roll(m: float, steer := 0.0, jam := Vector2.ZERO) -> void:
 	for w: MeshInstance3D in wheels:
-		var s: float = wrapf(w.get_meta("spin", 0.0) - m / wheel_r, -PI, PI)
+		var s: float = wrapf(w.get_meta("spin", 0.0) - m / wheel_r * (1.0 - (jam.x if w.position.x > 0 else jam.y)), -PI, PI)
 		w.set_meta("spin", s)
 		_turn(w, s, -steer if w.position.x > 0 else 0.0)
 
@@ -1789,7 +1790,7 @@ func pose(p: CarPhysics, dt: float) -> void:
 	_feet(p, dt)
 	_seat(ride)
 	chassis.rotation = Vector3(yay.roll, 0, yay.pitch)
-	roll(p.vx * dt, p.steer)
+	roll(p.vx * dt, p.steer, Vector2(p.jam, maxf(p.jam * 0.6, float(p.hand))))
 	parts.steer.basis = Basis(steer_axis, p.steer * 5.0)
 	# Giden arabanın üstündeki kar uçar, duranınki birikir.
 	if Hava.snow() > 0.02:

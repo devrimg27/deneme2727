@@ -629,7 +629,7 @@ func estate() -> void:
 		m.body.add_child(m.label("Garaj boş.", 30, m.MUTED))
 	for c in cars:
 		var state := "İlanda: " + Data.money(c.listed) if c.listed > 0 else "Satışta değil"
-		m.body.add_child(m.card([m.row([photo(c, Vector2(200, 128)), _lines([m.label(m.model_name(c), 32, m.INK, true), m.label("Maliyeti %s" % Data.money(int(c.get("paid", 0)) + int(c.get("spent", 0))), 26, m.MUTED), m.label(state, 28, m.GREEN if c.listed > 0 else m.MUTED, true)]), _wide(m.button("Bak", func(): m.go("garage", c), BEIGE), 150)], 16)]))
+		m.body.add_child(m.card([m.row([photo(c, Vector2(200, 128)), _lines([m.label(m.model_name(c), 32, m.INK, true), m.label("Maliyeti %s" % Data.money(int(c.get("paid", 0)) + int(c.get("spent", 0))), 26, m.MUTED), m.label(state, 28, m.GREEN if c.listed > 0 else m.MUTED, true)]), _wide(m.button("Bak", m.to_car.bind(c), BEIGE), 150)], 16)]))
 	# Tabela
 	var e := LineEdit.new()
 	e.text = Game.place_name()
@@ -1040,7 +1040,7 @@ func _bring_b(model: String) -> Button:
 	if not Game.gift_of(model).is_empty():
 		if m.where != "in":
 			return m.button("Garajında duruyor", func(): m.harita.show_place("garaj"), m.GREEN)
-		return m.button("Garajında, git", func(): m.go("garage", Game.gift_of(model)), m.GREEN)
+		return m.button("Garajında, git", m.to_car.bind(Game.gift_of(model)), m.GREEN)
 	return m.button("Garajıma getir", _bring.bind(model), m.YELLOW)
 
 func _bring(model: String) -> void:
@@ -1137,7 +1137,7 @@ func ad() -> void:
 	var d: Dictionary = Data.MODELS[c.model]
 	var rows := []
 	for q in [["İlan no", "%d" % (1048000 + int(c.id) * 37)], ["Yıl", str(c.year)], ["Kilometre", m.km(c)], ["Renk", c.color], ["Motor gücü", "%d beygir" % d.hp],
-			["Çekiş", "Arkadan itiş" if d.drive == "R" else "Önden çekiş"], ["Vites", "Düz"], ["Hasar durumu", "Satıcı: " + ("hatasız" if told.is_empty() else Game.names(told))], ["Muayene", Bakim.ad_text(c)], ["Kimden", Satici.who(c)], ["Puanı", Satici.stars(c)], ["Piyasa", rate(c.model)]]:
+			["Çekiş", "Arkadan itiş" if d.drive == "R" else "Önden çekiş"], ["Vites", "Düz"], ["Fren", Game.aids(c)], ["Hasar durumu", "Satıcı: " + ("hatasız" if told.is_empty() else Game.names(told))], ["Muayene", Bakim.ad_text(c)], ["Kimden", Satici.who(c)], ["Puanı", Satici.stars(c)], ["Piyasa", rate(c.model)]]:
 		var a: Label = m.label(q[0], 31, m.MUTED)
 		a.size_flags_stretch_ratio = 0.55
 		rows.append(m.row([a, m.label(q[1], 31, m.INK, true)]))
@@ -1181,7 +1181,7 @@ func chat() -> void:
 	elif c.has("kapora") and not c.has("verilen"):
 		m.body.add_child(m.button("Kapora gönder: %s" % Data.money(c.kapora), deposit.bind(c), Color("e6d9b8")))
 	if c.loc:
-		m.body.add_child(m.row([m.button("Yol tarifi", func(): guide(c), m.YELLOW), m.button("Taksiyle git: %s" % Data.money(Game.TAXI), func(): taxi(c), BEIGE)]))
+		m.body.add_child(m.row([m.button("Yol tarifi", func(): guide(c), m.YELLOW), m.button("Taksiyle git: %s" % Data.money(Game.taxi_cost(Game.far_of(m.outside.here(), City.spot(c.spot).pos))), func(): taxi(c), BEIGE)]))
 	var asked: Array = c.chat.map(func(q): return q[0])
 	for id in Data.ASKS:
 		if id in asked or typing != "" or c.has("kacti"):
@@ -1237,7 +1237,7 @@ func guide(c: Dictionary) -> void:
 	m.toast("Haritadaki mavi yolu izle: " + street(c), 3)
 
 func taxi(c: Dictionary) -> void:
-	if Game.s.cash < Game.TAXI:
+	if Game.s.cash < Game.taxi_cost(Game.far_of(m.outside.here(), City.spot(c.spot).pos)):
 		m.toast("Taksiye paran yetmiyor.")
 		return
 	m.outside.taxi(City.spot(c.spot).pos, street(c))

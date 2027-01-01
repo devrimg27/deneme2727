@@ -811,17 +811,22 @@ func show_off(c: Dictionary, here := true) -> bool:
 	m.play("good")
 	return true
 
+## Oyuncunun şehirdeki yeri; içerideyse garajın kapısı.
+func here() -> Vector3:
+	return pos if m.where == "out" and pos != Vector3.ZERO else Harita.home_pos()
+
 func taxi(p: Vector3, name_: String) -> void:
-	Game.s.cash -= Game.TAXI
+	var way := Game.far_of(here(), p)
+	Game.s.cash -= Game.taxi_cost(way)
 	Game._log("yol")
 	Game.commit()
 	m.play("cash")
-	Game.tick(15)
+	Game.tick(Game.ride_min(way))
 	set_goal(null)
 	m.set_world("town")
 	var q := landing(p, 4.5)
 	enter(q, atan2(p.x - q.x, p.z - q.z))
-	m.toast("Taksi bıraktı: " + name_)
+	m.toast("Taksi %d dakikada bıraktı: %s" % [Game.ride_min(way), name_])
 
 ## Ayak basılacak en yakın boş yer. Kaldırım asfalttan, hedefle arasında duvar olmayan yer de duvarın ardından önce gelir.
 func landing(p: Vector3, near := 0.0) -> Vector3:

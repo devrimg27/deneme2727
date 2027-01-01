@@ -921,6 +921,9 @@ func _frame(dt: float) -> void:
 		race.step(dt)
 		_place(ui.size)
 		return
+	Game.driven = int(cur.id) if screen == "drive" and drive and not cur.is_empty() else -1
+	if Game.driven >= 0:
+		Game.drive_at = drive.pos
 	if not ride.is_empty():
 		_ride_step(dt)
 		_place(ui.size)
@@ -2007,6 +2010,17 @@ func go(name: String, c := {}) -> void:
 	draw_screen()
 	scroll.scroll_vertical = 0
 
+## Telefondan arabaya bakmak: garajdaysan yanına gidersin; sokaktaysan ışınlanamazsın, yolu çizilir.
+func to_car(c: Dictionary) -> void:
+	if where == "in":
+		go("garage", c)
+	elif c.has("out"):
+		outside.set_goal(Vector3(c.out[0], 0, c.out[1]), Data.MODELS[c.model].name)
+		go("walk")
+		toast("Araban bıraktığın yerde, mavi yolu izle.", 3)
+	else:
+		harita.show_place("garaj")
+
 func draw_screen() -> void:
 	get_viewport().use_occlusion_culling = true
 	for n in body.get_children() + foot.get_children() + pins.get_children():
@@ -2431,6 +2445,7 @@ func _s_garage() -> void:
 	_tabs(g, c)
 	body.add_child(row([label(model_name(c), 44, INK, true), _fit(phone.ask_price(c))]))
 	body.add_child(label("%s   %d beygir   Benzin %%%d   Maliyetin: %s" % [km(c), roundi(Game.power(c)), roundi(c.fuel), Data.money(c.paid + c.spent)], 31, MUTED))
+	body.add_child(label(Game.aids(c) + ".", 29, MUTED))
 	body.add_child(row([button("Arabaya bin", func():
 		if not refuse(c):
 			enter_car(func(): start_drive(c)), PETROL), button("Özelleştir", func(): go("work"), PETROL)]))
@@ -3408,7 +3423,6 @@ func refuse(c: Dictionary, why := "free") -> bool:
 	if why != "test" and float(c.fuel) <= 1:
 		if c.has("out"):
 			ask("Depo boş", "Bu arabada benzin yok. Çekici nereye götürsün?", [["Benzinliğe, depo dolsun:\n%s" % Data.money(Game.rescue_gas(c)), _to_station.bind(c)], ["Garaja:\n%s" % Data.money(Game.tow_cost(c)), func():
-				c.erase("out")
 				_tow_home(c)]] + gift("fuel", "depo bedava dolsun", func():
 				Game.refuel(c, true)
 				toast("Depo doldu, binebilirsin.")
@@ -3643,6 +3657,12 @@ func _drive_step(dt: float) -> void:
 	dials.radar = town.rules.radar_ahead(car_node.position)
 	if v < 6 and trip != "test":
 		story_stop(car_node.position, 15.0)
+	# ABS ayağın altında titrer; kilitlenen tekeri oyuncu ilk seferinde anlasın.
+	if drive.pulse and v > 12 and Engine.get_process_frames() % 6 == 0:
+		Game.buzz(18)
+	if drive.jam > 0.6 and v > 25 and not has_meta("kilit%d" % int(c.id)):
+		set_meta("kilit%d" % int(c.id), true)
+		toast("Tekerler kilitlendi! Bu arabada ABS yok: frene yarım bas ya da bırakıp yeniden bas.", 4)
 	var held := pad.brake
 	_level(squeal, held * clampf(v / 45, 0, 1) * (1.0 if "brakes" in c.defects else 0.6))
 	_marks(v)
@@ -3736,7 +3756,7 @@ func _to_station(c: Dictionary, free := false) -> void:
 	if not free:
 		Game.tow(c)
 	curtain("Çekici benzinliğe götürüyor", func():
-		Game.tick(30)
+		Game.tick(30 if free else Game.tow_min)
 		var paid := Game.pump(c)
 		c.erase("out")
 		outside.talk = {}
@@ -3787,7 +3807,8 @@ func _dry(c: Dictionary) -> void:
 func _tow_home(c: Dictionary, free := false) -> void:
 	if not free:
 		Game.tow(c)
-	Game.tick(30)
+	Game.tick(30 if free else Game.tow_min)
+	c.erase("out")
 	go("garage", c)
 
 ## Kusur sürerken çıktı: fiziği aynı hızla yeniden kur.
@@ -4387,7 +4408,7 @@ func dead_car(c: Dictionary) -> void:
 			cur = c
 			tow_to_mech(c)]] if Game.open("mechanic") else []) + ([["Garaja çeksin: %s" % Data.money(Game.tow_cost(c)), func():
 			Game.tow(c)
-			Game.tick(30)
+			Game.tick(Game.tow_min)
 			c.erase("out")
 			go("garage", c)]] if here else []) + [["Kalsın", Callable()]])
 
