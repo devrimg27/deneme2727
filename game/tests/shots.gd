@@ -443,6 +443,8 @@ func _part_bonds() -> void:
 	close()
 	await frames(10)
 	expect(m.social.gf.get_parent() == m.car_node.chassis and m.social.gf.position.z * m.car_node.eye().z < 0, "yan koltukta oturur")
+	# Garajın içinde inince araba garajda kalır; burada sokağa çıkıp inilir.
+	m.drive.pos = Vector2(m.outside.pos.x, m.outside.pos.z)
 	m.outside.get_out()
 	close()
 	await frames(20)
