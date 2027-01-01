@@ -71,7 +71,7 @@ jobs:
           python3 -c 'import json,sys; [print(q) for q in json.load(open(sys.argv[1]))]' "$RUNNER_TEMP/sonuc.json" || true
           yer=$(grep -oE "storage/browser/[^]]+" "$RUNNER_TEMP/kayit.txt" | head -1 | sed 's#storage/browser/##; s#/$##')
           mkdir -p "$RUNNER_TEMP/cikti"; gcloud storage cp -r "gs://$yer/*" "$RUNNER_TEMP/cikti/" > /dev/null 2>&1 || true
-          find "$RUNNER_TEMP/cikti" -name logcat | while read -r f; do echo "=== $(basename "$(dirname "$f")")"; grep -oE "LAB\|.*" "$f" || echo "ölçüm satırı yok"; grep -E "FATAL|SCRIPT ERROR|lowmemorykiller.*alsatusta|Fatal signal" "$f" | cut -c1-200 | head -10; done
+          find "$RUNNER_TEMP/cikti" -name logcat | while read -r f; do echo "=== $(basename "$(dirname "$f")")"; grep -oE "LAB\|.*" "$f" || echo "ölçüm satırı yok"; grep -E "FATAL|SCRIPT ERROR|lowmemorykiller.*alsatusta|Fatal signal" "$f" | cut -c1-200 | head -10; grep -E "DEBUG +: +#[0-9]+ pc|am_crash|am_proc_died|ApplicationExitInfo" "$f" | cut -c1-260 | head -40; done
           rm -f "$RUNNER_TEMP"/cikti/*.apk
           find "$RUNNER_TEMP/cikti" -name logcat | while read -r f; do echo "--- $(basename "$(dirname "$f")") $(wc -l < "$f") satır"; grep -iE "godot|alsatusta|AndroidRuntime|DEBUG  *:" "$f" | grep -vE "LAB\|" | cut -c1-230 | awk 'NR<=70' ; done
           # Çıktı dosyasına herkes ulaşamaz: filmden birkaç kare de kayda yazılır (RESIM, R64 satırları).

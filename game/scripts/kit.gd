@@ -34,11 +34,13 @@ static func last_end() -> String:
 	var l = man.getHistoricalProcessExitReasons(ctx.getPackageName(), 0, 10) if man else null
 	if l == null or int(l.size()) == 0:
 		return "kayıt yok"
+	var raw := []
 	for i in int(l.size()):
 		var q = l.get(i)
+		raw.append("%d/%d/%d" % [int(q.getReason()), int(q.getStatus()), int(q.getImportance())])
 		if bad_end(int(q.getReason()), int(q.getImportance())):
 			return "%s, %d saat önce" % [end_text(int(q.getReason()), int(q.getStatus()), int(q.getImportance()), int(q.getRss()), str(q.getDescription())), int((Time.get_unix_time_from_system() - int(q.getTimestamp()) / 1000.0) / 3600)]
-	return "kötü kayıt yok"
+	return "kötü kayıt yok: " + " ".join(raw.slice(0, 4))
 
 static func bad_end(why: int, rank: int) -> bool:
 	return why in [4, 5, 6] or (why in [0, 2, 3, 9, 13] and rank <= 125)
