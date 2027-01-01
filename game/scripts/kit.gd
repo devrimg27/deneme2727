@@ -34,15 +34,17 @@ static func last_end() -> String:
 	var l = man.getHistoricalProcessExitReasons(ctx.getPackageName(), 0, 10) if man else null
 	if l == null or int(l.size()) == 0:
 		return "kayıt yok"
-	# Kaydın alanları tek tek sorulunca yanlış geliyor; Android'in kendi yazısı tek seferde okunur.
+	# Listenin get()'i Godot'nun kendi get()'iyle karışır, kayıt boş gelir: bütün liste yazı olarak okunur.
 	var raw := []
-	for i in int(l.size()):
-		var q := read_end(str(l.get(i).toString()))
+	for t in str(l.toString()).split("ApplicationExitInfo(").slice(1):
+		var q := read_end(t)
 		if q.why < 0:
 			return "okunamadı: " + q.text.left(160)
 		raw.append("%d/%d/%d" % [q.why, q.status, q.rank])
 		if bad_end(q.why, q.rank):
 			return "%s, %s" % [end_text(q.why, q.status, q.rank, q.rss, q.more), q.at]
+	if raw.is_empty():
+		return "okunamadı: " + str(l.toString()).left(160)
 	return "kötü kayıt yok: " + " ".join(raw.slice(0, 4))
 
 ## "ApplicationExitInfo(timestamp=2027-01-01 20:11:12.345 pid=.. reason=5 (APP CRASH(NATIVE)) status=11 importance=100 pss=.. rss=1.2GB description=.. state=..)"
