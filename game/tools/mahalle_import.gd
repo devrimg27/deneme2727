@@ -50,10 +50,29 @@ func _hills(all: Node) -> void:
 
 ## Batıda yayla dağının yeri açılır: oradaki uzak binalar ve ufuk tepeleri kalkar, yolun ağzındaki tepecik yarılır (Dag.hill).
 func _west(all: Node) -> void:
+	# Ufuk tepeleri kesilmez, dağa yaklaştıkça ovaya iner: kesik uçları gökte durmaz.
+	var box := [Rect2(-886, -415, 600, 520), Rect2(DorukData.X0 - 12, DorukData.Z0 - 12, DorukData.W + 24, DorukData.H + 12)]
+	for m: MeshInstance3D in _parts(all, "p_tepe*"):
+		var me := ArrayMesh.new()
+		for s in m.mesh.get_surface_count():
+			var a := m.mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			for i in v.size():
+				var p := m.transform * v[i]
+				for r: Rect2 in box:
+					var d := Vector2(maxf(maxf(r.position.x - p.x, p.x - r.end.x), 0.0), maxf(maxf(r.position.y - p.z, p.z - r.end.y), 0.0)).length()
+					if p.y > 0.0:
+						v[i].y = lerpf(-3.0, p.y, smoothstep(10.0, 330.0, d)) - m.position.y
+						p.y = v[i].y + m.position.y
+			a[Mesh.ARRAY_VERTEX] = v
+			me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			me.surface_set_material(s, m.mesh.surface_get_material(s))
+		m.mesh = me
 	var gone := 0
 	for once in 1:
 		for m: MeshInstance3D in _parts(all, "p_*"):
-			if (m.transform * m.get_aabb()).position.x > -286.0:
+			var bb := m.transform * m.get_aabb()
+			if bb.position.x > -286.0 and bb.position.z > -302.0:
 				continue
 			var me := ArrayMesh.new()
 			for s in m.mesh.get_surface_count():
@@ -63,8 +82,11 @@ func _west(all: Node) -> void:
 				var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 				for i in range(0, ix.size(), 3):
 					var c := m.transform * ((v[ix[i]] + v[ix[i + 1]] + v[ix[i + 2]]) / 3.0)
-					if maxf(v[ix[i]].y, maxf(v[ix[i + 1]].y, v[ix[i + 2]].y)) + m.position.y < 1.2 or not (c.x < -286.0 and c.x > -885.0 and c.z > -415.0 and c.z < 105.0):
+					if maxf(v[ix[i]].y, maxf(v[ix[i + 1]].y, v[ix[i + 2]].y)) + m.position.y < 1.2 or not (c.x < -286.0 and c.x > -885.0 and c.z > -415.0 and c.z < 105.0 or c.x > DorukData.X0 - 75 and c.x < DorukData.X0 + DorukData.W + 12 and c.z < -300.0 and c.z > DorukData.Z0 - 12):
 						keep.append_array(ix.slice(i, i + 3))
+						# Uzak binaların yalnız şehre bakan yüzü vardı; dağdan bakınca arkaları da görünür.
+						if String(m.name).begins_with("p_uzak") and absf((v[ix[i + 1]] - v[ix[i]]).cross(v[ix[i + 2]] - v[ix[i]]).normalized().y) < 0.5:
+							keep.append_array([ix[i], ix[i + 2], ix[i + 1]])
 				if keep.is_empty():
 					continue
 				a[Mesh.ARRAY_INDEX] = keep
@@ -76,7 +98,7 @@ func _west(all: Node) -> void:
 	var hit := 0
 	for m: MeshInstance3D in all.find_children("p_*", "MeshInstance3D", true, false):
 		var b := m.transform * m.get_aabb()
-		if b.position.x > -257.0 or b.position.z > -8.0 or b.end.z < -48.0 or String(m.name).begins_with("p_uzak") or String(m.name).begins_with("p_tepe"):
+		if (b.position.x > -257.0 or b.position.z > -8.0 or b.end.z < -48.0) and (b.position.z > -186.0 or b.position.x > Dag.AX + 34 or b.end.x < Dag.AX - 34) or String(m.name).begins_with("p_uzak") or String(m.name).begins_with("p_tepe"):
 			continue
 		var me := ArrayMesh.new()
 		for s in m.mesh.get_surface_count():
@@ -84,7 +106,9 @@ func _west(all: Node) -> void:
 			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 			for j in v.size():
 				var p := m.transform * v[j]
-				if p.x < -256.0 and p.y > 0.0 and absf(p.z - Dag.ZA) < 19.0:
+				if p.y > 0.0 and p.y < 0.2 and absf(p.x - Dag.AX) < 7.3 and p.z < -186.5 and p.z > -190.3: # Doruk yolunun ağzındaki bordür
+					v[j].y -= p.y + 0.06
+				elif p.y > 0.0 and Dag.hill(p.x, p.z) < 1.0:
 					v[j].y -= p.y * (1.0 - Dag.hill(p.x, p.z)) + 0.1 * (1.0 - Dag.hill(p.x, p.z))
 					hit += 1
 			a[Mesh.ARRAY_VERTEX] = v

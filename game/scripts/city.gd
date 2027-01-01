@@ -76,7 +76,7 @@ func _parked(ms: Array) -> void:
 						if spot(k).pos.distance_to(o) < 7.5:
 							free = false
 					# Köprü ve pist yolunun ağzına park edilmez; ızgara bu iki sapağı bilmez.
-					if free and (o.x > 880.0 and (absf(o.z - Dogu.ZA) < 17.0 or absf(o.z - Dogu.ZB) < 17.0) or o.x < -244.0 and absf(o.z - Dag.ZA) < 17.0):
+					if free and (o.x > 880.0 and (absf(o.z - Dogu.ZA) < 17.0 or absf(o.z - Dogu.ZB) < 17.0) or o.x < -244.0 and absf(o.z - Dag.ZA) < 17.0 or o.z < -170.0 and absf(o.x - Dag.AX) < 17.0):
 						i += 1
 						continue
 					if free:
@@ -203,7 +203,7 @@ func sync() -> void:
 	for c in Game.s.garage:
 		if c.has("out") and int(c.id) != skip:
 			want[int(c.id)] = {"c": c, "pos": Vector3(c.out[0], 0, c.out[1]), "angle": float(c.out[2]), "mine": true}
-			if c.out[0] < Dag.EAST:
+			if Dag.near(want[int(c.id)].pos):
 				want[int(c.id)].pos.y = Dag.height(want[int(c.id)].pos)
 			if Tamir.working(c) and int(c.tamir.bay) < 2:
 				want[int(c.id)].merge({"bay": int(c.tamir.bay), "pos": Vector3(c.out[0], Tamir.inside().y, c.out[1])}, true)

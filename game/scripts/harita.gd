@@ -313,11 +313,11 @@ func tap(p: Vector2) -> void:
 		var at3 := Vector3(w.x, 0, w.y)
 		if not plan.inside(at3):
 			return
-		if at3.x > 905:
+		if at3.x > 905 and not Dag.here(at3):
 			at3 = Vector3(893, 0, Dogu.ZA if at3.z < -56 else Dogu.ZB)
-		var up := at3.x < Dag.EDGE
+		var up := Dag.here(at3)
 		if up:
-			at3 = Dag.road[Dag.at(at3)]
+			at3 = Dag.alan(at3).road[Dag.at(at3)]
 		# Boş bir yere dokunursa en yakın yola bayrak diker.
 		if not up:
 			at3 = plan.road_mid(plan._road_near(at3))
@@ -372,6 +372,15 @@ func _draw_ground() -> void:
 		bends.append(Vector2(q.x, q.z))
 	for w in [[12.0, Color("40463f")], [8.6, Color("fbf8ee")]]:
 		ground.draw_polyline(bends, w[1], w[0])
+	# Kuzeydoğu: Doruk
+	ground.draw_rect(Rect2(DorukData.X0, DorukData.Z0, DorukData.W, DorukData.H), Color("4f6a48"))
+	for q in [[200.0, Vector2(900, -640), Color("6b8068")], [130.0, Vector2(960, -690), Color("93a096")], [72.0, Vector2(1024, -760), Color("dfe6ea")], [34.0, DorukData.VILLAGE, Color("c9d2d4")]]:
+		ground.draw_circle(q[1], q[0], q[2])
+	bends = PackedVector2Array([Vector2(Dag.AX, -182)])
+	for q in Dag.alan(Vector3(900, 0, 0)).road:
+		bends.append(Vector2(q.x, q.z))
+	for w in [[12.0, Color("40463f")], [8.6, Color("fbf8ee")]]:
+		ground.draw_polyline(bends, w[1], w[0])
 	# Doğu: çim, köprü yolu, test pisti
 	ground.draw_rect(Rect2(945, -110, 530, 260), Color("6f8f52"))
 	ground.draw_rect(Rect2(945, 105, 55, 46), Color("4d86a8"))
@@ -389,7 +398,7 @@ func _draw_top() -> void:
 			top.draw_line(at(route[i]), at(route[i + 1]), w[1], w[0])
 			top.draw_circle(at(route[i]), w[0] / 2, w[1])
 	var used: Array[Rect2] = []
-	for q in [["ESKİ MAHALLE", Vector3(-20, 0, -118)], ["YENİ ŞEHİR", Vector3(620, 0, -250)], ["DENİZ", Vector3(300, 0, 150)], ["YAYLA", Vector3(-560, 0, -330)]]:
+	for q in [["ESKİ MAHALLE", Vector3(-20, 0, -118)], ["YENİ ŞEHİR", Vector3(620, 0, -250)], ["DENİZ", Vector3(300, 0, 150)], ["YAYLA", Vector3(-560, 0, -330)], ["DORUK", Vector3(860, 0, -800)]]:
 		var s := f.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 40)
 		top.draw_string_outline(f, at(q[1]) - Vector2(s.x / 2, 0), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 40, 10, Color(m.INK, 0.35))
 		top.draw_string(f, at(q[1]) - Vector2(s.x / 2, 0), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color(1, 1, 1, 0.62))

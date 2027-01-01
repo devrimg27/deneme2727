@@ -7,6 +7,7 @@ uniform sampler2DArray nor : repeat_enable, filter_linear_mipmap;
 global uniform float ince;
 uniform float arazi = 0.0;
 uniform float zirve = 0.0; // kışın yükseklerde hiç kalkmayan kar
+uniform vec2 ust = vec2(25.0, 95.0); // onun başladığı ve tam tuttuğu yükseklik
 const vec3 PAL[9] = {vec3(1.0), vec3(0.42, 0.44, 0.45), vec3(0.2, 0.21, 0.215), vec3(0.72, 0.1, 0.06), vec3(0.78, 0.78, 0.76), vec3(0.66, 0.65, 0.6), vec3(0.72, 0.5, 0.36), vec3(1.5, 1.35, 0.9), vec3(1.15, 1.13, 1.1)};
 // Fotoğrafların parlaklığı gerçek yansıtmaya indirilir.
 const vec3 CIM = vec3(0.27, 0.285, 0.29);
@@ -43,7 +44,7 @@ void fragment() {
 		vec3 ab = abs(n);
 		vec2 yq = ab.x > ab.z ? wp.zy : wp.xy;
 		vec3 kq = vec3(yq / 7.0, 1.0);
-		vec3 kaya = texture(col, kq).rgb * (0.65 + 0.9 * texture(col, vec3(yq / 29.0, 1.0)).g) * KAYA;
+		vec3 kaya = mix(texture(col, vec3(yq / 37.0, 1.0)).rgb, texture(col, kq).rgb, 0.25 + 0.6 * yakin) * (0.65 + 0.9 * texture(col, vec3(yq / 29.0, 1.0)).g) * KAYA;
 		float dik = 1.0 - n.y + (macro - 0.35) * 0.16;
 		float kt = smoothstep(0.23, 0.36, dik + 0.12 * (kaya.g - 0.3));
 		float tt = smoothstep(0.07, 0.2, dik + 0.2 * (top.g - 0.25)) * 0.85;
@@ -86,7 +87,7 @@ void fragment() {
 	} else {
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	}
-	float kat = clamp(hava.y * (1.0 + wp.y * 0.012) + zirve * smoothstep(25.0, 95.0, wp.y), 0.0, 1.3);
+	float kat = clamp(hava.y * (1.0 + wp.y * 0.012) + zirve * smoothstep(ust.x, ust.y, wp.y), 0.0, 1.3);
 	float islak = hava.x * smoothstep(0.3, 0.8, n.y);
 	if (islak > 0.01) {
 		c *= mix(1.0, yol ? 0.56 : 0.78, islak);
@@ -100,7 +101,10 @@ void fragment() {
 	if (kat > 0.01) {
 		float doku = texture(col, vec3(wp.xz / 2.3, 2.0)).g;
 		float ort = smoothstep(0.0, 0.45, kat * 1.5 - 0.5 * (1.0 - doku) - 0.3 * (1.0 - macro)) * smoothstep(0.35, 0.72, n.y + 0.12 * (doku - 0.3));
-		vec3 kar = vec3(0.62, 0.645, 0.68) * (0.84 + 0.3 * doku);
+		// Rüzgârın dizdiği dalgalar ve geniş yığıntılar: kar düz beyaz bir örtü değildir.
+		float yel = texture(col, vec3(wp.x / 9.0 + wp.z / 31.0, wp.z / 2.6, 2.0)).g;
+		float yig = texture(col, vec3(wp.xz / 83.0, 2.0)).g;
+		vec3 kar = vec3(0.47, 0.5, 0.55) * (0.62 + 0.32 * doku + 0.3 * yel + 0.55 * yig);
 		if (yol) {
 			// Dağ yolu tuzlanmaz: iki sıra teker izi.
 			float iz = abs(abs(abs(UV.x) - 1.75) - 0.72);

@@ -80,6 +80,8 @@ static func deck(p: Vector3) -> float:
 
 ## Yerin türü (World._val ile aynı); şehre aitse 255.
 static func val(p: Vector3) -> int:
+	if p.z < Dag.RIM: # orası Doruk
+		return 255
 	if p.x < 990.0 and p.z > -92.0 and not _under(p):
 		var q := along(p)
 		var off := absf(q.y)
@@ -90,14 +92,14 @@ static func val(p: Vector3) -> int:
 	return _cell(p)
 
 static func in_track(p: Vector3) -> bool:
-	return p.x > GATE + 2.0 and p.z < 150.0
+	return p.x > GATE + 2.0 and p.z < 150.0 and p.z > Dag.RIM
 
 static func on_road(p: Vector3) -> bool:
 	return p.x > 905.0
 
 ## Yoldan sokağa kadar olan noktalar: önce sokağın ağzı. Doğuda değilse boş.
 static func way(p: Vector3) -> Array:
-	if p.x < 906.0:
+	if p.x < 906.0 or p.z < Dag.RIM:
 		return []
 	if deck(p) > NONE and absf(p.z - ZB) > 5.2 or p.z > 150.0 or p.z < ZA + 8.0 and p.x < 940.0:
 		var s := along(p).x

@@ -38,6 +38,7 @@ func _ready() -> void:
 	Game.s.story.at = Story.CHAPTERS.size()
 	m.set_world("town")
 	_shape(m.town)
+	_shape2(m.town)
 	_deals()
 	if not OS.has_environment("YOL"):
 		await _hands()
@@ -47,6 +48,36 @@ func _ready() -> void:
 		await _view()
 	print("YAYLA TAMAM" if bad == 0 else "YAYLA BOZUK %d" % bad)
 	get_tree().quit(int(bad > 0))
+
+## Doruk: kuzeydoğudaki dağ.
+func _shape2(w: World) -> void:
+	w.doruk.bring()
+	var r := w.doruk.rd
+	var steep := 0.0
+	var off := 0
+	for i in range(1, r.size() - 1):
+		steep = maxf(steep, absf(r[i + 1].y - r[i].y) / Vector2(r[i + 1].x - r[i].x, r[i + 1].z - r[i].z).length())
+		for k in 4:
+			var p := r[i].lerp(r[i + 1], k / 4.0)
+			off += int(w._val(p) != 0 or absf(w.ground(p) - p.y) > 0.35 or not w.inside(p))
+	expect(off == 0, "Doruk yolu boydan boya asfalt (%d bozuk)" % off)
+	expect(steep > 0.12 and steep < 0.16 and r[-1].y > 135, "Doruk %.0f m, en dik %%%.1f" % [r[-1].y, steep * 100])
+	var on := DorukData.TREES.filter(func(t): return Dag.val(Vector3(t[0], 0, t[2])) != 2)
+	expect(on.is_empty(), "Doruk yolunda ağaç yok %s" % str(on.slice(0, 4)))
+	var home := Harita.home_pos()
+	for q in [[home, r[-1]], [r[-1], home], [Yayla.spot().pos, r[-1]]]:
+		var way := w.route(q[0], q[1])
+		var jump := 0.0
+		for i in range(2, way.size() - 1):
+			jump = maxf(jump, Vector2(way[i].x - way[i - 1].x, way[i].z - way[i - 1].z).length())
+		if jump > 22:
+			for i in range(1, way.size()):
+				if way[i].distance_to(way[i - 1]) > 22:
+					print(way.slice(i - 3, i + 3))
+		expect(way.size() > 100 and jump < 22 and way[-1].distance_to(q[1]) < 1, "yol çizilir, kopmaz (%.0f m)" % jump)
+	Hava.data()
+	expect(Hava.snow_at(r[-1]) > 0.4 and Hava.snow_at(r[20]) < 0.1, "Doruk'un başında kar hiç kalkmaz")
+	expect(Dag.val(Vector3(700, 0, 0)) == 255 and not Dag.near(Vector3(826, 0, -180)), "şehir dağ sayılmaz")
 
 func _shape(w: World) -> void:
 	Dag.at(Vector3.ZERO)
@@ -240,15 +271,18 @@ func follow(pts: Array, speed: float, secs: float, stop: Callable) -> bool:
 			return true
 	return false
 
+func _line(r: PackedVector3Array, from: Vector2) -> Array:
+	var pts := [from]
+	for i in range(2, r.size() - 4):
+		var t := ((r[i + 1] - r[i]) * Vector3(1, 0, 1)).normalized()
+		pts.append(Vector2(r[i].x - t.z * 1.9, r[i].z + t.x * 1.9))
+	return pts
+
 func _climb() -> void:
-	var pts := [Vector2(-254, -26.2)]
-	for i in range(2, Dag.road.size() - 4):
-		var a: Vector3 = Dag.road[i]
-		var t: Vector3 = (Dag.road[i + 1] - a) * Vector3(1, 0, 1)
-		t = t.normalized()
-		pts.append(Vector2(a.x - t.z * -1.0 * -1.9, a.z + t.x * 1.9))
-	for q in [["poyraz", 0.0, false, 55.0, true], ["poyraz", 0.8, false, 40.0, false], ["poyraz", 0.8, true, 40.0, true], ["keci", 0.8, false, 38.0, true]]:
+	for q in [["zirve", 0.8, false, 42.0, true, true], ["toros", 0.0, false, 46.0, true, true], ["poyraz", 0.0, false, 55.0, true], ["poyraz", 0.8, false, 40.0, false], ["poyraz", 0.8, true, 40.0, true], ["keci", 0.8, false, 38.0, true]]:
 		_winter(q[1])
+		var north: bool = q.size() > 5
+		var pts := _line(m.town.doruk.rd, Vector2(827.9, -184)) if north else _line(Dag.road, Vector2(-254, -26.2))
 		if q[1] == 0.0:
 			Game.s.day = 24
 			Hava.data().an = Game.now()
@@ -259,17 +293,17 @@ func _climb() -> void:
 				c.gergi[str(i)] = 1.0
 		Game.s.garage = [c]
 		Yayla.data().kurtar = {"day": Game.s.day, "done": [0, 1]}
-		m.start_drive(c, [-247.0, -26.2, PI])
+		m.start_drive(c, [827.9, -178.0, PI / 2] if north else [-247.0, -26.2, PI])
 		m.modal.visible = false
 		m.pad.set_process(false)
 		m.town.city.traffic.clear()
 		m.ctl.tap("motor")
 		await frames(120)
-		if q[0] == "keci":
+		if Data.MODELS[c.model].get("four", false):
 			m.drive.mode = 1
 		var top := [0.0, 0.0]
 		var hits := []
-		var ok := await follow(pts, q[3], 260.0 if q[4] else 90.0, func():
+		var ok := await follow(pts, q[3], 260.0 if q[4] or north else 90.0, func():
 			top[0] = maxf(top[0], m.car_node.position.y)
 			top[1] += 1.0 / 60
 			if c.dents.size() > hits.size():

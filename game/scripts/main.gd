@@ -3062,7 +3062,7 @@ func _s_drive() -> void:
 
 func _drive_near() -> String:
 	var p := Vector3(drive.pos.x, 0, drive.pos.y)
-	if p.x < Dag.EDGE:
+	if Dag.here(p):
 		return ""
 	if p.x > 899.0:
 		return "pist" if not town.dogu.paid and p.distance_to(Vector3(Dogu.GATE - 4.0, 0, Dogu.ZB)) < 14.0 and p.x < Dogu.GATE and car_node.position.y < 3.0 else ""

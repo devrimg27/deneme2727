@@ -245,7 +245,7 @@ func step(dt: float) -> void:
 func _camera(dt: float) -> void:
 	var cam: Camera3D = m.cam
 	m.frame(0)
-	cam.near = 0.2 if pos.x > 880 or pos.x < Dag.EDGE and m.screen == "walk" else 0.05
+	cam.near = 0.2 if pos.x > 880 and pos.z > Dag.RIM or Dag.here(pos) and m.screen == "walk" else 0.05
 	var to: Transform3D
 	if not peek.is_empty():
 		peek.t -= dt
@@ -340,7 +340,7 @@ func _context() -> void:
 		var q: Dictionary = m.world.yard.near(pos)
 		t = ("%s: satılık" if q.whole else "%s: bak") % Data.MODELS[q.w.model].name
 		act_do = func(): m.places.look_wreck(q)
-	elif pos.x < Dag.EDGE and _hill() != "":
+	elif Dag.here(pos) and _hill() != "":
 		t = _hill()
 		act_do = _hill_do
 	elif Cami.tap_near(pos):

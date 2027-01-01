@@ -150,14 +150,16 @@ static func icy() -> float:
 
 ## Yerdeki kar: dağda yükseldikçe artar, kışın zirvede hiç kalkmaz (dag.gdshader ile aynı).
 static func snow_at(p: Vector3) -> float:
-	if p.x > Dag.EDGE:
+	if not Dag.here(p):
 		return snow()
+	var n := Dag.doruk(p)
+	var u := Dag.line(n)
 	var h := Dag.height(p)
-	return clampf(snow() * (1.0 + h * 0.012) + Dag.peak() * smoothstep(25.0, 95.0, h), 0.0, 1.3)
+	return clampf(snow() * (1.0 + h * 0.012) + Dag.peak(n) * smoothstep(u.x, u.y, h), 0.0, 1.3)
 
 ## Tuzlanan yollar: çevre yolu, sahil yolu ve büyük caddeler. Karda herkes buradan gidebilir.
 static func salted(world: World, p: Vector3) -> bool:
-	if p.x < Dag.EDGE:
+	if Dag.here(p):
 		return false
 	var c := world.cell_of(p)
 	if not world.is_road(c):

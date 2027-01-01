@@ -10,6 +10,7 @@ var city: City
 var yard: Hurda
 var rules: Kural
 var dag: Dag
+var doruk: Dag
 var dogu: Dogu # köprü yolu ve test pisti
 
 func _photo(id: String, height := 1.6, radius := 30.0, gain := 1.0) -> void:
@@ -126,7 +127,7 @@ func is_road(c: Vector2i) -> bool:
 func inside(p: Vector3) -> bool:
 	if p.x > 899.0 and p.x < 1470.0 and Dogu.val(p) < 4:
 		return true
-	if p.x < Dag.EAST and Dag.val(p) < 4:
+	if Dag.near(p) and Dag.val(p) < 4:
 		return true
 	return p.x > -(ORIGIN.x + 0.5) * T + 1 and p.x < (COLS - ORIGIN.x - 0.5) * T - 1 and p.z > -(ORIGIN.y + 0.5) * T + 1 and p.z < (ROWS - ORIGIN.y - 0.5) * T - 1
 
@@ -140,7 +141,7 @@ func _val(p: Vector3) -> int:
 		var e := Dogu.val(p)
 		if e < 4:
 			return e
-	if p.x < Dag.EAST:
+	if Dag.near(p):
 		var e := Dag.val(p)
 		if e < 4:
 			return e
@@ -156,13 +157,13 @@ const LEVEL := [0.0, 0.15, 0.15, -0.08]
 
 ## Zemin yüksekliği; bordür kenarı yumuşak bir rampa gibidir.
 func ground(p: Vector3) -> float:
-	if p.x > 899.0:
-		var e := Dogu.deck(p)
-		if e > Dogu.NONE:
-			return e
-	elif p.x < Dag.EAST:
+	if Dag.near(p):
 		var e := Dag.deck(p)
 		if e > Dag.NONE:
+			return e
+	elif p.x > 899.0:
+		var e := Dogu.deck(p)
+		if e > Dogu.NONE:
 			return e
 	var h := 0.0
 	for d in [Vector3(0.1, 0, 0.1), Vector3(-0.1, 0, 0.1), Vector3(0.1, 0, -0.1), Vector3(-0.1, 0, -0.1)]:
@@ -196,7 +197,7 @@ func _rise(p: Vector3) -> float:
 func surface(p: Vector3) -> String:
 	if _val(p) == 0:
 		return "asfalt"
-	if p.x > 945.0 or p.x < Dag.EDGE:
+	if Dag.here(p) or p.x > 945.0:
 		return "cim"
 	var c := int(floorf(p.x / T + ORIGIN.x + 0.5))
 	var r := int(floorf(p.z / T + ORIGIN.y + 0.5))
@@ -312,7 +313,7 @@ func route(a: Vector3, b: Vector3) -> Array:
 	var wa := Dogu.way(a) + Dag.way(a)
 	var wb := Dogu.way(b) + Dag.way(b)
 	if not wa.is_empty() and not wb.is_empty() and wa[0] == wb[0]:
-		if wa[0].x < 0: # ikisi de dağ yolunda: aradaki virajlar
+		if wa[0].x < 890: # ikisi de dağ yolunda: aradaki virajlar
 			return [a] + _between(wa, wb) + [b]
 		return [a, b]
 	if not wa.is_empty() or not wb.is_empty():
@@ -537,8 +538,19 @@ func town() -> World:
 	_props()
 	_yard()
 	# Ova; doğuda pistin kendi çimi vardır, orası boş bırakılır.
+	var plain := _skin("dag", {"col": "dag.jpg", "nor": "dag_n.jpg", "arazi": 1.0})
 	for q in [Rect2(-1121, -895, 2066, 1000), Rect2(945, -895, 530, 785), Rect2(1475, -895, 304, 1000)]:
-		Car.box(self, Vector3(q.size.x, 0.1, q.size.y), Vector3(q.get_center().x, -0.2, q.get_center().y), Car.mat(Color("5b6644"), 1.0))
+		var k := SurfaceTool.new()
+		k.begin(Mesh.PRIMITIVE_TRIANGLES)
+		k.set_color(Color(0.6, 0.6, 0.62, 1.0))
+		k.set_normal(Vector3.UP)
+		for c in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+			k.add_vertex(Vector3(q.position.x + q.size.x * c.x, -0.15, q.position.y + q.size.y * c.y))
+		var far := MeshInstance3D.new()
+		far.mesh = k.commit()
+		far.material_override = plain
+		far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(far)
 	var kopru: Node3D = all.get_node_or_null("p_kopru_0")
 	if kopru: # köprü biraz alçalır, güneye kayar: yolu şehre bağlanır
 		kopru.position += Vector3(0, -10.75, 60)
@@ -548,6 +560,9 @@ func town() -> World:
 	dag = Dag.new().setup(self)
 	add_child(dag)
 	dag.build()
+	doruk = Dag.new().setup(self, true)
+	add_child(doruk)
+	doruk.build()
 	add_child(Bozuk.new().setup(self))
 	var sea := MeshInstance3D.new()
 	sea.mesh = PlaneMesh.new()
@@ -703,7 +718,7 @@ func _props() -> void:
 		var at := Transform3D(Basis(Vector3.UP, p[2]).scaled(Vector3.ONE * p[3]), Vector3(p[0], -0.1, p[1]))
 		groups.get_or_add([p[4], floori(p[0] / 56.0), floori(p[1] / 56.0)], []).append(at)
 		shades.get_or_add([TREES[p[4]][0], floori(p[0] / 112), floori(p[1] / 112)], []).append(at)
-	for p in DagData.TREES:
+	for p in DagData.TREES + DorukData.TREES:
 		var at := Transform3D(Basis(Vector3.UP, p[3]).scaled(Vector3(p[4], p[4] * (0.9 + fmod(p[3], 0.35)), p[4])), Vector3(p[0], p[1], p[2]))
 		groups.get_or_add(["ladin", floori(p[0] / 56.0), floori(p[2] / 56.0)], []).append(at)
 	var meshes := {}

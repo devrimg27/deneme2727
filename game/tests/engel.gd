@@ -20,7 +20,7 @@ func shape(m:Mesh)->Shape3D:
 			var s:=ConcavePolygonShape3D.new(); s.backface_collision=true; s.set_faces(fs); cache[m]=s
 	return cache[m]
 func _ready():
-	w=World.new(); add_child(w); w.town()
+	w=World.new(); add_child(w); w.town(); w.doruk.bring()
 	for i in 3: await get_tree().process_frame
 	var nm:=0
 	for m in w.find_children("*","MeshInstance3D",true,false):
@@ -58,7 +58,7 @@ func _ready():
 	var bad := []
 	for j in wall:
 		var p := Vector3(X0 + (j % nx) * st, 0.95, Z0 + (j / nx) * st)
-		if p.z > 103.0 or j % nx in [0, nx - 1]: # deniz kenarı, taranan yerin ucu
+		if p.z > 103.0 or j % nx in [0, nx - 1] or j < nx: # deniz kenarı, taranan yerin ucu
 			continue
 		q.transform.origin = p
 		if sp.intersect_shape(q, 1).is_empty():
