@@ -233,6 +233,7 @@ func work_time(mins: int, text: String, then: Callable) -> void:
 ## Seçilen işler, ustası ve kimin arabası olduğu.
 var picked := []
 var pick_of := -1
+var offered := [] # daha önce listeye çıkan işler: yeni çıkan iş seçili gelir
 var kalfa := false
 
 func mechanic() -> void:
@@ -243,9 +244,11 @@ func mechanic() -> void:
 	var all := Tamir.jobs(c)
 	if pick_of != int(c.id):
 		pick_of = int(c.id)
-		picked = all.duplicate()
+		picked = []
+		offered = []
 		kalfa = false
-	picked = picked.filter(func(d): return d in all)
+	picked = picked.filter(func(d): return d in all) + all.filter(func(d): return not d in offered and not d in picked)
+	offered = all.duplicate()
 	if not c.get("mastered", false):
 		m.body.add_child(m.button("Lifte al, her yerine bak: " + Data.money(Game.CHECKUP), func():
 			var got := Game.checkup(c)
