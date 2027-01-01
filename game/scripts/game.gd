@@ -18,6 +18,7 @@ var s := {}
 
 func _exit_tree() -> void:
 	Car.finish()
+	Kilit.settle()
 	Kilit.clear_tests()
 
 func _ready() -> void:
@@ -2926,8 +2927,9 @@ func finish_race(c: Dictionary, r: Dictionary, kind: String, bet: int, won: bool
 # --- Kayıt ---
 var spare_at := -SPARE_EVERY
 func save_game() -> void:
-	if Kilit.write(SAVE, s) and Time.get_ticks_msec() - spare_at >= SPARE_EVERY:
-		spare()
+	Kilit.later(SAVE, s, func():
+		if Time.get_ticks_msec() - spare_at >= SPARE_EVERY:
+			spare())
 
 ## Az önce sağlam yazılan kaydın kopyası. Kopya da önce yan dosyaya gider, yarım kalırsa eskisi durur.
 func spare() -> void:

@@ -70,6 +70,7 @@ static func open(data: PackedByteArray) -> String:
 
 ## Dosyadaki veri; yoksa, bozuksa ya da elle değiştirilmişse null.
 static func read(path: String) -> Variant:
+	settle()
 	if not FileAccess.file_exists(path):
 		return null
 	var data := FileAccess.get_file_as_bytes(path)
@@ -83,12 +84,53 @@ static func read(path: String) -> Variant:
 
 ## Önce yan dosyaya yazar: yer dolarsa ya da oyun kapanırsa yarım dosya sağlamın üstüne geçmez.
 static func write(path: String, what: Variant) -> bool:
+	settle()
+	return _put(path, JSON.stringify(what))
+
+static func _put(path: String, text: String) -> bool:
 	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if f == null:
 		return false
-	var ok := f.store_buffer(shut(JSON.stringify(what))) and f.get_error() == OK
+	var ok := f.store_buffer(shut(text)) and f.get_error() == OK
 	f.close()
 	return ok and DirAccess.rename_absolute(path + ".tmp", path) == OK
+
+## Kaydın o anki hâli alınır, kilitlemek ve diske yazmak arkada yapılır: yavaş telefonda oyun yazmayı beklemez.
+## Yazma sürerken yenisi gelirse yalnız en sonuncusu yazılır. after: dosya sağlam yazılınca, yine arkada çağrılır.
+static var _lock := Mutex.new()
+static var _next := []
+static var _busy := false
+static var _job := -1
+
+static func later(path: String, what: Variant, after: Callable) -> void:
+	var text := JSON.stringify(what)
+	_lock.lock()
+	_next = [path, text, after]
+	var busy := _busy
+	_busy = true
+	_lock.unlock()
+	if not busy:
+		settle()
+		_job = WorkerThreadPool.add_task(_work)
+
+static func _work() -> void:
+	while true:
+		_lock.lock()
+		var q := _next
+		_next = []
+		if q.is_empty():
+			_busy = false
+		_lock.unlock()
+		if q.is_empty():
+			return
+		if _put(q[0], q[1]):
+			q[2].call()
+
+## Arkadaki yazma bitene kadar bekler: oyun kapanırken, arka plana geçerken, kayıt okunurken.
+static func settle() -> void:
+	if _job >= 0:
+		WorkerThreadPool.wait_for_task_completion(_job)
+		_job = -1
 
 ## Başka telefona taşınan kayıt da kilitli gider.
 static func wrap(d: Dictionary) -> Dictionary:

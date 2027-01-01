@@ -1245,6 +1245,7 @@ func _notification(what: int) -> void:
 		back()
 	elif what == NOTIFICATION_APPLICATION_PAUSED and not Game.s.is_empty() and Game.autosave:
 		keep_place()
+		Kilit.settle() # telefon oyunu her an kapatabilir: kayıt diske inmeden arka plana geçilmez
 		_mark(false)
 	elif what == NOTIFICATION_APPLICATION_RESUMED and is_node_ready():
 		_mark(true)

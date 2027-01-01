@@ -425,6 +425,7 @@ func _old_saves() -> void:
 	Game.s.cash = 4321
 	Game.spare_at = -Game.SPARE_EVERY
 	Game.save_game()
+	Kilit.settle()
 	check(FileAccess.file_exists(Game.SPARE), "ilk kayıtta yedek de yazılır")
 	Game.s.cash = 5555
 	Game.save_game()
@@ -439,6 +440,11 @@ func _old_saves() -> void:
 	Game.spare_at -= Game.SPARE_EVERY
 	Game.save_game()
 	check(Kilit.read(Game.SPARE).cash == 6666, "süre dolunca yedek yenilenir")
+	# Arka arkaya gelen kayıtların en sonuncusu dosyada kalır, yarım dosya kalmaz.
+	for i in 60:
+		Game.s.cash = 7000 + i
+		Game.save_game()
+	check(Kilit.read(Game.SAVE).cash == 7059 and not FileAccess.file_exists(Game.SAVE + ".tmp"), "art arda kayıtta son hâl yazılır")
 
 ## Kasa açıkları: hiçbir düğme art arda basınca ya da eksideyken para basmaz.
 func _guards() -> void:
