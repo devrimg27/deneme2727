@@ -1124,6 +1124,14 @@ func kafe() -> World:
 	Venue.cafe(self)
 	return self
 
+func dugun() -> World:
+	Ic.build(self, "dugun")
+	return self
+
+func ev() -> World:
+	Ic.build(self, "ev")
+	return self
+
 func kuafor() -> World:
 	Venue.salon(self)
 	return self

@@ -114,7 +114,7 @@ static func candle(p: Node3D, at: Vector3, tall := 0.24) -> Node3D:
 	return n
 
 ## Papazın cüppesi: belden ayağa bol kumaş, silindir başlık, göğsünde haç. Otururken dizden aşağı dökülür.
-static func robe(h: Human, c := Color("15151a")) -> void:
+static func robe(h: Human, c := Color("15151a"), plain := false) -> void:
 	_dye(h, c)
 	h.ap.play(h.pose if h.pose != "" else h.idle)
 	h.ap.advance(0.4)
@@ -157,6 +157,8 @@ static func robe(h: Human, c := Color("15151a")) -> void:
 	n.mesh = st.commit()
 	n.material_override = Dress._cloth(c)
 	h.sk.add_child(n)
+	if plain:
+		return
 	# Başlık
 	var cap := Dress._on_head(h)
 	var p: Node3D = cap.get_meta("in")

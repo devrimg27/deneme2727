@@ -2,7 +2,9 @@ class_name Human
 extends Node3D
 ## İskeletli insan (Microsoft Rocketbox). Hareketler gerçek hareket kayıtlarıdır; +z yöne bakar.
 
-const WOMEN := ["nurten", "ece", "sultan", "y1", "y2", "y3", "y9", "kadin", "ortulu"]
+const WOMEN := ["nurten", "ece", "sultan", "y1", "y2", "y3", "y9", "kadin", "ortulu", "gelin_elif", "gelin_kadin", "gelin_ortulu", "kiz"]
+## Çocukların kalça yüksekliği büyüklerinkine göre: hareket kaydı bu oranda alçalır.
+const KIDS := {"kiz": 0.757 / 0.923, "oglan": 0.707 / 0.895}
 ## Yürüyüş kaydının kendi hızı (m/sn): ayak kaymasın diye oynatma hızı buna göre ayarlanır.
 const PACE := {"yuru": [1.01, 1.21], "yuru2": [1.35, 1.32], "gez": [0.69, 1.21], "kos": [2.88, 2.77]}
 static var libs := {}
@@ -54,17 +56,52 @@ static func _sac(src: BaseMaterial3D) -> ShaderMaterial:
 		_deriler[src.albedo_texture] = n
 	return _deriler[src.albedo_texture]
 
+## Düğün hareketleri (alkış, sevinç, oyun) yalnız gerekince yüklenir.
+static func party() -> void:
+	if libs.has("sen"):
+		return
+	libs["sen"] = true
+	for sex in ["erkek", "kadin"]:
+		var n: Node = Kit.scene("res://models/insan/hareket_sen_%s.glb" % sex).instantiate()
+		_clips(n, _lib(sex))
+		n.free()
+	for k in KIDS:
+		if libs.has(k):
+			_shrink(k, _lib("kadin" if k in WOMEN else "erkek"), libs[k])
+
+static func _shrink(sex: String, big: AnimationLibrary, kid: AnimationLibrary) -> void:
+	for k in big.get_animation_list():
+		if kid.has_animation(k):
+			continue
+		var an: Animation = big.get_animation(k).duplicate()
+		for i in an.get_track_count():
+			if an.track_get_type(i) == Animation.TYPE_POSITION_3D:
+				for j in an.track_get_key_count(i):
+					an.track_set_key_value(i, j, an.track_get_key_value(i, j) * KIDS[sex])
+		kid.add_animation(k, an)
+
+static func _clips(n: Node, l: AnimationLibrary) -> void:
+	var a: AnimationPlayer = n.find_children("*", "AnimationPlayer", true, false)[0]
+	for k in a.get_animation_list():
+		if l.has_animation(k):
+			continue
+		var an: Animation = a.get_animation(k).duplicate()
+		an.loop_mode = Animation.LOOP_NONE if k in ["hayir", "evet", "omuz"] else Animation.LOOP_LINEAR
+		for i in an.get_track_count():
+			an.track_set_path(i, NodePath("Skeleton3D:" + String(an.track_get_path(i).get_concatenated_subnames())))
+		l.add_animation(k, an)
+
 static func _lib(sex: String) -> AnimationLibrary:
 	if not libs.has(sex):
+		if KIDS.has(sex):
+			var kid := AnimationLibrary.new()
+			var big := _lib("kadin" if sex in WOMEN else "erkek")
+			_shrink(sex, big, kid)
+			libs[sex] = kid
+			return kid
 		var n: Node = Kit.scene("res://models/insan/hareket_%s.glb" % sex).instantiate()
-		var a: AnimationPlayer = n.find_children("*", "AnimationPlayer", true, false)[0]
 		var l := AnimationLibrary.new()
-		for k in a.get_animation_list():
-			var an: Animation = a.get_animation(k).duplicate()
-			an.loop_mode = Animation.LOOP_NONE if k in ["hayir", "evet", "omuz"] else Animation.LOOP_LINEAR
-			for i in an.get_track_count():
-				an.track_set_path(i, NodePath("Skeleton3D:" + String(an.track_get_path(i).get_concatenated_subnames())))
-			l.add_animation(k, an)
+		_clips(n, l)
 		n.free()
 		libs[sex] = l
 	return libs[sex]
@@ -83,6 +120,14 @@ var ahead := [false, false]
 var who := ""
 
 func build(name_: String) -> Human:
+	_build(name_)
+	if who == "y1": # başörtülü komşular oyuncunun başörtülü hâline benzemesin
+		var t: Array = [["Beyaz", "Lacivert"], ["Mavi", "Siyah"], ["Pembe", "Gri"], ["Bej", "Haki"], ["Yeşil", "Siyah"]][randi() % 5]
+		Dress.swap(self, ["gomlek", "uzun"], "", Dress.PLAIN.merged({"ust": t[0], "alt": t[1]}, true))
+		Dress.scarf(self, Color(["5b6f8c", "8a5a6b", "6e7f5a", "b59a72", "7a5c86"][randi() % 5]))
+	return self
+
+func _build(name_: String) -> Human:
 	who = name_
 	var n: Node3D = Kit.scene("res://models/insan/%s.glb" % who).instantiate()
 	add_child(n)
@@ -112,13 +157,18 @@ func build(name_: String) -> Human:
 				mt.roughness = 0.52
 				if not World.lite:
 					m.set_surface_override_material(s, _sac(mt))
+			elif mt.resource_name == "duvak":
+				mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+			elif mt.resource_name == "etek":
+				mt.cull_mode = BaseMaterial3D.CULL_DISABLED
 			elif mt.resource_name == "bas" or not World.lite:
 				m.set_surface_override_material(s, _deri(mt, who, mt.resource_name == "bas"))
 	ap = AnimationPlayer.new()
 	sk.get_parent().add_child(ap)
 	ap.root_node = NodePath("..")
 	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	ap.add_animation_library("", _lib("kadin" if girl else "erkek"))
+	ap.add_animation_library("", _lib(who if KIDS.has(who) else "kadin" if girl else "erkek"))
 	t = randf() * 10
 	idle = ["dur", "dur2", "bak" if girl else "dur3"].pick_random()
 	walk = ["yuru", "yuru2"].pick_random()

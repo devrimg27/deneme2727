@@ -78,6 +78,9 @@ CLIPS = {
               "comel": "m_crouch_idle", "dusun": "m_gestic_thoughtful_01", "otur": "m_sit_chair_idle_neutral_01", "calis": "m_work_mid", "omuz": "m_gestic_shrug_01"},
     "kadin": {"yuru": "f_walk_neutral_01", "yuru2": "f_walk_neutral_02", "kos": "f_run_neutral_01", "dur": "f_idle_neutral_01", "dur2": "f_idle_neutral_03", "bak": "f_idle_look_around_01", "konus": "f_gestic_talk_neutral_01", "konus2": "f_gestic_talk_neutral_02",
               "kiz": "f_gestic_talk_angry_01", "dinle": "f_gestic_listen_neutral_01", "hayir": "f_gestic_listen_deny_01", "evet": "f_gestic_listen_accept_01", "mesaj": "f_cell_phone_textmessage", "dusun": "f_gestic_thoughtful_01", "comel": "f_crouch_idle"},
+    # Düğün, ev ve kutlama: gerektiğinde yüklenir.
+    "sen_erkek": {"alkis": "m_claphands_01", "alkis2": "m_claphands_02", "sevin": "m_cheer_01", "sevin2": "m_cheer_03", "dans": "m_dancing_neutral", "dans2": "m_dancing_cool", "dans3": "m_dancing_silly", "gul": "m_gestic_laugh_low", "salla": "m_wave_01"},
+    "sen_kadin": {"alkis": "f_claphands_01", "alkis2": "f_claphands_02", "sevin": "f_cheer_01", "sevin2": "f_cheer_03", "dans": "f_dancing_neutral", "dans2": "f_dancing_affective", "dans3": "f_dancing_silly", "gul": "f_gestic_laugh_low", "salla": "f_wave_01"},
 }
 
 def moves(sex):
@@ -89,7 +92,7 @@ def moves(sex):
         act = next(x for x in bpy.data.actions if x.name.startswith("Bip01|"))
         f0, f1 = act.frame_range
         go = name in ("yuru", "yuru2", "gez", "kos")
-        f1 = min(f1, f0 + 30 * (30 if go else 8))
+        f1 = min(f1, f0 + 30 * (30 if go else 12 if name.startswith("dans") else 8))
         step = 1 if go else 2
         fr = []
         bones = [b for b in a.pose.bones if not any(k in b.name for k in FACE)]
@@ -109,7 +112,7 @@ def moves(sex):
         a0, a1 = fr[0]["Bip01 Pelvis"][0], fr[-1]["Bip01 Pelvis"][0]
         print(name, len(fr), "yol", tuple(round(x, 2) for x in (a1 - a0)), "yuk", round(a0.z, 3), flush=True)
     # Kaynak iskelet: aynı cinsiyetten bir insan.
-    base = "Male_Adult_20" if sex == "erkek" else "Female_Adult_09"
+    base = "Male_Adult_20" if sex.endswith("erkek") else "Female_Adult_09"
     a = fbx(glob.glob(f"{A}/Avatars/*/{base}")[0] + f"/Export/{base}.fbx")
     for o in list(bpy.data.objects):
         if o != a:

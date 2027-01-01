@@ -91,6 +91,7 @@ var race: Race
 var cami: Cami
 var kilise: Kilise
 var social: Social
+var yuva: Yuva
 var note_b: Button
 var note_t := 0.0
 var prev := ""
@@ -132,8 +133,8 @@ func _ready() -> void:
 	outside = Outside.new()
 	outside.m = self
 	add_child(outside)
-	for k in ["room", "places", "race", "cami", "kilise", "social"]:
-		set(k, {"room": Room, "places": Places, "race": Race, "cami": Cami, "kilise": Kilise, "social": Social}[k].new())
+	for k in ["room", "places", "race", "cami", "kilise", "social", "yuva"]:
+		set(k, {"room": Room, "places": Places, "race": Race, "cami": Cami, "kilise": Kilise, "social": Social, "yuva": Yuva}[k].new())
 		get(k).m = self
 		add_child(get(k))
 	_layout()
@@ -671,6 +672,7 @@ func horn() -> void:
 	sounds.korna.pitch_scale = 1.0
 	sounds.korna.volume_db = 0.0
 	play("korna")
+	yuva.answer(2)
 
 # --- 3D sahne ---
 func _scene() -> void:
@@ -915,6 +917,10 @@ func _frame(dt: float) -> void:
 		social.step(dt)
 		_place(ui.size)
 		return
+	if screen in ["dugun", "ev"]:
+		yuva.step(dt)
+		_place(ui.size)
+		return
 	if screen in ["parts", "bank", "scrap"]:
 		places.step(dt)
 		_place(ui.size)
@@ -1110,7 +1116,7 @@ func _input(e: InputEvent) -> void:
 		touches[e.index] = e.position
 
 func _unhandled_input(e: InputEvent) -> void:
-	if modal.visible or not ride.is_empty() or (where == "out" and screen in OUT and screen != "hurda") or touches.size() > 1 or screen in ["room", "race", "parts", "bank", "cami", "abdest", "kilise", "kafe", "kuafor", "bulusma"]:
+	if modal.visible or not ride.is_empty() or (where == "out" and screen in OUT and screen != "hurda") or touches.size() > 1 or screen in ["room", "race", "parts", "bank", "cami", "abdest", "kilise", "kafe", "kuafor", "bulusma", "dugun", "ev"]:
 		return
 	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		pinch = clampf(pinch * (0.93 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.07), 0.42, 1.25)
@@ -1312,6 +1318,11 @@ func back() -> void:
 		kilise.leave()
 	elif screen == "lunapark":
 		town.park.leave()
+	elif screen == "ev":
+		if yuva.phase == "":
+			yuva.leave()
+	elif screen == "dugun":
+		toast("Düğününden kaçılmaz!")
 	elif screen in ["kafe", "kuafor"]:
 		social.leave()
 	elif screen == "bulusma":
@@ -1589,7 +1600,7 @@ func _clock(dt: float) -> void:
 	note_t -= dt
 	if note_b.visible and (note_t <= 0 or not screen in CALM + ["drive"]):
 		note_b.visible = false
-	if modal.visible or veil or screen in ["race", "job", "bank", "parts", "cami", "abdest", "kilise", "kafe", "kuafor", "bulusma", "tanit", "kim"] or not ride.is_empty():
+	if modal.visible or veil or screen in ["race", "job", "bank", "parts", "cami", "abdest", "kilise", "kafe", "kuafor", "bulusma", "dugun", "ev", "tanit", "kim"] or not ride.is_empty():
 		return
 	ezan.step(dt)
 	Game.tick(dt * SPEED * ezan.pace())
@@ -1998,6 +2009,12 @@ func _s_tanit() -> void:
 
 func _s_abdest() -> void:
 	cami.draw_wash()
+
+func _s_dugun() -> void:
+	yuva.draw_hall()
+
+func _s_ev() -> void:
+	yuva.draw_home()
 
 func _s_kafe() -> void:
 	social.draw_cafe()
@@ -3327,6 +3344,7 @@ func _drive_step(dt: float) -> void:
 	var c := cur
 	dt = kaza.pace(minf(dt, 0.05))
 	social.ride(dt)
+	yuva.drive(dt)
 	if takla:
 		_takla_step(dt)
 		return
@@ -3403,7 +3421,7 @@ func _drive_step(dt: float) -> void:
 			drive.vx *= 0.97
 	if _gate_step(dt):
 		return
-	town.city.hazards = City.body_of(car_node.position, drive.angle)
+	town.city.hazards = City.body_of(car_node.position, drive.angle) + yuva.bodies()
 	town.city.hazard_car = true
 	town.city.step(dt, car_node.position)
 	outside.draw_map(car_node.position, drive.angle + PI / 2, dt)
@@ -4739,6 +4757,9 @@ func _s_catalog() -> void:
 	if q.has("pack") and not Game.model_open(k):
 		body.add_child(label("Özel araba: paketle garajına gelir.", 34, Color("9a6a0c"), true))
 		_pack_foot(q.pack)
+	elif q.has("nadide"):
+		body.add_child(label({"zirve": "İlanlara hiç düşmez, parayla satılmaz. Yalnız Doruk'un tepesinde, Kâzım Ağabey'in uzun yolunu bitirince kazanılır.",
+			"dede": "İlanlara hiç düşmez. Karlı günde dağdaki Yayla Köyü'nde Dede'den alınır."}.get(q.nadide, "İlanlara hiç düşmez. Çok nadir, özel mezatta çıkar."), 34, Color("9a6a0c"), true))
 	else:
 		body.add_child(label("Artık ilanlarda çıkıyor." if q.level <= Game.level() else "Seviye %d olunca ilanlarda çıkar." % q.level, 34, GREEN if q.level <= Game.level() else RED, true))
 	foot.add_child(button("Önceki", func():
@@ -4763,14 +4784,20 @@ func sleep() -> void:
 			curtain("Biraz kestirdin\n" + Game.clock(Game.s.time), Callable(self, "_hud"))],
 		["Kalk", Callable()]])
 
-func end_day() -> void:
+func end_day(at_home := false) -> void:
 	outside.set_goal(null)
 	var news := Game.next_day()
 	curtain("%s\n%d. gün" % [Data.DAYS[Game.weekday()], Game.s.day], func():
 		cur = {}
 		outside.reset()
-		room.pos = Room.bed() + Vector3(-0.2, 0, -0.2)
-		go("room")
+		yuva.convoy_end()
+		yuva.dress_up()
+		if at_home and Aile.married():
+			outside.pos = YuvaSokak.door("ev")
+			yuva.enter_home()
+		else:
+			room.pos = Room.bed() + Vector3(-0.2, 0, -0.2)
+			go("room")
 		# Gün bitti, yeni gün başlamadı: araya giren reklamın en rahat yeri.
 		Store.rest(func():
 			play("good")

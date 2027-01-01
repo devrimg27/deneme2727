@@ -126,7 +126,11 @@ func place(j: Vector2i, d: int) -> Array:
 			tries.append([b, o])
 	for o in ([-5.0, -4.2, -3.5, -2.7, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0] if w.arms(a).size() == 2 else [2.0, 2.8, 3.5, 4.2, 5.0, 5.7, 6.5, 1.0, 0.0]):
 		tries.append([a, o])
-	for q in tries.map(func(k): return [k[0], k[1], false, 1]) + tries.map(func(k): return [k[0], k[1], true, 1]) + tries.map(func(k): return [k[0], k[1], true, -1]):
+	# Ara sokak ağzı: kaldırım ancak köşededir, direk asfaltın ortasına dikilmez.
+	for o in [-6.5, 6.2, 6.6, 7.0]:
+		tries.append([a, o])
+	var open: Array = tries.map(func(k): return [k[0], k[1], true, 1, true])
+	for q in tries.map(func(k): return [k[0], k[1], false, 1]) + tries.map(func(k): return [k[0], k[1], true, 1]) + tries.map(func(k): return [k[0], k[1], true, -1]) + open:
 		var c: Vector2i = q[0]
 		var t := w.tangent(c, d) if w.chain(c) else Vector3(dir.x, 0, dir.y)
 		t = t.normalized()
@@ -135,7 +139,7 @@ func place(j: Vector2i, d: int) -> Array:
 		var r: Vector3 = Vector3(-t.z, 0, t.x) * float(q[3]) # -1: sağ duvarsa direk soldadır
 		var p: Vector3 = w.road_mid(c) + t * q[1]
 		for i in range(15, 50):
-			if i == 34 and not w.chain(c) and not w.blocked(p + r * 6.4, 0.5): # kenarı otopark: direk yolun bittiği çizgide
+			if i == 34 and q.size() > 4 and not w.is_road(c + World.DIRS[(d + 3) % 4]) and not w.is_road(c + World.DIRS[(d + 1) % 4]) and not w.chain(c) and not w.blocked(p + r * 6.4, 0.5): # kenarı otopark: direk yolun bittiği çizgide
 				return [p + r * 6.4 + Vector3(0, w.ground(p + r * 6.4), 0), t, q[3]]
 			var e: Vector3 = p + r * i * 0.2
 			if w._val(e) == 0:

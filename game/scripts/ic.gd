@@ -9,6 +9,8 @@ const ODA := {
 	"kafe": [Vector3(5.0, 3.3, 3.7), 0.85, [[Vector3(-0.9, 2.3, -1.2), 4.6, 0.8, "ffd09a"], [Vector3(3.1, 2.3, -1.0), 4.6, 0.8, "ffd09a"], [Vector3(-2.3, 2.3, 1.6), 4.6, 1.0, "ffdcae"], [Vector3(3.3, 2.4, 1.6), 4.0, 0.7, "ffdcae"]]],
 	"hurda": [Vector3(7.5, 5.0, 7.5), 1.3, [[Vector3(-2.2, 3.4, 1.0), 8.5, 1.0, "ffdcb0"], [Vector3(2.6, 3.4, -1.6), 8.5, 1.0, "ffdcb0"]]],
 	"kuafor": [Vector3(4.5, 3.1, 3.2), 1.35, [[Vector3(-2.2, 2.6, 0.2), 5.5, 0.8, "fff0e0"], [Vector3(1.4, 2.6, 0.2), 5.5, 0.8, "fff0e0"], [Vector3(-1.1, 1.8, -2.6), 3.0, 0.5, "ffe6c8"]]],
+	"dugun": [Vector3(9.0, 4.8, 8.0), 0.62, [[Vector3(-2.6, 3.6, -3.4), 9.0, 0.9, "ffe6c4"], [Vector3(2.6, 3.6, -3.4), 9.0, 0.9, "ffe6c4"], [Vector3(0, 3.7, 1.4), 9.0, 1.2, "ffe2bc"], [Vector3(0, 2.6, -7.2), 4.0, 0.5, "ffc8b8"]]],
+	"ev": [Vector3(5.3, 2.75, 4.0), 1.2, [[Vector3(-2.35, 2.1, 0.75), 6.0, 1.0, "ffd9a8"], [Vector3(2.5, 1.9, -1.2), 4.6, 0.8, "ffd9a8"], [Vector3(2.6, 2.4, 1.6), 5.0, 0.7, "ffe4c4"]]],
 }
 
 ## Sokaktaki binanın içine oturan odalar: [oda, yer, yön]
@@ -110,7 +112,7 @@ func _fit(id: String, lo: Vector3, hi: Vector3, k: float) -> void:
 			s.set_shader_parameter("kuvvet", k)
 			s.set_shader_parameter("gun", lerpf(0.55, 0.03, Game.night()))
 			if kind == "esya":
-				s.set_shader_parameter("tex", load("res://models/%s/esya.jpg" % ("garaj" if id in USTA else "ic")))
+				s.set_shader_parameter("tex", load("res://models/%s/esya.jpg" % ("garaj" if id in USTA else "ic") if not id in ["dugun", "ev"] else "res://models/ic/esya_aile.jpg"))
 			elif kind != "duz":
 				s.set_shader_parameter("tex", load("res://models/garaj/kap_%s.jpg" % kind))
 			m.set_surface_override_material(i, s)

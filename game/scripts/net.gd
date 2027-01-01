@@ -149,7 +149,8 @@ static func safe_card(msg: Dictionary) -> Dictionary:
 	var q := {"name": clean_name(msg.get("name", "Bir usta")), "place": place if place != "" else "Usta Garaj", "theme": d.get("theme") if d.get("theme") in Data.CARDS.keys() else "petrol", "level": maxi(1, n.call("level", 35)), "sold": n.call("sold", 999999),
 		"wins": n.call("wins", 99999), "votes": n.call("votes", 999999), "day": maxi(1, n.call("day", 99999)), "rating": clampf(float(r), 0, 5) if r is float or r is int else 0.0, "car": {}, "me": Dress.PLAIN.duplicate()}
 	if d.get("me") is Dictionary:
-		var ok := {"ust": Data.CLOTH.keys(), "ust2": Data.CLOTH.keys(), "alt": Data.CLOTH.keys(), "ayak": Data.CLOTH.keys(), "bas_renk": Data.CLOTH.keys(), "desen": Data.PATTERNS.keys(), "bas": Data.HATS.keys(), "goz": Data.GLASSES.keys(), "esarp": Data.CLOTH.keys()}
+		var ok := {"ust": Data.CLOTH.keys(), "ust2": Data.CLOTH.keys(), "alt": Data.CLOTH.keys(), "ayak": Data.CLOTH.keys(), "bas_renk": Data.CLOTH.keys(), "desen": Data.PATTERNS.keys(), "bas": Data.HATS.keys(), "goz": Data.GLASSES.keys(), "esarp": Data.CLOTH.keys(), "alt2": Data.CLOTH.keys(),
+			"alt_desen": Data.PATTERNS.keys(), "esarp_desen": Data.PATTERNS.keys(), "esarp_tip": Data.SCARVES.keys(), "pelerin": Data.CAPES.keys(), "kalip": Data.OUTFITS.kadin.ust.keys(), "kalip_alt": Data.OUTFITS.kadin.alt.keys() + Data.OUTFITS.ortulu.alt.keys()}
 		for k in ok:
 			if d.me.get(k) in ok[k]:
 				q.me[k] = d.me[k]

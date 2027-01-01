@@ -104,6 +104,8 @@ func _people() -> void:
 	for i in TownData.PLACES.masa.size():
 		if i % 7 == 2:
 			var b: Array = TownData.PLACES.masa[i]
+			if YuvaSokak.clears(b[0], b[2]):
+				continue
 			for a in ([0.2, PI + 0.1] if i % 2 else [PI + 0.1]):
 				var d := Vector3(0, 0, -1).rotated(Vector3.UP, b[3] + a)
 				_sit(Vector3(b[0], b[1], b[2]) + d * 0.72, atan2(-d.x, -d.z), n)

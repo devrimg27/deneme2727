@@ -2015,6 +2015,24 @@ func _style() -> void:
 	Game.s.xp = 0
 	w.bas = Data.HATS.keys().filter(func(k): return Data.HATS[k].get("level", 1) > 3)[0]
 	check(not Game.wear(w), "seviyesi gelmeyen şapka alınmaz")
+	# Hazır takımlar ve her giysi: dosyası, rengi, fiyatı var; alınır, bir daha para istemez.
+	Game.s.xp = Game.xp_for(35)
+	for kim in ["", "kadin", "ortulu"]:
+		for t in Data.SETS:
+			if t.get("kim", kim) != kim:
+				continue
+			w = Dress.PLAIN.merged(t.on, true).merged(t.get("ek", {}).get(kim, {}), true)
+			check(w.size() == Dress.PLAIN.size(), "takımda tanınmayan parça yok: " + t.name)
+			Game.s.cash = 500000
+			check(Game.wear(w) and Game.wear_cost(w) == 0, "takım giyilir: " + t.name)
+			for id in Dress.cut_of({"": "oyuncu"}.get(kim, kim), w):
+				check(Dress.TONS.has(id) and ResourceLoader.exists("res://models/insan/giysi_%s.glb" % id) and ResourceLoader.exists("res://models/insan/giysi_%s_maske.png" % id), "giysi dosyası: " + id)
+	for kim in ["kadin", "ortulu"]:
+		for a in Data.OUTFITS[kim].ust:
+			for b in Data.OUTFITS[kim].alt:
+				for id in Dress.cut_of(kim, Dress.PLAIN.merged({"kalip": a, "kalip_alt": b}, true)):
+					check(Dress.TONS.has(id), "giysinin kumaşı tanımlı: " + id)
+	check(Dress.cut_of("oyuncu", Dress.PLAIN.merged({"kalip": "mini"}, true)).is_empty(), "erkek kendi giysisiyle kalır")
 	# Tabela
 	Game.s.xp = Game.xp_for(20)
 	var g: Dictionary = Game.s.sign.duplicate()

@@ -63,7 +63,7 @@ static func love_step() -> int:
 	return _step(LOVE_STEPS, love().pts)
 
 static func love_title() -> String:
-	return "Nişanlısınız" if love().engaged else LOVE_STEPS[love_step()][1]
+	return "Evlisiniz" if Aile.married() else "Nişanlısınız" if love().engaged else LOVE_STEPS[love_step()][1]
 
 static func cafe_step() -> int:
 	return _step(CAFE_STEPS, cafe().pts)
@@ -270,7 +270,9 @@ static func morning(news: Array) -> void:
 		if l.dates > 0:
 			_add(l, -1)
 		Game.post(l.name, "Dün gelemedin galiba, taksiyle döndüm. Başka zamana artık.")
-	if l.met and Game.s.day >= l.next:
+	if Aile.married() or Aile.planned():
+		l.next = Game.s.day + 1 # artık kuaförde değil, evde ya da düğün telaşında
+	elif l.met and Game.s.day >= l.next:
 		l.next = Game.s.day + EVERY
 		l.state = "kuafor"
 		l.paid = false

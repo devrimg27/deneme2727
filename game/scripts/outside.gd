@@ -89,6 +89,8 @@ func door() -> void:
 func place_at(id: String) -> Vector3:
 	if id in ["kafe", "kuafor"]:
 		return Venue.door(id)
+	if id in ["dugun", "ev"]:
+		return YuvaSokak.door(id)
 	var q: Array = {"parts": [World.PARTS, 5.7], "bank": [World.BANK, 5.7], "mechanic": [World.MECHANIC, 4.6], "expert": [World.EXPERT, 4.6], "scrap": [World.SCRAP, 5.2], "depot": [World.DEPOT + Vector2(-0.5, 0), 0.0], "race": [World.RACE, 0.0], "gallery": [World.GALLERY + Vector2(1, 0), -7.6], "cami": [Vector2(28, 14), 8.0], "kilise": [Vector2(28, 17), -6.9]}[id]
 	return World.new_pos(q[0].x, q[0].y) + Vector3(0, 0, q[1])
 
@@ -333,6 +335,9 @@ func _context() -> void:
 			work = Zincir.new()
 			m.go("zincir")
 			work.open(m, q, j[0], j[1])
+	elif not near.is_empty() and near.mine and Yuva.can_adorn(near.c) and city().nearest(pos, 2.2) == near:
+		t = "Gelin arabası yap"
+		act_do = m.yuva.ask_adorn.bind(near)
 	elif not near.is_empty() and near.mine and city().nearest(pos, 1.6) == near:
 		t = "Arabaya bin" if not Tamir.working(near.c) else "Tamirde: %s" % Tamir.when(near.c.tamir.ready)
 		var c: Dictionary = near.c
@@ -344,6 +349,20 @@ func _context() -> void:
 	elif pos.distance_to(at_garage()) < 3.5:
 		t = "Garaja gir"
 		act_do = func(): m.go("room")
+	elif pos.distance_to(YuvaSokak.door("dugun")) < 3.6 and (Aile.planned() or Bonds.love().engaged):
+		t = "Düğününe gir" if Aile.dressed() else "Düğün salonu"
+		act_do = m.yuva.hall_door
+	elif pos.distance_to(YuvaSokak.door("ev")) < 3.0 and Bonds.love().engaged:
+		t = "Eve gir" if Aile.married() else "Sahildeki ev"
+		act_do = m.yuva.home_door
+	elif Aile.married() and Aile.data().bread == "istedi" and pos.distance_to(SHOP) < 4.0:
+		t = "2 ekmek al: %s" % Data.money(Aile.BREAD)
+		act_do = func():
+			if Aile.buy_bread():
+				m.play("cash")
+				m.toast("Sıcacık iki ekmek aldın. Akşama eve götür.", 3)
+			else:
+				m.toast("Paran yetmiyor.")
 	elif _place_near() != "":
 		var id := _place_near()
 		t = Game.name_of(id) + ("" if id == "race" or Game.open(id) and Game.unlocked(id) else ": kapalı")
@@ -379,6 +398,8 @@ func _context() -> void:
 	act.text = t
 	act.visible = t != ""
 
+## Benzinliğin yanındaki marketin kapısı.
+const SHOP := Vector3(-28, 0, 30.2)
 var work: Zincir # tekerin başındaki iş
 
 ## Dağda yanında durduğun: Dede, zincirci ya da yolda kalan.
@@ -500,6 +521,12 @@ func draw_map(at: Vector3, f: float, dt: float) -> void:
 		for id in ["parts", "bank", "mechanic", "expert", "scrap", "gallery", "cami", "kilise", "kafe", "kuafor"]:
 			if Game.unlocked(id):
 				map.marks.append([place_at(id), Color("5fa9dc") if Game.open(id) else Color("8b8f8c")])
+		if Aile.planned():
+			map.marks.append([YuvaSokak.door("dugun"), Color("d23a7a")])
+		if Aile.married():
+			map.marks.append([YuvaSokak.door("ev"), Color("e8694f")])
+		if Aile.data().bread == "istedi":
+			map.marks.append([SHOP, Color("d23a7a")])
 		for q in city().stands.values():
 			if q.mine or q.c.get("loc", false):
 				map.marks.append([q.pos, Color("3f8f5c") if q.mine else Color("f5b81c")])

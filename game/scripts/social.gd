@@ -8,6 +8,8 @@ const SEAT := {"z": 0.66, "p": Vector3(0, 0.3, 0), "b": -0.22, "s": 0.05, "h": 0
 const LOOKS := {"elif": "y3", "zuleyha": "y2", "nazar": "y9"}
 ## Sevgilinin görünüşü: kadın oyuncunun sevgilisi Emre'dir.
 static func dear() -> String:
+	if Aile.dressed():
+		return Yuva.dear()
 	return "emre" if Soz.her() else LOOKS.elif
 const ROAD_TALK := ["Bu şarkıyı seviyorum, biraz aç.", "Araba tertemiz olmuş, eline sağlık.", "Bak, şu sokakta büyüdüm ben.", "Hava ne güzel bugün.", "Seninle gezmek bana iyi geliyor.", "Acele etme, yol da güzel."]
 
@@ -164,6 +166,9 @@ func _pose(h: Human, p: Dictionary, dt: float, look := 0.0) -> void:
 
 ## Yürürken "konuş" düğmesi.
 func menu() -> void:
+	if Aile.dressed():
+		m.ask(title(), "Salona gidelim, herkes bizi bekliyor! Salon sahil yolunda.", [["Yolu göster", func(): m.outside.set_goal(YuvaSokak.door("dugun"), "Düğün salonu")], ["Tamam", Callable()]])
+		return
 	var bs := []
 	for id in Bonds.SPOTS:
 		if not id in Bonds.love().done:
@@ -174,7 +179,7 @@ func menu() -> void:
 		bs.append(["Gidelim: Lunapark", func():
 			m.outside.set_goal(Lunapark.gate(), "Lunapark")
 			m.toast("%s: Aaa, lunapark! Hadi!" % title())])
-	bs.append(["Evine bırak", home])
+	bs.append(["Eve bırak" if Aile.married() else "Evine bırak", home])
 	bs.append(["Gezmeye devam", Callable()])
 	m.ask(title(), "Nereye gidelim? İstersen arabayla da gideriz, yanına otururum." if bs.size() > 2 else "Bugün çok güzeldi. Artık eve geçeyim mi?", bs)
 
@@ -225,6 +230,9 @@ func _enter(kind: String) -> void:
 			_add("sultan", Venue.TABLE + Vector3(-0.78, 0, 0), PI / 2, SIT)
 	else:
 		_add(LOOKS.nazar, Venue.CHAIR + Vector3(-0.95, 0, -0.15), 0.35)
+		if Aile.today() and Aile.data().step == 0:
+			_add(Yuva.dear(), Venue.CHAIR + Vector3(0.85, 0, 0.35), -0.15)
+			return
 		if _girl_here():
 			if Soz.her():
 				_add(dear(), Venue.CHAIR + Vector3(0.75, 0, -0.1), -0.25)
@@ -274,7 +282,13 @@ func draw_salon() -> void:
 	if m.world_kind != "kuafor":
 		_enter("kuafor")
 		var l := Bonds.love()
-		if not l.met:
+		if Aile.today():
+			say("Maşallah! Şuna bak, ay parçası gibi oldu. Haydi sen de giyin, salon sizi bekliyor.")
+		elif Aile.planned():
+			say("Düğün telaşı sardı bizi! Sen işine bak, hazırlık bende.")
+		elif Aile.married():
+			say("Hoş geldin! Evlilik yaramış sana, yüzün gülüyor.")
+		elif not l.met:
 			say("Hoş geldin! Ben Nazar. Sen şu yeni garajı açan ustasın, değil mi? Bak, %s de demin seni soruyordu." % l.name)
 		elif Bonds.at_salon():
 			say("Hoş geldin! %s seni bekliyordu, saçı da pek güzel oldu." % l.name if Game.s.time >= Bonds.READY else "Hoş geldin! %s saçı 13:00'te biter. Otur, bir çay iç istersen." % Soz.ek(l.name, "in"))
@@ -287,6 +301,16 @@ func draw_salon() -> void:
 	m.body.add_child(m.label("Nazar Bayan Kuaförü", 46, m.INK, true))
 	_quote()
 	m.foot.add_child(m.button("Çık", leave, m.PETROL))
+	if Aile.today() and Aile.data().step == 0:
+		m.body.add_child(m.gold("Giyin ve birlikte çıkın", func():
+			m.curtain("Hazırlandınız", func():
+				Aile.fetch()
+				m.yuva.dress_up()
+				m.play("good")
+				leave()
+				m.outside.set_goal(YuvaSokak.door("dugun"), "Düğün salonu")
+				m.toast("%s: Çok heyecanlıyım! Arabayı süsleyelim mi?" % title(), 4))))
+		return
 	if not l.met:
 		m.body.add_child(m.label("Aynanın önündeki %s gülümseyerek sana bakıyor." % l.name, 32, m.MUTED))
 		m.foot.add_child(m.button("Tanış", func():
@@ -442,7 +466,7 @@ func draw_date() -> void:
 				else:
 					stage = "son"
 					Bonds.date_done(spot)
-					say(["Seninle konuşmak güzelmiş. Yine gezelim mi?", "Zaman nasıl geçti anlamadım.", "İyi ki varsın.", "Seninle her yer güzel."][Bonds.love_step()] if not Bonds.love().engaged else "Düğünü ne zaman yapıyoruz, düşündün mü?")
+					say(["Seninle konuşmak güzelmiş. Yine gezelim mi?", "Zaman nasıl geçti anlamadım.", "İyi ki varsın.", "Seninle her yer güzel."][Bonds.love_step()] if not Bonds.love().engaged or Aile.married() else "Düğünü ne zaman yapıyoruz, düşündün mü?")
 				m.draw_screen(), m.GREEN))
 		"son":
 			if not Bonds.love().gift:
@@ -539,12 +563,35 @@ func draw_love() -> void:
 	var text := ""
 	if Bonds.with_me():
 		text = "Şu an yanında. Haritadan bir yer seç ya da yürürken onunla konuş."
+	elif Aile.married():
+		text = "Sahildeki evinizde seni bekliyor."
+	elif Aile.today():
+		text = "BUGÜN DÜĞÜNÜN VAR! Nazar'ın dükkânında hazırlanıyor, gidip al. Sonra birlikte sahildeki salona." if Aile.data().step == 0 else ""
+	elif Aile.planned():
+		text = "Düğününüze %d gün kaldı. O gün önce Nazar'ın dükkânına git." % (Aile.data().wed - Game.s.day)
 	elif l.state == "kuafor":
 		text = "Bugün Nazar Bayan Kuaförü'nde. 13:00 ile 20:00 arası gidip alabilirsin."
 	else:
 		var n: int = l.next - Game.s.day
 		text = "%s Nazar'da olacak, sana mesaj atar." % ("Yarın" if n <= 1 else "%d gün sonra" % n)
 	m.body.add_child(m.label(text, 34))
+	if Aile.can_plan():
+		m.body.add_child(m.label("Düğünü planlayın", 40, m.RED, true))
+		for i in Aile.TIERS.size():
+			var q: Dictionary = Aile.TIERS[i]
+			m.body.add_child(m.card([m.label(q.name, 36, m.INK, true), m.label("%s %d davetli. Takılar masrafın çoğunu geri getirir." % [q.about, q.guests], 29, m.MUTED), m.button("Salonu tut: %s" % Data.money(q.cost), func():
+				m.ask(q.name, "Düğün %d gün sonra olacak. Masrafı şimdi ödenir: %s." % [Aile.WAIT, Data.money(q.cost)], [["Tutalım", func():
+					if Aile.plan(i) == "ok":
+						m.play("good")
+						m.toast("Hayırlı olsun! Davetiyeler yola çıktı.", 3)
+						m.draw_screen()
+					else:
+						m.toast("Paran yetmiyor.")], ["Biraz düşüneyim", Callable()]]), Color("f3cfd2"))]))
+	elif Aile.planned() or Aile.married():
+		var id := "ev" if Aile.married() else ("dugun" if Aile.dressed() else "")
+		m.body.add_child(m.button("Yolu göster", func():
+			m.outside.set_goal(YuvaSokak.door(id) if id != "" else Venue.door("kuafor"), {"ev": "Evin", "dugun": "Düğün salonu", "": "Nazar'ın kuaförü"}[id])
+			m.toast("Haritada yolu çizildi."), Color("e6d9b8")))
 	m.body.add_child(m.label("Birlikte gezdiğiniz gün ve ertesi gün keyfin yerinde olur, alıcılar biraz daha iyi teklif verir.", 30, m.MUTED))
 	if Bonds.love_step() == 3 and not l.engaged:
 		if l.ring:

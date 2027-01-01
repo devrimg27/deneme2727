@@ -213,7 +213,7 @@ func is_done(id: String) -> bool:
 	return true
 
 func step(dt: float) -> void:
-	var on: bool = active() and not m.booting and not m.screen in ["tanit", "kim", "race", "job", "cami", "abdest", "kilise", "kafe", "kuafor", "bulusma", "lunapark"] and not m.modal.visible and not is_instance_valid(m.veil)
+	var on: bool = active() and not m.booting and not m.screen in ["tanit", "kim", "race", "job", "cami", "abdest", "kilise", "kafe", "kuafor", "bulusma", "dugun", "ev", "lunapark"] and not m.modal.visible and not is_instance_valid(m.veil)
 	strip.visible = on
 	if not on:
 		if target:

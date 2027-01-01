@@ -215,6 +215,8 @@ func build(c: Dictionary, simple := false) -> Car:
 		spots.hood = Vector3(2.85, 1.2, -0.5)
 	_masks()
 	refresh(c)
+	if Aile.is_bridal(c):
+		Yuva.adorn(self)
 	return self
 
 ## Bu uzaklıktan sonra cam, çıta ve tekerlekler tek hafif parça olarak çizilir (tools/make_uzak.py).

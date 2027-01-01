@@ -111,13 +111,17 @@ def atlas():
 
 # Atlas basıldıktan sonra yükseklik AH + 1024: eşyanın v'si küçülür.
 BH = 1024
+KUMAS = ()
+def UVC(s, c): i = list(g.FLAT).index(c); fx, fy = s.meta['flat']; return ((fx * g.AW + i % 8 * 64 + 32) / g.AW, (fy * g.AH + i // 8 * 64 + 32) / g.AH)
 class Mekan(g.Salon):
 	def __init__(s, ad, R, H, D):
 		g.L, g.F = -R, D
 		s.p = 3; s.ad = ad; s.kir = .16; s.a = Mesh(); s.g = Mesh(); s.items = []; s.solid = []; s.lamps = []; s.gun = []
-		s.R = R; s.B = -D; s.D = D; s.H = H; s.usta = ad in USTA; g.ATLAS = 'atlas' if s.usta else 'mekan'; g.ESYA = '/models/garaj/esya.jpg' if s.usta else '/models/ic/esya.jpg'; s.meta = json.load(open(OUT + ('/atlas.json' if s.usta else '/mekan.json'))); s.r = np.random.default_rng(sum(map(ord, ad)))
+		s.R = R; s.B = -D; s.D = D; s.H = H; s.usta = ad in USTA + AILE; g.ATLAS = 'aile' if ad in AILE else 'atlas' if s.usta else 'mekan'; g.ESYA = '/models/ic/esya_aile.jpg' if ad in AILE else '/models/garaj/esya.jpg' if s.usta else '/models/ic/esya.jpg'; s.meta = json.load(open(OUT + f'/{g.ATLAS}.json')); s.r = np.random.default_rng(sum(map(ord, ad)))
 	def _flat(s, bm, color):
 		o = g.Salon._flat(s, bm, color)
+		if color in KUMAS: # kumaş ve çiçek: köşe köşe oynayan renk mermere benziyor
+			for l in o.data.uv_layers[0].data: l.uv = UVC(s, color)
 		if s.usta: return o
 		for l in o.data.uv_layers[0].data: l.uv[1] *= g.AH / (g.AH + BH)
 		return o
@@ -655,16 +659,231 @@ class Mekan(g.Salon):
 		s.bar((-3.0, .0, .05), (.6, 1.2, .12), 'beyaz'); s.put('oil_tin', 3.3, .4, .3, 1.05, 1, False); s.afis(5, R, 1.9, -.3, .9, .9, 'w', 'galvaniz'); s.afis(4, -R, 1.9, .5, .9, .9, 'e', 'galvaniz')
 		s.window(0, D, 2 * R, H, H / 2, 's', 420)
 
+	# --- Ev ve düğün salonu ---
+	def perde(s, x0, x1, y0, y1, z, color, dalga=.05, sik=9.0, yon='s', topla=0.0):
+		"""Kıvrımlı kumaş; topla: ortadan bağlanma payı."""
+		n = max(6, int((x1 - x0) * sik * 2.4)); m = 7 if topla else max(2, int((y1 - y0) / .6) + 1); bm = bmesh.new(); V = []
+		for j in range(m + 1):
+			v = j / m; k = 1 - topla * math.exp(-((v - .36) / .2) ** 2); row = []
+			for i in range(n + 1):
+				u = i / n; x = x0 + (x1 - x0) * u * k; d = dalga * math.sin(u * (x1 - x0) * sik * P) * (.75 + .25 * math.sin(i * 1.7)) * k
+				q = (x, y0 + (y1 - y0) * v, z + d); q = q if yon == 's' else (z + d * (1 if yon == 'e' else -1), q[1], x); row.append(bm.verts.new(G(*q)))
+			V.append(row)
+		for a, b in zip(V, V[1:]):
+			for i in range(n):
+				f = bm.faces.new((a[i], a[i + 1], b[i + 1], b[i])); f.smooth = True
+				if yon == 'w' or yon == 'e': f.normal_flip()
+		if yon == 'w': bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+		return s._flat(bm, color)
+	def cicek(s, x, y, z, r, n, renk, seed=0):
+		"""Gül kümesi: her çiçek iki kat kıvrık taç; arasında yaprak."""
+		q = np.random.default_rng(seed + int(abs(x) * 100 + abs(z) * 10)); by = {}
+		for i in range(n):
+			d = Vector(q.normal(size=3)).normalized(); d.z = abs(d.z) * .9 + .1 if y > -1 else d.z; c = G(x, y, z) + d * r * q.uniform(.72, 1.05); k = q.uniform(.032, .05) * (1 + r * .7); col = renk[int(q.integers(len(renk)))]
+			by.setdefault(col, []).append((c, d, k))
+		for i in range(n // 2): d = Vector(q.normal(size=3)).normalized(); by.setdefault('yesil', []).append((G(x, y, z) + d * r * q.uniform(.7, 1.1), d, -q.uniform(.04, .07)))
+		for col, L in by.items():
+			bm = bmesh.new()
+			for c, d, k in L:
+				M = Matrix.Translation(c) @ d.normalized().to_track_quat('Z', 'Y').to_matrix().to_4x4() @ Matrix.Rotation(q.uniform(0, 6), 4, 'Z')
+				if k < 0:
+					k = -k; f = bm.faces.new([bm.verts.new(M @ Vector(p)) for p in ((-k * .45, 0, 0), (0, -k, .01), (k * .45, 0, 0), (0, k, .02))]); continue
+				for rr, h0, h1, e in ((k, -.3, .35, .55), (k * .62, .1, .6, .3)):
+					A = [bm.verts.new(M @ Vector((math.cos(t * math.tau / 6) * rr * e, math.sin(t * math.tau / 6) * rr * e, h0 * k))) for t in range(6)]; B = [bm.verts.new(M @ Vector((math.cos((t + .3) * math.tau / 6) * rr, math.sin((t + .3) * math.tau / 6) * rr, h1 * k))) for t in range(6)]
+					for t in range(6): bm.faces.new((A[t], A[(t + 1) % 6], B[(t + 1) % 6], B[t])).smooth = True
+					C = bm.verts.new(M @ Vector((0, 0, (h1 + .12) * k)))
+					for t in range(6): bm.faces.new((B[t], B[(t + 1) % 6], C)).smooth = True
+			s._flat(bm, col)
+	def sandalye(s, x, z, turn, ortu='fildisi'):
+		"""Altın yaldızlı düğün sandalyesi, minderli."""
+		n0 = len(s.items); w, d = .2, .19
+		for a in (-w, w):
+			s.pipe([(a, 0, d), (a * .95, .45, d * .95)], .013, 'altin', 5); s.pipe([(a * 1.02, 0, -d * 1.15), (a * .97, .45, -d), (a * .9, .92, -d * 1.25)], .013, 'altin', 5)
+		for h in (.2, .3): s.pipe([(-w, h, d), (w, h, d)], .008, 'altin', 4)
+		for h in (.62, .9): s.pipe([(-w * .93, h, -d * 1.1), (w * .93, h, -d * 1.1)], .011, 'altin', 4)
+		for a in (-.1, -.033, .033, .1): s.pipe([(a, .62, -d * 1.1), (a, .9, -d * 1.2)], .007, 'altin', 4)
+		s.bar((-w * 1.02, .44, -d), (w * 1.02, .49, d * 1.04), ortu, 2, .018)
+		M = Matrix.Translation(G(x, 0, z)) @ Matrix.Rotation(turn, 4, 'Z')
+		for o in s.items[n0:]: o.data.transform(M)
+	def masa(s, x, z, r=.8, sand=6, acik=None, seed=0):
+		"""Örtülü yuvarlak davet masası: etekli örtü, şamdanlı çiçek, tabak ve bardak."""
+		n = 40; bm = bmesh.new(); R = []
+		for h, k, dal in ((.02, 1.1, .05), (.3, 1.06, .04), (.68, 1.01, .012), (.745, 1.0, 0), (.755, .985, 0)): R.append([bm.verts.new(G(x + math.cos(-t * math.tau / n) * r * (k + dal * math.sin(t * math.tau / n * 10)), h, z + math.sin(-t * math.tau / n) * r * (k + dal * math.sin(t * math.tau / n * 10)))) for t in range(n)])
+		c = bm.verts.new(G(x, .756, z)); R2 = [bm.verts.new(G(x + math.cos(-t * math.tau / n) * r * .5, .7555, z + math.sin(-t * math.tau / n) * r * .5)) for t in range(n)]; R.append(R2)
+		for a, b in zip(R, R[1:]):
+			for t in range(n): bm.faces.new((a[t], a[(t + 1) % n], b[(t + 1) % n], b[t])).smooth = True
+		for t in range(n): bm.faces.new((R2[t], R2[(t + 1) % n], c))
+		s._flat(bm, 'porselen'); s.lathe(x, .756, z, [(.3, 0), (.3, .002)], 'pudra', 24)
+		s.lathe(x, .758, z, [(.09, 0), (.03, .02), (.018, .1), (.018, .34), (.06, .38), (.075, .42)], 'altin', 14); s.cicek(x, 1.24, z, .15, 26, ['porselen', 'pudra', 'pembe', 'gulkurusu'], seed)
+		for i in range(sand):
+			a = i * math.tau / sand + seed * .7; u = (math.cos(a), math.sin(a)); s.lathe(x + u[0] * r * .72, .757, z + u[1] * r * .72, [(.085, 0), (.13, .012), (.125, .014), (.07, .006)], 'porselen', 18); s.lathe(x + u[0] * r * .72, .764, z + u[1] * r * .72, [(.05, 0), (.03, .03), (.004, .07)], 'pudra', 8)
+			b = a + .24; s.lathe(x + math.cos(b) * r * .55, .757, z + math.sin(b) * r * .55, [(.03, 0), (.005, .008), (.005, .08), (.03, .11), (.032, .17)], 'cam', 9)
+			if not acik or i not in acik: s.sandalye(x + u[0] * (r + .22), z + u[1] * (r + .22), -math.atan2(u[1], u[0]) - P / 2)
+		for i in range(3): a = i * 2.1 + .5; s.lathe(x + math.cos(a) * .22, .757, z + math.sin(a) * .22, [(.028, 0), (.03, .05), (.024, .052), (.024, .03)], 'cam', 10); s.g.box((x + math.cos(a) * .22 - .006, .795, z + math.sin(a) * .22 - .006), (x + math.cos(a) * .22 + .006, .82, z + math.sin(a) * .22 + .006), 'isik', (1, .72, .35), 1)
+		s.solid.append([round(q, 2) for q in (x - r, z - r, x + r, z + r)])
+	def cerceve(s, x0, x1, y0, y1, z, yon, c='altin', t=.035):
+		"""duvarda çıta çerçeve"""
+		for a0, b0, a1, b1 in ((x0, y0, x1, y0 + t), (x0, y1 - t, x1, y1), (x0, y0, x0 + t, y1), (x1 - t, y0, x1, y1)):
+			if yon == 's': s.bar((a0, b0, z), (a1, b1, z + .02), c, 1.4)
+			else: s.bar((z, b0, a0), (z + (.02 if yon == 'e' else -.02), b1, a1), c, 1.4)
+	def dugun(s):
+		global KUMAS; KUMAS = ('porselen', 'pudra', 'pembe', 'gulkurusu', 'fildisi', 'altin'); R, B, H, D = s.R, s.B, s.H, s.D; a = s.a
+		for e in (-1, 1):
+			for x0, x1 in ((4.35, 5.75), (5.95, 7.0), (7.2, 8.6)): p = sorted((e * x0, e * x1)); s.cerceve(*p, 1.15, H - .6, B, 's'); s.cerceve(p[0] + .13, p[1] - .13, 1.3, H - .75, B, 's', 'fildisi', .025)
+		k = [(0, .9, 'duz', (.80, .74, .66), .15), (.9, H, 'duz_siva', (.93, .87, .79), 0)]
+		s.oda('mermer_yer', (1, .96, .9), .8, (.97, .93, .88), k)
+		s.silme(0, .16, .03, 'fildisi'); s.silme(.9, .05, .03, 'altin'); s.silme(H - .22, .22, .12, 'fildisi'); s.silme(H - .26, .035, .14, 'altin')
+		# yan duvar: çıtalı panolar, gömme sütun, aplik
+		for e, yon in ((-1, 'e'), (1, 'w')):
+			X = e * R
+			for z in np.arange(B + 1.7, D, 3.2):
+				s.bar((X, 0, z - .17), (X - e * .14, H - .25, z + .17), 'fildisi', 1.2); s.bar((X, 0, z - .22), (X - e * .19, .3, z + .22), 'fildisi'); s.bar((X, H - .5, z - .22), (X - e * .19, H - .25, z + .22), 'altin')
+				y = 2.15; q = X - e * .16; s.lathe(q - e * .05, y - .12, z, [(.01, 0), (.05, .06), (.05, .08)], 'altin', 10)
+				for w in (-.1, .1): s.pipe([(q, y, z), (q - e * .1, y - .03, z + w * .7), (q - e * .12, y + .05, z + w)], .009, 'altin', 5); s.g.box((q - e * .12 - .018, y + .06, z + w - .018), (q - e * .12 + .018, y + .15, z + w + .018), 'isik', (1, .78, .48), 1)
+				s.lamp((q - e * .2, y + .15, z), 0, 22, (1, .76, .48), sphere=.06)
+				if z + 2.9 < D: s.cerceve(z + .45, z + 2.75, 1.15, H - .6, X, yon); s.cerceve(z + .6, z + 2.6, 1.3, H - .75, X, yon, 'fildisi', .025)
+		# tavan: kademeli havuz, gizli ışık, avizeler
+		s.bar((-R + 1.2, H - .2, B + 2.6), (-R + 1.45, H, D - 1.0), 'fildisi', 1.2); s.bar((R - 1.45, H - .2, B + 2.6), (R - 1.2, H, D - 1.0), 'fildisi', 1.2); s.bar((-R + 1.2, H - .2, B + 2.6), (R - 1.2, H, B + 2.85), 'fildisi', 1.2); s.bar((-R + 1.2, H - .2, D - 1.25), (R - 1.2, H, D - 1.0), 'fildisi', 1.2)
+		for e in (-1, 1): s.g.box((e * (R - 1.5) - .02, H - .05, B + 2.9), (e * (R - 1.5) + .02, H - .03, D - 1.3), 'isik', (1, .8, .55), 1); s.lamp((e * (R - 1.75), H - .12, .6), (.2, 2 * D - 4.4), 70, (1, .78, .52))
+		for x, z in ((-3.6, -1.2), (3.6, -1.2), (-3.6, 3.4), (3.6, 3.4), (0, 1.1)):
+			k2 = 1.55 if x == 0 else 1.15; s.put('Chandelier_03', x, z, .3, H - 1.04 * k2 - .01, k2, False); y = H - .6 * k2 - .16
+			for i in range(8): t = i * math.tau / 8 + .3; s.g.box((x + math.cos(t) * .34 * k2 - .012, y, z + math.sin(t) * .34 * k2 - .012), (x + math.cos(t) * .34 * k2 + .012, y + .05 * k2, z + math.sin(t) * .34 * k2 + .012), 'isik', (1, .84, .56), 1)
+			s.lamp((x, y - .35, z), 0, 260 if x == 0 else 150, (1, .83, .6), sphere=.16)
+		# sahne: basamak, tül perde, çiçekli kemer, nikâh masası
+		sx, sz = 3.7, B + 2.5; s.a.box((-sx, 0, B), (sx, .2, sz), 'duz', (.93, .9, .85), .5, 'nd'); s.a.box((-sx - .35, 0, B), (sx + .35, .1, sz + .35), 'duz', (.93, .9, .85), .5, 'nd'); s.g.box((-sx, .17, sz + .001), (sx, .19, sz + .008), 'isik', (1, .72, .6), 1); s.lamp((0, .14, sz + .12), (7.2, .04), 12, (1, .7, .58))
+		s.perde(-sx - .2, sx + .2, .2, H - .3, B + .22, 'porselen', .06, 5.5); s.bar((-sx - .4, H - .42, B), (sx + .4, H - .2, B + .4), 'fildisi')
+		for e in (-1, 1):
+			x0 = e * (sx + .15); s.perde(min(x0, x0 - e * 1.1), max(x0, x0 - e * 1.1), .2, H - .35, B + .5, 'pudra', .07, 6, 's', .0)
+			for i in range(3): s.lamp((e * (1.2 + i * 1.1), .28, B + .55), (.5, .05), 26, (1, .68, .62), spread=2.6) if False else None
+		for i in range(6): s.g.box((-3.1 + i * 1.24 - .05, .2, B + .46), (-3.1 + i * 1.24 + .05, .215, B + .54), 'isik', (1, .66, .6), 1); s.lamp((-3.1 + i * 1.24, .3, B + .5), 0, 16, (1, .64, .56), sphere=.05)
+		pts = [(math.cos(t) * 1.45, .2 + 1.35 + math.sin(t) * 1.15 if t > 0 and t < P else 0, B + .85) for t in np.linspace(0, P, 15)]; pts[0] = (1.45, 1.55, B + .85); pts[-1] = (-1.45, 1.55, B + .85); s.pipe([(1.45, .2, B + .85)] + pts + [(-1.45, .2, B + .85)], .03, 'altin', 6)
+		q = [(1.45, .2 + i * .27, B + .87) for i in range(5)] + pts[1:-1] + [(-1.45, 1.28 - i * .27, B + .87) for i in range(5)]
+		for i, (x, y, z) in enumerate(q): s.cicek(x, y, z, .17 + .05 * math.sin(i * 2.3), 20 if y > 1.4 or i in (0, len(q) - 1) else 13, ['porselen', 'pudra', 'pembe', 'gulkurusu', 'porselen'], i)
+		for e in (-1, 1): s.lathe(e * 2.7, .2, B + 1.3, [(.16, 0), (.16, .03), (.05, .06), (.035, .6), (.1, .72), (.13, .8)], 'altin', 16); s.cicek(e * 2.7, 1.2, B + 1.3, .26, 46, ['porselen', 'pudra', 'pembe', 'gulkurusu'], 40 + e)
+		# nikâh masası sahnenin önünde, sağda; önü örtülü
+		x0, x1, z0, z1 = -1.1, 1.1, B + 1.55, B + 2.15; s.a.box((x0, .93, z0), (x1, .955, z1), 'duz', lin('f1eee6'), .2); s.perde(x0, x1, .21, .945, z1 + .01, 'porselen', .025, 9); s.perde(z0, z1, .21, .945, x1, 'porselen', .02, 9, 'e'); s.perde(z0, z1, .21, .945, x0, 'porselen', .02, 9, 'w')
+		for i in range(7): t = (i + .5) / 7; s.cicek(x0 + (x1 - x0) * t, .86 - .1 * math.sin(t * P), z1 + .05, .07, 8, ['porselen', 'pudra', 'gulkurusu'], 60 + i)
+		s.bar((-.16, .956, z0 + .2), (.16, .985, z0 + .42), 'kirmizi', 1, .005); s.pipe([(.25, .965, z0 + .25), (.37, .965, z0 + .38)], .006, 'altin', 6)
+		s.solid.append([-sx - .35, B, sx + .35, sz + .35])
+		# kırmızı halı yerine fildişi yolluk ve pist
+		a.quad(*[(x, .004, z) for x, z in ((-.75, D - .2), (.75, D - .2), (.75, sz + .36), (-.75, sz + .36))], 'duz', lin('efe3d2'), .05)
+		for e in (-1, 1): s.bar((e * .75 - .025, 0, sz + .36), (e * .75 + .025, .008, D - .2), 'altin', 1.2)
+		# masalar: sahneye bakan iki sıra
+		for i, (x, z) in enumerate(((-3.3, -1.5), (3.3, -1.5), (-6.3, .2), (6.3, .2), (-3.5, 2.3), (3.5, 2.3), (-6.4, 4.0), (6.4, 4.0), (-3.3, 5.3), (3.3, 5.3))): s.masa(x, z, .8, 6, None, i)
+		# düğün pastası
+		x, z = 5.6, B + 1.2; s.lathe(x, 0, z, [(.5, 0), (.47, .3), (.46, .74), (.46, .76)], 'porselen', 26); y = .76
+		for r, h in ((.3, .2), (.235, .19), (.17, .18), (.11, .16)): s.lathe(x, y, z, [(r, 0), (r, h - .015), (r - .015, h)], 'fildisi', 26); s.lathe(x, y, z, [(r + .008, 0), (r + .008, .022)], 'altin', 26); s.cicek(x + r * .75, y + .03, z + r * .6, .05, 7, ['pembe', 'pudra', 'gulkurusu'], int(r * 100)); y += h
+		s.cicek(x, y + .02, z, .06, 9, ['porselen', 'pembe'], 5)
+		# çalgı köşesi: hoparlör, mikrofon, org
+		x = -5.7
+		for e in (-1, 1): s.bar((x + e * 1.15 - .22, .9, B + .7), (x + e * 1.15 + .22, 1.6, B + 1.1), 'siyah', .6, .02); s.pipe([(x + e * 1.15, 0, B + .9), (x + e * 1.15, .9, B + .9)], .02, 'koyu', 8)
+		for e in (-1, 1):
+			for y, r in ((1.1, .15), (1.42, .07)): s.disc(x + e * 1.15, y, B + 1.103, r, 'duz', (.03, .032, .036), .3, 20)
+		s.bar((x - .55, .9, B + .95), (x + .55, 1.0, B + 1.3), 'siyah', .8, .01); s.bar((x - .5, 1.0, B + 1.13), (x + .5, 1.012, B + 1.28), 'porselen')
+		for i in range(20): s.bar((x - .48 + i * .05, 1.012, B + 1.13), (x - .46 + i * .05, 1.02, B + 1.22), 'siyah')
+		for e in (-1, 1): s.pipe([(x - .4 * e, 0, B + 1.0), (x + .4 * e, .9, B + 1.15)], .014, 'koyu', 6)
+		s.pipe([(x + .1, 0, B + 1.75), (x + .1, 1.45, B + 1.75)], .01, 'koyu', 6); s.lathe(x + .1, 1.45, B + 1.75, [(.018, 0), (.022, .1), (.034, .12), (.03, .17)], 'celik', 12); s.lathe(x + .1, 0, B + 1.75, [(.14, 0), (.13, .015)], 'koyu', 16)
+		for x, z in ((-R + .6, D - .7), (R - .6, D - .7), (-R + .6, B + .6), (R - .6, B + .6)): s.put('potted_plant_01', x, z, x, 0, 1.25)
+		s.window(-R, 2, 9, 2.6, 2.6, 'w', 260); s.window(R, 2, 9, 2.6, 2.6, 'e', 260)
+
+	def ev(s):
+		global KUMAS; KUMAS = ('zeytin', 'porselen', 'pembe', 'hardal', 'fildisi'); R, B, H, D = s.R, s.B, s.H, s.D; a = s.a
+		k = [(0, H, 'duz_siva', (.90, .86, .78), 0)]; s.oda('parke', (1.06, .98, .88), .35, (.97, .96, .93), k, [(0, H, 'duz_siva', (.72, .76, .70), 0)])
+		s.silme(0, .09, .018, 'porselen'); s.silme(H - .1, .1, .07, 'porselen')
+		# --- mutfak: arka duvarın sağı
+		x0, x1 = .9, R; t = (.90, .87, .80); s.a.box((x0, .1, B), (x1, .88, B + .6), 'duz', t, .35, 'n'); s.bar((x0 + .02, 0, B), (x1, .1, B + .55), 'koyu'); s.a.box((x0 - .02, .88, B), (x1, .92, B + .63), 'mermer', (1, .98, .95), .75, 'n')
+		a.quad((x0, .92, B + .006), (x1, .92, B + .006), (x1, 1.5, B + .006), (x0, 1.5, B + .006), 'fayans', (1.05, 1.06, 1.02), .7)
+		for i in range(7):
+			x = x0 + .02 + i * (x1 - x0) / 7; w = (x1 - x0) / 7 - .03
+			if i == 3: continue
+			s.cerceve(x, x + w, .14, .85, B + .6, 's', 'krem', .05); s.pipe([(x + w * .35, .8, B + .64), (x + w * .65, .8, B + .64)], .007, 'altin', 6)
+			if i in (2, 3, 4): continue
+			s.a.box((x - .015, 1.5, B), (x + w + .015, 2.35, B + .34), 'duz', (.42, .50, .44), .35, 'n'); s.cerceve(x, x + w, 1.53, 2.32, B + .34, 's', 'zeytin', .05); s.pipe([(x + w * .5, 1.58, B + .38), (x + w * .5, 1.72, B + .38)], .007, 'altin', 6)
+		x = x0 + 3.5 * (x1 - x0) / 7; s.put('electric_stove', x, B + .33, 0, .0, 1.05, False)
+		s.bar((x - .3, 1.55, B), (x + .3, 1.68, B + .45), 'celik', .5, .01); s.bar((x - .16, 1.68, B), (x + .16, H - .1, B + .28), 'celik', .6, .01); s.g.box((x - .2, 1.545, B + .2), (x + .2, 1.55, B + .24), 'isik', (1, .9, .72), 1); s.lamp((x, 1.53, B + .25), (.4, .05), 9, (1, .88, .7))
+		for e in (-1, 1): # açık raf
+			q = x + e * (x1 - x0) / 7; s.bar((q - .28, 1.75, B), (q + .28, 1.785, B + .24), 'ahsap'); s.bar((q - .28, 2.1, B), (q + .28, 2.135, B + .24), 'ahsap')
+			for i in range(4): s.lathe(q - .2 + i * .13, 1.785, B + .12, [(.03, 0), (.045, .06), (.046, .09), (.04, .09)], ('porselen', 'gokmavi', 'hardal', 'porselen')[i], 12)
+			for i in range(3): s.lathe(q - .17 + i * .17, 2.135, B + .12, [(.05, 0), (.05, .13), (.054, .132), (.054, .155), (.015, .17)], ('fildisi', 'pas', 'zeytin')[(i + e) % 3], 12)
+		s.put('brass_pot_01', x + .13, B + .42, .5, .915, .72, False); s.lathe(x - .13, .915, B + .25, [(.085, 0), (.095, .1), (.06, .13), (.06, .14)], 'galvaniz', 16); s.lathe(x - .13, 1.055, B + .25, [(.055, 0), (.06, .07), (.045, .085), (.012, .09), (.014, .11)], 'galvaniz', 16); s.pipe([(x - .05, .96, B + .25), (x + .0, 1.03, B + .27)], .01, 'galvaniz', 6)
+		q = x0 + 5.5 * (x1 - x0) / 7; s.a.box((q - .3, .921, B + .12), (q + .3, .924, B + .5), 'duz', (.5, .52, .54), .8); s.a.box((q - .26, .9245, B + .16), (q + .26, .925, B + .46), 'duz', (.16, .17, .18), .8); s.pipe([(q, .92, B + .1), (q, 1.16, B + .1), (q, 1.2, B + .15), (q, 1.2, B + .24), (q, 1.15, B + .27)], .012, 'celik', 8)
+		s.put('vintage_microwave', x0 + .45, B + .3, 0, .92, .5, False); s.put('jug_01', x0 + 1.15, B + .3, .5, .92, .9, False)
+		# buzdolabı sağ duvarda
+		s.bar((R - .68, 0, B + .66), (R, 1.86, B + 1.3), 'porselen', .6, .02); s.bar((R - .7, .72, B + .67), (R - .67, .735, B + 1.29), 'gri'); s.pipe([(R - .715, .85, B + .74), (R - .715, 1.3, B + .74)], .01, 'celik', 6); s.pipe([(R - .715, .35, B + .74), (R - .715, .65, B + .74)], .01, 'celik', 6)
+		for i, c in enumerate(('kirmizi', 'sari', 'gokmavi')): s.bar((R - .705, 1.45 + .1 * (i % 2), B + .85 + i * .12), (R - .695, 1.5 + .1 * (i % 2), B + .9 + i * .12), c)
+		# --- yemek masası: mutfağın önünde
+		mx, mz = 2.5, -1.35; s.a.box((mx - .8, .72, mz - .42), (mx + .8, .755, mz + .42), 'mese', (.85, .68, .5), .4)
+		for e in (-1, 1):
+			for f in (-1, 1): s.pipe([(mx + e * .72, 0, mz + f * .36), (mx + e * .66, .72, mz + f * .32)], .026, 'ahsap', 8)
+		for e in (-1, 1): s.put('dining_chair_02', mx + e * .45, mz + .62, P, 0, 1, False); s.put('dining_chair_02', mx + e * .45, mz - .62, 0, 0, 1, False)
+		s.solid.append([mx - .85, mz - .9, mx + .85, mz + .9]); s.put('wooden_bowl_01', mx, mz, 0, .755, .85, False)
+		for i in range(5): s.put('food_apple_01' if i % 2 else 'food_pomegranate_01', mx + .075 * math.cos(i * 1.256), mz + .075 * math.sin(i * 1.256), i, .785, .9, False)
+		s.put('modern_ceiling_lamp_01', mx, mz, 0, H - .95, 1, False); s.g.box((mx - .05, H - .93, mz - .05), (mx + .05, H - .9, mz + .05), 'isik', (1, .84, .6), 1); s.lamp((mx, H - .97, mz), 0, 85, (1, .8, .56), sphere=.08)
+		# --- oturma: sol taraf
+		cx, cz = -2.35, .75; W_, D_ = 1.55, 1.1; a.quad((cx - W_, .012, cz + D_), (cx + W_, .012, cz + D_), (cx + W_, .012, cz - D_), (cx - W_, .012, cz - D_), 'hali', (1, 1, 1), 0, [(0, 0), (1, 0), (1, 1), (0, 1)])
+		for e in (-1, 1): # saçak
+			for i in range(44): s.bar((cx + e * W_, .0, cz - D_ + .03 + i * .0485), (cx + e * (W_ + .07), .008, cz - D_ + .045 + i * .0485), 'fildisi', 2)
+		s.put('sofa_02', -4.55, .75, P / 2, 0, 1.12); s.put('throw_pillows_01', -4.62, 1.15, P / 2, .47, .7, False); s.put('modern_coffee_table_01', cx, cz, 0, 0, 1, True); s.put('modern_arm_chair_01', -2.2, 2.6, P - .2)
+		s.put('tea_set_01', cx, cz, P / 2, .39, .62, False)
+		# televizyon ünitesi: arka duvarın solu
+		s.put('modern_wooden_cabinet', -2.55, B + .28, 0); s.bar((-3.25, 1.0, B + .02), (-1.85, 1.8, B + .07), 'siyah', .7, .008); a.quad((-3.22, 1.03, B + .072), (-1.88, 1.03, B + .072), (-1.88, 1.77, B + .072), (-3.22, 1.77, B + .072), 'duz', (.018, .02, .026), .95)
+		s.put('mantel_clock_01', -3.45, B + .27, 0, .68, 1, False); s.put('ceramic_vase_01', -1.55, B + .27, 0, .68, .8, False); s.cicek(-1.55, 1.06, B + .27, .12, 18, ['pembe', 'porselen', 'hardal'], 3); s.put('book_encyclopedia_set_01', -2.55, B + .26, 0, .68, .8, False)
+		s.put('wooden_bookshelf_worn', -4.5, B + .3, 0, 0, .92)
+		for j, y in enumerate((.24, .55, .84, 1.13, 1.42)): # raflar: sıra sıra kitap, arada süs
+			x = -5.0
+			while x < -4.0:
+				if s.r.random() < .16: s.put(('ceramic_vase_01', 'hanging_picture_frame_03', 'brass_pot_01')[int(s.r.integers(3))], x + .1, B + .24, 0, y, .42, False); x += .24; continue
+				w, h = s.r.uniform(.022, .045), s.r.uniform(.17, .235); s.bar((x, y, B + .16), (x + w, y + h, B + .33), ('pas', 'lacivert', 'krem', 'zeytin', 'bakir', 'koyu', 'hardal', 'gulkurusu', 'turkuaz')[int(s.r.integers(9))]); x += w + .002
+		s.put('hanging_picture_frame_03', -1.2, B + .01, 0, 1.45, .9, False)
+		# pencere, tül ve perde: sol duvar (camı oyun koyar)
+		s.bar((-R, 2.42, -1.15), (-R + .12, 2.5, 2.65), 'ahsap', .8); s.perde(-1.1, -.35, .03, 2.45, -R + .1, 'zeytin', .045, 8, 'e'); s.perde(1.85, 2.6, .03, 2.45, -R + .1, 'zeytin', .045, 8, 'e'); s.window(-R, .75, 2.1, 1.45, 1.6, 'w', 230)
+		# beşik köşesi boş durur: sağ ön; koridor kapısı sağ duvarda
+		zc = .9; s.bar((R - .05, 0, zc - .5), (R, 2.12, zc + .5), 'porselen', .8); s.bar((R - .065, .02, zc - .42), (R - .045, 2.05, zc + .42), 'fildisi', .7)
+		for y0, y1 in ((.2, .95), (1.1, 1.9)): s.cerceve(zc - .3, zc + .3, y0, y1, R - .065, 'w', 'porselen', .03)
+		s.pipe([(R - .1, 1.02, zc - .34), (R - .1, 1.02, zc - .22)], .01, 'altin', 6); s.put('ornate_mirror_01', R - .02, 2.1, -P / 2, 1.3, 1.0, False); s.put('drawer_cabinet', R - .25, 2.2, -P / 2, 0, .9) if False else None
+		s.put('potted_plant_02', -4.7, 2.75, .6, 0, 1.0); s.put('potted_plant_01', .35, B + .4, 2, 0, .95); s.put('wall_clock', .45, B + .03, 0, 1.95, .9, False)
+		for z, q, k in ((-2.6, 'hanging_picture_frame_01', .95), (-1.75, 'hanging_picture_frame_03', 1.0)): s.put(q, -R + .02, z, P / 2, 1.35, k, False)
+		s.put('Chandelier_01', cx, cz, .2, H - .82, 1, False); s.g.box((cx - .05, H - .5, cz - .05), (cx + .05, H - .47, cz + .05), 'isik', (1, .84, .6), 1); s.lamp((cx, H - .9, cz), 0, 165, (1, .81, .58), sphere=.2)
+		for i in range(6): u = i * P / 3 + .2; s.lamp((cx + math.cos(u) * .28, H - .33, cz + math.sin(u) * .28), 0, 5, (1, .8, .55), sphere=.03)
+		s.lamp((3.0, H - .06, 1.6), (.5, .5), 42, (1, .84, .64)); s.g.box((2.85, H - .03, 1.45), (3.15, H - .01, 1.75), 'isik', (1, .9, .75), 1, 'u')
+
 	def build(s):
 		g.Salon.build(s)
 		for x, z, w, h, y, yon, watt in s.gun:
 			l = bpy.data.lights.new('gun', 'AREA'); l.shape = 'RECTANGLE'; l.size = w; l.size_y = h; l.energy = watt
 			o = bpy.data.objects.new('gun', l); o.location = G(x + {'w': .03, 'e': -.03}.get(yon, 0), y, z - (.03 if yon == 's' else 0)); o.rotation_euler = {'w': (P / 2, 0, -P / 2), 'e': (P / 2, 0, P / 2), 's': (P / 2, 0, 0), 'u': (0, 0, 0)}[yon]; bpy.context.collection.objects.link(o); s.day.append(o)
-	def eye(s): return {'parca': ((0, 1.65, 2.9), (0, 1.25, -3)), 'banka': ((0, 1.75, 2.6), (0, 1.45, -2.5)), 'kafe': ((1.75, 1.62, 1.5), (1.1, 1.36, -2.3)), 'kuafor': ((.2, 1.6, 2.4), (-1.0, 1.25, -1.55)), 'galeri': ((9, 1.9, 7.5), (-3, 1.4, -8)), 'eksper': ((-1.5, 1.7, 5.4), (-1.0, 1.4, -2)), 'tamir': ((0, 1.8, 6.5), (0, 1.5, -2)), 'yikama': ((1.6, 1.7, 5.5), (-.6, 1.2, -2)), 'market': ((0, 1.6, 4.2), (0, 1.3, -1)), 'hurda': ((3.5, 1.7, 5.5), (-1.5, 1.3, -3))}[s.ad]
+	def eye(s): return {'parca': ((0, 1.65, 2.9), (0, 1.25, -3)), 'banka': ((0, 1.75, 2.6), (0, 1.45, -2.5)), 'kafe': ((1.75, 1.62, 1.5), (1.1, 1.36, -2.3)), 'kuafor': ((.2, 1.6, 2.4), (-1.0, 1.25, -1.55)), 'galeri': ((9, 1.9, 7.5), (-3, 1.4, -8)), 'eksper': ((-1.5, 1.7, 5.4), (-1.0, 1.4, -2)), 'tamir': ((0, 1.8, 6.5), (0, 1.5, -2)), 'yikama': ((1.6, 1.7, 5.5), (-.6, 1.2, -2)), 'market': ((0, 1.6, 4.2), (0, 1.3, -1)), 'hurda': ((3.5, 1.7, 5.5), (-1.5, 1.3, -3)), 'dugun': ((1.2, 1.9, 7.4), (-.2, 1.5, -6)), 'ev': ((4.3, 1.75, 3.7), (-1.1, .85, -1.3))}[s.ad]
 
 ODA = {'parca': (5.2, 3.4, 4.5), 'banka': (5.6, 3.5, 4.6), 'kafe': (5.0, 3.3, 3.7), 'kuafor': (4.5, 3.1, 3.2),
-	'galeri': (18.4, 5.1, 8.95), 'eksper': (6.7, 3.6, 2.88), 'tamir': (6.7, 3.8, 3.0), 'hurda': (7.5, 5.0, 7.5), 'yikama': (6.64, 2.98, 3.8), 'market': (5.1, 3.08, 1.65)}
+	'galeri': (18.4, 5.1, 8.95), 'eksper': (6.7, 3.6, 2.88), 'tamir': (6.7, 3.8, 3.0), 'hurda': (7.5, 5.0, 7.5), 'yikama': (6.64, 2.98, 3.8), 'market': (5.1, 3.08, 1.65), 'dugun': (9.0, 4.8, 8.0), 'ev': (5.3, 2.75, 4.0)}
 USTA = ('eksper', 'tamir', 'hurda') # garajın eşya atlasını kullanır
+AILE = ('dugun', 'ev') # kendi eşya atlası
+AILE_PROPS = {'Chandelier_01': (3000, 512), 'Chandelier_03': (3600, 512), 'modern_wooden_cabinet': (900, 512), 'electric_stove': (1500, 512), 'potted_plant_01': (4200, 512), 'potted_plant_02': (3600, 512), 'sofa_02': (2600, 512), 'modern_arm_chair_01': (1800, 512),
+	'dining_chair_02': (2400, 512), 'wooden_bookshelf_worn': (1400, 512), 'modern_coffee_table_01': (500, 512), 'throw_pillows_01': (1800, 512), 'tea_set_01': (3000, 512), 'mantel_clock_01': (900, 256), 'food_apple_01': (200, 256), 'food_pomegranate_01': (300, 256), 'wooden_bowl_01': (500, 256),
+	'ceramic_vase_01': (600, 256), 'book_encyclopedia_set_01': (2000, 256), 'brass_pot_01': (700, 256), 'jug_01': (600, 256), 'vintage_microwave': (800, 256), 'hanging_picture_frame_03': (400, 256), 'hanging_picture_frame_01': (300, 256), 'ornate_mirror_01': (700, 256), 'wall_clock': (900, 256), 'modern_ceiling_lamp_01': (900, 256)}
+g.FLAT['pudra'] = 'f0d9d2'
+g.TEX['hali'] = ('', 0, 0, 1.0)
+def hali():
+	"""Kilim halı: ortada madalyon, kenarda bordürler; çizilir, üstüne iplik dokusu."""
+	from PIL import Image, ImageDraw
+	w, h = 1024, 724; im = Image.new('RGB', (w * 2, h * 2), '#7c1f22'); d = ImageDraw.Draw(im); C = lambda *q: [v * 2 for v in q]
+	for i, c in enumerate(('#e7d8b8', '#1f2f45', '#e7d8b8', '#8f2a26')): e = (10, 18, 92, 100)[i]; d.rectangle(C(e, e, w - e, h - e), fill=c)
+	def yildiz(x, y, r, c, n=8, k=.55): d.polygon([v * 2 for i in range(n * 2) for v in (x + math.cos(i * P / n) * r * (1 if i % 2 == 0 else k), y + math.sin(i * P / n) * r * (1 if i % 2 == 0 else k))], fill=c)
+	for i in range(13):
+		for y in (55, h - 55): x = 55 + i * (w - 110) / 12; yildiz(x, y, 30, '#c9973f', 4, .5); yildiz(x, y, 17, '#a8332c', 4, .6); yildiz(x, y, 7, '#e7d8b8', 4, .6)
+	for i in range(1, 8):
+		for x in (55, w - 55): y = 55 + i * (h - 110) / 8; yildiz(x, y, 30, '#c9973f', 4, .5); yildiz(x, y, 17, '#a8332c', 4, .6); yildiz(x, y, 7, '#e7d8b8', 4, .6)
+	for x in range(130, w - 110, 52):
+		for y in range(138, h - 110, 52): yildiz(x + 26 * (y // 52 % 2), y, 12, '#5f1719', 4, .4); yildiz(x + 26 * (y // 52 % 2), y, 5, '#c9973f', 4, .5)
+	for k, c in ((1, '#e7d8b8'), (.94, '#1f2f45'), (.78, '#c9973f'), (.74, '#8f2a26'), (.52, '#e7d8b8'), (.47, '#2c4a4f'), (.28, '#c9973f'), (.22, '#8f2a26')):
+		n = 24; d.polygon([v * 2 for i in range(n * 2) for v in (w / 2 + math.cos(i * P / n) * 300 * k * (1 if i % 2 else .93), h / 2 + math.sin(i * P / n) * 205 * k * (1 if i % 2 else .93))], fill=c)
+	for i in range(12): t = i * P / 6; yildiz(w / 2 + math.cos(t) * 190, h / 2 + math.sin(t) * 130, 24, '#e7d8b8', 6, .5); yildiz(w / 2 + math.cos(t) * 190, h / 2 + math.sin(t) * 130, 12, '#a8332c', 6, .5)
+	for sx in (-1, 1):
+		for sy in (-1, 1):
+			for r, c in ((150, '#1f2f45'), (120, '#c9973f'), (108, '#2c4a4f'), (60, '#e7d8b8'), (46, '#8f2a26')): x, y = w / 2 + sx * (w / 2 - 100), h / 2 + sy * (h / 2 - 108); d.polygon(C(x, y, x - sx * r, y, x - sx * r * .7, y - sy * r * .7, x, y - sy * r), fill=c)
+	a = np.asarray(im.resize((1024, 1024), Image.LANCZOS)).astype('f4') / 255; r = np.random.default_rng(1); Y, X = np.mgrid[0:1024, 0:1024]; a = a * (1 + .05 * np.sin(Y * 2.1)[..., None] + r.normal(0, .05, (1024, 1024, 1)) + .05 * np.sin(Y / 1024 * 60 + np.sin(X / 90))[..., None]); save(np.clip(a[::-1], 0, 1) * .92, f'{GAME}/models/garaj/kap_hali.jpg', q=88)
+if WHAT == 'aile':
+	g.PROPS = AILE_PROPS; g.AH = 2560; g.ESYA = '/models/ic/esya_aile.jpg'; g.ATLAS = 'aile'; clean(); hali(); g.atlas(); sys.exit()
 if WHAT == 'atlas': atlas()
 elif WHAT == 'kap':
 	g.TEX = {k: v for k, v in g.TEX.items() if k in YENI}; g.textures(); doku()

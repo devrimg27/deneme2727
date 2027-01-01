@@ -570,7 +570,7 @@ class Salon:
 	def bake(s, size=1024):
 		p = s.p
 		if 'yaz' in sys.argv: # ışık zaten pişmiş, yalnız yazılır
-			q = np.load(f'{OUT}/{s.ad}.npz'); s.write(q['pos'], q['nor'], q); return
+			q = np.load(f'{OUT}/{s.ad}.npz'); s.write(q['pos'], q['nor'], dict(q)); return
 		sc = bpy.context.scene; res = {}
 		me = s.yapi.data
 		imgs = {}
@@ -641,6 +641,13 @@ class Salon:
 		im = np.concatenate([enc(res['l0'] * gain) * np.sqrt(dirt[..., None]), enc(lum(res['l1']) * dg * dirt[..., None])], 2)
 		save(im.astype('f4'), GAME + YER + s.ad + '.png', True)
 		e = s.esya.data
+		if not OPEN: # kıvrımın dibinde kalan köşe zifiri çıkar: yakındaki aydınlık köşelerden gölge rengi alır
+			from scipy.spatial import cKDTree
+			co = np.empty(len(e.vertices) * 3, 'f4'); e.vertices.foreach_get('co', co); co = co.reshape(-1, 3); no = np.empty(len(e.vertices) * 3, 'f4'); e.vertices.foreach_get('normal', no); no = no.reshape(-1, 3)
+			for kk in ('v0', 'v1'):
+				v = res[kk] = res[kk].copy(); y = v.mean(1); med = np.median(y[y > y.max() * 1e-3]); ok = np.where(y > med * .45)[0]; bad = np.where(y <= med * .45)[0]
+				d, j = cKDTree(co[ok]).query(co[bad], k=14, distance_upper_bound=.55); j = np.minimum(j, len(ok) - 1); w = np.where(np.isfinite(d), np.exp(-(d / .2) ** 2) * (.06 + np.clip((no[ok][j] * no[bad][:, None]).sum(2), 0, 1)), 0); near = (v[ok][j] * w[..., None]).sum(1) / np.maximum(w.sum(1), 1e-6)[:, None]
+				v[bad] = np.maximum(v[bad], np.minimum(near, med * 1.3) * .55)
 		for q in list(e.color_attributes): e.color_attributes.remove(q)
 		c = e.color_attributes.new('Col', 'BYTE_COLOR', 'POINT'); v = np.concatenate([enc(res['v0'] * gain), enc(lum(res['v1']) * dg)], 1).astype('f4')
 		c.data.foreach_set('color', v.ravel()); e.color_attributes.active_color = c; e.color_attributes.active_color_index = 0; e.color_attributes.render_color_index = 0; e.update()

@@ -342,8 +342,38 @@ func wear() -> void:
 	_options(FOLK, Game.s.me.get("kim", ""), _become)
 	var scarf: bool = Game.s.me.get("kim", "") == "ortulu"
 	if scarf:
-		_cloths("esarp", "Başörtüsü")
-	_cloths("ust", "Elbise" if scarf else "Üst")
+		_title("Başörtüsünün bağlanışı")
+		_options(Data.SCARVES.keys().map(func(k): return [k, Data.SCARVES[k].name]), draft.esarp_tip, func(k):
+			draft.esarp_tip = k
+			turn = 0.35
+			m._keep_scroll())
+		_cloths("esarp", "Başörtüsünün rengi")
+		if draft.esarp_tip != "sal":
+			_options(["duz", "cicek", "puantiye", "cizgi", "ekose"].map(func(k): return [k, Data.PATTERNS[k].name]), draft.esarp_desen, func(k):
+				draft.esarp_desen = k
+				m._keep_scroll())
+			if draft.esarp_desen != "duz" and draft.desen == "duz":
+				_cloths("ust2", "Desenin rengi")
+	_title("Hazır takımlar")
+	var kim: String = Game.s.me.get("kim", "")
+	var sets := Data.SETS.filter(func(x): return x.get("kim", kim) == kim)
+	_options(range(sets.size()).map(func(i): return [i, sets[i].name]), -1, func(i):
+		var keep := {"sirt": draft.sirt, "esarp": draft.esarp, "esarp_tip": draft.esarp_tip, "esarp_desen": draft.esarp_desen}
+		draft = Dress.PLAIN.merged(keep, true).merged(sets[i].on, true).merged(sets[i].get("ek", {}).get(kim, {}), true)
+		turn = 0.35
+		m._keep_scroll())
+	_options([[0, "Hepsini çıkar, ilk hâlim"]], -1, func(_i):
+		draft = Dress.PLAIN.duplicate()
+		m._keep_scroll(), 1)
+	var cuts: Dictionary = Data.OUTFITS.get(kim, {})
+	var suit: bool = not cuts.is_empty() and draft.kalip_alt in Dress.SUITS and (not scarf or draft.kalip != "")
+	if not cuts.is_empty() and not suit:
+		_title("Üstüne ne giysin")
+		_options(cuts.ust.keys().filter(func(k): return not scarf or k != "" or draft.esarp_tip == "sal").map(func(k): return [k, cuts.ust[k].name]), draft.kalip if draft.kalip != "" or not scarf or draft.esarp_tip == "sal" else "hirka", func(k):
+			draft.kalip = k
+			turn = 0.35
+			m._keep_scroll())
+	_cloths("ust", "Rengi" if not cuts.is_empty() else "Üst")
 	_options(Data.PATTERNS.keys().map(func(k): return [k, Data.PATTERNS[k].name]), draft.desen, func(k):
 		draft.desen = k
 		m._keep_scroll())
@@ -353,10 +383,24 @@ func wear() -> void:
 		draft.sirt = v
 		turn = PI + 0.25 if v else 0.35
 		m._keep_scroll(), 2)
-	if not scarf:
-		_cloths("alt", "Pantolon")
+	if not cuts.is_empty():
+		_title("Altına ne giysin")
+		_options(cuts.alt.keys().map(func(k): return [k, cuts.alt[k].name]), draft.kalip_alt if cuts.alt.has(draft.kalip_alt) and (not scarf or draft.kalip != "" or draft.esarp_tip != "sal") else "", func(k):
+			draft.kalip_alt = k
+			if scarf and k != "" and draft.kalip == "": # uzun tunik tek parçadır
+				draft.kalip = "hirka"
+			turn = 0.35
+			m._keep_scroll())
+	if not suit:
+		_cloths("alt", "Rengi" if not cuts.is_empty() else "Pantolon")
+		if not cuts.is_empty() and draft.kalip_alt != "":
+			_options(["duz", "cicek", "puantiye", "cizgi", "ekose", "kamuflaj"].map(func(k): return [k, Data.PATTERNS[k].name]), draft.alt_desen, func(k):
+				draft.alt_desen = k
+				m._keep_scroll())
+			if draft.alt_desen != "duz":
+				_cloths("alt2", "Desenin rengi")
 	_cloths("ayak", "Ayakkabı")
-	for t in [["bas", "Şapka", Data.HATS], ["goz", "Gözlük", Data.GLASSES]]:
+	for t in [["bas", "Şapka", Data.HATS], ["goz", "Gözlük", Data.GLASSES], ["pelerin", "Pelerin", Data.CAPES]]:
 		if scarf and t[0] == "bas":
 			continue
 		_title(t[1])

@@ -430,10 +430,36 @@ const BANNER_MAX := 22
 const CLOTH := {"Orijinal": "7a6a58", "Siyah": "17181a", "Beyaz": "eceae4", "Gri": "7d8286", "Kırmızı": "b3201c", "Bordo": "5c1220", "Turuncu": "d9601a", "Hardal": "c99a22",
 	"Yeşil": "2c6b3c", "Haki": "5a5c34", "Turkuaz": "1f8d90", "Lacivert": "1b2a52", "Mavi": "2f62b8", "Mor": "5a2f86", "Pembe": "cf6f95", "Bej": "b8a27c"}
 const PATTERNS := {"duz": {"name": "Düz", "kind": 0, "cost": 0}, "cizgi": {"name": "Çizgili", "kind": 1, "cost": 1500}, "kol": {"name": "Kolları farklı", "kind": 2, "cost": 1800},
-	"serit": {"name": "Göğsü şeritli", "kind": 5, "cost": 1800}, "ekose": {"name": "Ekose", "kind": 3, "cost": 2200}, "kamuflaj": {"name": "Kamuflaj", "kind": 4, "cost": 2600}}
+	"serit": {"name": "Göğsü şeritli", "kind": 5, "cost": 1800}, "ekose": {"name": "Ekose", "kind": 3, "cost": 2200}, "kamuflaj": {"name": "Kamuflaj", "kind": 4, "cost": 2600},
+	"puantiye": {"name": "Puantiyeli", "kind": 6, "cost": 2000}, "cicek": {"name": "Çiçekli", "kind": 7, "cost": 2400}}
+## Kadın karakterin giysi kalıpları ve başörtüsü bağlama şekilleri (models/insan/giysi_*.glb).
+const OUTFITS := {"kadin": {"ust": {"": {"name": "Deri ceket", "cost": 0}, "tisort": {"name": "Tişört", "cost": 1500}, "vyaka": {"name": "V yaka askılı", "cost": 2000}, "askili": {"name": "Askılı bluz", "cost": 2000}, "kazak": {"name": "Kazak", "cost": 2000},
+		"kapson": {"name": "Kapüşonlu", "cost": 2200}, "gomlek": {"name": "Gömlek", "cost": 2000}, "hirka": {"name": "Uzun hırka", "cost": 2500}},
+	"alt": {"": {"name": "Kot ve çizme", "cost": 0}, "kot": {"name": "Açık kot", "cost": 1800}, "kumas": {"name": "Kumaş pantolon", "cost": 1800}, "salvar": {"name": "Bol yazlık", "cost": 2000}, "bermuda": {"name": "Diz üstü şort", "cost": 1800},
+		"sort": {"name": "Kısa şort", "cost": 1800}, "mini": {"name": "Mini etek", "cost": 2000}, "etek": {"name": "Kalem etek", "cost": 2200}, "uzun": {"name": "Uzun etek", "cost": 2500}, "elbise": {"name": "Yazlık elbise", "cost": 4500}}},
+	"ortulu": {"ust": {"": {"name": "Uzun tunik", "cost": 0}, "hirka": {"name": "Uzun hırka", "cost": 2500}, "gomlek": {"name": "Gömlek", "cost": 2000}, "kazak": {"name": "Kazak", "cost": 2000}},
+		"alt": {"": {"name": "Kumaş pantolon", "cost": 0}, "kot": {"name": "Açık kot", "cost": 1800}, "salvar": {"name": "Bol pantolon", "cost": 2000}, "uzun": {"name": "Uzun etek", "cost": 2500}, "pardosu": {"name": "Pardösü", "cost": 5000}, "ferace": {"name": "Ferace", "cost": 5000}}}}
+## Hazır takımlar. kim: kimde görünür, boşsa herkeste.
+const SETS := [
+	{"name": "Sahil elbisesi", "kim": "kadin", "on": {"kalip": "vyaka", "kalip_alt": "elbise", "ust": "Turkuaz", "desen": "cicek", "ust2": "Beyaz", "bas": "hasir"}},
+	{"name": "Ada tatili", "kim": "kadin", "on": {"kalip": "vyaka", "kalip_alt": "salvar", "ust": "Beyaz", "alt": "Lacivert", "alt_desen": "cicek", "alt2": "Turuncu"}},
+	{"name": "Yaz günü", "kim": "kadin", "on": {"kalip": "askili", "kalip_alt": "sort", "ust": "Pembe", "goz": "gunes"}},
+	{"name": "Mini etek", "kim": "kadin", "on": {"kalip": "vyaka", "kalip_alt": "mini", "ust": "Siyah", "alt": "Kırmızı"}},
+	{"name": "Siyah ferace", "kim": "ortulu", "on": {"kalip": "gomlek", "kalip_alt": "ferace", "ust": "Siyah", "esarp_tip": "turban", "esarp": "Siyah"}},
+	{"name": "Pardösü", "kim": "ortulu", "on": {"kalip": "gomlek", "kalip_alt": "pardosu", "ust": "Bej", "esarp_tip": "klasik", "esarp": "Bordo", "esarp_desen": "cicek", "ust2": "Hardal"}},
+	{"name": "Gömlek ve etek", "kim": "ortulu", "on": {"kalip": "gomlek", "kalip_alt": "uzun", "ust": "Beyaz", "alt": "Lacivert", "esarp_tip": "turban", "esarp": "Mavi"}},
+	{"name": "Süper kahraman", "on": {"ust": "Mavi", "alt": "Mavi", "ayak": "Kırmızı", "pelerin": "kirmizi", "goz": "maske"}},
+	{"name": "Cadı", "on": {"ust": "Mor", "alt": "Siyah", "ayak": "Siyah", "bas": "cadi", "bas_renk": "Siyah", "pelerin": "siyah"}, "ek": {"kadin": {"kalip": "kazak", "kalip_alt": "uzun"}}},
+	{"name": "Korsan", "on": {"ust": "Beyaz", "desen": "cizgi", "ust2": "Kırmızı", "alt": "Siyah", "bas": "korsan", "bas_renk": "Siyah", "goz": "bant"}, "ek": {"kadin": {"kalip": "gomlek", "kalip_alt": "bermuda"}}},
+	{"name": "Kral / kraliçe", "on": {"ust": "Bordo", "bas": "tac", "pelerin": "mor"}, "ek": {"kadin": {"kalip": "kazak", "kalip_alt": "uzun", "alt": "Bordo"}}},
+	{"name": "Kedi", "on": {"ust": "Siyah", "alt": "Siyah", "ayak": "Siyah", "bas": "kedi", "bas_renk": "Siyah"}, "ek": {"kadin": {"kalip": "kapson", "kalip_alt": "kumas"}}}]
+const CAPES := {"yok": {"name": "Pelerinsiz", "cost": 0}, "kirmizi": {"name": "Kırmızı pelerin", "cost": 6000, "renk": "Kırmızı"}, "siyah": {"name": "Siyah pelerin", "cost": 6000, "renk": "Siyah"}, "mor": {"name": "Mor pelerin", "cost": 8000, "renk": "Mor"}}
+const SCARVES := {"sal": {"name": "Omuz şalı", "cost": 0}, "turban": {"name": "Boyundan sarma", "cost": 1500}, "klasik": {"name": "Çene altı düğüm", "cost": 1500}}
 const HATS := {"yok": {"name": "Başı açık", "cost": 0}, "sapka": {"name": "Siperli şapka", "cost": 2500}, "ters": {"name": "Ters şapka", "cost": 2500}, "bere": {"name": "Bere", "cost": 2000},
-	"kasket": {"name": "Kasket", "cost": 3500}, "fotr": {"name": "Fötr", "cost": 9000, "level": 12}}
-const GLASSES := {"yok": {"name": "Gözlüksüz", "cost": 0}, "gunes": {"name": "Güneş gözlüğü", "cost": 3000}, "damla": {"name": "Damla gözlük", "cost": 4500}, "numara": {"name": "Numaralı", "cost": 2000}, "altin": {"name": "Altın çerçeve", "cost": 25000, "level": 18}}
+	"kasket": {"name": "Kasket", "cost": 3500}, "fotr": {"name": "Fötr", "cost": 9000, "level": 12}, "hasir": {"name": "Hasır şapka", "cost": 2500}, "kedi": {"name": "Kedi kulağı", "cost": 2500},
+	"cadi": {"name": "Cadı şapkası", "cost": 5000}, "korsan": {"name": "Korsan şapkası", "cost": 6000}, "tac": {"name": "Taç", "cost": 15000}}
+const GLASSES := {"yok": {"name": "Gözlüksüz", "cost": 0}, "gunes": {"name": "Güneş gözlüğü", "cost": 3000}, "damla": {"name": "Damla gözlük", "cost": 4500}, "numara": {"name": "Numaralı", "cost": 2000}, "altin": {"name": "Altın çerçeve", "cost": 25000, "level": 18},
+	"maske": {"name": "Kahraman maskesi", "cost": 3000}, "bant": {"name": "Korsan bandı", "cost": 1500}}
 const WARDROBE := {"ust": 1500, "ust2": 0, "alt": 1800, "ayak": 2500, "bas_renk": 0, "esarp": 1200}
 const BACK_PRINT := 4000
 

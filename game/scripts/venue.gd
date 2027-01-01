@@ -24,9 +24,11 @@ static func car_spot() -> Array:
 static func areas() -> Array:
 	var a := cafe_mid()
 	var b := salon_mid()
-	return [Rect2(a.x - 2.8, a.z - 6.2, 9.2, 7.0), Rect2(b.x - 5.0, b.z - 1.2, 10.0, 7.4)]
+	return [Rect2(a.x - 2.8, a.z - 6.2, 9.2, 7.0), Rect2(b.x - 5.0, b.z - 1.2, 10.0, 7.4)] + YuvaSokak.areas()
 
 static func clears(x: float, z: float) -> bool:
+	if YuvaSokak.clears(x, z):
+		return true
 	for r: Rect2 in areas():
 		if r.grow(2.6).has_point(Vector2(x, z)) and (Vector2(x, z).distance_to(Vector2(cafe_mid().x, cafe_mid().z - 3.5)) < 1.5 or Vector2(x, z).distance_to(Vector2(salon_mid().x, salon_mid().z - 3.5)) < 1.5):
 			return true
@@ -73,6 +75,7 @@ static func street(w: World) -> void:
 			for x in range(int((r.position.x / World.T + World.ORIGIN.x + 0.5) * N), int((r.end.x / World.T + World.ORIGIN.x + 0.5) * N) + 1):
 				w._grid[z * World.COLS * N + x] = 2
 	_pack(_cafe_out(w))
+	YuvaSokak.street(w)
 	var back := _salon_out(w)
 	_pack(back)
 	back.add_to_group("garaj_arkasi")

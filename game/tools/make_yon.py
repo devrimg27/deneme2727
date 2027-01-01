@@ -2,8 +2,8 @@
 Satırlar: solda ad şeritleri (640x64), sağda oklar ve mesafeler. Sıra scripts/yon.gd ile aynıdır. Yazı: DejaVu Sans Bold."""
 import os
 from PIL import Image, ImageDraw, ImageFont
-AD = ["Garaj", "Yeni Şehir", "Test Pisti", "Köprü", "Benzinlik", "Necati Usta", "Ekspertiz", "Hurdacı", "Mezat", "Oto Galeri", "Banka", "Yedek Parça", "Cami", "Sahil", "Hastane", "Stadyum", "Liman", "İş Merkezi", "Tepe Villaları", "Yarış Alanı"]
-KAHVE = {"Test Pisti", "Köprü", "Cami", "Sahil", "Stadyum", "Yarış Alanı"}   # gezilecek yerler kahverengi, ötekiler mavi
+AD = ["Garaj", "Yeni Şehir", "Test Pisti", "Köprü", "Benzinlik", "Necati Usta", "Ekspertiz", "Hurdacı", "Mezat", "Oto Galeri", "Banka", "Yedek Parça", "Cami · Kilise", "Sahil", "Hastane", "Stadyum", "Liman", "İş Merkezi", "Tepe Villaları", "Yarış Alanı"]
+KAHVE = {"Test Pisti", "Köprü", "Cami · Kilise", "Sahil", "Stadyum", "Yarış Alanı"}   # gezilecek yerler kahverengi, ötekiler mavi
 MAVI, KAHVE_R, W, GRI = (16, 66, 150), (112, 58, 24), (246, 246, 242), (138, 142, 146)
 K = 4; SX, SY = 1024, 1536
 im = Image.new("RGB", (SX, SY), GRI)
@@ -39,6 +39,6 @@ cell(520, 1320, 208, 208, MAVI, yaya)
 def kasis(d, w, h):   # kasis: kırmızı çerçeveli üçgen
     P = lambda *q: [(x * w, y * h) for x, y in q]; B_ = (18, 20, 22)
     d.polygon(P((.5, .0), (1, 1), (0, 1)), fill=(196, 22, 28)); d.polygon(P((.5, .24), (.84, .9), (.16, .9)), fill=W); d.rectangle([w * .25, h * .76, w * .75, h * .82], fill=B_); d.pieslice([w * .36, h * .62, w * .64, h * .9], 180, 360, fill=B_)
-cell(960, 1320, 56, 56, (74, 79, 84), lambda d, w, h: None)   # levhaların arkası ve direkler
+cell(960, 1320, 56, 56, (38, 41, 44), lambda d, w, h: None)   # levhaların arkası ve direkler
 cell(736, 1320, 208, 208, GRI, kasis)
 im.save(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../models/sehir/yon.png"), optimize=True)

@@ -50,6 +50,17 @@ func _ready() -> void:
 		if w.blocked(Vector3(q[2], q[3], q[4]), 0.1):
 			wall += 1
 	expect(wall == 0, "direkler boş yerde")
+	var mid := 0
+	for q in YonData.SIGNS: # direk kaldırımda; kaldırımsız yerde de başka bir yolun üstünde değil
+		var p := Vector3(q[2], q[3], q[4])
+		if w._val(p) != 0 or p.x > 899.0:
+			continue
+		for s in [-3.0, 3.0]:
+			var o: Vector3 = p + Vector3(-q[6], 0, q[5]) * s
+			if w.cell_of(o) != w.cell_of(p) and w.is_road(w.cell_of(o)):
+				mid += 1
+				print("   yolun ortasında: ", q[0], " yön ", q[1], " ", p)
+	expect(mid == 0, "direk yolun ortasında değil")
 	var bumps := Bozuk.humps.filter(func(q): return q[5])
 	var signs: int = w.find_children("*", "Yon", true, false)[0].get_meta("walks")
 	print("   geçit ", Bozuk.walks.size(), " levha ", signs, " kasis ", bumps.size())

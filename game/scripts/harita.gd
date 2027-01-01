@@ -134,6 +134,11 @@ func _gather() -> void:
 		if id in ["cami", "kilise"]:
 			about = Data.PLACES[id]
 		spots.append({"id": id, "name": Game.name_of(id, SHORT[id]), "pos": o.place_at(id), "kind": "yer" if on or id in ["cami", "kilise"] else "kapali", "about": about})
+	if Aile.married():
+		spots.append({"id": "yuva", "name": "Evimiz", "pos": YuvaSokak.door("ev"), "kind": "ev", "about": "%s seni bekliyor" % Bonds.love().name})
+	spots.append({"id": "dugun", "name": "Düğün Salonu", "pos": YuvaSokak.door("dugun"), "kind": "hikaye" if Aile.planned() else "kapali", "about": "Bugün düğünün var!" if Aile.today() else ("%d gün sonra düğünün var" % (Aile.data().wed - Game.s.day) if Aile.planned() else "Mahallenin düğünleri burada olur")})
+	if Aile.data().bread == "istedi":
+		spots.append({"id": "market", "name": "Market", "pos": Outside.SHOP, "kind": "hikaye", "about": "Eve iki ekmek al"})
 	spots.append({"id": "yayla", "name": "Yayla Köyü", "pos": Yayla.spot().pos, "kind": "yer", "about": "Dede bugün araba satıyor" if not Yayla.car().is_empty() else ("Kar yağınca Dede nadir araba satar" if Game.level() >= Yayla.OPEN else "Dağın tepesindeki köy")})
 	spots.append({"id": "lunapark", "name": "Lunapark" if Lunapark.here() else "Panayır Alanı", "pos": Lunapark.gate(), "kind": "yer" if Lunapark.here() else "kapali", "about": Lunapark.about()})
 	spots.append({"id": "zincirci", "name": "Zincirci", "pos": Zincir.shop(), "kind": "yer", "about": "Kar zinciri satar"})
