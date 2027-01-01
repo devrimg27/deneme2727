@@ -678,9 +678,9 @@ func _part_life() -> void:
 	await wait_veil()
 	expect(m.screen == "walk" and m.outside.free_at(m.outside.pos), "kiliseden meydana çıkılır")
 	# İkindi vakti girince ezan okunur, saat ağırlaşır.
-	Game.s.time = 928.0
+	Game.s.time = 929.4
 	await frames(150)
-	expect(m.ezan.playing() and m.ezan.which == 1 and m.ezan.pace() < 0.5, "ikindi ezanı okunur")
+	expect(m.ezan.playing() and m.ezan.which == 1 and m.ezan.pace() < 0.7, "ikindi ezanı okunur")
 	var at: float = Game.s.time
 	await frames(300)
 	expect(Game.s.time - at < 2.5, "ezan boyunca saat yavaş akar")

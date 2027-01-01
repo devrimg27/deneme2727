@@ -1,12 +1,12 @@
 class_name Ezan
 extends Node
-## Vakit girince minareden ezan okunur. Gerçek ezan altı dakikadır; oyunda bir gün 24 dakika sürdüğü için ezan boyunca saat ağırlaşır, ezan hep yarım saatlik vakte sığar.
+## Vakit girince minareden ezan okunur. Gerçek ezan altı dakikadır; oyunda bir gün 36 dakika sürdüğü için ezan boyunca saat ağırlaşır, ezan hep yarım saatlik vakte sığar.
 
 ## Kısa: cümle bitince susar (saniye). Tam: kaydın hepsi.
 const SHORT := 74.6
 const FULL := 353.0
-## Oyunda bir gün on beş dakika sürer; her vakit okunsa ezan hiç susmaz. İki sesli ezan arasında en az bu kadar gerçek saniye geçer.
-const REST := 900.0
+## Her vakit okunsa ezan hiç susmaz. İki sesli ezan arasında en az bu kadar gerçek saniye geçer: günde en çok iki ezan.
+const REST := 1200.0
 ## Ezan okunurken oyunda geçen dakika.
 const SPAN := 22.0
 var m: Node
@@ -29,7 +29,7 @@ func playing() -> bool:
 
 ## Saatin hızı: ezan okunurken ağırlaşır.
 func pace() -> float:
-	return minf(1.0, SPAN / length()) if playing() else 1.0
+	return minf(1.0, SPAN / (length() * m.SPEED)) if playing() else 1.0
 
 func step(dt: float) -> void:
 	if m.town and m.town.park:
@@ -48,6 +48,9 @@ func step(dt: float) -> void:
 			else:
 				call_out(i)
 	seen = now
+
+## Okunan ezan. Saat dursa da yürür: abdest alırken, pencere açıkken ses de sayaç da birlikte ilerler. Namaza durunca ezan biter.
+func run(dt: float) -> void:
 	if not playing():
 		return
 	t += dt

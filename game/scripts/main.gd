@@ -1576,13 +1576,14 @@ func _hud() -> void:
 	bar.value = Game.level_progress()
 
 # --- Saat ---
-## Oyunda bir saniye, bir dakikadır. Pencere açıkken ve elle iş yaparken durur.
-const SPEED := 1.0
+## Oyunda iki saniye bir dakikadır: sabah 8'den gece 2'ye 36 dakika, iki vakit arası en az 3 dakika. Pencere açıkken ve elle iş yaparken durur.
+const SPEED := 0.5
 var minute := -1
 var night_at := 0.0
 var veil: Control
 
 func _clock(dt: float) -> void:
+	ezan.run(dt)
 	note_t -= dt
 	if note_b.visible and (note_t <= 0 or not screen in CALM + ["drive"]):
 		note_b.visible = false

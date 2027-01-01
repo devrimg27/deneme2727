@@ -1,4 +1,4 @@
-"""Polis ve ambulans giydirmesi, hız ve radar levhaları, siren sesi. Hepsi burada çizilir.
+"""Polis ve ambulans giydirmesi, hız ve radar levhaları, vites hırlaması. Hepsi burada çizilir.
 python -I tools/make_trafik.py"""
 import sys, wave, numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -60,13 +60,7 @@ cell(5, school)
 cell(6, lambda d, n: d.rectangle([0, 0, n, n], fill=(150, 156, 158, 255)))   # direk ve levha arkası
 cell(7, lambda d, n: (d.rectangle([0, 0, n, n], fill=(196, 200, 200, 255)), d.rectangle([90, 90, n - 90, 470], fill=(20, 22, 24, 255)), d.ellipse([330, 540, 700, 910], fill=(16, 18, 26, 255)), d.ellipse([440, 640, 600, 800], fill=(70, 90, 140, 255))))   # radar kutusunun yüzü
 A.save("models/sehir/trafik.png")
-# Siren: iki sesli uzun dalga; hoparlörün orta sesleri
-R = 22050; n = int(R * 4.0); t = np.arange(n) / R
-f = 960 + 420 * np.sin(2 * np.pi * t / 4.0 * 1 - np.pi / 2) ; f = np.round(f.mean() * 4) / 4 + (f - f.mean()); ph = np.cumsum(f) / R; ph *= np.round(ph[-1]) / ph[-1]
-x = sum(np.sin(2 * np.pi * k * ph) / k ** 1.25 for k in range(1, 9)); x = np.tanh(x * 1.4)
-q = np.fft.rfft(x); fr = np.fft.rfftfreq(n, 1 / R); x = np.fft.irfft(q * np.exp(-((np.log2(np.maximum(fr, 1) / 1500)) / 1.5) ** 2), n)
-e = np.fft.irfft(np.fft.rfft(x) * np.fft.rfft(np.r_[1, np.zeros(1800), .28, np.zeros(2600), .15, np.zeros(n - 4403)]), n); x = e / np.abs(e).max() * .7
-with wave.open("audio/loop_siren.wav", "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(R); w.writeframes((x * 32767).astype("<i2").tobytes())
+R = 22050   # siren: tools/make_siren.py
 # Vites geçmeyince dişli hırlaması: birbirine sürten iki dişli, sonunda tok bir vuruş
 n = int(R * .62); t = np.arange(n) / R; g = np.random.default_rng(4)
 buzz = np.sign(np.sin(2 * np.pi * np.cumsum(118 - 38 * t / t[-1]) / R)) * (.55 + .45 * np.sin(2 * np.pi * 31 * t)); x = buzz * .5 + g.normal(0, .55, n) * (np.abs(buzz) > .55)

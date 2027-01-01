@@ -25,7 +25,7 @@ parçalar birleştirildi, boya oyunun kendi malzemesiyle değiştirildi (`tools/
 >
 > THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-Polis ve ambulans giydirmesi, trafik levhaları ve siren sesi bu oyun için çizildi (`tools/make_trafik.py`).
+Polis ve ambulans giydirmesi, trafik levhaları bu oyun için çizildi (`tools/make_trafik.py`).
 
 `duvar.png` ve `duvar2.png` (duvar resimleri) oyunun sahibinin ChatGPT ile yaptırdığı resimlerden ayrıldı (`tools/make_duvar.py`, `tools/make_duvar2.py`).
 
@@ -70,3 +70,5 @@ Konuşmalar (`../audio/ses/`): VoxCPM2 (openbmb/VoxCPM2, Apache-2.0) ile üretil
 Çevre sesleri (`../audio/ortam/`), hepsi CC0, kısaltılıp döngü yapıldı, freesound.org: kafe "Bustling Cafe Ambience" - Talitha5 (509950), gece böceği "Night_crickets_Loopable" - 2887679652 (167304), kuş "Birds" - SomeoneCool15 (423766), şehir "Background traffic noise" - Froey_ (700948), taşlama "Angle Grinder On Metal (2)" - shelbyshark (501172), çekiç "Hammer On Metal Fence" - Gammelsmurfen778 (474005), köpek "Distant Dogs" - IENBA (820267), yağmur "Slowly Raining Loop" - unfa (177479), sağanak "Heavy Rain and gutter" - barkenov (640651), araba tavanında yağmur "Ambiance_Rain_Inside_Car_Close_Roof_Loop" - Nox_Sound (535870), gök gürültüsü "Thunder 08" - Emulius (744723) ve "distant thunder1" - soundman9826 (193333), kar rüzgârı "Wind__Artic__Cold" - cobratronik (117136), havalı tabanca "Impact wrench in the open air" - jacekksiazek (397932).
 
 Yayla dağı, yolu ve köyü (`sehir/dag*`, `sehir/ladin*.glb`, `tools/make_dag.py`) bu proje için kuruldu; yüzey fotoğrafları Poly Haven'dan (https://polyhaven.com, CC0): forrest_ground_01, forest_ground_04, rock_face_03, rustic_stone_wall_02, weathered_brown_planks, wood_plank_wall, roof_slates_02. Zincir sesi (`../audio/zincir.wav`) bu projede üretildi.
+
+Ambulans sireni (`../audio/loop_siren.wav`, `tools/make_siren.py`): "Wail and Yelp" - WBJB1, freesound.org 223824, CC0; kısaltıldı, hoparlör ve sokak yankısı eklendi, döngü yapıldı.

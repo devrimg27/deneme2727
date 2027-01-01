@@ -3,13 +3,13 @@ python -I tools/insan_doku.py <Rocketbox/Assets> <game/models/insan>"""
 import sys, glob, json, struct, io, os
 import numpy as np
 from PIL import Image
-A, OUT = sys.argv[1:3]
-WHO = dict(bekir="Male_Adult_05", cengiz="Business_Male_07", ece="Female_Adult_08", haydar="Male_Adult_14", kemal="Male_Adult_07", mert="Male_Adult_17", nurten="Female_Adult_09", oyuncu="Male_Adult_20", riza="Male_Adult_03", sultan="Female_Adult_04", tolga="Male_Adult_10", yikamaci="Construction_Male_05",
+A, OUT, *ONLY = sys.argv[1:] # sonda adlar: yalnız onlar
+WHO = dict(bekir="Male_Adult_05", cengiz="Business_Male_07", ece="Female_Adult_08", haydar="Male_Adult_14", kemal="Male_Adult_07", mert="Male_Adult_17", nurten="Female_Adult_09", oyuncu="Male_Adult_20", kadin="Female_Adult_07", ortulu="Female_Adult_06", emre="Male_Adult_06", riza="Male_Adult_03", sultan="Female_Adult_04", tolga="Male_Adult_10", yikamaci="Construction_Male_05",
            y1="Female_Adult_06", y2="Female_Adult_14", y3="Female_Adult_05", y4="Male_Adult_02", y5="Male_Adult_11", y6="Male_Adult_13", y7="Business_Male_06", y8="Wood_Male_01", y9="Female_Adult_15", y10="Male_Adult_08")
 def src(name, kind, what):
 	f = [p for p in glob.glob(f"{A}/Avatars/*/{WHO[name]}/Textures/*") if kind in os.path.basename(p).lower() and what in os.path.basename(p).lower()]
 	return Image.open(sorted(f)[0]).convert("RGB") if f else None
-for name in WHO:
+for name in ONLY or WHO:
 	side = name[0] == "y" and name != "yikamaci"; p = f"{OUT}/{name}.glb"; b = open(p, "rb").read(); l = struct.unpack("<I", b[12:16])[0]; j = json.loads(b[20:20 + l]); bn = b[20 + l + 8:]
 	new = {}; says = []
 	for im in j["images"]:
