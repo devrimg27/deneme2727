@@ -283,7 +283,7 @@ func step(dt: float, inside: bool) -> void:
 				m.toast("Motor hiç almıyor, kazada dağılmış. Çekici çağır." if "olu" in c.defects else "Motor almadı, bir daha dene!")
 			else:
 				on = true
-				Input.vibrate_handheld(60)
+				Game.buzz(60)
 				if Game.sick(c, "oil") or Game.sick(c, "gasket"):
 					m.tip("smoke", "Necati Usta", "Kaputtan duman çıkıyorsa motor hastadır!\n\nBeyaz buhar: conta yanmış. Mavi duman: motor yağ yakıyor. Göstergedeki ışıklara da bak, sonra atölyede hallederiz.")
 	elif not on and m.pad.gas > 0.6 and p.kmh() < 1 and not has_meta("told"):

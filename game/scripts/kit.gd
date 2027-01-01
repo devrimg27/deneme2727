@@ -5,7 +5,8 @@ static var keep := {}
 
 ## Kenar yumuşatma. Telefonda her zaman kapalı: Mali çipli telefonlarda motor, küçültülmüş ya da renk ayarlı görüntüyü
 ## yumuşatırken her karede hafıza kaçırır (godotengine/godot #124258, #126228); 5-6 dakikada telefon kilitlenir.
-static func aa(want: Viewport.MSAA, phone := OS.has_feature("mobile") or OS.get_environment("TELEFON") != "") -> Viewport.MSAA:
+## iPhone'da Mali çip yoktur, orada açıktır.
+static func aa(want: Viewport.MSAA, phone := OS.has_feature("mobile") and OS.get_name() != "iOS" or OS.get_environment("TELEFON") != "") -> Viewport.MSAA:
 	return Viewport.MSAA_DISABLED if phone else want
 
 ## Hafıza, GB: [telefonun tamamı, boşta kalan, oyunun yediği]. Okunamayan 0 kalır.

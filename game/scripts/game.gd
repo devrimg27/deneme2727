@@ -1026,6 +1026,11 @@ func _fill_market() -> void:
 	pack_ads()
 	Satici.spice()
 
+## Telefon titrer; ayarlardan kapatılabilir.
+func buzz(ms: int) -> void:
+	if s.get("titre", true):
+		Input.vibrate_handheld(ms)
+
 func find(id: int, list: String) -> Dictionary:
 	for c in s[list]:
 		if int(c.id) == id:

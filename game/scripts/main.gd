@@ -172,10 +172,18 @@ func _ready() -> void:
 			go("room")
 		if screen in ["store", "pack", "apps", "work", "engines", "exhausts", "rimshop", "kits", "isik", "paint", "plate"] and not booting and not modal.visible:
 			draw_screen())
-	Engine.max_fps = 60
+	Engine.max_fps = cap()
 	crashed = OS.has_feature("mobile") and FileAccess.file_exists(MARK)
-	var at := first_level(Game.s.get("gfx_kademe"), Kit.memory()[0] if OS.has_feature("mobile") else float(OS.get_environment("LAB_RAM")) if OS.has_environment("LAB_RAM") else 16.0, crashed)
+	var ram: float = Kit.memory()[0] if OS.has_feature("mobile") else float(OS.get_environment("LAB_RAM")) if OS.has_environment("LAB_RAM") else 16.0
+	if OS.get_name() == "iOS" and ram <= 0.0:
+		ram = 5.5 # okunamadı: iOS 15 ve üstü telefon orta kademeyi kaldırır
+	var at := first_level(Game.s.get("gfx_kademe"), ram, crashed)
 	best = at[1]
+	strong = ram > 6.8
+	if strong and best == 1 and not Game.s.get("ust_denendi", false) and not crashed:
+		best = 0 # güçlü telefon rahatsa en güzel görüntüye kendiliğinden çıkar
+		if OS.get_name() == "iOS" and not Game.s.has("gfx_kademe"):
+			at[0] = 0
 	quality({"guzel": 0, "orta": 2, "hizli": 3}.get(Game.s.get("gfx", "oto"), at[0]))
 	if level == LEVELS.size() - 1 and Game.s.get("kare30", false) and Game.s.get("gfx", "oto") == "oto":
 		Engine.max_fps = 30
@@ -452,6 +460,35 @@ var slow_n := 0
 var level := 0
 var lens: Mercek
 var calm := 0
+var strong := false # hafızası bol, yeni telefon
+
+## Saniyede en çok kaç kare: ekranı hızlı olan telefonda oyuncu 120 seçebilir.
+func cap() -> int:
+	return 120 if Game.s.get("kare120", false) and fast_screen() else 60
+
+static func fast_screen() -> bool:
+	return DisplayServer.screen_get_refresh_rate() > 89.0
+
+var fps_l: Label
+var fps_t := 0.0
+## Ekranın üstünde saniyedeki kare sayısı (ayarlardan açılır).
+func _fps(dt: float) -> void:
+	var on: bool = Game.s.get("fps", false)
+	if fps_l == null:
+		if not on:
+			return
+		fps_l = label("", 26, YELLOW, true)
+		fps_l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		fps_l.add_theme_color_override("font_outline_color", INK)
+		fps_l.add_theme_constant_override("outline_size", 8)
+		fps_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ui.add_child(fps_l)
+	fps_l.visible = on
+	fps_t -= dt
+	if on and fps_t <= 0.0:
+		fps_t = 0.5
+		fps_l.text = "%d fps" % Engine.get_frames_per_second()
+		fps_l.position = Vector2(edge + 12, ui.size.y - 44)
 
 ## Görüntü kendini telefona göre ayarlar. Orta kademeden başlar; telefon rahatsa yavaşça güzelleşir, zorlanırsa hemen hafifler.
 ## Zorlandığı kademeye bir daha kendiliğinden çıkmaz; bulduğu kademeyi sonraki açılış için saklar.
@@ -482,6 +519,8 @@ func judge(fps: float) -> void:
 		low += 2 if fps < 30 else 1
 		if low >= 3:
 			low = 0
+			if level == 0:
+				Game.s["ust_denendi"] = true # en güzelde zorlandı, bir daha kendiliğinden çıkmaz
 			best = mini(level + 1, LEVELS.size() - 1)
 			if level < LEVELS.size() - 1:
 				quality(level + 1)
@@ -491,7 +530,7 @@ func judge(fps: float) -> void:
 			_keep_level()
 		return
 	low = maxi(0, low - 1)
-	if fps > 57:
+	if fps > cap() * 0.95:
 		calm += 1
 		if calm > 26 and level > best and world_kind == "town":
 			calm = 0
@@ -576,16 +615,25 @@ func _shadow(far: float) -> void:
 	sun.directional_shadow_max_distance = maxf(25, far * shade) if far < 400 else far
 
 func gfx_settings() -> void:
+	var flip := func(k: String, was: bool):
+		Game.s[k] = not Game.s.get(k, was)
+		Game.commit()
+		if k == "kare120":
+			Game.s.erase("kare30")
+			Engine.max_fps = cap()
+			if Game.s.kare120:
+				toast("120 kare açık: daha akıcı, ama pil çabuk biter.", 3)
+		gfx_settings.call_deferred()
 	var pick := func(k: String, n: int):
 		Game.s["gfx"] = k
 		Game.commit()
-		Engine.max_fps = 60
 		Game.s.erase("kare30")
-		best = 1
+		Engine.max_fps = cap()
+		best = 0 if strong and k == "oto" else 1
 		quality(n)
 		_keep_level()
 		toast("Görüntü ayarı değişti.")
-	ask("Görüntü", "Otomatik ayar, oyun yavaşlarsa kaliteyi kendisi düşürür.", [["Otomatik", pick.bind("oto", 2)], ["En güzel görüntü", pick.bind("guzel", 0)], ["Dengeli", pick.bind("orta", 2)], ["En akıcı", pick.bind("hizli", 3)], ["Telefonumu ölç (1 dakika)", func(): Olcum.run(self)]])
+	ask("Görüntü", "Otomatik ayar, oyun yavaşlarsa kaliteyi kendisi düşürür.", [["Otomatik", pick.bind("oto", 2)], ["En güzel görüntü", pick.bind("guzel", 0)], ["Dengeli", pick.bind("orta", 2)], ["En akıcı", pick.bind("hizli", 3)]] + ([["120 kare: " + ("açık" if Game.s.get("kare120", false) else "kapalı"), flip.bind("kare120", false)]] if fast_screen() else []) + [["Kare sayısını göster: " + ("açık" if Game.s.get("fps", false) else "kapalı"), flip.bind("fps", false)], ["Telefonumu ölç (1 dakika)", func(): Olcum.run(self)]])
 
 func _loop(n: String) -> AudioStreamPlayer:
 	var w: AudioStreamWAV = load("res://audio/loop_%s.wav" % n)
@@ -822,6 +870,7 @@ func _process(dt: float) -> void:
 func _frame(dt: float) -> void:
 	if Game.autosave:
 		_adapt(dt)
+	_fps(dt)
 	_clock(dt)
 	ortam.step(dt)
 	yagis.step(dt)
@@ -3518,6 +3567,7 @@ func _rough(v: float) -> void:
 			front = maxf(front, b)
 	if now > 0.02 and now > rough + 0.015 and v > 4 and rough_t <= 0.0:
 		rough_t = 0.16
+		rough = now
 		var hard := clampf(v / 70.0, 0.0, 1.0)
 		sounds.tumsek.volume_db = lerpf(-14, 2, hard)
 		play("tumsek")
@@ -3526,11 +3576,30 @@ func _rough(v: float) -> void:
 		drive.vx *= 1.0 - 0.05 * hard
 		kaza.shake = maxf(kaza.shake, hard * 0.16)
 		if v > 45:
-			Input.vibrate_handheld(int(60 + 90 * hard))
+			Game.buzz(int(60 + 90 * hard))
 			_feel("kasis", "Hop! Kasis ve çukurdan yavaş geç, alt takım vuruyor.")
-	rough = now
+			if trip != "test" and not Dogu.in_track(car_node.position):
+				_bumped(Bakim.bump(cur, v, front > 0.02, Game.rng.randf()))
+	rough = minf(rough, now) # yavaş yavaş çıkarken de sayılsın: kare sayısından bağımsız
 	rough_t -= get_process_delta_time()
 var rough_t := 0.0
+
+func _bumped(k: String) -> void:
+	match k:
+		"":
+			return
+		"karter":
+			play("bad")
+			play("clunk")
+			toast("Karter delindi, yağ boşalıyor! Hemen ustaya uğra, yoksa motor yolda durur.", 4)
+		"tampon":
+			play("clunk")
+			car_node.refresh(cur)
+			forget(cur)
+			toast("Güm! Ön tampon yerinden oynadı. Kasisten yavaş geç.", 3.5)
+		_:
+			_worn(k, cur)
+	Game.commit()
 
 # --- Test pisti ---
 var track_l: Label
@@ -3930,7 +3999,7 @@ func _takla_bump(at: Vector3, n: Vector3, speed: float) -> void:
 	var snd := "kaza1" if speed < 4 else ("kaza2" if speed < 8 else "kaza3")
 	sounds[snd].volume_db = lerpf(-9, 2, clampf(speed / 9, 0, 1))
 	play(snd)
-	Input.vibrate_handheld(int(clampf(speed * 45, 80, 500)))
+	Game.buzz(int(clampf(speed * 45, 80, 500)))
 	kaza.burst(takla.global_transform * at, n, clampf(speed * 1.2, 3.0, 9.0), at.y > 0.8 and not "cam" in cur.defects)
 	if at.y > 0.3: # teker değil sac vurdu
 		if at.y < Car.belt_of(CarMeta.M[cur.model]):
@@ -4073,7 +4142,7 @@ func _crash(q: Vector2, into: float, what: Dictionary) -> void:
 	play(snd)
 	if into < 2.5:
 		return
-	Input.vibrate_handheld(int(clampf(into * 32, 80, 600)))
+	Game.buzz(int(clampf(into * 32, 80, 600)))
 	var f := Vector3(cos(drive.angle), 0, -sin(drive.angle))
 	var side := Vector3(-f.z, 0, f.x)
 	var spot := car_node.position + f * q.x + side * q.y + Vector3(0, 0.55, 0)
@@ -4157,7 +4226,7 @@ func _hit_man(q: Dictionary, v: Vector3) -> void:
 	var s: Savrul = town.city.knock(q, v, car_node.position, stays)
 	sounds.carpma.volume_db = lerpf(-8, 3, clampf(kmh / 60.0, 0, 1))
 	play("carpma")
-	Input.vibrate_handheld(int(clampf(kmh * 6.0, 80, 400)))
+	Game.buzz(int(clampf(kmh * 6.0, 80, 400)))
 	kaza.shake = maxf(kaza.shake, clampf(kmh / 110.0, 0.06, 0.5))
 	if kmh > 30:
 		kaza.slow = maxf(kaza.slow, 0.55)
@@ -4569,6 +4638,11 @@ func drive_settings() -> void:
 	ask("Sürüş ayarları", "Telefon yere göre dümdüzken direksiyon ortadadır. Jiroskopu telefon eğikken açsan da fark etmez.", [
 		["Tamam", Callable()],
 		["Jiroskopu kapat" if pad.gyro else "Jiroskopla sür", func(): set_gyro(not pad.gyro)],
+		["Titreşim: " + ("açık" if Game.s.get("titre", true) else "kapalı"), func():
+			Game.s["titre"] = not Game.s.get("titre", true)
+			Game.buzz(120)
+			Game.commit()
+			drive_settings.call_deferred()],
 		["Yön ters geliyorsa: çevir", func():
 			pad.flip = not pad.flip
 			Game.s["flip"] = pad.flip
@@ -4582,7 +4656,7 @@ func settings() -> void:
 	ask("Ayarlar", "Hurdadan Zirveye, sürüm " + str(ProjectSettings.get_setting("application/config/version")), [
 		["Kapat", Callable()],
 		["Bize yaz: hata, öneri", Bildir.open.bind(self)],
-		["Sürüş ve jiroskop", drive_settings],
+		["Sürüş, jiroskop, titreşim", drive_settings],
 		["Görüntü ve hız", gfx_settings],
 		["Kayıt ve gizlilik", save_menu],
 		["Emeği geçenler", func(): ask("Emeği geçenler", Data.CREDITS, [["Kapat", Callable()]])],

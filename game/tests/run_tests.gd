@@ -1090,6 +1090,7 @@ func _care() -> void:
 	check(seen == ["yag_az", "yag_az", "yag_bitti"] and c.defects.is_empty(), "yağ önce iki kere haber verir, sonra biter: %s" % str(seen))
 	check(c.bakim.teker > 0 and c.bakim.fren > 50, "frensiz giden balata yemez")
 	check(Bakim.rescue(c) and c.bakim.yag == 60, "yola yağ getirtilir")
+	_bumps()
 	c.bakim.yag = 0.0
 	Bakim.break_it(c, "yag")
 	check("oil" in c.defects, "yağsız sürülen motor yanar")
@@ -2037,6 +2038,41 @@ func _style() -> void:
 		old.erase(f)
 	Game._open(old)
 	check(Game.s.me.own == [] and Game.s.sign.zemin == "stok" and Game.s.card.friends == [], "eski kayıt açılır")
+
+## Kasise hızlı girmek: yavaşta zararsız, hızlandıkça ağırlaşır, arazi arabası dayanır.
+func _bumps() -> void:
+	var make := func(model: String, ride := "stok") -> Dictionary:
+		var c := Game.make_car(model)
+		c.merge({"defects": [], "known": [], "ride": ride, "bakim": {"yag": 80.0, "teker": 80.0, "fren": 80.0, "had": {}}, "sigorta": 99, "muayene": 99}, true)
+		return c
+	var c: Dictionary = make.call("yoruk")
+	check(Bakim.bump(c, 44, true, 0.0) == "" and c.bakim.teker == 80.0, "yavaş geçilen kasis zarar vermez")
+	Bakim.bump(c, 60, true, 0.3)
+	var some: float = 80.0 - c.bakim.teker
+	Bakim.bump(c, 80, true, 0.3)
+	check(some > 0 and 80.0 - some - c.bakim.teker > some * 2 and c.defects.is_empty(), "hızlı kasis lastiği yıpratır")
+	check(Bakim.bump(c, 80, true, 0.51) == "tampon" and "bumper" in c.defects, "70'in üstünde tampon oynayabilir")
+	check(Bakim.bump(c, 95, true, 0.999) == "karter" and c.bakim.yag <= 6.0, "90'ın üstünde karter delinebilir")
+	check(Bakim.bump(c, 95, true, 0.0) == "teker_bitti" and "tires" in c.defects, "90'ın üstünde lastik patlayabilir")
+	var wear := {}
+	for q in [["yoruk", "stok"], ["yoruk", "yer"], ["keci", "stok"]]:
+		var x: Dictionary = make.call(q[0], q[1])
+		Bakim.bump(x, 80, true, 0.3)
+		wear[q] = 80.0 - x.bakim.teker
+	var v: Array = wear.values()
+	check(v[1] > v[0] and v[0] > v[2], "basık araba çok, 4x4 az yıpranır")
+	# 200 dingil vuruşu, hep 80 ile: araba mahvolmaz
+	var bad := 0
+	for i in 20:
+		var x: Dictionary = make.call("yoruk")
+		for k in 10:
+			bad += int(Bakim.bump(x, 80, k % 2 == 0, Game.rng.randf()) == "tampon")
+	check(bad < 12, "tampon her kasiste kopmaz: %d" % bad)
+	var xp: int = Game.s.xp
+	Game.s.xp = 0
+	c = make.call("yoruk")
+	check(Bakim.bump(c, 95, true, 0.999) == "" and Bakim.bump(c, 80, true, 0.51) == "", "yeni başlayana ağır arıza çıkmaz")
+	Game.s.xp = xp
 
 ## Görüntü kademesi: zorlanınca hep hafifler, en ağıra kendiliğinden dönmez.
 func _smooth() -> void:

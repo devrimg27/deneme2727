@@ -74,6 +74,38 @@ static func wear(c: Dictionary, metres: float, brake: float, slide: float) -> St
 			say = k + "_az"
 	return say
 
+## Kasise ya da çukura hızlı girmek. Bir dingil vurunca çağrılır; luck 0-1 arası zar.
+## 45'in altı zararsız; 70'e kadar lastik biraz aşınır; üstünde çok aşınır, ön tampon sökülebilir; 90'ın üstünde lastik patlar ya da karter delinir.
+const BUMP := 45.0
+static func bump(c: Dictionary, v: float, front: bool, luck: float) -> String:
+	if v <= BUMP:
+		return ""
+	var b := of(c)
+	# Arazi arabası ve yükseltilmiş araba dayanır, basık araba yere vurur.
+	var soft := 0.35 if Data.MODELS[c.model].get("four", false) else 1.0
+	soft *= {"yer": 1.8, "basik": 1.4, "yuksek": 0.7, "arazi": 0.5}.get(c.get("ride", "stok"), 1.0)
+	if not b.had.get("teker", false) and b.teker > 0.0:
+		var was: float = b.teker
+		b.teker = maxf(0.5, was - (0.4 if v <= 70 else 1.5) * soft)
+		if v > 90 and luck < 0.025 * soft:
+			b.teker = 0.0
+			break_it(c, "teker")
+			return "teker_bitti"
+		if was > LOW and b.teker <= LOW:
+			return "teker_az"
+	# Yeni başlayana ağır arıza çıkmaz.
+	if Game.level() < 3 or not front:
+		return ""
+	if v > 90 and luck > 1.0 - 0.02 * soft and b.yag > 6.0:
+		b.yag = 6.0
+		return "karter"
+	if v > 70 and luck > 0.5 and luck < 0.5 + 0.04 * soft and not "bumper" in c.defects and not "bumper_off" in c.defects:
+		c.defects.append("bumper")
+		if not "bumper" in c.known:
+			c.known.append("bumper")
+		return "tampon"
+	return ""
+
 static func break_it(c: Dictionary, k: String) -> void:
 	var d: String = PARTS[k].ends
 	if not d in c.defects:

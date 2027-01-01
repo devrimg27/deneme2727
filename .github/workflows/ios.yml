@@ -1,5 +1,5 @@
 # iPhone denemesi: GitHub'ın Mac'inde derler, sanal iPhone'da açıp ekran görüntüsü alır.
-# İmzasızdır, telefona kurulmaz; Apple hesabı gelince imza ve TestFlight eklenecek.
+# İmzasızdır. hurdadan-zirveye.ipa dosyası bilgisayardaki Sideloadly ile, ücretsiz Apple hesabıyla imzalanıp iPhone'a kurulabilir (7 gün çalışır).
 name: iPhone denemesi
 
 on:
@@ -72,6 +72,15 @@ jobs:
             > "$RUNNER_TEMP/iphone.log" 2>&1 || { grep -nE "error:|Undefined|ld:" -A3 "$RUNNER_TEMP/iphone.log" | head -60; tail -30 "$RUNNER_TEMP/iphone.log"; exit 1; }
           app=$(find "$RUNNER_TEMP/dd/Build/Products" -maxdepth 2 -name '*.app' | head -1)
           du -sh "$app"; file "$app/$(basename "$app" .app)" || ls "$app"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$app" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry hurdadan-zirveye.ipa Payload && ls -la hurdadan-zirveye.ipa)
+      - uses: actions/upload-artifact@v4
+        if: ${{ !matrix.sanal }}
+        with:
+          name: hurdadan-zirveye-iphone
+          path: ${{ runner.temp }}/ipa/hurdadan-zirveye.ipa
+          retention-days: 30
       - name: Sanal iPhone için derle
         if: ${{ matrix.sanal }}
         run: |

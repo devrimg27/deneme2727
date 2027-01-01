@@ -69,7 +69,7 @@ func _input(e: InputEvent) -> void:
 			for i in 2:
 				if pedal(i).grow(20).has_point(e.position):
 					on = str(i)
-					Input.vibrate_handheld(14)
+					Game.buzz(14)
 			fingers[e.index] = {"from": e.position, "at": e.position, "on": on, "a": (e.position - track().get_center()).angle()}
 			_lever(e.index)
 		else:
