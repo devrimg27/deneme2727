@@ -396,7 +396,7 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 		slide = absf(back_slip)
 		# Denge sistemi (ESP): frende ve virajda savrulmayı toplar; el freni çekiliyken karışmaz.
 		if not hand:
-			var care := 1.0 if esp else 0.45 # ESP yoksa toplamak sürücüye kalır
+			var care := 1.0 if esp else 0.6 # ESP yoksa toplamak sürücüye kalır
 			var ref := clampf(vx * tan(steer) / base, -0.92 * turn * mu * G / vx, 0.92 * turn * mu * G / vx)
 			if absf(yaw) > absf(ref) or yaw * ref < 0.0:
 				yaw = lerpf(yaw, ref, minf(1.0, help * care * (5.0 if stopf > 0.0 else 3.0) * clampf(slide * 9.0, 0, 1) * dt))

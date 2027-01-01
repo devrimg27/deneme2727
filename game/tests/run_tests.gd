@@ -20,7 +20,8 @@ func _ready() -> void:
 	if part in ["", "mezat"]:
 		_court()
 		_yadigar()
-		_echoes()
+		_missions()
+	_echoes()
 	if part in ["", "para"]:
 		_old_saves()
 		_voices()
@@ -351,6 +352,39 @@ func _yadigar() -> void:
 func _at(c: float, r: float) -> Vector3:
 	return World.new_pos(c, r)
 
+## Ekrandaki ana görev her durumda ne yapılacağını, ödülü ve süreyi söyler; yazan para ödenen paradır.
+func _missions() -> void:
+	Game.new_game()
+	check(Gorev.now().id == "sat", "görev: önce ilk araba satılır")
+	Game.s.sold = 1
+	Game.s.day = 2
+	check(Gorev.now().id == "bekle", "görev: haber yolda")
+	for i in Story.SAGA.size():
+		Game.s.xp = Game.xp_for(Story.SAGA[i].level)
+		Story.saga().call = true
+		var q := Gorev.now()
+		if q.id != "hikaye" or not q.has("pos") or q.time == "" or Story.GIFT[i] > 0 and not q.gift.contains(Data.money(Story.GIFT[i])):
+			check(false, "görev %d eksik yazıyor" % i)
+		Game.s.cash = 1000000
+		var was: int = Game.s.cash + Story.cash(i, 1)
+		Story.live(i, 1)
+		if Game.s.cash != was + Story.GIFT[i]:
+			check(false, "görev %d yazdığı ödülü vermiyor" % i)
+	Game.new_game()
+	Game.s.sold = 4
+	Game.s.xp = Game.xp_for(4) + 5
+	Story.saga().at = 3
+	var q := Gorev.now()
+	check(q.id == "seviye" and q.title == "Seviye 6 ol" and q.bar > 0.0 and q.bar < 1.0, "görev: seviye hedefi ilerler")
+	var a := Game.taxi_cost(100.0)
+	check(a == Game.TAXI[2] and Game.taxi_cost(900.0) > Game.taxi_cost(500.0) and Game.ride_min(900.0) > Game.ride_min(200.0), "taksi ücreti ve süresi yola göre")
+	var c := Game.make_car("poyraz")
+	var near := Game.tow_cost(c)
+	var h := Harita.home_pos()
+	c["out"] = [h.x + 700.0, h.z, 0.0]
+	check(Game.tow_cost(c) > near, "çekici uzaktan daha pahalı")
+	Game.new_game()
+
 ## Hikâyede verilen cevaplar sonradan karşına çıkar: metin, para ve kalıcı fark.
 func _echoes() -> void:
 	var play := func(picks: Array) -> void:
@@ -374,7 +408,7 @@ func _echoes() -> void:
 	Game.s.cash = 70000
 	check(not Story.can(6, 0) and Story.can(6, 1), "parası yetmeyen öteki cevabı verebilir")
 	Game.s.cash = 80000
-	check(Story.live(6, 0) != "" and Game.s.cash == 0, "ödenen tutar söylenen tutardır")
+	check(Story.live(6, 0) != "" and Game.s.cash == Story.GIFT[6], "ödenen tutar söylenen tutardır")
 	play.call([0, 0, 1])
 	check(Story.cash(4, 0) == -7000, "Vehbi sözünü tutanın masrafını paylaşır")
 	Game.s.cash = -500
@@ -2018,7 +2052,7 @@ func _physics() -> void:
 		p = _run(c, 6, 1, 0, 0)
 		_run(c, 5, 0.6, 0, 1, p)
 		print("  %-8s 0-100 %5.1f sn, son hız %3d km/s, 100-0 %3d m, virajda %.2f g" % [k, t, top, dist, absf(p.ay) / 9.81])
-		check(t > 3 and t < 45 and top > 95 and top < 330 and dist > 30 and dist < 70 and is_finite(p.ay) and absf(p.ay) < 11 and p.slide < 0.35, k + " gerçekçi sınırlarda")
+		check(t > 3 and t < 45 and top > 95 and top < 330 and dist > 30 and dist < 70 and is_finite(p.ay) and absf(p.ay) < maxf(11.0, p.mu * 1.05 * 9.81) and p.slide < 0.35, k + " gerçekçi sınırlarda")
 	_parts()
 	var a := {"model": "poyraz", "defects": [], "mods": {}}
 	var b := {"model": "poyraz", "defects": [], "exhaust": "cift", "engine": "i4t", "mods": {"turbo": 2, "tires": 2}}

@@ -28,6 +28,13 @@ const STEPS := [
 	["sleep", "İlk satışını yaptın! Gece olunca garajdaki yatağına git, günü bitir.", ["Yat, günü bitir"]]]
 
 var m: Node
+var chip: Button # ana görev: tanıtım bitince aynı yerde hep durur
+var c_icon: Ikon
+var c_head: Label
+var c_title: Label
+var c_sub: Label
+var c_bar: ProgressBar
+var c_t := 0.0
 var strip: PanelContainer
 var text: Label
 var scene: PanelContainer
@@ -59,6 +66,70 @@ func build() -> void:
 	strip.visible = false
 	add_child(strip)
 	m.outside.stick.blockers.append(strip)
+	_build_chip()
+
+func _build_chip() -> void:
+	chip = m.button("", _tap, Color(m.INK, 0.88))
+	for k in ["normal", "hover", "pressed"]:
+		var s: StyleBoxFlat = m.style(Color(m.INK, 0.88 if k != "pressed" else 0.98), 22, 0)
+		s.border_width_left = 10
+		s.border_color = m.YELLOW
+		chip.add_theme_stylebox_override(k, s)
+	chip.name = "gorev"
+	chip.visible = false
+	chip.set_meta("tag", "Ana görev")
+	c_icon = Ikon.make("gorev", 74)
+	c_head = m.label("", 24, m.YELLOW, true)
+	c_title = m.label("", 31, m.CREAM, true)
+	c_sub = m.label("", 24, Color("d9e4e2"))
+	for l in [c_head, c_title, c_sub]:
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		if l != c_head:
+			l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			l.clip_text = true
+	c_head.size_flags_horizontal = Control.SIZE_SHRINK_END
+	c_bar = m._bar(m.YELLOW, 8)
+	var v: VBoxContainer = m.phone._lines([m.row([c_title, c_head]), c_sub, c_bar])
+	v.add_theme_constant_override("separation", 3)
+	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var r: HBoxContainer = m.row([c_icon, v], 14)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	r.offset_left = 22
+	r.offset_right = -18
+	chip.add_child(r)
+	add_child(chip)
+	m.outside.stick.blockers.append(chip)
+
+## Üstteki şeridin kapladığı yükseklik: bildirimler onun altına iner.
+func tall() -> float:
+	return strip.size.y + 12 if strip.visible else (chip.size.y + 12 if chip.visible else 0.0)
+
+## Göreve dokununca: direksiyondaysan yolu çizilir, değilsen görev sayfası açılır.
+func _tap() -> void:
+	var q := Gorev.now()
+	if m.screen == "drive":
+		if q.has("pos"):
+			m.outside.set_goal(q.pos, q.name)
+			m.toast("Yol çizildi, mavi çizgiyi izle.")
+		else:
+			m.toast(q.text, 3)
+	elif m.screen in ["walk", "room", "garage"] + m.OUT:
+		m.go("gorev")
+
+func _mission(dt: float) -> void:
+	c_t -= dt
+	if c_t > 0:
+		return
+	c_t = 0.5
+	var q := Gorev.now()
+	c_icon.kind = q.icon
+	c_icon.queue_redraw()
+	c_title.text = q.title
+	c_head.text = "%d m" % (roundi(Game.far_of(m.harita.me(), q.pos) / 10) * 10) if q.has("pos") else q.time.trim_prefix("yaklaşık ")
+	c_sub.text = ("Ödül: %s" % q.gift if m.screen != "drive" or not q.has("pos") else "Dokun, yolu çizilsin")
+	c_bar.visible = q.has("bar")
+	c_bar.value = q.get("bar", 0.0)
 
 func active() -> bool:
 	return Game.s.guide >= 0 and Game.s.guide < STEPS.size()
@@ -212,7 +283,15 @@ func is_done(id: String) -> bool:
 			return Game.s.day > 1
 	return true
 
+## Görev şeridi bu ekranlarda durur; pazarlıkta, işte ve sahnelerde yer açar.
+const SHOW := ["walk", "room", "garage", "drive", "apps", "market", "msgs", "buyers", "deals", "estate", "road"]
+
 func step(dt: float) -> void:
+	chip.visible = Game.s.guide >= STEPS.size() or Game.s.guide < 0 and Game.s.sold > 0
+	chip.visible = chip.visible and m.hud.visible and m.screen in SHOW and not m.booting and not m.modal.visible and not is_instance_valid(m.veil) and m.ride.is_empty()
+	if chip.visible:
+		_mission(dt)
+		_seat(chip, 700)
 	var on: bool = active() and not m.booting and not m.screen in ["tanit", "kim", "race", "job", "cami", "abdest", "kilise", "kafe", "kuafor", "bulusma", "dugun", "ev", "lunapark"] and not m.modal.visible and not is_instance_valid(m.veil)
 	strip.visible = on
 	if not on:
@@ -236,11 +315,14 @@ func step(dt: float) -> void:
 		text.text = "Görev %d/%d: %s" % [Game.s.guide + 1, STEPS.size(), STEPS[Game.s.guide][1]]
 		target = _find(STEPS[Game.s.guide][2])
 	queue_redraw()
+	_seat(strip, 900)
+
+func _seat(what: Control, most: float) -> void:
 	var below: bool = m.hud.visible and not m.screen in ["walk", "room"]
 	var x: float = m.edge + (440.0 if m.screen == "drive" else (0.0 if below else 680.0))
 	var right: float = size.x - m.edge - 270.0 if m.screen in ["walk", "room", "drive"] else m.free_w() - 20.0
-	strip.size = Vector2(clampf(right - x, 480, 900), 0)
-	strip.position = Vector2(x, m.hud.size.y + 24.0 if below else 14.0)
+	what.size = Vector2(clampf(right - x, 480, most), 0 if what == strip else (116 if c_bar.visible else 100))
+	what.position = Vector2(x, m.hud.size.y + 24.0 if below else 14.0)
 
 func _advance() -> void:
 	var was: int = Game.s.guide

@@ -313,12 +313,16 @@ func _camera(dt: float) -> void:
 		var h := pos + Vector3(0, 1.6, 0)
 		var back := Vector3(-sin(cyaw) * cos(cpitch), sin(cpitch), -cos(cyaw) * cos(cpitch))
 		var far := 0.6
+		var off := back.cross(Vector3.UP).normalized() * -0.6
+		if m.world.blocked(h + off + back * 0.6, 0.45):
+			off = Vector3.ZERO
 		while far < 4.7:
+			# Kamera omuzun yanında durur: o yan da duvara girmesin.
 			var p := h + back * (far + 0.2)
-			if (m.world.blocked(p, 0.15) and p.y < 7) or p.y < m.world.ground(p) + 0.2:
+			if ((m.world.blocked(p, 0.15) or m.world.blocked(p + off + back * 0.3, 0.45)) and p.y < 7) or p.y < m.world.ground(p) + 0.2:
 				break
 			far += 0.2
-		to = Transform3D(Basis.IDENTITY, h + back * far + back.cross(Vector3.UP).normalized() * -0.6).looking_at(h + Vector3(0, 0.05, 0) - back * 2)
+		to = Transform3D(Basis.IDENTITY, h + back * far + off).looking_at(h + Vector3(0, 0.05, 0) - back * 2)
 		if m.sheet.visible:
 			m.frame(3.4)
 	var k := minf(1, dt * (14 if peek.is_empty() and m.screen == "walk" and not has_meta("ease") else 6))
@@ -529,19 +533,23 @@ func draw_map(at: Vector3, f: float, dt: float) -> void:
 	map_t -= dt
 	if map_t <= 0:
 		map_t = 0.05
-		map.marks = [[at_garage(), Color("e8694f")]]
+		map.marks = [[at_garage(), Color("e8694f"), "garaj"]]
 		for id in ["parts", "bank", "mechanic", "expert", "scrap", "gallery", "cami", "kilise", "kafe", "kuafor"]:
 			if Game.unlocked(id):
-				map.marks.append([place_at(id), Color("5fa9dc") if Game.open(id) else Color("8b8f8c")])
+				map.marks.append([place_at(id), Color("5fa9dc") if Game.open(id) else Color("8b8f8c"), Harita.ICONS[id]])
 		if Aile.planned():
-			map.marks.append([YuvaSokak.door("dugun"), Color("d23a7a")])
+			map.marks.append([YuvaSokak.door("dugun"), Color("d23a7a"), "dugun"])
 		if Aile.married():
-			map.marks.append([YuvaSokak.door("ev"), Color("e8694f")])
+			map.marks.append([YuvaSokak.door("ev"), Color("e8694f"), "yuva"])
 		if Aile.data().bread == "istedi":
-			map.marks.append([SHOP, Color("d23a7a")])
+			map.marks.append([SHOP, Color("d23a7a"), "market"])
 		for q in city().stands.values():
 			if q.mine or q.c.get("loc", false):
-				map.marks.append([q.pos, Color("3f8f5c") if q.mine else Color("f5b81c")])
+				map.marks.append([q.pos, Color("3f8f5c") if q.mine else Color("f5b81c"), "araba" if q.mine else "ilan"])
+		map.marks.append([World.new_pos(World.STATION.x, World.STATION.y - 0.5), Color("5fa9dc"), "istasyon"])
+		var job := Gorev.now()
+		if job.has("pos"):
+			map.marks.append([job.pos, Color("d23a7a"), job.icon])
 		map.queue_redraw()
 
 var map_t := 0.0
@@ -556,7 +564,7 @@ func draw_panel() -> void:
 		return
 	var c: Dictionary = q.c
 	var key := "%s %d %s %s %d" % [m.screen, c.id, str(c.known), str(c.argued), c.patience * 10 + c.get("gonul", []).size()]
-	panel.position = Vector2(m.edge, m.hud.size.y + 34 + (m.guide.strip.size.y + 12 if m.guide.strip.visible and m.screen == "haggle" else 0.0))
+	panel.position = Vector2(m.edge, m.hud.size.y + 34 + (m.guide.tall() if m.screen == "haggle" else 0.0))
 	panel.size = Vector2(430, 0)
 	if get_meta("ps", "") == key:
 		return

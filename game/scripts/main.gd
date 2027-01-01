@@ -103,7 +103,7 @@ var outside: Outside
 ## "in": garajda, "out": sokakta.
 var where := "in"
 var bay := {} # tamircide liftteki araba: telefonda başka arabaya bakılsa da değişmez
-const OUT := ["walk", "lunapark", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "zirve", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "deals", "estate", "gallery", "reviews", "sevgili", "fiyat", "kim", "giyim", "tabela", "kart", "kartlar", "cokoyuncu", "hikaye", "dava", "atolye", "hurda", "hesap", "evrak", "hava", "zincir"]
+const OUT := ["walk", "lunapark", "haggle", "market", "ad", "chat", "vin", "sell", "buyers", "visit", "deal", "apps", "msgs", "zirve", "thread", "bankapp", "raceapp", "friends", "store", "road", "tools", "report", "deals", "estate", "gallery", "reviews", "sevgili", "fiyat", "kim", "giyim", "tabela", "kart", "kartlar", "cokoyuncu", "hikaye", "gorev", "dava", "atolye", "hurda", "hesap", "evrak", "hava", "zincir"]
 ## Bu ekranlarda seviye atlama ve kapı haberleri araya girebilir.
 const CALM := ["room", "garage", "walk", "apps", "market", "buyers", "msgs", "mechanic", "atolye"]
 var town: World
@@ -1127,7 +1127,7 @@ func _place(vs: Vector2) -> void:
 	sheet.position = Vector2(vs.x - w - edge, vs.y - sheet.size.y - 14)
 	var left := hud.position.x + (hud.size.x if screen in ["walk", "room"] else (440.0 if screen == "drive" else 0.0))
 	var right := vs.x - edge - (500.0 if screen == "drive" else 290.0) if not sheet.visible else free_w() - 20
-	var below := guide.strip.size.y + 12 if guide.strip.visible else 0.0
+	var below := guide.tall()
 	toast_l.size = Vector2(clampf(right - left - 40, 420, 900), 0)
 	toast_l.position = Vector2((left + right - toast_l.size.x) / 2, (24.0 if screen in ["walk", "room"] else hud.size.y + 34) + below)
 	if note_b.visible:
@@ -1325,7 +1325,7 @@ func back() -> void:
 		go("walk")
 	elif screen in ["apps", "tools"]:
 		home()
-	elif screen in ["msgs", "bankapp", "road", "raceapp", "deals", "estate", "reviews", "sevgili", "hikaye", "zirve", "dava", "hesap", "evrak", "hava"] or screen == "gallery" and get_meta("gal_from", "") == "apps":
+	elif screen in ["msgs", "bankapp", "road", "raceapp", "deals", "estate", "reviews", "sevgili", "hikaye", "gorev", "zirve", "dava", "hesap", "evrak", "hava"] or screen == "gallery" and get_meta("gal_from", "") == "apps":
 		go("apps")
 	elif screen == "gallery":
 		home()
@@ -1571,6 +1571,7 @@ func _layout() -> void:
 	pad.flip = Game.s.get("flip", false)
 
 	outside.build(ui)
+	Gorev.me = func(): return harita.me()
 	toast_l = label("", 36, CREAM, true)
 	toast_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast_l.add_theme_stylebox_override("normal", style(Color(INK, 0.93), 24, 22))
@@ -1637,6 +1638,7 @@ func _bar(c: Color, h: int) -> ProgressBar:
 	return b
 
 func _hud() -> void:
+	guide.c_t = 0.0
 	cash_l.text = Data.money(Game.s.cash)
 	info_l.text = "%s %s, %d°\nSeviye %d, %s" % [Data.DAYS[Game.weekday()], Game.clock(Game.s.time), roundi(Hava.degrees()), Game.level(), Game.rank()]
 	bar.value = Game.level_progress()
@@ -1837,7 +1839,7 @@ func _saga(i: int) -> void:
 				var t := Story.live(i, k)
 				play("good")
 				_hud()
-				ask(c.title, t + ("\n\nBulduğun parça: %s" % c.part if c.has("part") else "") + ("\n\n" + Story.note(i, k) if Story.note(i, k) != "" else ""), [["Devam", _actor_off]])])
+				ask(c.title, t + "\n\nÖdülün: " + Story.reward(i) + ("\n\n" + Story.note(i, k) if Story.note(i, k) != "" else ""), [["Devam", _actor_off]])])
 	ask(c.title, Story.text(i), bs)
 
 ## Mesaj ve kapı haberleri üstte kısa bir şerit olarak görünür.
@@ -2122,6 +2124,9 @@ func _s_estate() -> void:
 
 func _s_hikaye() -> void:
 	phone.saga()
+
+func _s_gorev() -> void:
+	phone.missions()
 
 func _s_zirve() -> void:
 	phone.summit()
@@ -3431,6 +3436,7 @@ func refuse(c: Dictionary, why := "free") -> bool:
 		ask("Depo boş", "Bu arabada benzin yok. Çekici benzinliğe götürüp doldursun mu?", [["Olur, benzin dahil: %s" % Data.money(Game.rescue_gas(c)), func():
 			Game.tow(c)
 			Game.pump(c)
+			Game.tick(Game.tow_min)
 			play("cash")
 			draw_screen()]] + gift("fuel", "depo bedava dolsun", func():
 			Game.refuel(c, true)
@@ -4651,6 +4657,7 @@ func _drive_act() -> void:
 func _fill() -> void:
 	play("cash")
 	toast("Depo doldu: " + Data.money(Game.refuel(cur)))
+	Game.tick(5)
 
 func _expert_here() -> void:
 	var c := cur

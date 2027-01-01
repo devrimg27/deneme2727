@@ -57,6 +57,19 @@ static func half_price() -> bool:
 # --- Büyük hikâye: Yadigâr ---
 ## Dededen kalan araba parça parça geri toplanır. Oyuncu önce haber alır, haritada pembe işaretli yere gider, olay orada yaşanır.
 ## place: haritadaki yer, who/look: orada bekleyen kişi, call: haber, text: orada anlatılan, picks: [cevap, karşılık, etki], part: bulunan parça.
+## Bölüm bitince kasaya giren ödül; son bölümün ödülü Yadigâr'ın kendisidir.
+const GIFT := [3000, 5000, 7500, 12000, 20000, 35000, 60000, 80000, 120000, 200000, 300000, 0]
+
+## Ekranda yazan ödül: para, tecrübe, parça.
+static func reward(i: int) -> String:
+	var l := []
+	if GIFT[i] > 0:
+		l.append(Data.money(GIFT[i]))
+	l.append("20 tecrübe")
+	if SAGA[i].has("part"):
+		l.append("dedenin arabası Yadigâr" if i == SAGA.size() - 1 else SAGA[i].part)
+	return ", ".join(l)
+
 const YOL := {"at": 0, "call": false, "day": 0, "picks": [], "old": []}
 const SAGA := [
 	{"level": 1, "place": "mechanic", "who": "Necati Usta", "look": "bekir", "title": "Eski fotoğraf",
@@ -203,8 +216,8 @@ static func live(i: int, k: int) -> String:
 	q.call = false
 	q.day = Game.s.day
 	q.picks.append(k)
-	if paid != 0:
-		Game.s.cash += paid
+	if paid + GIFT[i] != 0:
+		Game.s.cash += paid + GIFT[i]
 		Game._log("diger")
 	Game.s.xp += 20
 	for x in [e] + more:

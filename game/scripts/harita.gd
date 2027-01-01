@@ -21,6 +21,19 @@ var press := Vector2.ZERO
 var moved := false
 
 const INKS := {"yer": Color("2f86c9"), "kapali": Color("7b807d"), "ev": Color("e8694f"), "satici": Color("f5b81c"), "araba": Color("3f8f5c"), "semt": Color("8a5fc0"), "hikaye": Color("d23a7a"), "bayrak": Color("17262b")}
+## Her yerin kendi simgesi.
+const ICONS := {"garaj": "garaj", "karakol": "karakol", "yuva": "yuva", "dugun": "dugun", "market": "market", "yayla": "yayla", "lunapark": "lunapark", "zincirci": "zincirci", "istasyon": "istasyon", "yikama": "yikama", "parts": "parts", "bank": "banka", "mechanic": "mechanic", "expert": "expert", "scrap": "scrap", "depot": "depot", "race": "bayrak", "gallery": "galeri", "cami": "cami", "kilise": "kilise", "kuafor": "kuafor", "kafe": "kafe",
+	"araba": "araba", "satici": "ilan", "hikaye": "unlem", "zirve": "dag", "bayrak": "igne", "kule": "saat", "stadyum": "stadyum", "okul": "okul", "hastane": "hastane", "liman": "liman", "fener": "fener", "tayfun": "plaza", "tepe": "villa", "plaza": "sehir", "halisaha": "top", "pist": "yaris", "kopru": "taksi", "sahil": "sahil", "kordon": "park"}
+## Üstteki seçim: yalnız aradığını göster.
+const TABS := [["harita", "Hepsi", []], ["unlem", "Görev", ["hikaye"]], ["ilan", "Satıcı", ["satici"]], ["mechanic", "Dükkân", ["yer", "kapali"]], ["araba", "Benim", ["ev", "araba"]], ["sahil", "Gez", ["semt"]]]
+var tab := 0
+
+static func icon(q: Dictionary) -> String:
+	return ICONS.get(q.id, "igne")
+
+func seen(q: Dictionary) -> bool:
+	return tab == 0 or q.kind in TABS[tab][2] or is_same(q, sel) or q.kind == "bayrak"
+
 const SHORT := {"parts": "Yedek Parça", "bank": "Banka", "mechanic": "Necati Usta", "expert": "Ekspertiz", "scrap": "Hurdacı", "depot": "Depo Mezadı", "race": "Yarış", "gallery": "Oto Galeri", "cami": "Cami", "kilise": "Kilise", "kuafor": "Nazar'ın Kuaförü", "kafe": "Züleyha Sare Kafe"}
 
 func build(main: Node) -> void:
@@ -36,6 +49,7 @@ func build(main: Node) -> void:
 	ground.draw.connect(_draw_ground)
 	add_child(ground)
 	top = Control.new()
+	top.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	top.set_anchors_preset(Control.PRESET_FULL_RECT)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.draw.connect(_draw_top)
@@ -70,6 +84,7 @@ func open() -> void:
 	m.play("click")
 	_gather()
 	var o: Outside = m.outside
+	tab = 0
 	sel = {}
 	route = []
 	if o.goal != null:
@@ -109,6 +124,10 @@ func me() -> Vector3:
 	if m.where == "mech":
 		return m.outside.place_at("mechanic")
 	return m.outside.pos if m.where == "out" else home_pos()
+
+## Hikâyedeki yerin haritadaki adı.
+static func sight(id: String) -> String:
+	return World.SIGHTS[id][0] if World.SIGHTS.has(id) else ("Necati Usta'nın tamirhanesi" if id == "mechanic" else "garajının önü")
 
 static func home_pos() -> Vector3:
 	return World.new_pos(World.GARAGE.x, World.GARAGE.y) + Vector3(0, 0, 6.8)
@@ -232,6 +251,27 @@ func _side(warn := "") -> void:
 			t.add_theme_font_size_override("font_size", 31)
 			items.append(t)
 		side.add_child(m.card(items, Color.WHITE))
+	var tabs := []
+	for i in TABS.size():
+		var b: Button = m.button("", _pick.bind(i), m.YELLOW if i == tab else Color("fffdf7"))
+		b.custom_minimum_size = Vector2(0, 92)
+		b.set_meta("tag", "harita " + TABS[i][1])
+		var k := Ikon.make(TABS[i][0], 50)
+		k.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		k.offset_left = -25
+		k.offset_right = 25
+		k.offset_top = 6
+		k.offset_bottom = 56
+		b.add_child(k)
+		var w: Label = m.label(TABS[i][1], 21, m.INK, true)
+		w.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		w.autowrap_mode = TextServer.AUTOWRAP_OFF
+		w.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		w.offset_top = -36
+		w.offset_bottom = -4
+		b.add_child(w)
+		tabs.append(b)
+	side.add_child(m.row(tabs, 8))
 	var sc := ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -243,7 +283,8 @@ func _side(warn := "") -> void:
 	l.add_theme_constant_override("separation", 10)
 	sc.add_child(l)
 	for g in [["Hikâyede sırada", ["hikaye"]], ["Garajın ve arabaların", ["ev", "araba"]], ["Satıcılar", ["satici"]], ["Dükkânlar", ["yer", "kapali"]], ["Gezilecek yerler", ["semt"]]]:
-		var some := spots.filter(func(q): return q.kind in g[1])
+		var some := spots.filter(func(q): return q.kind in g[1] and seen(q))
+		some.sort_custom(func(a, b): return Game.far_of(me(), a.pos) < Game.far_of(me(), b.pos))
 		if some.is_empty():
 			continue
 		l.add_child(m.label(g[0], 30, m.MUTED, true))
@@ -251,8 +292,33 @@ func _side(warn := "") -> void:
 			var b: Button = m.button(q.name, choose.bind(q, true), INKS[q.kind] if is_same(q, sel) else Color("fffdf7"))
 			b.custom_minimum_size.y = 78
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			b.add_theme_font_size_override("font_size", 31)
+			b.add_theme_font_size_override("font_size", 29)
+			for k in ["normal", "hover", "pressed"]:
+				b.get_theme_stylebox(k).content_margin_left = 84
+				b.get_theme_stylebox(k).content_margin_right = 120
+			var k := Ikon.make(icon(q), 54)
+			k.modulate = Color(1, 1, 1, 0.45 if q.kind == "kapali" else 1.0)
+			k.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
+			k.offset_left = 16
+			k.offset_right = 70
+			k.offset_top = -27
+			k.offset_bottom = 27
+			b.add_child(k)
+			var d: Label = m.label("%d m" % (roundi(Game.far_of(me(), q.pos) / 10) * 10), 25, m.MUTED if not is_same(q, sel) else m.INK)
+			d.autowrap_mode = TextServer.AUTOWRAP_OFF
+			d.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			d.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			d.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+			d.offset_left = -130
+			d.offset_right = -18
+			b.add_child(d)
 			l.add_child(b)
+
+func _pick(i: int) -> void:
+	m.play("click")
+	tab = i
+	_side()
+	top.queue_redraw()
 
 # --- Kaydırma, yakınlaştırma ---
 func area() -> Vector2:
@@ -316,8 +382,10 @@ func tap(p: Vector2) -> void:
 	var best := {}
 	var bd := 62.0
 	for q in spots:
+		if not seen(q):
+			continue
 		# Yazısına dokunmak da olur.
-		var d: float = 0.0 if q.has("box") and q.box.has_point(p) else at(q.pos).distance_to(p)
+		var d: float = 0.0 if q.has("box") and q.box.has_point(p) else (at(q.pos) - Vector2(0, 34)).distance_to(p)
 		if d < bd:
 			bd = d
 			best = q
@@ -340,14 +408,19 @@ func tap(p: Vector2) -> void:
 	choose(best)
 
 # --- Çizim ---
+## Büyük haritanın renkleri: açık zemin, üstünde simgeler kolay seçilir.
+const PAPER := {"~": Color("9ccfe8"), "s": Color("f3e6bd"), "h": Color("bfd3a4"), "f": Color("e6dba6"), "a": Color("dcd6c8"), "b": Color("dcd6c8"), "c": Color("dcd6c8"), "d": Color("dcd6c8"), "O": Color("c3d3df"), "V": Color("e4d4c0"), "C": Color("cfe3d8"), "I": Color("cfcfca"), "L": Color("ffe09a"), "p": Color("e2e0d8"), "P": Color("eadfc8"), "Z": Color("93d08f"),
+	"G": Color("f6b9a6"), "S": Color("c8dcec"), "W": Color("c8dcec"), "M": Color("c8dcec"), "X": Color("c8dcec"), "H": Color("dcc3a8"), "R": Color("e6d3ca"), "D": Color("dcd6c8"), "Y": Color("c8dcec"), "B": Color("c8dcec"), "F": Color("eadfc8"),
+	"K": Color("eadfc8"), "Q": Color("93d08f"), "E": Color("f4cccc"), "A": Color("f2d9bf"), "J": Color("e8b6b6"), "U": Color("dbd8cd")}
+
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("55704a"))
+	draw_rect(Rect2(Vector2.ZERO, size), Color("cfdcbc"))
 
 func _draw_ground() -> void:
 	var h := World.T / 2
 	var a := Vector2(World.ORIGIN) * -World.T - Vector2.ONE * h
-	ground.draw_rect(Rect2(a - Vector2(900, 900), Vector2(World.COLS * World.T + 1800, World.ROWS * World.T + 900)), Color("5f7a4a"))
-	ground.draw_rect(Rect2(a.x - 900, a.y + World.ROWS * World.T, World.COLS * World.T + 1800, 900), Color("4d86a8"))
+	ground.draw_rect(Rect2(a - Vector2(900, 900), Vector2(World.COLS * World.T + 1800, World.ROWS * World.T + 900)), Color("d3e0c0"))
+	ground.draw_rect(Rect2(a.x - 900, a.y + World.ROWS * World.T, World.COLS * World.T + 1800, 900), Color("9ccfe8"))
 	for row in World.ROWS:
 		var col := 0
 		while col < World.COLS:
@@ -355,12 +428,12 @@ func _draw_ground() -> void:
 			var n := 1
 			while col + n < World.COLS and World.TOWN[row][col + n] == k:
 				n += 1
-			if MiniMap.INK.has(k) and k != "#":
+			if PAPER.has(k) and k != "#":
 				var gap := 0.0 if k in "hfspPQU" else 0.9
 				for i in (1 if gap == 0 else n):
-					ground.draw_rect(Rect2(a.x + (col + i) * World.T + gap, a.y + row * World.T + gap, World.T * (n if gap == 0 else 1) - gap * 2 + 0.1, World.T - gap * 2 + 0.1), MiniMap.INK[k])
+					ground.draw_rect(Rect2(a.x + (col + i) * World.T + gap, a.y + row * World.T + gap, World.T * (n if gap == 0 else 1) - gap * 2 + 0.1, World.T - gap * 2 + 0.1), PAPER[k])
 			col += n
-	for wide in [[13.0, 10.6, Color("40463f")], [10.6, 8.2, Color("f2e3a6")]]:
+	for wide in [[13.0, 10.6, Color("b9b3a3")], [10.6, 8.2, Color("ffd773")]]:
 		for row in World.ROWS:
 			for col in World.COLS:
 				var q := Vector2i(col, row)
@@ -369,39 +442,39 @@ func _draw_ground() -> void:
 				var main: bool = World.TOWN[row][col] == "="
 				var c := plan.road_mid(q)
 				var w: float = wide[0] if main else wide[1]
-				var tone: Color = wide[2] if main or wide[0] > 12 else Color("fbf8ee")
+				var tone: Color = wide[2] if main or wide[0] > 12 else Color("ffffff")
 				ground.draw_circle(Vector2(c.x, c.z), w / 2, tone)
 				for d in plan.arms(q):
 					var e := plan.edge_mid(q, d)
 					ground.draw_line(Vector2(c.x, c.z), Vector2(e.x, e.z), tone, w)
 
 	# Batı: dağ, orman, yayla yolu
-	ground.draw_rect(Rect2(DagData.X0, DagData.Z0 + 20, DagData.W, DagData.H - 20), Color("4c6b3e"))
+	ground.draw_rect(Rect2(DagData.X0, DagData.Z0 + 20, DagData.W, DagData.H - 20), Color("bfd3a4"))
 	Dag.at(Vector3.ZERO)
-	for q in [[170.0, Vector2(-560, -170), Color("57764a")], [110.0, Vector2(-600, -190), Color("648253")], [44.0, DagData.VILLAGE, Color("8a9a62")]]:
+	for q in [[170.0, Vector2(-560, -170), Color("b2c996")], [110.0, Vector2(-600, -190), Color("a5bf8a")], [44.0, DagData.VILLAGE, Color("e3dcc0")]]:
 		ground.draw_circle(q[1], q[0], q[2])
 	var bends := PackedVector2Array([Vector2(-250, Dag.ZA)])
 	for q in Dag.road:
 		bends.append(Vector2(q.x, q.z))
-	for w in [[12.0, Color("40463f")], [8.6, Color("fbf8ee")]]:
+	for w in [[12.0, Color("b9b3a3")], [8.6, Color("ffffff")]]:
 		ground.draw_polyline(bends, w[1], w[0])
 	# Kuzeydoğu: Doruk
-	ground.draw_rect(Rect2(DorukData.X0, DorukData.Z0, DorukData.W, DorukData.H), Color("4f6a48"))
-	for q in [[200.0, Vector2(900, -640), Color("6b8068")], [130.0, Vector2(960, -690), Color("93a096")], [72.0, Vector2(1024, -760), Color("dfe6ea")], [34.0, DorukData.VILLAGE, Color("c9d2d4")]]:
+	ground.draw_rect(Rect2(DorukData.X0, DorukData.Z0, DorukData.W, DorukData.H), Color("bccfae"))
+	for q in [[200.0, Vector2(900, -640), Color("c6d2c0")], [130.0, Vector2(960, -690), Color("dbe2dd")], [72.0, Vector2(1024, -760), Color("f4f7f9")], [34.0, DorukData.VILLAGE, Color("ece6d4")]]:
 		ground.draw_circle(q[1], q[0], q[2])
 	bends = PackedVector2Array([Vector2(Dag.AX, -182)])
 	for q in Dag.alan(Vector3(900, 0, 0)).road:
 		bends.append(Vector2(q.x, q.z))
-	for w in [[12.0, Color("40463f")], [8.6, Color("fbf8ee")]]:
+	for w in [[12.0, Color("b9b3a3")], [8.6, Color("ffffff")]]:
 		ground.draw_polyline(bends, w[1], w[0])
 	# Doğu: çim, köprü yolu, test pisti
-	ground.draw_rect(Rect2(945, -110, 530, 260), Color("6f8f52"))
-	ground.draw_rect(Rect2(945, 105, 55, 46), Color("4d86a8"))
-	for w in [[13.0, Color("40463f")], [10.6, Color("e9e6da")]]:
+	ground.draw_rect(Rect2(945, -110, 530, 260), Color("cfe0b4"))
+	ground.draw_rect(Rect2(945, 105, 55, 46), Color("9ccfe8"))
+	for w in [[13.0, Color("b9b3a3")], [10.6, Color("ffffff")]]:
 		ground.draw_line(Vector2(897, Dogu.ZB), Vector2(1034, Dogu.ZB), w[1], w[0])
-		ground.draw_polyline(Dogu.loop(), Color("fbf8ee") if w[0] > 12 else Color("4a4e52"), w[0] + 2.0)
+		ground.draw_polyline(Dogu.loop(), Color("ffffff") if w[0] > 12 else Color("7d8388"), w[0] + 2.0)
 		ground.draw_polyline(Dogu.bridge(), w[1], w[0])
-	ground.draw_line(Vector2(Dogu.BX, Dogu.BLOCK), Vector2(Dogu.BX, 420), Color("b9bcae"), 10.6)
+	ground.draw_line(Vector2(Dogu.BX, Dogu.BLOCK), Vector2(Dogu.BX, 420), Color("d8d4c6"), 10.6)
 	ground.draw_line(Vector2(Dogu.BX - 8, Dogu.BLOCK), Vector2(Dogu.BX + 8, Dogu.BLOCK), Color("d8431a"), 5.0)
 
 func _draw_top() -> void:
@@ -411,50 +484,66 @@ func _draw_top() -> void:
 			top.draw_line(at(route[i]), at(route[i + 1]), w[1], w[0])
 			top.draw_circle(at(route[i]), w[0] / 2, w[1])
 	var used: Array[Rect2] = []
-	for q in [["ESKİ MAHALLE", Vector3(-20, 0, -118)], ["YENİ ŞEHİR", Vector3(620, 0, -250)], ["DENİZ", Vector3(300, 0, 150)], ["YAYLA", Vector3(-560, 0, -330)], ["DORUK", Vector3(860, 0, -800)]]:
+	for q in [["ESKİ MAHALLE", Vector3(-110, 0, -128)], ["YENİ ŞEHİR", Vector3(480, 0, -215)], ["DENİZ", Vector3(300, 0, 150)], ["YAYLA", Vector3(-560, 0, -330)], ["DORUK", Vector3(860, 0, -800)]]:
 		var s := f.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 40)
 		top.draw_string_outline(f, at(q[1]) - Vector2(s.x / 2, 0), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 40, 10, Color(m.INK, 0.35))
 		top.draw_string(f, at(q[1]) - Vector2(s.x / 2, 0), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color(1, 1, 1, 0.62))
-	var order := spots.duplicate()
+	var order := spots.filter(seen)
 	var rank := func(q): return ["hikaye", "ev", "bayrak", "araba", "yer", "satici", "kapali", "semt"].find(q.kind) - (20 if is_same(q, sel) else 0)
 	order.sort_custom(func(a, b): return rank.call(a) < rank.call(b))
 	var mine := at(me())
 	used.append(Rect2(mine - Vector2(24, 24), Vector2(48, 48)))
+	var big := remap(clampf(zoom, LOW, 3.2), LOW, 3.2, 0.74, 1.0)
 	for q in order:
-		var on: bool = is_same(q, sel)
-		var p := at(q.pos)
-		var r := 21.0 if on else 15.0
 		q.erase("box")
-		q["_p"] = p
-		if p.x > area().x + 20 or p.x < -20 or p.y < -20 or p.y > size.y + 20:
+		q["_p"] = at(q.pos)
+		if _out(q._p):
 			continue
-		used.append(Rect2(p - Vector2(r, r), Vector2(r, r) * 2))
+		var r := (44.0 if is_same(q, sel) else 35.0) * big
+		used.append(Rect2(q._p - Vector2(r, r * 2.5), Vector2(r * 2, r * 2.5)))
 	for i in range(order.size() - 1, -1, -1):
 		var q: Dictionary = order[i]
-		var on: bool = is_same(q, sel)
-		var r := 21.0 if on else 15.0
-		top.draw_circle(q._p, r + 4, Color.WHITE)
-		top.draw_circle(q._p, r, INKS[q.kind])
-		if on:
-			top.draw_circle(q._p, 8, Color.WHITE)
+		if not _out(q._p):
+			_pin(q._p, (44.0 if is_same(q, sel) else 35.0) * big, INKS[q.kind], icon(q), q.kind == "kapali")
 	# Yazılar üst üste binmez; sığmayan yaklaşınca çıkar.
 	for q in order:
 		var on: bool = is_same(q, sel)
 		var p: Vector2 = q._p
 		if p.x > area().x or p.x < 0 or p.y < 0 or p.y > size.y:
 			continue
-		var fs := 30 if on else 25
-		var s := f.get_string_size(q.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs) + Vector2(22, -6)
-		for d in [Vector2(-s.x / 2, 24), Vector2(-s.x / 2, -s.y - 24), Vector2(25, -s.y / 2), Vector2(-s.x - 25, -s.y / 2)]:
+		var fs := 29 if on else 23
+		var up := (44.0 if on else 35.0) * big * 1.45
+		var s := f.get_string_size(q.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs) + Vector2(14, -8)
+		for d in [Vector2(-s.x / 2, 5), Vector2(up * 0.72, -up - s.y / 2), Vector2(-s.x - up * 0.72, -up - s.y / 2)]:
 			var b := Rect2(p + d, s)
-			if on or not used.any(func(u): return u.grow(3).intersects(b)):
+			if on or not used.any(func(u): return u.grow(1).intersects(b)):
 				used.append(b)
 				q["box"] = b
-				top.draw_style_box(m.style(INKS[q.kind] if on else Color(m.INK, 0.86), 12, 0), b)
-				top.draw_string(f, b.position + Vector2(11, s.y * 0.5 + fs * 0.34), q.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, m.INK if on and INKS[q.kind].get_luminance() > 0.5 else Color.WHITE)
+				var o := b.position + Vector2(7, s.y * 0.5 + fs * 0.34)
+				if on:
+					top.draw_style_box(m.style(INKS[q.kind], 12, 0), b.grow(3))
+				else:
+					top.draw_string_outline(f, o, q.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 9, Color(1, 1, 1, 0.92))
+				top.draw_string(f, o, q.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, m.INK if not on or INKS[q.kind].get_luminance() > 0.5 else Color.WHITE)
 				break
 	var a := _face()
 	var v := Vector2(sin(a), cos(a)) if m.where == "out" else Vector2(0, 1)
 	var o := v.orthogonal()
 	for k in [[1.35, Color.WHITE], [1.0, Color("c4402c")]]:
 		top.draw_colored_polygon(PackedVector2Array([mine + v * 28 * k[0], mine - v * 18 * k[0] + o * 19 * k[0], mine - v * 8 * k[0], mine - v * 18 * k[0] - o * 19 * k[0]]), k[1])
+
+func _out(p: Vector2) -> bool:
+	return p.x > area().x + 40 or p.x < -40 or p.y < -10 or p.y > size.y + 90
+
+## Ucu yere değen iğne: renkli çerçeve, beyaz göbek, ortasında yerin simgesi.
+func _pin(p: Vector2, r: float, c: Color, k: String, dim: bool) -> void:
+	var o := p - Vector2(0, r * 1.5)
+	top.draw_set_transform(p, 0, Vector2(1, 0.4))
+	top.draw_circle(Vector2.ZERO, r * 0.5, Color(0, 0, 0, 0.28))
+	top.draw_set_transform(Vector2.ZERO)
+	for q in [[r + 3.0, Color.WHITE, 3.0], [r, c, 0.0]]:
+		top.draw_circle(o, q[0], q[1], true, -1, true)
+		top.draw_colored_polygon(PackedVector2Array([o + Vector2(-q[0] * 0.78, q[0] * 0.6), o + Vector2(q[0] * 0.78, q[0] * 0.6), p + Vector2(0, q[2])]), q[1])
+	top.draw_circle(o, r * 0.82, Color.WHITE, true, -1, true)
+	var a := r * 1.24
+	Ikon.put(top, k, Rect2(o - Vector2(a, a) / 2, Vector2(a, a)), Color(1, 1, 1, 0.5 if dim else 1.0))

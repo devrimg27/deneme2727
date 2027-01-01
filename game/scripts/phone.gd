@@ -37,16 +37,16 @@ func street(c: Dictionary) -> String:
 func apps() -> void:
 	m.body.add_child(m.row([m.label(Game.clock(Game.s.time), 84, m.INK, true), m._right(m.label("%s\n%d. gün" % [Data.DAYS[Game.weekday()], Game.s.day], 34, m.MUTED))]))
 	var n := Game.unread()
-	var list := [["ilan", "İlanlar", Color("f5b81c"), func(): _tab("al")], ["satis", "Satışlarım", Color("2f7d4f"), func(): _tab("sat")], ["mesaj", "Mesajlar" + (" (%d)" % n if n > 0 else ""), Color("2f6fd0"), func(): m.go("msgs")],
-		["defter", "Alım satım defteri", Color("2b3a40"), func(): m.go("deals")], ["garaj", "Garajım" + (" (kapalı)" if Game.shut() else ""), Color("a8452c"), func(): m.go("estate")],
-		["galeri", "Galerim", Color("17262b"), func():
+	var bad: int = Game.s.garage.filter(func(c): return not c.get("emanet", false) and not Bakim.missing(c).is_empty()).size() if Bakim.on() else 0
+	var groups := [
+		["Alım satım", [["ilan", "İlanlar", "f5b81c", func(): _tab("al")], ["satis", "Satışlarım", "2f9d5b", func(): _tab("sat")], ["mesaj", "Mesajlar", "2f6fd0", func(): m.go("msgs"), n], ["fiyat", "Kaç Eder?", "0f8a5f", open_price],
+			["defter", "Alım satım defteri", "35505a", func(): m.go("deals")], ["banka", "Banka", "1d4f96", func(): m.go("bankapp")]]],
+		["Görev ve şehir", [["gorev", "Görevler", "d9482f", func(): m.go("gorev")], ["harita", "Harita", "1f8a8f", func(): m.harita.open()], ["yol", "Seviye yolu", "e07b2a", func(): m.go("road")], ["bayrak", "Yarışlar", "5b2a9c", func(): m.go("raceapp")],
+			["kitap", "Yadigâr", "8d1c22", func(): m.go("hikaye")], ["dag", "Zirve", "3f7fa8", func(): m.go("zirve")], ["h_" + Hava.now_kind(), "Hava %d°" % roundi(Hava.degrees()), "3f7fb0", func(): m.go("hava")]]],
+		["Dükkânın", [["garaj", "Garajım" + (" (kapalı)" if Game.shut() else ""), "a8452c", func(): m.go("estate")], ["galeri", "Galerim", "2b3a55", func():
 			m.set_meta("gal_from", "apps")
-			m.go("gallery")],
-		["harita", "Harita", Color("1f8a8f"), func(): m.harita.open()], ["banka", "Banka", Color("123a6b"), func(): m.go("bankapp")], ["yol", "Seviye yolu", Color("c4402c"), func(): m.go("road")],
-		["alet", "Aletlerim", Color("7a4d2a"), func(): m.go("tools")], ["bayrak", "Yarışlar", Color("5b2a9c"), func(): m.go("raceapp")], ["ayar", "Ayarlar", Color("5a6468"), m.settings], ["fiyat", "Kaç Eder?", Color("0f8a5f"), open_price],
-		["giysi", "Gardırop", Color("b0417c"), m.styler.open_wear], ["dunya", "Çok oyunculu", Color("3a1d6e"), func(): m.go("cokoyuncu")],
-		["kitap", "Yadigâr", Color("8d1c22"), func(): m.go("hikaye")], ["dag", "Zirve", Color("2c5d7a"), func(): m.go("zirve")], ["ruhsat", "Evrak" + (" (!)" if Bakim.on() and Game.s.garage.any(func(c): return not c.get("emanet", false) and not Bakim.missing(c).is_empty()) else ""), Color("1b6b5a"), func(): m.go("evrak")], ["terazi", "Mahkeme" + (" (%d)" % Game.open_cases().size() if not Game.open_cases().is_empty() else ""), Color("4b3a5e"), func(): m.go("dava")],
-		["h_" + Hava.now_kind(), "Hava %d°" % roundi(Hava.degrees()), Color("3f7fb0"), func(): m.go("hava")], ["mesaj", "Bize yaz", Color("c4402c"), Bildir.open.bind(m)]]
+			m.go("gallery")], ["alet", "Aletlerim", "8a5a30", func(): m.go("tools")], ["ruhsat", "Evrak", "1b6b5a", func(): m.go("evrak"), bad], ["terazi", "Mahkeme", "5b4673", func(): m.go("dava"), Game.open_cases().size()]]],
+		["Sen", [["giysi", "Gardırop", "b0417c", m.styler.open_wear], ["dunya", "Çok oyunculu", "3a1d6e", func(): m.go("cokoyuncu")], ["posta", "Bize yaz", "c4402c", Bildir.open.bind(m)], ["ayar", "Ayarlar", "5a6468", m.settings]]]]
 	m.body.add_child(m.gold("Mağaza: özel motorlar ve paketler", func():
 		m.set_meta("store_from", "apps")
 		m.go("store")))
@@ -59,29 +59,35 @@ func apps() -> void:
 		go.size_flags_horizontal = Control.SIZE_FILL
 		go.custom_minimum_size = Vector2(170, 88)
 		m.body.add_child(m.card([m.row([_lines([m.label(Bonds.love().name, 34, m.INK, true), Social.meter(m, Bonds.love_title(), Bonds.love().pts)]), go])]))
-	for i in range(0, list.size(), 3):
-		var r := []
-		for q in list.slice(i, i + 3):
-			var b: Button = m.button("", q[3], q[2])
-			b.custom_minimum_size = Vector2(0, 208)
-			b.set_meta("tag", q[1])
-			var g := Glyph.new()
-			g.kind = q[0]
-			g.badge = n if q[1].begins_with("Mesajlar") else (Game.open_cases().size() if q[0] == "terazi" else 0)
-			g.font = m.bold
-			g.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			g.set_anchors_preset(Control.PRESET_FULL_RECT)
-			b.add_child(g)
-			var l: Label = m.label(q[1], 28, m.INK, true)
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			var v := _lines([b, l])
-			v.add_theme_constant_override("separation", 2)
-			r.append(v)
-		while r.size() < 3:
-			var gap := Control.new()
-			gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			r.append(gap)
-		m.body.add_child(m.row(r, 18))
+	for g in groups:
+		m.body.add_child(m.label(g[0], 32, m.INK, true))
+		for i in range(0, g[1].size(), 4):
+			var r := []
+			for q in g[1].slice(i, i + 4):
+				var b: Button = m.button("", q[3], Color(q[2]))
+				b.custom_minimum_size = Vector2(0, 168)
+				b.set_meta("tag", q[1])
+				for k in ["normal", "hover", "pressed"]:
+					b.get_theme_stylebox(k).set_corner_radius_all(30)
+				var x := Ikon.Tile.new()
+				x.kind = q[0]
+				x.badge = q[4] if q.size() > 4 else 0
+				x.soon = q[0] == "dunya"
+				x.font = m.bold
+				x.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+				x.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				x.set_anchors_preset(Control.PRESET_FULL_RECT)
+				b.add_child(x)
+				var l: Label = m.label(q[1], 26, m.INK, true)
+				l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				var v := _lines([b, l])
+				v.add_theme_constant_override("separation", 4)
+				r.append(v)
+			while r.size() < 4:
+				var gap := Control.new()
+				gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				r.append(gap)
+			m.body.add_child(m.row(r, 18))
 	m.foot.add_child(m.button("Telefonu kapat", m.home, m.PETROL))
 	m.tip("market", "Necati Usta", "Her şey telefonda! İlanlara bak, beğendiğin satıcıya mesaj at, konumunu iste. Bir arabanın kaç para ettiğini kimse sana söylemez, benzer ilanlara bak, öğren. Kendi arabanı ilana koyunca da alıcılar gündüz sana yazar, geceleyin kimse yazmaz.")
 
@@ -150,10 +156,7 @@ const PARTS := ["Gece", "Sabah", "Öğlen", "Akşam"]
 func weather() -> void:
 	_app("Hava", "%s, %d. gün" % [Hava.SEASONS[Hava.season()], Game.s.day])
 	var k := Hava.now_kind()
-	var big := Glyph.new()
-	big.kind = "h_" + k
-	big.font = m.bold
-	big.custom_minimum_size = Vector2(190, 150)
+	var big := Ikon.make("h_" + k, 150)
 	var warn := Hava.warn()
 	m.body.add_child(m.card([m.row([big, _lines([m.label("%d°" % roundi(Hava.degrees()), 84, m.INK, true), m.label(Hava.NAMES[k], 38, m.INK, true), m.label(warn if warn != "" else "Yollar kuru", 30, m.RED if warn != "" else m.GREEN, true)])], 24)]))
 	for d in 4:
@@ -163,10 +166,7 @@ func weather() -> void:
 			if d == 0 and p < Hava.part_at(Game.s.time):
 				continue
 			var f := Hava.forecast(day, p)
-			var g := Glyph.new()
-			g.kind = "h_" + f[2]
-			g.font = m.bold
-			g.custom_minimum_size = Vector2(0, 92)
+			var g := Ikon.make("h_" + f[2], 92)
 			var a: Label = m.label(PARTS[p], 26, m.MUTED)
 			var b: Label = m.label("%d°" % f[1], 34, m.INK, true)
 			for l in [a, b]:
@@ -293,6 +293,31 @@ func saga() -> void:
 		m.body.add_child(m.card([m.label("%d. %s" % [i + 1, c.title], 36, m.INK, true), m.label(Story.text(i), 29), m.label("Sen: “%s”" % c.picks[k][0], 29, Color("2f6fd0"), true), m.label(c.picks[k][1], 29)]))
 	m.foot.add_child(m.button("Geri", func(): m.go("apps"), m.PETROL))
 
+## Görevler: sıradaki iş, ödülü, süresi; altında bütün ana görevler.
+func missions() -> void:
+	var at := int(Story.saga().at)
+	_app("Görevler", "Ana görev %d / %d" % [mini(at + 1, Story.SAGA.size()), Story.SAGA.size()])
+	var q := Gorev.now()
+	var rows := [m.row([Ikon.make(q.icon, 104), _lines([m.label(q.title, 40, m.INK, true), m.label(q.text, 29)])], 18)]
+	if q.has("bar"):
+		var b: ProgressBar = m._bar(Color("2f9d5b"), 18)
+		b.value = q.bar
+		rows.append(b)
+	rows.append(m.row([Ikon.make("hediye", 52), m.label("Ödülün: " + q.gift, 30, Color("2f7d4f"), true)], 14))
+	if q.time != "":
+		rows.append(m.row([Ikon.make("sure", 52), m.label("Ne kadar sürer: " + q.time, 30)], 14))
+	if q.has("pos"):
+		rows.append(m.button("Yol tarifi", func(): m.harita.show_place(q.id), m.YELLOW))
+	m.body.add_child(m.card(rows, Color("fff3cf")))
+	m.body.add_child(m.label("Ana görevler: dedenin arabası Yadigâr", 33, m.INK, true))
+	for i in Story.SAGA.size():
+		var c: Dictionary = Story.SAGA[i]
+		var was := i < at
+		var on := i == at
+		m.body.add_child(m.card([m.row([Ikon.make("kupa" if was else ("gorev" if on else "kilit"), 60), _lines([m.label("%d. %s" % [i + 1, c.title], 32, m.INK if was or on else m.MUTED, true), m.label("Bitti" if was else ("Seviye %d. Ödül: %s" % [c.level, Story.reward(i)]), 26, m.GREEN if was else m.MUTED)])], 16)], Color("eef6ea") if was else Color("fffdf7")))
+	m.body.add_child(m.card([m.row([Ikon.make("dag", 60), _lines([m.label("Zirve: dağdaki araba", 32, m.INK, true), m.label("Bitti" if Zirve.done() else ("Adım %d / %d" % [Zirve.step() + 1, Zirve.STEPS.size()] if Zirve.live() else "Seviye %d olunca başlar. 12 adım, ödülü satılmayan arazi arabası." % Zirve.OPEN), 26, m.MUTED)])], 16)]))
+	m.foot.add_child(m.button("Geri", m.back, m.PETROL))
+
 ## Zirve: dağdaki arabanın defteri.
 func summit() -> void:
 	_app("Zirve", "Doruk'un tepesindeki araba")
@@ -344,146 +369,6 @@ func reviews() -> void:
 func _tab(t: String) -> void:
 	tab = t
 	m.go("market")
-
-class Glyph extends Control:
-	## Hava simgesi: güneş, bulut, damla, kar tanesi.
-	func _sky(c: Vector2, k: String) -> void:
-		var pale := get_parent() is Button # renkli düğmenin üstünde açık, beyaz kartta koyu çizilir
-		var cloud := Color("f4f1e8") if pale else Color("8fa0ab")
-		if k in ["acik", "parcali"]:
-			var o := c + (Vector2(-18, -14) if k == "parcali" else Vector2.ZERO)
-			for i in 8:
-				draw_line(o + Vector2.from_angle(i * PI / 4) * 32, o + Vector2.from_angle(i * PI / 4) * 44, Color("f5b81c"), 6, true)
-			draw_circle(o, 25, Color("f5b81c"))
-		if k != "acik":
-			var o := c + Vector2(4, 4 if k in ["parcali", "bulut"] else -12)
-			for q in [[-24, 4, 18], [0, -8, 25], [25, 3, 19]]:
-				draw_circle(o + Vector2(q[0], q[1]), q[2], cloud)
-			draw_rect(Rect2(o + Vector2(-26, 2), Vector2(53, 20)), cloud)
-		if k in ["yagmur", "saganak"]:
-			for i in 3 if k == "yagmur" else 5:
-				var x := -22.0 + i * (22.0 if k == "yagmur" else 11.0)
-				draw_line(c + Vector2(x + 5, 18), c + Vector2(x - 3, 40), Color("bfe3ff") if pale else Color("2f6fd0"), 5, true)
-		if k in ["kar", "tipi"]:
-			for i in 3 if k == "kar" else 5:
-				draw_circle(c + Vector2(-22.0 + i * (22.0 if k == "kar" else 11.0), 24 + (i % 2) * 14), 5.5, Color.WHITE if pale else Color("6fa8d8"))
-		if k == "sis":
-			for i in 3:
-				draw_line(c + Vector2(-34 + i * 6, 18 + i * 11), c + Vector2(30 + i * 4, 18 + i * 11), cloud, 6, true)
-
-	var kind := ""
-	var badge := 0
-	var font: Font
-	func _draw() -> void:
-		var c := size / 2
-		var w := Color("fff6e5")
-		var r := func(x: float, y: float, a: float, b: float, col := Color("fff6e5"), rad := 8):
-			var s := StyleBoxFlat.new()
-			s.bg_color = col
-			s.set_corner_radius_all(rad)
-			draw_style_box(s, Rect2(c + Vector2(x, y), Vector2(a, b)))
-		match kind:
-			"ilan", "satis":
-				draw_colored_polygon(PackedVector2Array([c + Vector2(-34, -8), c + Vector2(-20, -36), c + Vector2(20, -36), c + Vector2(36, -8)]), w)
-				r.call(-60, -10, 120, 34, w, 14)
-				for x in [-34, 34]:
-					draw_circle(c + Vector2(x, 24), 16, Color("17262b"))
-					draw_circle(c + Vector2(x, 24), 7, w)
-				if kind == "satis":
-					draw_circle(c + Vector2(48, -34), 24, Color("f5b81c"))
-					draw_string(font, c + Vector2(24, -24), "TL", HORIZONTAL_ALIGNMENT_CENTER, 48, 28, Color("17262b"))
-			"mesaj":
-				r.call(-54, -42, 108, 70, w, 22)
-				draw_colored_polygon(PackedVector2Array([c + Vector2(-30, 20), c + Vector2(-2, 24), c + Vector2(-34, 50)]), w)
-				for x in [-24, 0, 24]:
-					draw_circle(c + Vector2(x, -7), 7, Color("2f6fd0"))
-			"harita":
-				draw_colored_polygon(PackedVector2Array([c + Vector2(-32, -10), c + Vector2(32, -10), c + Vector2(0, 50)]), w)
-				draw_circle(c + Vector2(0, -16), 35, w)
-				draw_circle(c + Vector2(0, -16), 14, Color("1f8a8f"))
-			"banka":
-				draw_colored_polygon(PackedVector2Array([c + Vector2(-58, -18), c + Vector2(0, -50), c + Vector2(58, -18)]), w)
-				for x in [-44, -16, 12, 36]:
-					r.call(x - 2, -10, 14, 40, w, 2)
-				r.call(-58, 34, 116, 12, w, 3)
-			"fiyat":
-				draw_colored_polygon(PackedVector2Array([c + Vector2(-54, 0), c + Vector2(-14, -40), c + Vector2(56, -40), c + Vector2(56, 40), c + Vector2(-14, 40)]), w)
-				draw_circle(c + Vector2(-22, 0), 9, Color("0f8a5f"))
-				draw_string(font, c + Vector2(-10, 18), "TL?", HORIZONTAL_ALIGNMENT_CENTER, 62, 42, Color("0f8a5f"))
-			"yol":
-				for i in 4:
-					r.call(-56 + i * 29, 30 - i * 24, 24, 20 + i * 24, w if i < 3 else Color("f5b81c"), 5)
-			"alet":
-				r.call(-10, -14, 20, 66, w, 8)
-				draw_arc(c + Vector2(0, -26), 22, 0.2, PI - 0.2 + PI * 0.0, 20, w, 15)
-				draw_arc(c + Vector2(0, -26), 22, PI * 0.95, PI * 1.25, 12, w, 15)
-				draw_arc(c + Vector2(0, -26), 22, -PI * 0.25, PI * 0.05, 12, w, 15)
-			"bayrak":
-				r.call(-48, -48, 9, 100, w, 3)
-				for y in 4:
-					for x in 6:
-						draw_rect(Rect2(c + Vector2(-38 + x * 15, -46 + y * 15), Vector2(15, 15)), w if (x + y) % 2 else Color("17262b"))
-			"defter":
-				r.call(-40, -50, 80, 100, w, 8)
-				for i in 4:
-					r.call(-28, -36 + i * 21, 30, 8, Color("8a8478"), 3)
-					r.call(8, -36 + i * 21, 22, 8, Color("2f7d4f") if i % 3 else Color("c4402c"), 3)
-			"garaj":
-				draw_colored_polygon(PackedVector2Array([c + Vector2(-60, -14), c + Vector2(0, -50), c + Vector2(60, -14)]), w)
-				r.call(-50, -14, 100, 62, w, 3)
-				for i in 4:
-					r.call(-34, -2 + i * 13, 68, 7, Color("a8452c"), 2)
-			"galeri":
-				r.call(-62, -40, 124, 20, Color("f5b81c"), 4)
-				r.call(-56, -20, 112, 62, w, 3)
-				r.call(-34, 8, 68, 20, Color("17262b"), 8)
-				r.call(-18, -6, 36, 18, Color("17262b"), 7)
-				for x in [-20, 20]:
-					draw_circle(c + Vector2(x, 28), 9, Color("f5b81c"))
-			"giysi":
-				draw_colored_polygon(PackedVector2Array([c + Vector2(-22, -46), c + Vector2(22, -46), c + Vector2(62, -20), c + Vector2(46, 8), c + Vector2(34, 0), c + Vector2(34, 50), c + Vector2(-34, 50), c + Vector2(-34, 0), c + Vector2(-46, 8), c + Vector2(-62, -20)]), w)
-				draw_circle(c + Vector2(0, -46), 14, Color("b0417c"))
-			"dunya":
-				draw_circle(c + Vector2(0, 8), 44, w)
-				for x in [16, 44]:
-					draw_set_transform(c + Vector2(0, 8), 0, Vector2(x / 44.0, 1))
-					draw_arc(Vector2.ZERO, 43, 0, TAU, 40, Color("3a1d6e"), 5, true)
-				draw_set_transform(Vector2.ZERO)
-				for y in [-10, 26]:
-					draw_line(c + Vector2(-40, y), c + Vector2(40, y), Color("3a1d6e"), 5)
-				r.call(-size.x / 2 + 8, -size.y / 2 + 8, 132, 38, Color("f5b81c"), 12)
-				draw_string(font, Vector2(8, 36), "YAKINDA", HORIZONTAL_ALIGNMENT_CENTER, 132, 26, Color("17262b"))
-			"h_acik", "h_parcali", "h_bulut", "h_yagmur", "h_saganak", "h_kar", "h_tipi", "h_sis":
-				_sky(c, kind.trim_prefix("h_"))
-			"kitap":
-				for x in [-1, 1]:
-					draw_colored_polygon(PackedVector2Array([c + Vector2(x * 3, -30), c + Vector2(x * 56, -42), c + Vector2(x * 56, 34), c + Vector2(x * 3, 46)]), w)
-					for i in 3:
-						draw_line(c + Vector2(x * 14, -16 + i * 18), c + Vector2(x * 44, -23 + i * 18), Color("8d1c22"), 5)
-			"dag":
-				draw_colored_polygon(PackedVector2Array([c + Vector2(-58, 42), c + Vector2(-8, -44), c + Vector2(20, 2), c + Vector2(30, -12), c + Vector2(60, 42)]), w)
-				draw_colored_polygon(PackedVector2Array([c + Vector2(-28, -10), c + Vector2(-8, -44), c + Vector2(12, -11), c + Vector2(2, -2), c + Vector2(-8, -14), c + Vector2(-18, 0)]), Color("8fc4e6"))
-			"ruhsat":
-				r.call(-34, -46, 68, 92, w, 8)
-				for y in [-28, -12, 4]:
-					r.call(-22, y, 44, 7, Color("1b6b5a"), 3)
-				draw_circle(c + Vector2(14, 28), 10, Color("c4402c"))
-			"terazi":
-				r.call(-5, -46, 10, 88, w, 3)
-				r.call(-30, 40, 60, 10, w, 4)
-				draw_line(c + Vector2(-48, -32), c + Vector2(48, -32), w, 8)
-				for x in [-44, 44]:
-					draw_line(c + Vector2(x, -32), c + Vector2(x - 17, 8), w, 3)
-					draw_line(c + Vector2(x, -32), c + Vector2(x + 17, 8), w, 3)
-					draw_colored_polygon(PackedVector2Array([c + Vector2(x - 24, 8), c + Vector2(x + 24, 8), c + Vector2(x + 13, 24), c + Vector2(x - 13, 24)]), w)
-			"ayar":
-				for i in 8:
-					draw_line(c, c + Vector2.from_angle(i * TAU / 8) * 46, w, 17)
-				draw_circle(c, 34, w)
-				draw_circle(c, 14, Color("5a6468"))
-		if badge > 0:
-			draw_circle(Vector2(size.x - 24, 24), 27, Color("e2352b"))
-			draw_string(font, Vector2(size.x - 51, 36), str(badge), HORIZONTAL_ALIGNMENT_CENTER, 54, 34, Color.WHITE)
 
 # --- Mesajlar ---
 var open_t := {}

@@ -66,6 +66,7 @@ static var _ground: ImageTexture
 var ground := Control.new()
 
 func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	ground.show_behind_parent = true
 	ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ground.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -135,8 +136,10 @@ func _draw() -> void:
 			Ciz.line(self, a, b, Color("2f6fd0"), 8)
 	for q in marks:
 		var d: Vector2 = (_p(q[0]) - Vector2(R, R)).limit_length(R - 14)
-		Ciz.circle(self, Vector2(R, R) + d, 12, Color.WHITE)
-		Ciz.circle(self, Vector2(R, R) + d, 9, q[1])
+		var c := Vector2(R, R) + d
+		Ciz.circle(self, c, 17, q[1])
+		Ciz.circle(self, c, 14, Color.WHITE)
+		Ikon.put(self, q[2], Rect2(c - Vector2(12, 12), Vector2(24, 24)))
 	var f := Vector2(sin(face), cos(face))
 	var o := Vector2(R, R)
 	draw_colored_polygon(PackedVector2Array([o + f * 18, o - f * 12 + f.orthogonal() * 12, o - f * 6, o - f * 12 - f.orthogonal() * 12]), Color("c4402c"))

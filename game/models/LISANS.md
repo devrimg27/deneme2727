@@ -76,3 +76,5 @@ Yayla dağı, yolu ve köyü (`sehir/dag*`, `sehir/ladin*.glb`, `tools/make_dag.
 Ambulans sireni (`../audio/loop_siren.wav`, `tools/make_siren.py`): "Wail and Yelp" - WBJB1, freesound.org 223824, CC0; kısaltıldı, hoparlör ve sokak yankısı eklendi, döngü yapıldı.
 
 Araç dövmeleri (`sticker/dovmeler.png`, `sticker/dovme_menu.png`, `tools/make_dovme.js`): game-icons.net (Lorc, Delapouite, Skoll, Sbed ve öteki çizerler), CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://github.com/game-icons/icons; 24 çizim tek resimde birleştirildi, kenarları uzaklık alanına çevrildi.
+
+Telefon ve harita simgeleri (`ikon.png`, `tools/make_ikon.py`): Fluent Emoji, Copyright (c) Microsoft Corporation, MIT lisansı, https://github.com/microsoft/fluentui-emoji; npm paketi @lobehub/fluent-emoji-3d 1.1.0'dan 71 simge seçilip tek resimde birleştirildi.
