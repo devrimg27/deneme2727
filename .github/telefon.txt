@@ -1,3 +1,3 @@
 # Her satır bir telefon; virgülle yedekleri yazılır, depoda en bol olanı alınır. Bu dosya değişince deneme başlar (günde en çok 5 telefon).
-# 9. deneme: kabin, kadranın yeni çizimiyle
+# 10. deneme: yeni harita (0.42.0)
 Galaxy A14 5G, Galaxy A15, Galaxy A16   # G57
