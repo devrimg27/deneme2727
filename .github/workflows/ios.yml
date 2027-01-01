@@ -56,6 +56,10 @@ jobs:
           key: import-mac-${{ runner.arch }}-${{ env.GODOT_V }}-${{ hashFiles('game/models/**', 'game/audio/**', 'game/tools/*.gd') }}
       - name: Oyun dosyalarını hazırla
         run: godot --headless --path game --import 2>&1 | tail -20
+      - name: Sahneleri kayıpsız küçült
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" -q install zstandard
+          "$RUNNER_TEMP/venv/bin/python" -I game/tools/sahne_sikistir.py game
       - name: Xcode projesini çıkar
         # Takım kimliği burada yalnız boş geçilmesin diye var; imza atılmıyor.
         run: |
@@ -107,12 +111,14 @@ jobs:
           xcrun simctl install "$id" "$app"
           bas=$SECONDS
           (xcrun simctl launch --console-pty "$id" com.alsatusta.oyun --accessibility disabled > "$RUNNER_TEMP/resim/oyun.log" 2>&1 &)
-          for t in 60 150 300 420; do
+          # Sanal iPhone ekran kartsız çizer, açılış dakikalar sürer: logo geçene kadar beklenir, takılırsa ne yaptığı yazılır.
+          for t in 60 300 600 900 1200 1500; do
             while [ $((SECONDS - bas)) -lt $t ]; do sleep 1; done
             xcrun simctl io "$id" screenshot "$RUNNER_TEMP/resim/$t.png" || true
+            p=$(pgrep -n al-sat-usta) && ps -o time=,rss= -p "$p" && { sample "$p" 2 -file "$RUNNER_TEMP/resim/is_$t.txt" > /dev/null 2>&1; echo "IS $t"; grep -m1 -A45 "Call graph" "$RUNNER_TEMP/resim/is_$t.txt" | cut -c1-170; } || true
           done
           # Küçük kopyalar kayda da yazılır, indirmeden bakılabilsin.
-          for t in 60 150 300 420; do
+          for t in 60 300 600 900 1200 1500; do
             sips -s format jpeg -s formatOptions 45 -Z 900 "$RUNNER_TEMP/resim/$t.png" --out k.jpg > /dev/null && { echo "RESIM $t"; base64 -b 4000 -i k.jpg | sed 's/^/R64 /'; } || true
           done
           xcrun simctl spawn "$id" launchctl list | grep alsatusta || { echo "Oyun kapanmış"; kapandi=1; }
