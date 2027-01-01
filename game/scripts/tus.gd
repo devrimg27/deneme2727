@@ -10,6 +10,73 @@ var lit := false:
 			lit = v
 			queue_redraw()
 var col := Color("f5b81c")
+var copy := false # resme basılan kopya
+
+## Bütün düğmeler bir kere ortak resme çizilir, sonra oradan kesilir: on altı düğme yüz yerine tek çizim eder.
+const ROOM := Vector2(2048, 1280)
+const PAD := Vector2(36, 12)
+static var plain := false # ölçüm: ortak resim kullanılmasın
+static var _sheet: SubViewport
+static var _cells := {}
+static var _next := Vector2.ZERO
+static var _row := 0.0
+static var _mat: ShaderMaterial
+
+static func ink() -> ShaderMaterial:
+	if _mat == null:
+		_mat = ShaderMaterial.new()
+		_mat.shader = preload("res://scripts/tus.gdshader")
+	return _mat
+
+## Düğmenin bu hâlinin ortak resimdeki yeri; yer kalmadıysa boş döner, düğme eskisi gibi çizilir.
+func _cell() -> Rect2:
+	var k := clampf(get_tree().root.get_final_transform().get_scale().y, 0.5, 1.5)
+	if not is_instance_valid(_sheet) or not is_equal_approx(_sheet.get_meta("k"), k):
+		if is_instance_valid(_sheet):
+			_sheet.queue_free()
+		_sheet = SubViewport.new()
+		_sheet.size = Vector2i(ROOM * k)
+		_sheet.disable_3d = true
+		_sheet.transparent_bg = true
+		_sheet.gui_disable_input = true
+		_sheet.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_sheet.set_meta("k", k)
+		get_tree().root.add_child(_sheet)
+		_cells.clear()
+		_next = Vector2.ZERO
+		_row = 0.0
+	var key := [kind, text, Vector2i(size.round()), lit, col if lit else Color.WHITE]
+	if _cells.has(key):
+		return _cells[key]
+	var need := ((size + PAD * 2) * k).ceil() + Vector2(2, 2)
+	if _next.x + need.x > _sheet.size.x:
+		_next = Vector2(0, _next.y + _row)
+		_row = 0.0
+	if _next.y + need.y > _sheet.size.y:
+		return Rect2()
+	var b := Tus.new()
+	b.copy = true
+	b.setup(kind, text)
+	b.col = col
+	b.lit = lit
+	b.theme = _theme()
+	b.size = size
+	b.scale = Vector2.ONE * k
+	b.position = _next + PAD * k
+	_sheet.add_child(b)
+	_sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_cells[key] = Rect2(_next, (size + PAD * 2) * k)
+	_next.x += need.x
+	_row = maxf(_row, need.y)
+	return _cells[key]
+
+func _theme() -> Theme:
+	var n: Node = self
+	while n:
+		if n is Control and n.theme:
+			return n.theme
+		n = n.get_parent()
+	return null
 
 func setup(k: String, name_: String) -> Tus:
 	kind = k
@@ -23,6 +90,14 @@ func setup(k: String, name_: String) -> Tus:
 	return self
 
 func _draw() -> void:
+	# Henüz boyu verilmemiş düğmenin yazısı komşu yere taşar: o basılmaz.
+	var cell := Rect2() if plain or copy or is_pressed() or size.x < 80 or size.y < 80 else _cell()
+	var want: Material = ink() if cell.has_area() else null
+	if material != want:
+		material = want
+	if want:
+		draw_texture_rect_region(_sheet.get_texture(), Rect2(-PAD, size + PAD * 2), cell)
+		return
 	var big := size.y > 180
 	var fs := 30 if big else 23
 	var r := minf(size.x, size.y - fs - 8) / 2

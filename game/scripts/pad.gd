@@ -88,7 +88,7 @@ func _lever(i: int) -> void:
 			choose(want)
 
 func _process(dt: float) -> void:
-	knob_y = lerpf(knob_y, SEL.find(sel), minf(1, dt * 16))
+	knob_y = lerpf(knob_y, SEL.find(sel), minf(1, dt * 16)) if absf(knob_y - SEL.find(sel)) > 0.005 else float(SEL.find(sel))
 	if not visible:
 		fingers.clear()
 		steer = 0
@@ -148,7 +148,12 @@ func _process(dt: float) -> void:
 	look = look.lerp(see, minf(1, dt * 9))
 	gas = move_toward(gas, g, dt * 5)
 	brake = move_toward(brake, b, dt * 7)
-	queue_redraw()
+	# Yol düzken direksiyon takımı yeniden çizilmez.
+	var now := [turn, gas, brake, knob_y, sel, gyro, size, edge]
+	if now != drawn:
+		drawn = now
+		queue_redraw()
+var drawn := []
 
 const WHEEL := preload("res://ui/direksiyon.png")
 const PEDALS := [preload("res://ui/fren.png"), preload("res://ui/gaz.png")]

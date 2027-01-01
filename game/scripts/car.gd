@@ -715,6 +715,7 @@ func _konsol(on: bool) -> void:
 				take.old.append(m)
 				continue
 			var s := (m.material_override as ShaderMaterial).duplicate()
+			s.shader = preload("res://scripts/metal_kabin.gdshader")
 			s.set_shader_parameter("doseme", tone)
 			s.set_shader_parameter("icten", _ayna(m, 1.0))
 			s.set_shader_parameter("cam", AYNA.get(get_meta("model"), Vector3(0.06, -0.22, 0.85)))
@@ -723,6 +724,7 @@ func _konsol(on: bool) -> void:
 		for m: MeshInstance3D in find_children("*trim*", "MeshInstance3D", true, false) + find_children("detay", "MeshInstance3D", true, false):
 			if m.material_override is ShaderMaterial and not parts.steer.is_ancestor_of(m) and not String(m.name).begins_with("kit"):
 				var s := (m.material_override as ShaderMaterial).duplicate()
+				s.shader = preload("res://scripts/metal_kabin.gdshader")
 				s.set_shader_parameter("icten", _ayna(m, 2.0))
 				s.set_shader_parameter("cam", AYNA.get(get_meta("model"), Vector3(0.06, -0.22, 0.85)))
 				take.trim.append([m, m.material_override, s])
@@ -730,6 +732,8 @@ func _konsol(on: bool) -> void:
 		for t in take.skin:
 			t[2].set_shader_parameter("kes", Vector4(minf(p.x - 0.17, parts.steer.get_meta("home").x - 0.01), p.y - 0.42, 0.5 if get_meta("model") == "simsek" else room - 0.05, 1.0))
 		for id in paints: # Kasırga'nın eski konsolunun bir parçası gövde ağında
+			if get_meta("model") == "kasirga":
+				paints[id].shader = preload("res://scripts/paint_kabin.gdshader")
 			paints[id].set_shader_parameter("goz", Vector2(eye().y, AYNA.get(get_meta("model"), Vector3(0.06, 0, 0)).x))
 			paints[id].set_shader_parameter("kabin", Vector3(p.y + 0.12, p.x - 0.12, p.y - 0.02 if get_meta("model") == "kasirga" else 0.0))
 		take.skin.append_array(take.trim)

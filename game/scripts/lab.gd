@@ -86,7 +86,26 @@ func cabin(c: Dictionary, quick: float) -> void:
 	var show := func(l: Array, on: bool):
 		for q in l:
 			q.visible = on
+	# Aynı telefonda eskiyle yeni yan yana ölçülsün: arkayı eleyemeyen araba programları, tek tek çizilen düğmeler.
+	var silen := func(on: bool):
+		for q: MeshInstance3D in car.find_children("*", "MeshInstance3D", true, false):
+			var s := q.material_override as ShaderMaterial
+			if s and s.shader and (s.has_meta("yalin") or not on or not "_kabin" in s.shader.resource_path):
+				var at := s.shader.resource_path.get_file().get_basename().trim_suffix("_kabin")
+				if at in ["metal", "paint"]:
+					if on:
+						s.set_meta("yalin", true)
+						s.shader = load("res://scripts/%s_kabin.gdshader" % at)
+					elif s.has_meta("yalin"):
+						s.remove_meta("yalin")
+						s.shader = load("res://scripts/%s.gdshader" % at)
+	var tek := func(on: bool):
+		Tus.plain = on
+		for b in m.ui.find_children("*", "Button", true, false):
+			b.queue_redraw()
 	var steps := [["hepsi", Callable(), Callable()],
+		["eski araba programları", silen.bind(true), silen.bind(false)],
+		["eski düğmeler", tek.bind(true), tek.bind(false)],
 		["kabin eski boya", func(): RenderingServer.global_shader_parameter_set("ince", 1.0), func(): RenderingServer.global_shader_parameter_set("ince", 0.0)],
 		["eski konsol", func(): car._konsol(false), func(): car._konsol(true)],
 		["lamba açık", func(): m.ctl.dome = true, func(): m.ctl.dome = false],
@@ -99,7 +118,7 @@ func cabin(c: Dictionary, quick: float) -> void:
 		["araba kapalı", func(): car.visible = false, func(): car.visible = true],
 		["şehir kapalı", func(): m.town.visible = false, func(): m.town.visible = true],
 		["3 boyut kapalı", func(): get_viewport().disable_3d = true, func(): get_viewport().disable_3d = false]]
-	for k in parts.keys().filter(func(x): return x == "metal.gdshader"):
+	for k in parts.keys().filter(func(x): return x.begins_with("metal")):
 		steps.append(["%s kapalı (%d)" % [k, parts[k].size()], show.bind(parts[k], false), show.bind(parts[k], true)])
 	for tur in 2:
 		for q in steps:

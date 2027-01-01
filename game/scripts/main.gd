@@ -242,6 +242,14 @@ func _boot() -> void:
 	booting = true
 	var veil := Loading.new().build(self, "zirve", "", true)
 	ui.add_child(veil)
+	# Düğmelerin görüntü programı da perde arkasında hazırlansın.
+	var dot := TextureRect.new()
+	dot.texture = Ciz.tex()
+	dot.material = Tus.ink()
+	dot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	dot.size = Vector2(2, 2)
+	dot.modulate.a = 0.02
+	veil.add_child(dot)
 	var pb := veil.bar
 	var hazir := "user://hazir_" + str(ProjectSettings.get_setting("application/config/version"))
 	if not FileAccess.file_exists(hazir):

@@ -407,7 +407,7 @@ func _place(inside: bool) -> void:
 		b.disabled = k == "window" and glass_l.is_empty()
 		b.modulate.a = 0.4 if b.disabled else 1.0
 		b.size = Vector2(w, 122)
-		b.position = Vector2(a + (i % 6) * (w + 10), y - 128 * (i / 6))
+		b.position = Vector2(a + (i % 6) * (w + 10), y - 128 * (i / 6)).round()
 		var l := lit(k)
 		b.col = Color("ff5a48") if k in ["hand", "hazard"] else (Color("4be07a") if k in ["left", "right", "motor"] else Color("f5b81c"))
 		b.lit = l
