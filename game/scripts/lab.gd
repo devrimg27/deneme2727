@@ -116,7 +116,7 @@ func cabin(c: Dictionary, quick: float) -> void:
 			if q[2].is_valid():
 				q[2].call()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
-	Engine.max_fps = 60
+	Engine.max_fps = 30 if m.level == 4 else 60
 	Game.s.gfx = "oto"
 
 func run(main: Node) -> void:
@@ -140,6 +140,10 @@ func run(main: Node) -> void:
 		m.pad.set_process(false)
 		m.pad.gas = 0.5
 		await watch("Sürüş, içeriden" if inside else "Sürüş, dışarıdan", 25 * quick)
+	# Kare sınırı sürerken değişince telefon takılıyor mu?
+	for k in [60, 30]:
+		Engine.max_fps = k
+		await watch("Kare sınırı %d olurken" % k, 4 * quick)
 	# Yeni doğu yakası: köprü ve test pisti
 	for q in [["Köprü", [976.5, 150.0, -PI / 2]], ["Test pisti", [1080.0, 129.0, 0.0]]]:
 		m.start_drive(c, q[1])

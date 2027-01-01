@@ -177,6 +177,8 @@ func _ready() -> void:
 	var at := first_level(Game.s.get("gfx_kademe"), Kit.memory()[0] if OS.has_feature("mobile") else float(OS.get_environment("LAB_RAM")) if OS.has_environment("LAB_RAM") else 16.0, crashed)
 	best = at[1]
 	quality({"guzel": 0, "orta": 2, "hizli": 3}.get(Game.s.get("gfx", "oto"), at[0]))
+	if level == LEVELS.size() - 1 and Game.s.get("kare30", false) and Game.s.get("gfx", "oto") == "oto":
+		Engine.max_fps = 30
 	_mark(true)
 	_hud()
 	go("room")
@@ -485,6 +487,7 @@ func judge(fps: float) -> void:
 				quality(level + 1)
 			elif fps < 45:
 				Engine.max_fps = 30
+				Game.s["kare30"] = true # sonraki açılış baştan böyle: sürerken değişmesi telefonu takabiliyor
 			_keep_level()
 		return
 	low = maxi(0, low - 1)
@@ -577,6 +580,7 @@ func gfx_settings() -> void:
 		Game.s["gfx"] = k
 		Game.commit()
 		Engine.max_fps = 60
+		Game.s.erase("kare30")
 		best = 1
 		quality(n)
 		_keep_level()
