@@ -4,7 +4,7 @@ import bpy, sys, os, re, json, math, random
 import numpy as np
 OUT = sys.argv[1]; SPP = int(sys.argv[2]) if len(sys.argv) > 2 else 96
 HERE = os.path.dirname(os.path.abspath(__file__))
-src = open(HERE + "/../scripts/world.gd", encoding="utf8").read()
+src = open(os.environ.get("HARITA", HERE + "/../scripts/world.gd"), encoding="utf8").read()
 TOWN = re.findall(r'"([^"]+)"', src.split("const TOWN := [")[1].split("]")[0])
 PARKS = [[int(v) for v in m.split(",")] for m in re.findall(r"\[(\d+, \d+, \d+, -?\d+), \"", src)]
 T = 14.0; K = 5.2; H = 0.15; ROWS, COLS = len(TOWN), len(TOWN[0])
@@ -23,7 +23,7 @@ class Buf:
     def __init__(s): s.p, s.uv, s.lt, s.n = [], [], [], []
     def q(s, a, b, c, d, uv, l=0, t=0, n=None):
         s.p.append((a, b, c, d)); s.uv.append(uv); s.lt.append((l, t)); s.n.append(n)
-MATS = ["yuzey", "pencere", "vitrin", "tabela", "raf", "demir", "boya", "zemin", "isik", "kule", "levha", "cami", "camicam"]
+MATS = ["yuzey", "pencere", "vitrin", "tabela", "raf", "demir", "boya", "zemin", "isik", "kule", "levha", "cami", "camicam", "kilise", "kilisecam"]
 chunks = {}
 cur = (0, 0)
 def B(m):
@@ -1012,6 +1012,170 @@ def mosque(c, r):
     for a, b in ((-16, -14), (16, -14), (-17, 0), (17, 0), (-16, 14), (16, 14), (-9, 17.5), (9, 17.5)): put(R.choice(["selvi", "agac"]), x + a, H, z + b, R.uniform(0, 6), R.uniform(.9, 1.25)); post(x + a, z + b, .28)
     for s in (-1, 1): put("bank", x + s * 7, H, z + 16.5, math.pi / 2 * s); post(x + s * 7, z + 16.5, .6)
 
+# --- Kilise ve cami ile arasındaki meydan ---
+def kil(o, u, w, y0, y1, x0, x1, v0, v1, mat="kilise"): cami_pic(o, u, w, y0, y1, x0, x1, v0, v1, mat)
+def brick(o, u, w, y0, y1):
+    """Almaşık duvar: atlasın tuğla-taş bölümü 3 m x 2,25 m karolarla döşenir."""
+    a = 0
+    while a < w - .01:
+        b = min(w, a + 3.0); y = y0
+        while y < y1 - .01: e = min(y1, y + 2.25); kil(o + u * a, u, b - a, y, e, 1536, 1536 + 512 * (b - a) / 3, 1024 - 384 * (e - y) / 2.25, 1024); y = e
+        a = b
+def brick_wall(o, u, W, y0, y1, holes):
+    """holes: (orta, alt, genişlik, boy, cam mı)"""
+    x = 0; n = np.cross(u, UP); hz = abs(u[0]) > .5
+    for c, y, w, h in sorted(holes):
+        a = c - w / 2; brick(o + u * x, u, a - x, y0, y1); brick(o + u * a, u, w, y0, y); brick(o + u * a, u, w, y + h, y1); x = a + w
+        q = o + u * a - n * .3; kil(q, u, w, y, y + h, 40, 472, 20, 1020, "kilisecam")
+        def f(a_, b_, c_, d_): B("yuzey").q(a_, b_, c_, d_, [(0, 0), (.1, 0), (.1, .1), (0, .1)], SIVA, 10)
+        p = o + u * a; Y0, Y1 = UP * y, UP * (y + h); f(p + Y0, q + Y0, q + Y1, p + Y1); f(q + u * w + Y0, p + u * w + Y0, p + u * w + Y1, q + u * w + Y1); f(q + Y1, q + u * w + Y1, p + u * w + Y1, p + Y1); f(p + Y0, p + u * w + Y0, q + u * w + Y0, q + Y0)
+        r = w / 2 + .12; m = o + u * c + UP * (y + h - w / 2) + n * .07
+        for i in range(9): e = math.pi * (i + .5) / 9; d = u * math.cos(e) + UP * math.sin(e); tube(m + d * r, m + d * (r + .34), .13, SIVA if i % 2 else TUGLA, 10 if i % 2 else 0, 4)
+        box(o + u * c + n * .09 + UP * (y - .07), (w + .5, .14, .3) if hz else (.3, .14, w + .5), MERMER, 10)
+    brick(o + u * x, u, W - x, y0, y1)
+def tiles(a, b, c, d):
+    """Kiremit eğik yüz: a-b saçak (soldan sağa), c-d mahya."""
+    w = np.linalg.norm(b - a); h = np.linalg.norm(d - a); s = SCALE[KIREMIT]; B("yuzey").q(a, b, c, d, [(0, 0), (w / s, 0), (w / s, -h / s), (0, -h / s)], KIREMIT, 0)
+def cross(c, k=1.0):
+    c = V(*c); box(c + UP * .75 * k, (.12 * k, 1.5 * k, .1 * k), SIVA, 21); box(c + UP * 1.0 * k, (.82 * k, .12 * k, .1 * k), SIVA, 21); smooth_ring(tuple(c - UP * .1 * k), [(.2 * k, 0), (.22 * k, .12 * k), (.08 * k, .24 * k)], SIVA, 21, 12)
+def round_wall(x, y, z, r, h, a0, a1, n):
+    for i in range(n):
+        a, b = a0 + (a1 - a0) * i / n, a0 + (a1 - a0) * (i + 1) / n; p = V(x + math.cos(b) * r, y, z + math.sin(b) * r); q = V(x + math.cos(a) * r, y, z + math.sin(a) * r); w = np.linalg.norm(q - p); brick(p, (q - p) / w, w, 0, h)
+def church(c, r):
+    """3x3 kare. Kuzey sırası camiyle ortak meydan, kilise güneyde, kapısı meydana bakar."""
+    x, z = (c + 1 - OX) * T, (r + 1 - OY) * T; Q = random.Random(12)
+    poly([(x - 21, z - 21), (x + 21, z - 21), (x + 21, z + 21), (x - 21, z + 21)], H - .002, CIM, 0); poly([(x - 21, z - 21), (x + 21, z - 21), (x + 21, z - 5.2), (x - 21, z - 5.2)], H + .002, PARKE, 10)
+    poly([(x - 2.2, z - 21), (x + 2.2, z - 21), (x + 2.2, z - 5), (x - 2.2, z - 5)], H + .006, MERMER, 10); poly([(x - 10.5, z - 5.2), (x + 10.5, z - 5.2), (x + 10.5, z + 17), (x - 10.5, z + 17)], H + .004, PLAKA, 10)
+    for i in range(6): poly([(x - 2.2, z - 20.5 + i * 2.7), (x + 2.2, z - 20.5 + i * 2.7), (x + 2.2, z - 20.3 + i * 2.7), (x - 2.2, z - 20.3 + i * 2.7)], H + .01, GRANIT, 22)
+    # Meydan: ortada çınar, mermer sekisi, çeşme, karşılıklı banklar
+    a, b = x - 9.5, z - 13.2; prism((a, H, b), [(3.1, 0), (3.1, .42), (3.2, .44), (3.2, .54), (2.5, .54), (2.5, .3), (0, .3)], MERMER, 10, 12); put("agac", a, H + .25, b, .7, 1.75); post(a, b, 3.1)
+    a = x + 9.5; solid.append([a - 1.7, b - 1.0, a + 1.7, b + 1.0]); box((a, H + 1.55, b), (2.6, 3.1, .9), MERMER, 10, skip="d"); box((a, H + 3.2, b), (3.1, .2, 1.3), MERMER, 11); box((a, H + 3.36, b), (2.7, .14, 1.0), SIVA, KUR)
+    for s in (-1, 1):   # çeşmenin iki yüzü: biri camiye, biri kiliseye bakar
+        u = V(s, 0, 0); o = V(a, 0, b + s * .46); kil(o - u * .8, u, 1.6, H + 1.45, H + 2.75, 1546, 2038, 60, 460); arch(V(a - .95, 0, b + s * .5), V(a + .95, 0, b + s * .5), V(0, 0, 1), H + 1.9, H + 2.8, H + 3.05, .16, MERMER, 10, 12)
+        box((a, H + .32, b + s * .75), (1.9, .64, .6), MERMER, 11, skip="d"); box((a, H + .645, b + s * .75), (1.6, .01, .36), SIVA, 25); tube(V(a, H + 1.15, b + s * .44), V(a, H + 1.1, b + s * .66), .035, SIVA, 21, 6)
+    for q, (bx, bz, yaw) in enumerate(((-9.5, -18.3, 0), (9.5, -18.3, 0), (-4.6, -13.2, math.pi / 2), (4.6, -13.2, -math.pi / 2), (-9.5, -8.1, math.pi), (9.5, -8.1, math.pi))): put("bank", x + bx, H, z + bz, yaw); post(x + bx, z + bz, .6)
+    for bx, bz in ((-17, -18), (17, -18), (-17, -8), (17, -8)): put("lamba", x + bx, H, z + bz, 0); post(x + bx, z + bz, .16); 
+    # Bina: ana nef, iki yan nef, çapraz kol, kubbe, apsis
+    zf, zb = z - 3.0, z + 13.0; w, wa = 4.4, 7.8; h, ha = 8.4, 5.0; E = V(1, 0, 0); Nn = V(0, 0, 1)
+    solid.append([x - wa - .2, zf - .2, x + wa + .2, zb + .2]); solid.append([x - 3.6, zb, x + 3.6, zb + 3.5]); block.append([x - w, zf, x + w, zb + 2, 0, h + 2]); block.append([x - wa, zf, x + wa, zb, 0, ha])
+    L = zb - zf; wins = [L * k for k in (.14, .38, .62, .86)]
+    brick_wall(V(x + wa, H, zb), -Nn, L, .6, ha, [(q, 1.5, 1.05, 2.5) for q in wins]); brick_wall(V(x - wa, H, zf), Nn, L, .6, ha, [(q, 1.5, 1.05, 2.5) for q in wins])
+    brick_wall(V(x + w, H, zb), -Nn, L, ha + .9, h, [(q, ha + 1.35, .7, 1.45) for q in wins]); brick_wall(V(x - w, H, zf), Nn, L, ha + .9, h, [(q, ha + 1.35, .7, 1.45) for q in wins])
+    for s in (-1, 1):   # ön ve arka: yan nefler
+        o = V(x + wa, H, zf) if s > 0 else V(x - w, H, zf); brick_wall(o, -E, wa - w, .6, ha, [(1.7, 1.5, .95, 2.3)]); o = V(x - wa, H, zb) if s < 0 else V(x + w, H, zb); brick_wall(o, E, wa - w, .6, ha, [])
+        # yan nefin çatısı ve ön-arka üçgenleri
+        xa, xi = x + s * (wa + .4), x + s * w; y0, y1 = H + ha - .05, H + ha + 1.25; p = [V(xa, y0, zb + .35), V(xa, y0, zf - .35), V(xi, y1, zf - .35), V(xi, y1, zb + .35)]; tiles(*(p if s > 0 else [p[1], p[0], p[3], p[2]]))
+        for zz, d in ((zf, -1), (zb, 1)):
+            q = [V(x + s * wa, H + ha, zz), V(xi, H + ha, zz), V(xi, y1 - .05, zz), V(x + s * wa, H + ha, zz)]
+            if np.cross(q[1] - q[0], q[2] - q[0])[2] * d < 0: q = [q[1], q[0], q[3], q[2]]
+            B("yuzey").q(*q, [(0, 0), (1, 0), (1, .4), (0, 0)], TUGLA, 0)
+        box((xa - s * .12, y0 - .1, (zf + zb) / 2), (.5, .16, L + .7), SIVA, 10)
+        # eğik ana çatı
+        p = [V(x + s * (w + .45), H + h - .1, zb + .4), V(x + s * (w + .45), H + h - .1, zf - .4), V(x, H + h + 2.5, zf - .4), V(x, H + h + 2.5, zb + .4)]; tiles(*(p if s > 0 else [p[1], p[0], p[3], p[2]])); box((x + s * (w + .22), H + h - .2, (zf + zb) / 2), (.5, .2, L + .8), SIVA, 10)
+        for i in range(int(L / .55)): box((x + s * (w + .12), H + h - .42, zf + .3 + i * .55), (.26, .22, .24), SIVA, 10, skip="c")
+    for zz, d in ((zf, -1), (zb, 1)):   # alınlıklar
+        u = -E if d < 0 else E; o = V(x - u[0] * w, H, zz); N_ = 8
+        if d < 0: brick_wall(o, u, 2 * w, .6, h, [(w, 4.9, 1.9, 3.3)])
+        else: brick(o, u, 2 * w, .6, h)
+        for i in range(N_):
+            k0, k1 = i / N_, (i + 1) / N_; f = lambda k: h + 2.45 * (1 - abs(2 * k - 1)); a_, b_ = o + u * 2 * w * k0, o + u * 2 * w * k1; B("yuzey").q(a_ + UP * h, b_ + UP * h, b_ + UP * f(k1), a_ + UP * f(k0), [(k0 * 6, 0), (k1 * 6, 0), (k1 * 6, -(f(k1) - h) / 1.5), (k0 * 6, -(f(k0) - h) / 1.5)], TUGLA, 0)
+        for s in (-1, 1): tube(V(x + s * (w + .45), H + h - .12, zz + d * .3), V(x, H + h + 2.46, zz + d * .3), .16, SIVA, 10, 4)
+    cross((x, H + h + 2.5, zf - .1), 1.0)
+    box((x, H + .3, (zf + zb) / 2), (2 * wa + .3, .6, L + .3), GRANIT, 11, skip="d")   # subasman
+    for q in (ha - .02,): box((x, H + q, zf + .02), (2 * w + .1, .2, .3), SIVA, 10)
+    # apsis
+    round_wall(x, H, zb, 3.2, 6.0, 0, math.pi, 10); prism((x, H, zb), [(3.4, 0), (3.4, .6), (3.25, .62)], GRANIT, 11, 20); prism((x, H + 6.0, zb), [(3.25, 0), (3.5, .1), (3.5, .28), (0, 2.1)], KIREMIT, 0, 20)
+    for e in (.5, 1.5708, 2.64): d = V(math.cos(e), 0, math.sin(e)); u = V(d[2], 0, -d[0]); kil(V(x, H, zb) + d * 3.2 - u * .45, u, .9, 2.0, 4.1, 40, 472, 20, 1020, "kilisecam")
+    # kasnak ve kubbe
+    m = z + 5.6; y = H + h + 1.0; box((x, y + .2, m), (6.6, 2.6, 6.6), SIVA, 10, skip="d"); tiles_ = None; prism((x, y + 1.5, m), [(3.3, 0), (3.3, .2), (2.95, .26)], SIVA, 10, 16)
+    round_wall(x, y + 1.7, m, 2.9, 2.3, 0, math.tau, 16)
+    for i in range(8): e = (i + .5) * math.tau / 8; d = V(math.cos(e), 0, math.sin(e)); u = V(d[2], 0, -d[0]); kil(V(x, y + 1.7, m) + d * 2.94 - u * .42, u, .84, .35, 2.1, 40, 472, 20, 1020, "kilisecam"); e = i * math.tau / 8; tube(V(x + math.cos(e) * 2.95, y + 1.7, m + math.sin(e) * 2.95), V(x + math.cos(e) * 2.95, y + 3.9, m + math.sin(e) * 2.95), .13, MERMER, 10, 8)
+    prism((x, y + 3.95, m), [(2.95, 0), (3.25, .1), (3.25, .3), (3.05, .34)], SIVA, 10, 32); lead((x, y + 4.25, m), 3.05, 40, 9, 24, .86); cross((x, y + 4.25 + 3.05 * .86, m), 1.25)
+    # Revak: dört mermer sütun, üç kemer, kiremit örtü
+    zp = zf - 2.7; cx = [x - 4.2, x - 1.5, x + 1.5, x + 4.2]
+    for i, a in enumerate(cx): column(a, zp, 2.9, .2); post(a, zp, .3); arch(V(a, 0, zf), V(a, 0, zp), E, 2.9, 3.7, 4.0, .3, SIVA, 10, 8)
+    for a, b in zip(cx[:-1], cx[1:]): arch(V(a, 0, zp), V(b, 0, zp), Nn, 2.9, 3.75, 4.05, .32, TUGLA, 0, 12)
+    tiles(V(x + 4.75, 4.0, zp - .4), V(x - 4.75, 4.0, zp - .4), V(x - 4.75, 4.95, zf), V(x + 4.75, 4.95, zf)); box((x, 4.02, zp - .14), (9.3, .14, .6), SIVA, 10); flat(x - 4.5, zp, x + 4.5, zf, 3.98, SIVA, 23, down=True)
+    for s in (-1, 1): q = [V(x + s * 4.5, 4.0, zp - .2), V(x + s * 4.5, 4.0, zf), V(x + s * 4.5, 4.9, zf), V(x + s * 4.5, 4.05, zp - .2)]; q = q if s < 0 else [q[1], q[0], q[3], q[2]]; B("yuzey").q(*q, [(0, 0), (1, 0), (1, .4), (0, .1)], SIVA, 10)
+    for k in range(3): box((x, H + .09 - k * .0 + k * .1, zf - .55 + k * .17), (3.4 - k * .1, .18, .9 - k * .34), MERMER, 10, skip="d")
+    f = V(x + .95, H + .3, zf - .04); kil(f, -E, .95, 0, 2.5, 1024, 1536, 0, 1024); kil(f - E * .95, -E, .95, 0, 2.5, 1536, 1024 + 3, 0, 1024)
+    for s in (-1, 1): box((x + s * 1.08, H + 1.6, zf - .1), (.26, 2.7, .24), MERMER, 10)
+    box((x, H + 2.95, zf - .1), (2.5, .28, .28), MERMER, 10); kil(V(x + .85, H + 3.1, zf - .05), -E, 1.7, 0, .72, 1546, 2038, 90, 320)
+    kil(V(x + 1.5, H, zp - .31), -E, 3.0, 3.72, 4.0, 1536, 2048, 512, 640) if False else kil(V(x + 1.35, 0, zp - .45), -E, 2.7, 3.93, 4.6, 1536, 2048, 512, 640); box((x, 4.27, zp - .41), (2.8, .74, .06), SIVA, 10)
+    tube(V(x, 3.97, zf - 1.3), V(x, 3.5, zf - 1.3), .012, SIVA, 17, 4); smooth_ring((x, 3.2, zf - 1.3), [(.05, 0), (.15, .08), (.17, .2), (.1, .32)], SIVA, 22, 12, "isik")
+    # Çan kulesi
+    a, b, k = x - 11.2, z - 1.6, 1.75; solid.append([a - k, b - k, a + k, b + k]); block.append([a - k, b - k, a + k, b + k, 0, 19]); box((a, H + .35, b), (2 * k + .3, .7, 2 * k + .3), GRANIT, 11, skip="d")
+    fc = ((V(a + k, H, b + k), -Nn), (V(a + k, H, b - k), -E), (V(a - k, H, b - k), Nn), (V(a - k, H, b + k), E))
+    for o, u in fc:
+        n = np.cross(u, UP); brick_wall(o, u, 2 * k, .7, 11.0, [(k, 5.6, .8, 2.0)]); 
+        for s in (0, 2 * k): tube(o + u * s + UP * .7, o + u * s + UP * 11, .2, SIVA, 10, 4)
+        arch(V(a, 0, b) + n * (k - .2) - u * (k - .3), V(a, 0, b) + n * (k - .2) + u * (k - .3), n, H + 13.6, H + 14.7, H + 15.2, .4, SIVA, 10, 12)
+        box(V(a, H + 11.75, b) + n * (k - .1), (2 * k, .9, .16) if abs(u[0]) > .5 else (.16, .9, 2 * k), SIVA, 10)
+    for y in (11.1, 15.3): box((a, H + y, b), (2 * k + .7, .26, 2 * k + .7), SIVA, 10)
+    for s in (-1, 1):
+        for q in (-1, 1): box((a + s * (k - .2), H + 13.2, b + q * (k - .2)), (.5, 4.0, .5), SIVA, 10)
+    flat(a - k, b - k, a + k, b + k, H + 11.24, SIVA, 11); prism((a, H + 15.43, b), [(2.55, 0), (0, 3.4)], KIREMIT, 0, 4, math.pi / 4); cross((a, H + 18.7, b), 1.1)
+    tube(V(a - k, H + 14.5, b), V(a + k, H + 14.5, b), .07, SIVA, 23, 6); smooth_ring((a, H + 13.15, b), [(.68, 0), (.62, .1), (.48, .4), (.42, .85), (.3, 1.1), (.05, 1.18)], SIVA, 21, 24)
+    # Bahçe: selviler, güller, alçak taş duvar ve kapısı
+    for bx, bz in ((-15, 3), (15, 3), (-15, 10), (15, 10), (-12, 17), (12, 17)): put("selvi", x + bx, H, z + bz, Q.uniform(0, 6), Q.uniform(.8, 1.1)); post(x + bx, z + bz, .28)
+    for i in range(7): put("cali", x - 13 + i * 1.7 + (13.5 if i > 3 else 0), H, z + 15.5, Q.uniform(0, 6), .8)
+    for s in (-1, 1): box((x + s * 20.2, H + .4, z + 8), (.3, .8, 25), ESKI, 10, skip="d"); box((x + s * 20.2, H + .84, z + 8), (.42, .1, 25.1), MERMER, 11); solid.append([x + s * 20.2 - .2, z - 4.5, x + s * 20.2 + .2, z + 20.5])
+    box((x, H + .4, z + 20.4), (40.4, .8, .3), ESKI, 10, skip="d"); box((x, H + .84, z + 20.4), (40.5, .1, .42), MERMER, 11); solid.append([x - 20.3, z + 20.2, x + 20.3, z + 20.6])
+
+def scrapyard(c, r):
+    """3x2 kare açık hurdalık. Girişi güneydeki yola bakar; hurda yığınlarını oyun koyar (scripts/hurda.gd)."""
+    x, z = (c + 1 - OX) * T, (r + 1 - OY) * T; X0, X1, Z0, Z1 = x - 20.6, x + 20.6, z - 20.6, z + 6.6; Q = random.Random(5)
+    poly([(x - 21, z - 21), (x + 21, z - 21), (x + 21, z + 7), (x - 21, z + 7)], .02, CAKIL, 13); gmark(x - 21, z - 21, x + 21, z + 7, 0)
+    poly([(x - 3.2, z - 14), (x + 3.2, z - 14), (x + 3.2, z + 7), (x - 3.2, z + 7)], .035, CAKIL, 11); poly([(X0 + .6, z - .4), (X0 + 9.4, z - .4), (X0 + 9.4, z + 6), (X0 + .6, z + 6)], .04, BETON, 11)
+    def fence(x0, z0, x1, z1, F=2.9):
+        n = max(1, int(round((abs(x1 - x0) + abs(z1 - z0)) / .95))); hz = x0 != x1
+        for i in range(n):
+            a, b = x0 + (x1 - x0) * (i + .5) / n, z0 + (z1 - z0) * (i + .5) / n; hh = F + Q.uniform(-.18, .18); w = abs(x1 - x0 + z1 - z0) / n; t = Q.choice([23, 18, 17, 11, 23, 9, 13, 23])
+            box((a, hh / 2, b), (w - .02, hh, .05) if hz else (.05, hh, w - .02), SIVA, t, skip="d")
+            for k in range(3): d = (k - 1) * w * .3; box((a + (d if hz else 0), hh / 2, b + (0 if hz else d)), (.07, hh - .04, .11) if hz else (.11, hh - .04, .07), SIVA, t, skip="d")   # oluklar
+            if i % 3 == 0: box((a - (w / 2 if hz else 0), 1.6, b - (0 if hz else w / 2)), (.12, 3.2, .12), SIVA, 16)
+        solid.append([min(x0, x1) - .1, min(z0, z1) - .1, max(x0, x1) + .1, max(z0, z1) + .1])
+    fence(X0, Z0, X1, Z0); fence(X0, Z0, X0, Z1); fence(X1, Z0, X1, Z1); fence(X0, Z1, x - 4.6, Z1); fence(x + 4.6, Z1, X1, Z1)
+    for s in (-1, 1):
+        box((x + s * 4.6, 2.7, Z1), (.3, 5.4, .3), SIVA, 17); post(x + s * 4.6, Z1, .3)
+        for k in range(8): box((x + s * (4.75 + k * .5), 1.35, Z1 - .2), (.06, 2.5, .05), SIVA, 16)   # içeri açık duran kapı kanadı
+        for y in (.2, 1.4, 2.6): box((x + s * 6.5, y, Z1 - .2), (3.7, .07, .07), SIVA, 16)
+    box((x, 4.95, Z1), (9.6, 1.3, .16), SIVA, 16); picture("tabela", V(x - 4.5, 0, Z1 + .09), V(1, 0, 0), 9.0, 4.38, 5.5, 31, 2, 16); picture("tabela", V(x + 4.5, 0, Z1 - .09), V(-1, 0, 0), 9.0, 4.38, 5.5, 31, 2, 16)
+    # Şeref'in barakası: kapının solunda, sundurmalı
+    a, b = X0 + 4.6, z + 2.6; box((a, 1.5, b), (6.4, 3.0, 4.2), SIVA, 26, skip="d"); u = V(1, 0, 0); 
+    for i in range(16): box((a - 3.0 + i * .4, 1.5, b - 2.12), (.05, 2.9, .05), SIVA, 23); box((a + 3.22, 1.5, b - 1.9 + i * .25), (.05, 2.9, .05), SIVA, 23)
+    B("yuzey").q(V(a - 3.6, 2.95, b + 2.5), V(a + 3.9, 2.95, b + 2.5), V(a + 3.9, 3.5, b - 3.9), V(a - 3.6, 3.5, b - 3.9), [(0, 0), (4, 0), (4, 3), (0, 3)], SIVA, 11); B("yuzey").q(V(a - 3.6, 3.42, b - 3.9), V(a + 3.9, 3.42, b - 3.9), V(a + 3.9, 2.87, b + 2.5), V(a - 3.6, 2.87, b + 2.5), [(0, 0), (4, 0), (4, 3), (0, 3)], SIVA, 23); box((a + .15, 3.46, b - 3.9), (7.5, .14, .06), SIVA, 16)
+    for s in (-1, 1): box((a + .1 + s * 3.4, 1.7, b - 3.7), (.12, 3.4, .12), SIVA, 23); post(a + .1 + s * 3.4, b - 3.7, .12)
+    picture("pencere", V(a + 1.0, 0, b - 2.16), -u, 1.0, .02, 2.2, 13, 8, 2); picture("pencere", V(a + 3.0, 0, b - 2.16), -u, 1.5, .95, 2.15, 3, 8, 2); picture("pencere", V(a + 3.26, 0, b + .8), V(0, 0, -1), 1.5, .95, 2.15, 5, 8, 2)
+    solid.append([a - 3.3, b - 2.2, a + 3.3, b + 2.2]); block.append([a - 3.2, b - 2.1, a + 3.2, b + 2.1, 0, 3.1])
+    # Doğu yanında sundurma: raflarda motor ve parça
+    sx0, sx1 = X1 - 4.4, X1 - .3; sz0, sz1 = z - 13.0, z + 1.0
+    for i in range(5): zz = sz0 + i * (sz1 - sz0) / 4; box((sx0, 1.6, zz), (.14, 3.2, .14), SIVA, 16); post(sx0, zz, .15); box(((sx0 + sx1) / 2, 3.2, zz), (4.2, .14, .1), SIVA, 16)
+    B("yuzey").q(V(sx0 - .7, 3.15, sz1 + .5), V(sx1 + .2, 3.7, sz1 + .5), V(sx1 + .2, 3.7, sz0 - .5), V(sx0 - .7, 3.15, sz0 - .5), [(0, 0), (3, 0), (3, 8), (0, 8)], SIVA, 11); B("yuzey").q(V(sx0 - .7, 3.1, sz0 - .5), V(sx1 + .2, 3.65, sz0 - .5), V(sx1 + .2, 3.65, sz1 + .5), V(sx0 - .7, 3.1, sz1 + .5), [(0, 0), (3, 0), (3, 8), (0, 8)], SIVA, 23); block.append([sx0 - .7, sz0 - .5, sx1, sz1 + .5, 3.1, 3.6])
+    for k in range(4):
+        zz = sz0 + 1.8 + k * 3.45
+        for y in (.5, 1.35, 2.2): box((sx1 - .6, y, zz), (.9, .06, 3.1), SIVA, 21)
+        for s in (-1, 1):
+            for d in (-1, 1): box((sx1 - .6 + d * .42, 1.25, zz + s * 1.52), (.06, 2.5, .06), SIVA, 16)
+    solid.append([sx1 - 1.1, sz0, sx1, sz1])
+    # Kuzeyde pres balyaları duvarı, köşede vinç
+    for i in range(12):
+        for k in range(Q.choice([2, 3, 3, 4])):
+            c_ = (x - 10.5 + i * 1.95 + Q.uniform(-.1, .1), .44 + k * .84, Z0 + 1.35 + Q.uniform(-.15, .15)); t0 = Q.choice([18, 19, 21, 23, 9, 20, 22, 16]); box(c_, (1.8, .82, 1.5), ESKI, t0, Q.uniform(-.09, .09))
+            for q in range(7): box((c_[0] + Q.uniform(-.7, .7), c_[1] + Q.uniform(-.32, .32), c_[2] + .76), (Q.uniform(.2, .8), Q.uniform(.05, .2), .12), ESKI, Q.choice([16, 17, 23, t0, 11]), Q.uniform(-.3, .3))
+    solid.append([x - 11.6, Z0, x + 12, Z0 + 2.3]); block.append([x - 11.4, Z0 + .5, x + 11.8, Z0 + 2.1, 0, 2.6])
+    a, b = X0 + 4.2, Z0 + 4.6; prism((a, 0, b), [(1.6, 0), (1.6, .5), (1.2, .5), (1.2, .9)], SIVA, 17, 12); box((a, 1.9, b), (2.0, 2.0, 2.4), SIVA, 21); picture("pencere", V(a + .9, 0, b + 1.22), V(-1, 0, 0), 1.7, 1.7, 2.7, 3, 8, 2) if False else picture("pencere", V(a - .85, 0, b + 1.22), V(1, 0, 0), 1.7, 1.7, 2.7, 3, 8, 2); post(a, b, 2.0); block.append([a - 1, b - 1.2, a + 1, b + 1.2, 0, 2.9])
+    tip = V(a + 6.2, 8.6, b + 1.6); root = V(a, 2.6, b - .6); d = tip - root; side = np.cross(d / np.linalg.norm(d), UP) * .32
+    for s in (-1, 1):
+        for q in (0, .5): tube(root + side * s + UP * q, tip + side * s * .5 + UP * q * .5, .055, SIVA, 21, 5)
+    for i in range(12):
+        p, q = root + d * i / 12, root + d * (i + 1) / 12; k0, k1 = 1 - .5 * i / 12, 1 - .5 * (i + 1) / 12
+        for s in (-1, 1): tube(p + side * s * k0, q + side * s * k1 + UP * .5 * k1, .025, SIVA, 21, 4)
+        tube(p + side * k0, q - side * k1, .025, SIVA, 21, 4)
+    tube(tip, tip - UP * 4.1, .03, SIVA, 16, 4); smooth_ring(tuple(tip - UP * 4.6), [(.0, .02), (.8, 0), (.85, .1), (.85, .34), (.5, .46), (.12, .5)], SIVA, 16, 20)
+    for i in range(9): put("lastik", X0 + 1.4 + (i % 3) * .78, .02, z - 6.8 - (i // 3) * .8, i)
+    solid.append([X0 + .8, z - 8.9, X0 + 3.6, z - 6.2])
+
 def pitch(c, r):
     x, z = (c + 1.5 - OX) * T, (r + 1 - OY) * T; poly([(x - 28, z - 21), (x + 28, z - 21), (x + 28, z + 21), (x - 28, z + 21)], H - .002, PARKE)
     for i in range(10): poly([(x - 25 + i * 5, z - 16), (x - 20 + i * 5, z - 16), (x - 20 + i * 5, z + 16), (x - 25 + i * 5, z + 16)], H + .01, CIM, 6 if i % 2 else 0)
@@ -1224,42 +1388,58 @@ for r in range(ROWS):
     for c in range(COLS):
         if chain(c, r): cur = (c // 4, r // 4); highway(c, r)
 SP = np.array(SPINE)[::6]
+# Haritada sonradan değişen kareler (eski harfleri): kalan binaların rastgele seçimleri hiç değişmesin diye önce eski harita kurulur, her karenin zar durumu saklanır.
+OLD = {(19, 18): "Y", (21, 18): "B", (33, 18): "T", (33, 22): "p", (19, 24): "X", (39, 18): "T", (22, 24): "H", (19, 23): "W", (39, 20): "c",
+    (45, 17): "t", (46, 17): "n", (47, 17): "n", (45, 18): "t", (46, 18): "n", (47, 18): "n", **{(c, r): "c" for c in (27, 28, 29) for r in (16, 17, 18)}}
+import copy
+BAG = ("chunks", "place", "posts", "solid", "block", "free_signs", "RAIL", "LIGHTS", "CLOCK", "stands")
+keep_ = {k: copy.deepcopy(globals()[k]) for k in BAG if k in globals()}; keep_grid = grid.copy(); DICE = {}; NEW = TOWN; TOWN = ["".join(OLD.get((c, r), k) for c, k in enumerate(row)) for r, row in enumerate(TOWN)]
 def first(c, r, k): return not (at(c - 1, r) == k or at(c, r - 1) == k)
-used = set()
-for r in range(ROWS):
-    for c in range(COLS):
-        cur = (c // 4, r // 4); k = TOWN[r][c]; x, z = (c - OX) * T, (r - OY) * T; skirt(c, r)
-        touch = any(road(c + s[1], r + s[2]) for s in SIDES); cc, rr = c - CX, r - CZ; core = 0 <= cc < 13 and rr >= 0
-        ring = core and rr < 12 and (cc in (0, 1, 11, 12) or rr in (0, 1))
-        if chain(c, r) or (c, r) in used: continue
-        n_block = len(block); n_far = sum(len(b.p) for q, b in chunks.items() if str(q[0][0]).startswith("L")) if k in "IGMXHYBDLJV" else 0
-        if k in "#=": road_tile(c, r); furniture(c, r)
-        elif k == "G": garage(x, z)
-        elif k == "S": station(x, z)
-        elif k == "W": wash(x, z)
-        elif k == "D": depot(x, z)
-        elif k in "MXHYB": {"M": mechanic, "X": expert, "H": scrap, "Y": parts_shop, "B": bank}[k](x, z)
-        elif k == "h": hill(c, r)
-        elif k in "nfs": country(c, r, k)
-        elif k == "V": villa(c, r)
-        elif k == "p": parking(c, r)
-        elif k == "K": clock_tower(c, r)
-        elif k == "U": quay(c, r)
-        elif k in "OICZLJEAQ":
-            w, d = {"O": (2, 2), "I": (3, 2), "C": (3, 3), "Z": (4, 3), "L": (3, 2), "J": (3, 2), "E": (3, 2), "A": (3, 2), "Q": (5, 7)}[k]
-            if k == "I" and at(c + 2, r) != "I": w = 2
-            used |= {(c + a, r + b) for a in range(w) for b in range(d)}
-            {"O": tower, "C": mosque, "Z": pitch, "L": gallery, "J": lambda c, r: gallery(c, r, 16, 16, 18), "E": hospital, "A": school, "Q": stadium}[k](c, r) if k != "I" else warehouse(c, r, w)
-        elif k in "abcd" or (ring and touch and (cc * 7 + rr * 3) % 5 != 0): grass_yard(x, z, PARKE); lot(c, r)
-        elif touch or rr >= 12 or not core: park(c, r, k)
-        elif True:
-            grass_yard(x, z); far_block(x + R.uniform(-1, 1), z + R.uniform(-1, 1), 11, 11, R.choice([4, 5, 6, 7]), new_look()); solid.append([x - 6, z - 6, x + 6, z + 6])
-        if k in "IGMXHYBDLJV" and n_far == sum(len(b.p) for q, b in chunks.items() if str(q[0][0]).startswith("L")):   # uzaktan görünen kaba hâli
-            cur = ("L%d" % cur[0], cur[1])
-            for b in block[n_block:]:
-                if b[5] < 3: continue
-                w, d = b[2] - b[0] - .3, b[3] - b[1] - .3; q = ((b[0] + b[2]) / 2, (b[4] + b[5]) / 2, (b[1] + b[3]) / 2); t = {"I": 10, "J": 16, "L": 16}.get(k, 2)
-                box(q, (w, b[5] - b[4], d), SIVA, t, skip="d"); box((q[0], b[5] - .7, q[2]), (w + .15, 1.2, d + .15), SIVA, {"I": 19, "J": 18, "L": 21}.get(k, 11), skip="d")
+def lay(replay):
+    global cur, BID
+    used = set()
+    for r in range(ROWS):
+        for c in range(COLS):
+            if replay: R.setstate(DICE[c, r][0]); Z.setstate(DICE[c, r][1]); free_signs[:] = DICE[c, r][2]; BID = DICE[c, r][3]
+            else: DICE[c, r] = (R.getstate(), Z.getstate(), list(free_signs), BID)
+            cur = (c // 4, r // 4); k = TOWN[r][c]; x, z = (c - OX) * T, (r - OY) * T; skirt(c, r)
+            touch = any(road(c + s[1], r + s[2]) for s in SIDES); cc, rr = c - CX, r - CZ; core = 0 <= cc < 13 and rr >= 0
+            ring = core and rr < 12 and (cc in (0, 1, 11, 12) or rr in (0, 1))
+            if chain(c, r) or (c, r) in used: continue
+            n_block = len(block); n_far = sum(len(b.p) for q, b in chunks.items() if str(q[0][0]).startswith("L")) if k in "IGMXHYBDLJV" else 0
+            if k in "#=": road_tile(c, r); furniture(c, r)
+            elif k == "G": garage(x, z)
+            elif k == "S": station(x, z)
+            elif k == "W": wash(x, z)
+            elif k == "D": depot(x, z)
+            elif k in "MXYB" or k == "H" and not replay: {"M": mechanic, "X": expert, "H": scrap, "Y": parts_shop, "B": bank}[k](x, z)
+            elif k == "h": hill(c, r)
+            elif k in "nfs": country(c, r, k)
+            elif k == "V": villa(c, r)
+            elif k == "p": parking(c, r)
+            elif k == "K": clock_tower(c, r)
+            elif k == "U": quay(c, r)
+            elif k in "OICZLJEAQR" or k == "H" and replay:
+                w, d = {"O": (2, 2), "I": (3, 2), "C": (3, 3), "Z": (4, 3), "L": (3, 2), "J": (3, 2), "E": (3, 2), "A": (3, 2), "Q": (5, 7), "R": (3, 3), "H": (3, 2)}[k]
+                if k == "I" and at(c + 2, r) != "I": w = 2
+                used |= {(c + a, r + b) for a in range(w) for b in range(d)}
+                {"O": tower, "C": mosque, "Z": pitch, "L": gallery, "J": lambda c, r: gallery(c, r, 16, 16, 18), "E": hospital, "A": school, "Q": stadium, "R": church, "H": scrapyard}[k](c, r) if k != "I" else warehouse(c, r, w)
+            elif k in "abcd" or (ring and touch and (cc * 7 + rr * 3) % 5 != 0): grass_yard(x, z, PARKE); lot(c, r)
+            elif touch or rr >= 12 or not core: park(c, r, k)
+            elif True:
+                grass_yard(x, z); far_block(x + R.uniform(-1, 1), z + R.uniform(-1, 1), 11, 11, R.choice([4, 5, 6, 7]), new_look()); solid.append([x - 6, z - 6, x + 6, z + 6])
+            if k in "IGMXHYBDLJV" and n_far == sum(len(b.p) for q, b in chunks.items() if str(q[0][0]).startswith("L")):   # uzaktan görünen kaba hâli
+                cur = ("L%d" % cur[0], cur[1])
+                for b in block[n_block:]:
+                    if b[5] < 3: continue
+                    w, d = b[2] - b[0] - .3, b[3] - b[1] - .3; q = ((b[0] + b[2]) / 2, (b[4] + b[5]) / 2, (b[1] + b[3]) / 2); t = {"I": 10, "J": 16, "L": 16}.get(k, 2)
+                    box(q, (w, b[5] - b[4], d), SIVA, t, skip="d"); box((q[0], b[5] - .7, q[2]), (w + .15, 1.2, d + .15), SIVA, {"I": 19, "J": 18, "L": 21}.get(k, 11), skip="d")
+lay(False); END = (R.getstate(), Z.getstate())
+for k, v in keep_.items():
+    g_ = globals()[k]
+    if isinstance(g_, list): g_[:] = v
+    else: g_.clear(); g_.update(v)
+grid[:] = keep_grid; TOWN = NEW; lay(True); R.setstate(END[0]); Z.setstate(END[1])
 for c, r, a, b in ((21, 4, 4, 5), (31, 7, 6, 7), (2, 17, 9, 4), (49, 17, 22, 8), (28, 27, 4, 9), (10, 27, 4, 9), (41, 2, 7, 4), (57, 8, 22, 9), (76, 8, 24, 26), (84, 13, 23, 25), (84, 21, 23, 27)): cur = (c // 4, r // 4); gantry(c, r, a, b)
 for c in range(COLS):   # sahil yolu lambaları
     if at(c, 27) == "=" and chain(c, 27) and c % 2: x = (c - OX) * T; z = (27 - OY) * T - 7.4; put("lamba", x, 0, z, 0); post(x, z, .16)

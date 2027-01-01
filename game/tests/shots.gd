@@ -1604,7 +1604,7 @@ func _part_hands() -> void:
 		var l2: Vector2 = m.screen_at(m.work.node.global_position)
 		await rub(l2 + Vector2(-60, 0), l2 + Vector2(70, 8))
 	expect(not "rims" in c.defects, "ovunca jant parlar")
-	for job in [["wheel", "brakes"], ["lamp", "lamp"], ["bumper", "bumper"], ["engine", "oil"]]:
+	for job in [["wheel", "brakes"], ["lamp", "lamp"], ["bumper", "bumper"]]:
 		m.work.unbolt(job[0], c)
 		close()
 		await frames(50)
@@ -1629,6 +1629,8 @@ func _part_hands() -> void:
 		await nut_taps()
 		expect(m.screen == "garage" and m.work.kind == "", job[0] + ": iş biter")
 		await frames(25)
+	expect(m._lack(Data.TOOLS.engine[0]) == "usta", "motor işi garajda yapılamaz, ustaya gider")
+	Game.mend(c, "oil")
 	await snap("44_bitti")
 	c.color = "Beyaz"
 	m.go("work", c)
