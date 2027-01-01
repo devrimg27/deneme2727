@@ -1,5 +1,5 @@
 # Her satır bir telefon; virgülle yedekleri yazılır, depoda en bol olanı alınır. Bu dosya değişince deneme başlar (günde en çok 5 telefon).
 # Tek başına "sanal" satırı: gerçek yerine sanal telefon; oyun ölçülmez, yalnız Android'in kapanma kaydı denenir.
-# 17. deneme: kapanma kaydının kodları ve çıkıştaki çökme
+# 18. deneme: kapanma kaydı tek yazıdan okunur, düzgün çıkış çöküyor mu
 sanal
 MediumPhone.arm, Pixel2.arm, arm

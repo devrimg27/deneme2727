@@ -94,8 +94,8 @@ const ASKS := {
 
 ## Özelleştirme. cost: aracın temiz fiyatına oranla her kademe. power: toplam güç artışı. tool: garajda takmak için gereken.
 const TUNES := {
-	"ecu": {"name": "Motor beyni yazılımı", "steps": ["Sokak yazılımı", "Yarış yazılımı"], "cost": [0.03, 0.05], "power": [0.08, 0.16], "level": [6, 13], "tool": "obd",
-		"ozel": {"name": "Usta yazılımı", "about": "Her silindire ayrı ayar", "worth": 0.06, "power": 0.26}},
+	"ecu": {"name": "Motor beyni yazılımı", "steps": ["Sokak yazılımı", "Yarış yazılımı"], "cost": [0.03, 0.05], "power": [0.05, 0.08], "turbo": [0.14, 0.22], "level": [6, 13], "tool": "obd",
+		"ozel": {"name": "Usta yazılımı", "about": "Her silindire ayrı ayar. Turbolu motorda asıl farkı yapar", "worth": 0.06, "power": 0.12, "turbo": 0.3}},
 	"turbo": {"name": "Turbo", "steps": ["T25 küçük turbo", "GT35 büyük turbo"], "cost": [0.08, 0.13], "power": [0.2, 0.4], "level": [9, 20], "tool": "usta",
 		"ozel": {"name": "Kartal çift turbo", "about": "Beklemeden basar, ıslığı uzaktan duyulur", "worth": 0.08, "power": 0.6}},
 	"susp": {"name": "Süspansiyon", "steps": ["Spor yay", "Basık coilover"], "cost": [0.02, 0.035], "level": [6, 10], "tool": "kriko",
@@ -109,33 +109,34 @@ const TUNES := {
 
 ## "pack" yazan parçalar gerçek parayla alınan paketlerden gelir (Store.ITEMS). Paketi olan her birini ilk seferinde bedava, sonraki arabalarına oyun parasıyla takar (Game.pays);
 ## worth: arabanın değerini bu oranda artırır. Araba satılınca parça onunla gider, paket oyuncuda kalır: sonraki arabaya yenisi takılır.
+## turbo: yazılım turbolu motordan çok güç çıkarır, atmosferik motordan az (TUNES.ecu.turbo). kg: motorun ağırlığı.
 ## Takılabilen motorlar. size: motor bölmesi en az bu kadar geniş olmalı (bay()), voice: sesi.
 const ENGINES := {
-	"i3t": {"name": "1.0 Turbo", "about": "Üç silindir, hafif ve az yakar", "hp": 110, "price": 48000, "level": 6, "size": 1, "voice": "i3"},
-	"i4": {"name": "1.6 16V", "about": "Sıralı dört silindir, devir sever", "hp": 140, "price": 72000, "level": 7, "size": 1, "voice": "i4"},
-	"tdi": {"name": "2.0 Turbo Dizel", "about": "Dört silindir dizel, alttan çeker", "hp": 170, "price": 95000, "level": 10, "size": 2, "voice": "dizel"},
-	"i4t": {"name": "2.0 Turbo", "about": "Dört silindir, turbosu ıslık çalar", "hp": 230, "price": 150000, "level": 12, "size": 1, "voice": "i4t"},
-	"i5t": {"name": "2.5 Turbo beş silindir", "about": "Kendine has hırıltısı var", "hp": 300, "price": 240000, "level": 17, "size": 2, "voice": "i5"},
-	"v6": {"name": "3.5 V6", "about": "Altı silindir V, dengeli ve tok", "hp": 330, "price": 300000, "level": 18, "size": 2, "voice": "v6"},
-	"i6t": {"name": "3.0 Çift turbo sıralı altı", "about": "Pürüzsüz, üst devirde kaçar", "hp": 420, "price": 430000, "level": 21, "size": 3, "voice": "i6"},
-	"v8": {"name": "5.0 V8", "about": "Sekiz silindir V, gürül gürül", "hp": 480, "price": 560000, "level": 23, "size": 2, "voice": "v8"},
-	"v8k": {"name": "6.2 V8 Kompresör", "about": "Kompresörlü canavar", "hp": 660, "price": 890000, "level": 28, "size": 3, "voice": "v8"},
-	"v10": {"name": "5.2 V10", "about": "On silindir, yarış sesi", "hp": 620, "price": 980000, "level": 30, "size": 3, "voice": "v10"},
-	"v12": {"name": "6.5 V12", "about": "On iki silindir, en tepedeki", "hp": 780, "price": 1650000, "level": 33, "size": 3, "voice": "v12"},
-	"fisek": {"name": "Fişek 1.8 Çift Turbo", "about": "Küçük ama deli: ıslık çalar, devire doymaz", "hp": 420, "price": 0, "level": 1, "size": 1, "voice": "fisek", "pack": "motor", "worth": 0.18},
-	"boga": {"name": "Boğa 6.8 V8 Kompresör", "about": "Kompresörü vınlar, asfaltı titretir", "hp": 760, "price": 0, "level": 1, "size": 1, "voice": "boga", "pack": "motor", "worth": 0.26},
-	"anka": {"name": "Anka 7.0 V12 Çift Turbo", "about": "Oyundaki en güçlü motor", "hp": 1000, "price": 0, "level": 1, "size": 1, "voice": "anka", "pack": "motor", "worth": 0.35},
+	"i3t": {"name": "1.0 Turbo", "about": "Üç silindir, hafif ve az yakar", "hp": 110, "kg": 100, "turbo": true, "price": 48000, "level": 6, "size": 1, "voice": "i3"},
+	"i4": {"name": "1.6 16V", "about": "Sıralı dört silindir, devir sever", "hp": 140, "kg": 125, "price": 72000, "level": 7, "size": 1, "voice": "i4"},
+	"tdi": {"name": "2.0 Turbo Dizel", "about": "Dört silindir dizel, alttan çeker", "hp": 170, "kg": 165, "turbo": true, "price": 95000, "level": 10, "size": 2, "voice": "dizel"},
+	"i4t": {"name": "2.0 Turbo", "about": "Dört silindir, turbosu ıslık çalar", "hp": 230, "kg": 150, "turbo": true, "price": 150000, "level": 12, "size": 1, "voice": "i4t"},
+	"i5t": {"name": "2.5 Turbo beş silindir", "about": "Kendine has hırıltısı var", "hp": 300, "kg": 185, "turbo": true, "price": 240000, "level": 17, "size": 2, "voice": "i5"},
+	"v6": {"name": "3.5 V6", "about": "Altı silindir V, dengeli ve tok", "hp": 330, "kg": 170, "price": 300000, "level": 18, "size": 2, "voice": "v6"},
+	"i6t": {"name": "3.0 Çift turbo sıralı altı", "about": "Pürüzsüz, üst devirde kaçar", "hp": 420, "kg": 210, "turbo": true, "price": 430000, "level": 21, "size": 3, "voice": "i6"},
+	"v8": {"name": "5.0 V8", "about": "Sekiz silindir V, gürül gürül", "hp": 480, "kg": 215, "price": 560000, "level": 23, "size": 2, "voice": "v8"},
+	"v8k": {"name": "6.2 V8 Kompresör", "about": "Kompresörlü canavar", "hp": 660, "kg": 250, "turbo": true, "price": 890000, "level": 28, "size": 3, "voice": "v8"},
+	"v10": {"name": "5.2 V10", "about": "On silindir, yarış sesi", "hp": 620, "kg": 230, "price": 980000, "level": 30, "size": 3, "voice": "v10"},
+	"v12": {"name": "6.5 V12", "about": "On iki silindir, en tepedeki", "hp": 780, "kg": 270, "price": 1650000, "level": 33, "size": 3, "voice": "v12"},
+	"fisek": {"name": "Fişek 1.8 Çift Turbo", "about": "Küçük ama deli: ıslık çalar, devire doymaz", "hp": 420, "kg": 150, "turbo": true, "price": 0, "level": 1, "size": 1, "voice": "fisek", "pack": "motor", "worth": 0.18},
+	"boga": {"name": "Boğa 6.8 V8 Kompresör", "about": "Kompresörü vınlar, asfaltı titretir", "hp": 760, "kg": 265, "turbo": true, "price": 0, "level": 1, "size": 1, "voice": "boga", "pack": "motor", "worth": 0.26},
+	"anka": {"name": "Anka 7.0 V12 Çift Turbo", "about": "Oyundaki en güçlü motor", "hp": 1000, "kg": 310, "turbo": true, "price": 0, "level": 1, "size": 1, "voice": "anka", "pack": "motor", "worth": 0.35},
 }
 
 ## Egzozlar. loud: ses farkı dB, cut: boğukluk (Hz), drive: hırıltı, body: gövde tınısı (Hz), pop: gaz kesince patlama.
 const EXHAUSTS := {
 	"stok": {"name": "Orijinal", "about": "Sessiz, boğuk", "cost": 0.0, "power": 0.0, "level": 1, "loud": -5.0, "cut": 1100, "drive": 0.0, "body": 140, "pop": 0.0},
-	"spor": {"name": "Spor", "about": "Tok ve temiz", "cost": 0.02, "power": 0.04, "level": 6, "loud": -1.5, "cut": 2600, "drive": 0.08, "body": 170, "pop": 0.15},
-	"varex": {"name": "Varex kumandalı", "about": "Gaza basınca açılır, yavaşken susar", "cost": 0.035, "power": 0.05, "level": 10, "loud": -1.0, "cut": 3400, "drive": 0.12, "body": 200, "pop": 0.3},
-	"cift": {"name": "Paslanmaz çift çıkış", "about": "Kalın, davudi", "cost": 0.045, "power": 0.08, "level": 14, "loud": 0.5, "cut": 2100, "drive": 0.2, "body": 110, "pop": 0.35},
-	"titan": {"name": "Titanyum yarış", "about": "İnce, metalik çığlık", "cost": 0.08, "power": 0.12, "level": 20, "loud": 1.5, "cut": 7500, "drive": 0.16, "body": 420, "pop": 0.5},
-	"duz": {"name": "Düz boru", "about": "Komşular uyanır!", "cost": 0.015, "power": 0.1, "level": 12, "loud": 3.0, "cut": 5200, "drive": 0.42, "body": 240, "pop": 0.8},
-	"ejderha": {"name": "Ejderha titanyum", "about": "Gazı bırakınca patlar, basınca kükrer", "cost": 0.0, "power": 0.2, "level": 1, "loud": 2.2, "cut": 6400, "drive": 0.26, "body": 150, "pop": 1.0, "pack": "yukseltme", "worth": 0.07},
+	"spor": {"name": "Spor", "about": "Tok ve temiz", "cost": 0.02, "power": 0.02, "level": 6, "loud": -1.5, "cut": 2600, "drive": 0.08, "body": 170, "pop": 0.15},
+	"varex": {"name": "Varex kumandalı", "about": "Gaza basınca açılır, yavaşken susar", "cost": 0.035, "power": 0.03, "level": 10, "loud": -1.0, "cut": 3400, "drive": 0.12, "body": 200, "pop": 0.3},
+	"cift": {"name": "Paslanmaz çift çıkış", "about": "Kalın, davudi", "cost": 0.045, "power": 0.04, "level": 14, "loud": 0.5, "cut": 2100, "drive": 0.2, "body": 110, "pop": 0.35},
+	"titan": {"name": "Titanyum yarış", "about": "İnce, metalik çığlık", "cost": 0.08, "power": 0.07, "level": 20, "loud": 1.5, "cut": 7500, "drive": 0.16, "body": 420, "pop": 0.5},
+	"duz": {"name": "Düz boru", "about": "Komşular uyanır!", "cost": 0.015, "power": 0.05, "level": 12, "loud": 3.0, "cut": 5200, "drive": 0.42, "body": 240, "pop": 0.8},
+	"ejderha": {"name": "Ejderha titanyum", "about": "Gazı bırakınca patlar, basınca kükrer", "cost": 0.0, "power": 0.1, "level": 1, "loud": 2.2, "cut": 6400, "drive": 0.26, "body": 150, "pop": 1.0, "pack": "yukseltme", "worth": 0.07},
 }
 
 ## Oto yedek parçacıda satılan alet ve cihazlar. uses: kaç kere kullanılır (yoksa ömürlük).
@@ -196,28 +197,28 @@ const RESPECT2 := [
 	[75, "Kilise cemaati", "Herkes aynı şeyi söylüyor: inancı sağlam, sözü doğru insan. Arabaya bakacak olanı sana yolluyoruz."]]
 ## Seviye yolunda arabalar ve aletler dışında açılanlar (arabalar, motorlar, egzozlar kendi listelerinden eklenir).
 const UNLOCKS := {
-	2: ["Hurdacı Şeref: çıkma parça"], 3: ["Banka: kredi çekebilirsin"], 4: ["Garajını genişletebilirsin"], 5: ["Oto ekspertiz"], 6: ["Hurdacıda pert arabalar", "Modifiye parçaları", "Gece yarışları: eğlencesine"],
-	7: ["Renkli plaka"], 8: ["Garajında tamir", "Sticker boyalar"], 9: ["Bahisli yarış"], 10: ["Amerikan depo mezadı"], 11: ["Yarış numarası"],
-	13: ["Kendi elinle boya", "İnci ve metalik boya"], 15: ["Ruhsatına yarış", "Kendi galerini aç"], 20: ["Krom boya"], 25: ["Özel yazılı plaka"], 26: ["Ejder ve kaplan sticker'ı"],
-	32: ["Galaksi boya"], 34: ["Altın krom boya"],
+	2: ["Hurdacı Şeref: çıkma parça"], 3: ["Banka: kredi çekebilirsin"], 4: ["Garajını genişletebilirsin"], 5: ["Oto ekspertiz"], 6: ["Hurdacıda pert arabalar", "Modifiye parçaları", "İki renkli boya", "Gece yarışları: eğlencesine"],
+	7: ["Renkli plaka", "Araç dövmesi"], 8: ["Garajında tamir", "Yarış şeridi"], 9: ["Bahisli yarış"], 10: ["Amerikan depo mezadı"], 11: ["Yarış numarası"],
+	13: ["Kendi elinle boya", "Sedefli ve metalik boya"], 15: ["Ruhsatına yarış", "Kendi galerini aç"], 20: ["Krom boya"], 25: ["Özel yazılı plaka"], 
+	32: ["Candy boya"], 34: ["Altın krom boya"],
 }
 const RANKS := [[1, "Çırak"], [4, "Kalfa"], [8, "Usta"], [12, "Al satçı"], [16, "Galerici"], [21, "Büyük galerici"], [26, "Oto kralı"], [31, "Efsane"], [35, "Al Sat Ustası"]]
 
 ## Sticker desenleri: models/sticker/<id>.png. İki renk boyar.
 const SKINS := {
 	"yok": {"name": "Düz renk", "cost": 0.0, "level": 1},
-	"ikiton": {"name": "Çift renk", "cost": 0.012, "level": 8},
+	"ikiton": {"name": "Çift renk", "cost": 0.012, "level": 8, "eski": true},
 	"serit": {"name": "Yarış şeridi", "cost": 0.012, "level": 8},
-	"dama": {"name": "Damalı", "cost": 0.015, "level": 8},
-	"alev": {"name": "Alev", "cost": 0.02, "level": 9},
-	"dovme": {"name": "Dövme", "cost": 0.022, "level": 10},
+	"dama": {"name": "Damalı", "cost": 0.015, "level": 8, "eski": true},
+	"alev": {"name": "Klasik alev", "cost": 0.02, "level": 9},
+	"dovme": {"name": "Kıvrık bıçak", "cost": 0.022, "level": 10, "eski": true},
 	"yaris": {"name": "Yarış takımı", "cost": 0.025, "level": 12},
-	"simsek": {"name": "Yıldırım", "cost": 0.022, "level": 14},
+	"simsek": {"name": "Yıldırım", "cost": 0.022, "level": 14, "eski": true},
 	"kamuflaj": {"name": "Kamuflaj", "cost": 0.02, "level": 16},
 	"cini": {"name": "İznik çini", "cost": 0.03, "level": 18},
-	"neon": {"name": "Neon şehir", "cost": 0.03, "level": 21},
-	"kaplan": {"name": "Kaplan", "cost": 0.03, "level": 26},
-	"ejder": {"name": "Ejder pulu", "cost": 0.035, "level": 26},
+	"neon": {"name": "Neon şehir", "cost": 0.03, "level": 21, "eski": true},
+	"kaplan": {"name": "Kaplan", "cost": 0.03, "level": 26, "eski": true},
+	"ejder": {"name": "Ejder pulu", "cost": 0.035, "level": 26, "eski": true},
 	"ebru": {"name": "Ebru", "cost": 0.02, "level": 1, "pack": "koleksiyon"},
 	"kilim": {"name": "Kilim", "cost": 0.02, "level": 1, "pack": "koleksiyon"},
 	"yildizli": {"name": "Yıldızlı gece", "cost": 0.02, "level": 1, "pack": "koleksiyon"},
@@ -225,15 +226,16 @@ const SKINS := {
 ## Boya cinsi. kind: paint.gdshader içindeki sıra.
 const FINISHES := {
 	"parlak": {"name": "Parlak", "cost": 0.0, "level": 1, "kind": 0},
+	"saten": {"name": "Saten", "cost": 0.004, "level": 6, "kind": 1},
 	"mat": {"name": "Mat", "cost": 0.004, "level": 6, "kind": 1},
 	"metalik": {"name": "Metalik", "cost": 0.006, "level": 13, "kind": 2},
-	"inci": {"name": "İnci", "cost": 0.012, "level": 13, "kind": 3},
+	"inci": {"name": "Sedefli", "cost": 0.012, "level": 13, "kind": 3},
 	"krom": {"name": "Krom", "cost": 0.025, "level": 20, "kind": 4},
-	"galaksi": {"name": "Galaksi", "cost": 0.03, "level": 32, "kind": 5},
+	"galaksi": {"name": "Candy", "cost": 0.03, "level": 32, "kind": 5},
 	"altin": {"name": "Altın krom", "cost": 0.04, "level": 34, "kind": 6},
 	"bukalemun": {"name": "Bukalemun", "cost": 0.02, "level": 1, "kind": 7, "pack": "koleksiyon"},
-	"lav": {"name": "Lav", "cost": 0.02, "level": 1, "kind": 8, "pack": "vitrin"},
-	"elmas": {"name": "Elmas tozu", "cost": 0.02, "level": 1, "kind": 9, "pack": "vitrin"},
+	"lav": {"name": "Karbon fiber", "cost": 0.02, "level": 1, "kind": 8, "pack": "vitrin"},
+	"elmas": {"name": "Kristal pullu", "cost": 0.02, "level": 1, "kind": 9, "pack": "vitrin"},
 }
 ## Plaka renkleri: [zemin, yazı]
 const PLATES := {
@@ -312,10 +314,10 @@ const GIFTS := {
 }
 ## Lastik ölçüsü. r: çap, w: genişlik katı, lug: dişli arazi tabanı.
 const TREADS := {
-	"stok": {"name": "Fabrika ölçüsü", "about": "Geldiği gibi", "r": 1.0, "w": 1.0, "cost": 0.0},
-	"genis": {"name": "Geniş taban", "about": "Çamurluğu doldurur, arkadan bakınca belli olur", "r": 1.02, "w": 1.32, "cost": 0.03},
-	"dev": {"name": "Büyük çap", "about": "Boy boy büyük tekerlek", "r": 1.1, "w": 1.12, "cost": 0.04},
-	"arazi": {"name": "Dişli arazi lastiği", "about": "İri dişli taban, çamurdan çıkar", "r": 1.13, "w": 1.25, "cost": 0.05, "lug": true},
+	"stok": {"name": "Fabrika ölçüsü", "about": "Geldiği gibi", "r": 1.0, "w": 1.0, "cost": 0.0, "mu": 0.0, "roll": 0.0},
+	"genis": {"name": "Geniş taban", "about": "Virajda ve frende daha iyi tutunur, son hızdan biraz yer", "r": 1.02, "w": 1.32, "mu": 0.045, "roll": 0.002, "cost": 0.03},
+	"dev": {"name": "Büyük çap", "about": "Heybetli durur ama dişliyi uzatır, kalkışı ağırlaştırır", "r": 1.1, "w": 1.12, "mu": 0.01, "roll": 0.002, "cost": 0.04},
+	"arazi": {"name": "Dişli arazi lastiği", "about": "Çamurdan, kardan çıkar; asfaltta daha az tutunur", "r": 1.13, "w": 1.25, "mu": -0.11, "roll": 0.007, "cost": 0.05, "lug": true},
 }
 
 ## Mezat rakipleri. nerve: bütçesinin ne kadarını zorlar, jump: büyük artırma huyu, late: son anda girer.
@@ -336,7 +338,7 @@ const LOOT := [
 ## GIZLILIK.md'nin kısası. Mağaza sayfasına uzun olanın adresi yazılır.
 const PRIVACY := "Oyun adını, telefon numaranı, rehberini ya da konumunu istemez. İnsanların konuşmasını telefonunun kendi seslendirmesi okur. Kaydın telefonunda durur; Android yedeğin açıksa Google hesabına da yedeklenir.\n\nReklamlı sürümde reklamı Google AdMob gösterir ve bunun için reklam kimliği gibi cihaz bilgilerini kullanır. Satın almaları Google Play ya da App Store yürütür, kart bilgilerin bize gelmez.\n\nArkadaşına gönderdiğin yarış kodunda yalnız yazdığın ad, rastgele bir oyuncu numarası, araban ve süren vardır.\n\n\"Bize yaz\" ile gönderdiğin maili kendi mail uygulamandan sen gönderirsin; altındaki telefon modeli ve sürüm bilgisini silebilirsin."
 
-const CREDITS := "Toras modeli: Renault 12 by malawicasa (sketchfab.com, CC-BY 4.0), değiştirildi. Çekirge, Poyraz, Yörük, Lodos ve Kervan modelleri: Daniel Zhabotinsky (sketchfab.com/DanielZhabotinsky). Fıstık, Rüzgâr, Yayla, Karayel, Bozkır, Atmaca, Kafile, Kasırga, Keçi, Doruk, Minibüs, Akbaba, Makam: \"Generic passenger car pack\", Comrade1280. Fırtına GT: \"130\", mononofu (sketchfab.com/guest248). Şimşek Konsept: \"Car Concept\", Eric Chadwick, (c) 2024 Darmstadt Graphics Group GmbH. Garaj eşyaları: \"Garage\", EugeneUA. Hepsi CC BY 4.0, değiştirilerek kullanıldı.\n\nSokak, garaj, ev ve düğün salonu dokuları, eşyaları ve gökyüzü: Poly Haven (CC0).\nEzan: \"mardin_ezan\", emrahddd. Ayak sesleri: JohnsonBrandEditing, tonu.muzic (freesound.org) ve Kenney. Kaza sesleri: squareal, magnuswaker, craigsmith (freesound.org). Çevre sesleri: Talitha5, SomeoneCool15, Froey_, shelbyshark, Gammelsmurfen778, IENBA, unfa, barkenov, Nox_Sound, Emulius, soundman9826, cobratronik, jacekksiazek (freesound.org). Hepsi CC0.\nYayla yolunun zemin, kaya, taş duvar, ahşap ve çatı fotoğrafları: Poly Haven (CC0).\nKonuşmalar: VoxCPM2 (OpenBMB, Apache-2.0) ile üretildi; sesler gerçek kişilere ait değildir.\nCamideki yazılar: Amiri yazı tipi, SIL OFL.\nİnsanlar ve hareketleri: Microsoft Rocketbox, Copyright (c) Microsoft Corporation, MIT lisansı.\nSürüş modeli: Marco Monster ve spacejack/carphysics2d çalışmaları temel alındı.\nYazı tipi: Baloo 2, SIL OFL.\nReklam eklentisi: Poing Studios, MIT. Satın alma eklentisi: Godot Foundation, MIT.\nMotor: Godot."
+const CREDITS := "Toras modeli: Renault 12 by malawicasa (sketchfab.com, CC-BY 4.0), değiştirildi. Çekirge, Poyraz, Yörük, Lodos ve Kervan modelleri: Daniel Zhabotinsky (sketchfab.com/DanielZhabotinsky). Fıstık, Rüzgâr, Yayla, Karayel, Bozkır, Atmaca, Kafile, Kasırga, Keçi, Doruk, Minibüs, Akbaba, Makam: \"Generic passenger car pack\", Comrade1280. Fırtına GT: \"130\", mononofu (sketchfab.com/guest248). Şimşek Konsept: \"Car Concept\", Eric Chadwick, (c) 2024 Darmstadt Graphics Group GmbH. Garaj eşyaları: \"Garage\", EugeneUA. Hepsi CC BY 4.0, değiştirilerek kullanıldı.\n\nSokak, garaj, ev ve düğün salonu dokuları, eşyaları ve gökyüzü: Poly Haven (CC0).\nEzan: \"mardin_ezan\", emrahddd. Ayak sesleri: JohnsonBrandEditing, tonu.muzic (freesound.org) ve Kenney. Kaza sesleri: squareal, magnuswaker, craigsmith (freesound.org). Çevre sesleri: Talitha5, SomeoneCool15, Froey_, shelbyshark, Gammelsmurfen778, IENBA, unfa, barkenov, Nox_Sound, Emulius, soundman9826, cobratronik, jacekksiazek (freesound.org). Hepsi CC0.\nYayla yolunun zemin, kaya, taş duvar, ahşap ve çatı fotoğrafları: Poly Haven (CC0).\nKonuşmalar: VoxCPM2 (OpenBMB, Apache-2.0) ile üretildi; sesler gerçek kişilere ait değildir.\nCamideki yazılar: Amiri yazı tipi, SIL OFL.\nİnsanlar ve hareketleri: Microsoft Rocketbox, Copyright (c) Microsoft Corporation, MIT lisansı. Araç dövmeleri: game-icons.net çizerleri (Lorc, Delapouite ve ötekiler), CC BY 3.0, birleştirildi.\nSürüş modeli: Marco Monster ve spacejack/carphysics2d çalışmaları temel alındı.\nYazı tipi: Baloo 2, SIL OFL.\nReklam eklentisi: Poing Studios, MIT. Satın alma eklentisi: Godot Foundation, MIT.\nMotor: Godot."
 
 const SPOTS := {
 	"engine": {"name": "Yağ çubuğu", "ok": "Yağ temiz, rengi yerinde.", "bad": "Yağ kapağında süt gibi köpük var!"},
@@ -356,8 +358,10 @@ const COLORS := {
 }
 ## Yalnızca boyatınca olan renkler.
 const PAINTS := {
-	"Siyah": "0d0e10", "Yarış kırmızısı": "d1121b", "Turuncu": "f26a0f", "Limon": "f2e20c", "Fıstık yeşili": "7ed321", "Zümrüt": "00875a", "Buz mavisi": "8fd3f4", "Elektrik mavisi": "0a5cff",
-	"Mor": "5e2ca5", "Fuşya": "e6007e", "Şeker pembe": "ff8fc0", "Nane": "8fe3c0", "Kum": "c9ab7c", "Kahve": "4a2c1a", "Füme": "3c4247", "Altın": "c9992e",
+	"Siyah": "0d0e10", "Yarış kırmızısı": "d1121b", "Turuncu": "f26a0f", "Limon": "e3c510", "Fıstık yeşili": "6fa82c", "Zümrüt": "00875a", "Buz mavisi": "a9c6d4", "Elektrik mavisi": "1147b8",
+	"Mor": "432a78", "Fuşya": "a3164f", "Şeker pembe": "e0a0b2", "Nane": "a4cdb9", "Kum": "c9ab7c", "Kahve": "4a2c1a", "Füme": "3c4247", "Altın": "b08c44",
+	"Sedef beyaz": "efede6", "Krem": "ddd0b0", "Şampanya": "ab9b80", "Beton gri": "83878a", "Kurşun gri": "4c5156", "Lacivert": "101d3a", "Gök mavisi": "4d8abf", "Petrol": "0f3d49",
+	"İngiliz yeşili": "0d3022", "Zeytin": "4a4f31", "Çöl beji": "a8946c", "Bakır": "96502d", "Vişne": "430b14", "Patlıcan": "29142f",
 }
 
 const SELLERS := [

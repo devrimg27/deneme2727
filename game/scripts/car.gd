@@ -1493,7 +1493,7 @@ func _look(c: Dictionary) -> void:
 	for id in paints:
 		var p: ShaderMaterial = paints[id]
 		p.set_shader_parameter("finish", Data.FINISHES[q.finish].kind)
-		p.set_shader_parameter("matte", float(q.finish == "mat"))
+		p.set_shader_parameter("matte", {"mat": 1.0, "saten": 0.55}.get(q.finish, 0.0))
 		p.set_shader_parameter("skin_on", q.skin != "yok")
 		if q.skin != "yok":
 			p.set_shader_parameter("skin", load("res://models/sticker/%s.png" % q.skin))
@@ -1504,6 +1504,7 @@ func _look(c: Dictionary) -> void:
 		if int(q.num) > 0:
 			p.set_shader_parameter("digits", load("res://models/sticker/sayi.png"))
 			p.set_shader_parameter("num_at", Vector3(-0.12, extent.y * 0.44, minf(0.3, extent.y * 0.2)))
+	Boya.apply(paints, get_meta("model"), q)
 
 var beam: MeshInstance3D
 static var _beam_mat: StandardMaterial3D

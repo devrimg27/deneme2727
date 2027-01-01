@@ -78,7 +78,7 @@ class Clipboard extends Link:
 static var link: Link = Clipboard.new()
 
 # --- Arkadaş yarışı ---
-const LOOK := ["model", "color", "skin", "skin1", "skin2", "finish", "num", "rim", "exhaust", "plate_style", "engine", "ride", "tread", "air", "neon", "neon_mode", "far", "cam", "yazi", "yazi_renk", "yazi_yer"]
+const LOOK := ["model", "color", "skin", "skin1", "skin2", "finish", "num", "rim", "exhaust", "plate_style", "engine", "ride", "tread", "air", "neon", "neon_mode", "far", "cam", "yazi", "yazi_renk", "yazi_yer", "iki", "iki_renk", "dov", "dov_yer", "dov_boy", "dov_renk"]
 const STEP := 0.2
 
 ## Yarışın kaydı: araba, süre ve her 0,2 saniyede kaç santim gittiği.
@@ -123,6 +123,7 @@ static func safe_car(d: Dictionary) -> Dictionary:
 	for k in ok:
 		if d.get(k) in ok[k]:
 			car[k] = d[k]
+	car.merge(Boya.safe(d), true)
 	car["air"] = clampi(int(d.get("air", 1)), 0, 2) if d.get("air", 1) is float or d.get("air", 1) is int else 1
 	car["kit"] = Game.kits_for(d.model).filter(func(k): return k in d.get("kit", [])) if d.get("kit", []) is Array else []
 	car["yazi"] = clean_name(d.get("yazi", ""), Data.BANNER_MAX)

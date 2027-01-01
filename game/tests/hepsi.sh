@@ -12,7 +12,12 @@ one() {
 		*) scene=$name ;;
 	esac
 	start=$SECONDS
-	timeout 600 "$GODOT" --headless --path . --fixed-fps 60 "res://tests/$scene.tscn" > "$OUT/$name.log" 2>&1
+	timeout 600 "$GODOT" --headless --path . --fixed-fps 60 "res://tests/$scene.tscn" > "$OUT/$name.log" 2>&1 &
+	pid=$!
+	# Testin kendisi okunamıyorsa sahne sonsuza dek boş döner: bekleme.
+	sleep 12
+	grep -q "Failed to load script" "$OUT/$name.log" && kill $pid
+	wait $pid
 	code=$?
 	# Kod hatası testi durdurmasa da hatadır.
 	if [ $code -eq 0 ] && ! grep -qE "SCRIPT ERROR|Parse Error|HATA[ :]" "$OUT/$name.log"; then

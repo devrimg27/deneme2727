@@ -121,6 +121,11 @@ var cam_at := Vector3.ZERO
 func _ready() -> void:
 	get_tree().quit_on_go_back = false
 	if Lab.wanted() and Lab.sanal():
+		process_mode = Node.PROCESS_MODE_DISABLED
+		for i in 60:
+			await get_tree().process_frame
+		print("LAB|Çıkılıyor")
+		print("LAB|BITTI")
 		get_tree().quit()
 		return
 	font = _font(500)
@@ -2708,12 +2713,17 @@ func _s_work() -> void:
 	var f := Game.figures(c)
 	body.add_child(_gain("Hızlanma", _quick(f[0]), _quick(f[0]), "0-100: %.1f sn" % f[0]))
 	body.add_child(_gain("Son hız", f[1] / 360.0, f[1] / 360.0, "%d km/s" % f[1]))
+	var h := Game.handling(c)
+	body.add_child(_gain("Fren", 30.0 / h[0], 30.0 / h[0], "100'den %.0f m" % h[0]))
+	body.add_child(_gain("Viraj", h[2] / 1.45, h[2] / 1.45, "%.2f g" % h[2]))
+	if h[1] > h[0] + 8:
+		body.add_child(label("Üst üste sert frende disk ısınır, duruş %.0f metreye uzar." % h[1], 27, MUTED))
 	if _home():
 		body.add_child(label("Aletin olan işi burada bedava işçilikle yaparsın. Kalanı tamircide.", 29, MUTED))
 	body.add_child(gold("Özel motor ve yükseltme paketleri", func():
 		set_meta("store_from", "work")
 		go("store")))
-	for q in [["engines", "Motor", Data.ENGINES[Game.engine(c)].name if Game.engine(c) != "stok" else "Orijinal motor"], ["exhausts", "Egzoz", Data.EXHAUSTS[Game.exhaust(c)].name], ["paint", "Boya ve sticker", c.color], ["kits", "Tampon, etek, kanat", _kit_text(c)], ["rimshop", "Jant, lastik, yükseklik", Data.RIMS[Game.rim(c)].name], ["plate", "Plaka", c.plate], ["isik", "Neon, far, cam, yazı", styler.glow_text(c)]]:
+	for q in [["engines", "Motor", Data.ENGINES[Game.engine(c)].name if Game.engine(c) != "stok" else "Orijinal motor"], ["exhausts", "Egzoz", Data.EXHAUSTS[Game.exhaust(c)].name], ["paint", "Boya ve dövme", c.color], ["kits", "Tampon, etek, kanat", _kit_text(c)], ["rimshop", "Jant, lastik, yükseklik", Data.RIMS[Game.rim(c)].name], ["plate", "Plaka", c.plate], ["isik", "Neon, far, cam, yazı", styler.glow_text(c)]]:
 		var b := button("Seç", func():
 			if q[0] == "paint":
 				set_meta("look", Game.look_of(c))
@@ -2729,13 +2739,18 @@ func _s_work() -> void:
 			b = button("Son kademe", Callable(), PETROL, false)
 		else:
 			var gain := ""
+			var x := c.duplicate(true)
+			x.get("ozel", {}).erase(id)
+			x.mods = x.get("mods", {})
+			x.mods[id] = at + 1
 			if q.has("power"):
-				gain = ", +%d beygir" % roundi(Game.base_hp(c) * (q.power[at] - (q.power[at - 1] if at > 0 else 0.0)))
+				gain = ", +%d beygir" % maxi(0, roundi(Game.power(x) - Game.power(c)))
 			t.append(label(q.steps[at] + gain, 29, MUTED))
+			t.append_array(_effect_row(x))
 			b = _buy_b(q.level[at], q.tool, Game.tune_cost(c, id, at), _tune.bind(id))
 		var rows := [row([phone._lines(t), _fit(b)])]
 		if q.has("ozel"):
-			rows.append(card([row([phone._lines([label("★ " + q.ozel.name, 33, Color("9a6a0c"), true), label(q.ozel.about + (", +%d beygir" % roundi(Game.base_hp(c) * q.ozel.power) if q.ozel.has("power") else ""), 27, MUTED)] + _worth_row(Game.clean_value(Game.with_special(c, id, "ozel")) - Game.clean_value(c))), _fit(special_b(c, id, "ozel"))])], GOLD_CARD))
+			rows.append(card([row([phone._lines([label("★ " + q.ozel.name, 33, Color("9a6a0c"), true), label(q.ozel.about + (", +%d beygir" % maxi(0, roundi(Game.power(Game.with_special(c, id, "ozel")) - Game.power(c))) if q.ozel.has("power") else ""), 27, MUTED)] + _effect_row(Game.with_special(c, id, "ozel")) + _worth_row(Game.clean_value(Game.with_special(c, id, "ozel")) - Game.clean_value(c))), _fit(special_b(c, id, "ozel"))])], GOLD_CARD))
 		body.add_child(card(rows))
 	foot.add_child(button("Geri", func(): go("garage" if _home() else "mechanic"), PETROL))
 	tip("work", "Necati Usta", "Modifiyeyi herkes sevmez. Aile babası verdiğin paranın yarısını bile görmez, ama Meraklı Tolga gibi hastası fazlasını öder. Doğru alıcıyı bekle.\n\nAsıl işe yaradığı yer gece yarışları!")
@@ -2781,8 +2796,32 @@ func _swap(id: String, key: String, val) -> Array:
 func _compare(x: Dictionary) -> Array:
 	var a := Game.figures(cur)
 	var b := Game.figures(x)
+	var heavy := Game.kg(x) - Game.kg(cur)
 	var up := Game.clean_value(x) - Game.clean_value(cur)
-	return _worth_row(up) + [_gain("Hızlanma", _quick(a[0]), _quick(b[0]), "%.1f → %.1f sn" % [a[0], b[0]]), _gain("Son hız", a[1] / 360.0, b[1] / 360.0, "%d → %d km/s" % [a[1], b[1]])]
+	return _worth_row(up) + [_gain("Hızlanma", _quick(a[0]), _quick(b[0]), "%.1f → %.1f sn" % [a[0], b[0]]), _gain("Son hız", a[1] / 360.0, b[1] / 360.0, "%d → %d km/s" % [a[1], b[1]])] + ([label("Burna %d kg biner: freni de büyütmek lazım." % roundi(heavy), 27, MUTED)] if heavy > 25 else [])
+
+## Bu parça arabanın duruşunu, virajını, kalkışını nasıl değiştirir: tek satır, değişmeyen yazılmaz.
+func _effect(x: Dictionary) -> String:
+	var a := Game.handling(cur)
+	var b := Game.handling(x)
+	var out := []
+	if absf(a[0] - b[0]) > 0.4:
+		out.append("100'den duruş %.0f → %.0f m" % [a[0], b[0]] if absf(a[0] - b[0]) >= 1.0 else "100'den duruş %.1f → %.1f m" % [a[0], b[0]])
+	if absf(a[1] - b[1]) > 1.5:
+		out.append("fren ısınınca %.0f → %.0f m" % [a[1], b[1]])
+	if absf(a[2] - b[2]) > 0.008:
+		out.append("virajda tutuş %s%%%.0f" % ["+" if b[2] > a[2] else "-", absf(b[2] / a[2] - 1.0) * 100.0])
+	var f: float = Game.figures(cur)[0] - Game.figures(x)[0]
+	if absf(f) >= 0.1:
+		out.append("0-100 %.1f sn %s" % [absf(f), "kısalır" if f > 0 else "uzar"])
+	return "" if out.is_empty() else (out[0].left(1).to_upper() + out[0].substr(1)) + "".join(out.slice(1).map(func(t): return ", " + t))
+
+func _effect_row(x: Dictionary) -> Array:
+	var t := _effect(x)
+	var a := Game.handling(cur)
+	var b := Game.handling(x)
+	var worse: bool = b[0] > a[0] + 0.3 or b[2] < a[2] - 0.008 or Game.figures(x)[0] > Game.figures(cur)[0] + 0.1
+	return [label(t, 28, RED if worse and b[2] <= a[2] + 0.008 else GREEN, true)] if t != "" else []
 
 func _worth_row(up: float) -> Array:
 	return [label("Arabanın değeri +" + Data.money(roundf(up / 500) * 500), 30, GREEN, true)] if up >= 500 else []
@@ -2899,7 +2938,9 @@ func _stance(title: String, key: String, list: Dictionary) -> void:
 			x[key] = id
 			look_at_part("teker")
 			car_node.refresh(x), Color("e6d9b8"))
-		body.add_child(card([label(list[id].name, 36, INK, true), label(list[id].about, 29, MUTED), row([see, b])], Color("e3f0de") if mine else Color("fffdf7")))
+		var y := c.duplicate(true)
+		y[key] = id
+		body.add_child(card([label(list[id].name, 36, INK, true), label(list[id].about, 29, MUTED)] + ([] if mine else _effect_row(y)) + [row([see, b])], Color("e3f0de") if mine else Color("fffdf7")))
 
 func _kit_text(c: Dictionary) -> String:
 	var n: int = c.get("kit", []).size()
@@ -2923,7 +2964,7 @@ func _air(c: Dictionary, v: int) -> void:
 	if is_instance_valid(car_node):
 		car_node.refresh(c)
 	if screen == "drive":
-		drive.stiff = 1.0 + 0.35 * Game.mod(c, "susp") + Game.ride_stiff(c)
+		drive.set_stiff(1.0 + 0.35 * Game.mod(c, "susp") + Game.ride_stiff(c))
 	else:
 		draw_screen()
 
@@ -3002,13 +3043,13 @@ func _s_rimshop() -> void:
 
 # --- Boya, sticker, plaka ---
 func _swatches(title: String, key: String, look: Dictionary, names_: Array) -> void:
-	body.add_child(label(title, 34, INK, true))
+	body.add_child(label("%s: %s" % [title, look[key]], 34, INK, true))
 	var items := []
 	for k in names_:
 		var b := button("", func():
 			look[key] = k
 			_keep_scroll(), Data.rgb(k))
-		b.custom_minimum_size = Vector2(0, 84)
+		b.custom_minimum_size = Vector2(0, 76)
 		if look[key] == k:
 			for st in ["normal", "hover"]:
 				var sb := style(Data.rgb(k), 22, 10)
@@ -3016,7 +3057,7 @@ func _swatches(title: String, key: String, look: Dictionary, names_: Array) -> v
 				sb.border_color = YELLOW
 				b.add_theme_stylebox_override(st, sb)
 		items.append(b)
-		if items.size() == 8:
+		if items.size() == 10:
 			body.add_child(row(items, 9))
 			items = []
 	if not items.is_empty():
@@ -3132,24 +3173,55 @@ func _s_paint() -> void:
 	show.erase("matte")
 	show["resprayed"] = true
 	car_node.refresh(show)
-	body.add_child(label("Boya ve sticker", 44, INK, true))
-	_swatches("Renk", "color", look, Data.COLORS.keys() + (Data.PAINTS.keys() if Game.level() >= 6 else []))
-	body.add_child(label("Boya cinsi", 34, INK, true))
-	_chips(look, "finish", Data.FINISHES, 4)
-	body.add_child(label("Sticker", 34, INK, true))
-	_chips(look, "skin", Data.SKINS, 4)
-	if look.skin != "yok" or look.num > 0:
-		var all: Array = ["Beyaz"] + Data.PAINTS.keys().slice(0, 15)
-		_swatches("Birinci sticker rengi", "skin1", look, all)
-		_swatches("İkinci sticker rengi", "skin2", look, all)
-	if Game.level() >= 11:
-		body.add_child(row([label("Yarış numarası: %s" % (str(look.num) if look.num > 0 else "yok"), 34, INK, true), _small("-1", func():
-			look.num = posmod(look.num - 1, 100)
-			_keep_scroll()), _small("+1", func():
-			look.num = posmod(look.num + 1, 100)
-			_keep_scroll()), _small("+10", func():
-			look.num = posmod(look.num + 10, 100)
-			_keep_scroll())], 8))
+	body.add_child(label("Boya ve dövme", 44, INK, true))
+	var tab: String = get_meta("boya_tab", "renk")
+	var tabs := []
+	for q in [["renk", "Renk"], ["iki", "İki renk"], ["dovme", "Dövme"], ["serit", "Şerit, numara"]]:
+		tabs.append(button(q[1], func():
+			set_meta("boya_tab", q[0])
+			_turn_to(look)
+			scroll.scroll_vertical = 0
+			draw_screen(), YELLOW if tab == q[0] else Color("e6d9b8")))
+	body.add_child(row(tabs, 9))
+	var colors: Array = Data.COLORS.keys() + (Data.PAINTS.keys() if Game.level() >= 6 else [])
+	match tab:
+		"renk":
+			_swatches("Renk", "color", look, colors)
+			body.add_child(label("Boya cinsi", 34, INK, true))
+			_chips(look, "finish", Data.FINISHES, 4)
+		"iki":
+			body.add_child(label("İkinci renk nereye?", 34, INK, true))
+			_chips(look, "iki", Boya.IKILI, 4)
+			if look.iki != "yok":
+				_swatches("İkinci renk", "iki_renk", look, colors)
+				_swatches("Gövde rengi", "color", look, colors)
+			if Game.level() >= 8:
+				body.add_child(label("Yakışan uyumlar", 34, INK, true))
+				var items := []
+				for u in Boya.UYUM:
+					items.append(button(u[0], func():
+						look.merge({"color": u[1], "iki_renk": u[2], "iki": u[3], "skin": "yok"}, true)
+						_keep_scroll(), Color("e6d9b8")))
+					items[-1].add_theme_font_size_override("font_size", 27)
+					if items.size() == 2:
+						body.add_child(row(items, 9))
+						items = []
+		"dovme":
+			_s_tattoo(look, colors)
+		"serit":
+			body.add_child(label("Şerit ve kaplama", 34, INK, true))
+			_chips(look, "skin", Boya.shown(Data.SKINS, c.get("skin", "yok")), 4)
+			if look.skin != "yok" or look.num > 0:
+				_swatches("Birinci renk", "skin1", look, colors)
+				_swatches("İkinci renk", "skin2", look, colors)
+			if Game.level() >= 11:
+				body.add_child(row([label("Yarış numarası: %s" % (str(look.num) if look.num > 0 else "yok"), 34, INK, true), _small("-1", func():
+					look.num = posmod(look.num - 1, 100)
+					_keep_scroll()), _small("+1", func():
+					look.num = posmod(look.num + 1, 100)
+					_keep_scroll()), _small("+10", func():
+					look.num = posmod(look.num + 10, 100)
+					_keep_scroll())], 8))
 	var home_ := _home()
 	var cost := Game.look_cost(c, look, home_)
 	foot.add_child(button("Vazgeç", func():
@@ -3174,6 +3246,63 @@ func _s_paint() -> void:
 		else:
 			_fitted("Boya kuruyor", 120, "Yeni görünüm hazır!", false)
 			go("work"), GREEN, cost > 0))
+
+## Araba, seçilen şeyin göründüğü yana döner.
+func _turn_to(look: Dictionary) -> void:
+	auto_turn = false
+	match get_meta("boya_tab", "renk"):
+		"dovme": yaw_to = {"kapi": 1.35, "arka": 1.9, "kaput": 0.25, "tavan": 0.25, "yankaput": 0.8}[look.dov_yer]
+		"iki": yaw_to = 0.95
+		_: yaw_to = 0.7
+
+## Dövme seçimi: resmi, yeri, boyu, rengi.
+func _s_tattoo(look: Dictionary, colors: Array) -> void:
+	if Game.level() < Boya.DOVME_LEVEL:
+		body.add_child(label("Araç dövmesi %d. seviyede açılır." % Boya.DOVME_LEVEL, 32, MUTED))
+		return
+	var at := Boya.DOVME.find(look.dov)
+	body.add_child(row([label("Dövme: %s" % (Boya.DOVME_AD[at] if at >= 0 else "yok"), 34, INK, true), _small("Sil", func():
+		look.dov = "yok"
+		_keep_scroll())]))
+	var items := []
+	for i in Boya.DOVME.size():
+		var id: String = Boya.DOVME[i]
+		var b := button("", func():
+			look.dov = id
+			_turn_to(look)
+			_keep_scroll(), YELLOW if look.dov == id else Color("e6d9b8"))
+		b.custom_minimum_size = Vector2(0, 116)
+		b.tooltip_text = Boya.DOVME_AD[i]
+		var pic := TextureRect.new()
+		var a := AtlasTexture.new()
+		a.atlas = preload("res://models/sticker/dovme_menu.png")
+		a.region = Rect2(i % 6 * 96, i / 6 * 96, 96, 96)
+		pic.texture = a
+		pic.modulate = INK
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+		b.add_child(pic)
+		items.append(b)
+		if items.size() == 6:
+			body.add_child(row(items, 9))
+			items = []
+	if at < 0:
+		return
+	for q in [["Yeri", "dov_yer", Boya.YER], ["Boyu", "dov_boy", Boya.BOY]]:
+		body.add_child(label(q[0], 34, INK, true))
+		var picks := []
+		for id in q[2]:
+			var v: Variant = q[2][id]
+			var b := button(v if v is String else v[0], func():
+				look[q[1]] = id
+				_turn_to(look)
+				_keep_scroll(), YELLOW if look[q[1]] == id else Color("e6d9b8"))
+			b.add_theme_font_size_override("font_size", 27)
+			picks.append(b)
+		body.add_child(row(picks, 9))
+	_swatches("Dövme rengi", "dov_renk", look, colors)
 
 func _s_plate() -> void:
 	_stage()
@@ -3603,7 +3732,7 @@ func _tow_home(c: Dictionary) -> void:
 func _rewear(c: Dictionary) -> void:
 	Game.commit()
 	var fresh := CarPhysics.new().setup(c, car_node.base)
-	for k in ["mu", "stop", "worn", "pull", "bias", "leaky"]:
+	for k in ["mu", "dry", "stop", "worn", "pull", "bias", "leaky"]:
 		drive.set(k, fresh.get(k))
 
 func _insure_now(c: Dictionary) -> void:
@@ -3770,6 +3899,8 @@ func _symptoms(v: float, brake: float) -> void:
 		steam.emitting = drive.hot > 0.6
 	if drive.hot > 0.75:
 		_feel("hararet", "Hararet yükseldi, motor çekmiyor! Yavaş git ya da dur, soğusun.")
+	if brake > 0.5 and v > 20 and drive.brake_g(drive.kor) < drive.cap_g * 0.85:
+		_feel("isi", "Frenler ısındı, gevşedi! Biraz soğut. Büyük fren takarsan geç ısınır.")
 	if drive.cut and v > 10:
 		_feel("tekleme", "Motor tekliyor! Beyin arıza veriyor.")
 	if drive.bias != 0.0 and brake > 0.6 and v > 30:

@@ -22,27 +22,35 @@ func _ready() -> void:
 	var cam := Camera3D.new()
 	cam.fov = 40
 	add_child(cam)
-	var models := Data.MODELS.keys()
-	var skins := Data.SKINS.keys()
 	var fins := Data.FINISHES.keys()
-	var pages := int(OS.get_environment("N")) if OS.has_environment("N") else 2
+	var pages := int(OS.get_environment("N")) if OS.has_environment("N") else 5
 	for page in pages:
+		if OS.get_environment("S_") != "" and int(OS.get_environment("S_")) != page:
+			continue
 		var cars := []
 		for i in 9:
-			var n: int = page * 9 + i
-			var c := {"id": n + 1, "model": ["poyraz", "karayel", "atmaca", "lodos", "firtina", "kasirga", "simsek", "ruzgar", "cekirge"][(n * 2 + page) % 9], "color": Data.PAINTS.keys()[(n * 3 + 1) % 16], "defects": ["rims"] if i == 4 else [], "plate": "34 USTA 34",
-				"plate_style": Data.PLATES.keys()[n % 10], "skin": skins[(n + 1) % skins.size()] if page < 2 else "yok", "skin1": ["Beyaz", "Limon", "Siyah", "Altın"][n % 4], "skin2": ["Siyah", "Turuncu", "Buz mavisi", "Fuşya"][(n + 1) % 4], "num": n * 7 % 100 if page < 2 else 0, "finish": fins[n % 7] if page > 0 else "parlak", "exhaust": "titan"}
-			if OS.has_environment("PAKET"):
-				c.merge({"skin": ["ebru", "kilim", "yildizli", "yok", "yok", "ebru", "kilim", "yildizli", "yok"][i], "skin1": ["Turuncu", "Beyaz", "Limon"][i % 3], "skin2": ["Beyaz", "Siyah", "Buz mavisi"][i % 3], "color": ["Kırmızı", "Siyah", "Mor", "Mor", "Siyah", "Mavi", "Beyaz", "Siyah", "Beyaz"][i], "finish": "bukalemun" if i in [3, 4, 8] else "parlak", "num": 0, "plate_style": ["nazar", "gece"][i % 2]}, true)
-			if OS.has_environment("VITRIN"):
-				Store.owned = ["vitrin"]
-				c.merge({"skin": "yok", "num": 0, "defects": [], "color": ["Kırmızı", "Siyah", "Mor", "Beyaz", "Siyah", "Mavi"][i % 6], "finish": ["lav", "elmas"][i % 2], "ozel": {"rim": ["kral", "neon", "elmas"][i % 3]}}, true)
+			var c := {"id": i + 1, "model": ["poyraz", "karayel", "atmaca", "lodos", "firtina", "sahin", "simsek", "ruzgar", "cekirge"][(i * 2 + page) % 9], "color": "Beyaz", "defects": [], "plate": "34 USTA 34"}
+			match page:
+				0, 1:
+					var u: Array = Boya.UYUM[i % 8]
+					c.merge({"color": u[1], "iki_renk": u[2], "iki": u[3] if page == 0 else Boya.IKILI.keys()[1 + i % 6]}, true)
+				2:
+					c.merge({"finish": fins[i + 2], "color": ["Gümüş", "Lacivert", "Yarış kırmızısı", "Yarış kırmızısı", "Siyah", "Mor", "Petrol", "Kurşun gri", "Siyah"][i]}, true)
+				3:
+					c.merge({"color": ["Siyah", "Sedef beyaz", "Yarış kırmızısı", "Lacivert", "Beton gri", "Turuncu", "Vişne", "Krem", "Beyaz"][i], "dov": Boya.DOVME[i * 2], "dov_renk": ["Gümüş", "Siyah", "Siyah", "Altın", "Siyah", "Siyah", "Krem", "Vişne", "Lacivert"][i], "dov_yer": Boya.YER.keys()[i % 5], "dov_boy": "buyuk"}, true)
+				4:
+					c.merge({"skin": Boya.shown(Data.SKINS, "").keys()[i % Boya.shown(Data.SKINS, "").size()], "skin1": ["Beyaz", "Turuncu", "Siyah"][i % 3], "skin2": ["Siyah", "Limon", "Gümüş"][i % 3], "color": ["Lacivert", "Siyah", "Yarış kırmızısı"][i % 3], "num": i * 7 % 30}, true)
 			var k := Car.new().build(c)
 			add_child(k)
-			k.position = Vector3((i % 3 - 1) * 5.6, 0, (i / 3 - 1) * 4.6)
-			k.rotation.y = -0.5 if i % 2 else PI - 0.6
+			k.position = Vector3((i % 3 - 1) * 5.0, 0, (i / 3 - 1) * 4.4)
+			k.rotation.y = -0.6 if i % 2 == 0 else PI + 0.5
 			cars.append(k)
-		cam.look_at_from_position(Vector3(0, 9.5, 17), Vector3(0, 0.2, 0.6))
+		if OS.has_environment("YAKIN"):
+			var y := Array(OS.get_environment("YAKIN").split_floats(","))
+			cam.look_at_from_position(Vector3(y[0], y[1], y[2]), Vector3(y[3], y[4], y[5]))
+			RenderingServer.render_loop_enabled = true
+		else:
+			cam.look_at_from_position(Vector3(0, 9, 13), Vector3(0, 0.2, 0.4))
 		RenderingServer.render_loop_enabled = true
 		for f in 3:
 			await get_tree().process_frame

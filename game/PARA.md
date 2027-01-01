@@ -10,7 +10,7 @@ Oyun bedava indirilir. Kod tarafı 0.9.0'da hazır; para akması için hesaplar�
 | Reklamsız paket | Telefondaki Mağaza | Tek ödeme. Ara reklam kalkar, ödüllü haklar reklamsız gelir |
 | **Özel motor paketi** | Motor listesinin en başı, Mağaza | Fişek (420), Boğa (760), Anka (1000 beygir); her arabaya takılır |
 | **Özel yükseltme paketi** | Modifiye, egzoz, Mağaza | Çift turbo, yazılım, lastik, fren, amortisör, egzoz |
-| **Özel jant ve boya paketi** | Jant ve boya ekranı, Mağaza | Kral altın, Neon, Elmas jant; Lav ve Elmas tozu boya |
+| **Özel jant ve boya paketi** | Jant ve boya ekranı, Mağaza | Kral altın, Neon, Elmas jant; Karbon fiber ve Kristal pullu boya |
 | **Özel tampon ve hava paketi** | Tampon ve yükseklik ekranı, Mağaza | Spor tampon, marşpiyel, difüzör, kanat..., düğmeyle inip kalkan havalı süspansiyon; ön dudak ve sis farı oyun parasıyla da alınır |
 | **Efsane arabalar paketi** | Mağaza | Şahan, Toras, Serçem modifiyeli gelir, satılmaz; modeller ilanlara da düşer |
 | **Arazi canavarı paketi** | Mağaza | Yırtıcı 4x4, aynı kural |

@@ -1936,6 +1936,62 @@ func _sounds() -> void:
 	var start := Data.MODELS.keys().map(func(k): return snappedf(Voice.trait_of(k).start, 0.001))
 	check(start.max() - start.min() > 0.25, "marş sesleri farklı")
 
+## Her parça gerçekte ne yapıyorsa onu yapar; karttaki sayı sürüşteki sayıdır.
+func _parts() -> void:
+	Store.owned = ["motor", "yukseltme", "govde"]
+	var car := func(q: Dictionary) -> Dictionary: return {"model": "poyraz", "defects": [], "mods": {}}.merged(q, true)
+	var stop := func(c: Dictionary, times: int) -> float:
+		var p: CarPhysics = CarPhysics.new().setup(c)
+		p.sel = 1
+		var d := 0.0
+		for k in times:
+			p.set_velocity(Vector2(cos(p.angle), -sin(p.angle)) * 27.78)
+			p._foot = 0.0
+			p.gear = 3
+			var from := p.pos
+			for i in 1800:
+				p.step(1.0 / 90, 0, 1, 0)
+				if p.vx < 0.1:
+					break
+			d = from.distance_to(p.pos)
+		return d
+	var turn := func(c: Dictionary) -> float:
+		var p: CarPhysics = CarPhysics.new().setup(c)
+		p.set_velocity(Vector2(cos(p.angle), -sin(p.angle)) * 19.0)
+		var m := 0.0
+		for i in 270:
+			p.step(1.0 / 90, 0.35, 0, 1)
+			m += absf(p.ay) / 9.81 / 180.0 if i >= 90 else 0.0
+		return m
+	var bare: Dictionary = car.call({})
+	var cold: float = stop.call(bare, 1)
+	var hot: float = stop.call(bare, 6)
+	var big: Dictionary = car.call({"mods": {"brakes": 2}})
+	check(hot > cold + 6 and stop.call(big, 1) < cold - 0.6 and stop.call(big, 6) < cold + 1, "fabrika freni ısınınca gevşer (%.0f → %.0f m), büyük fren gevşemez (%.0f m)" % [cold, hot, stop.call(big, 6)])
+	check(stop.call(car.call({"engine": "v8"}), 6) > stop.call(car.call({"engine": "v8", "mods": {"brakes": 2}}), 6) + 5, "büyük motora büyük fren lazım")
+	for q in [{"mods": {"susp": 1}}, {"mods": {"susp": 2}}, {"ozel": {"susp": "ozel"}}, {"mods": {"tires": 1}}, {"tread": "genis"}, {"ride": "yer"}]:
+		check(turn.call(car.call(q)) > turn.call(bare) * 1.008, "virajda daha iyi tutar: %s" % q)
+	check(turn.call(car.call({"tread": "arazi"})) < turn.call(bare) * 0.95 and stop.call(car.call({"tread": "arazi"}), 1) > cold + 3, "arazi lastiği asfaltta tutunamaz")
+	for q in [{}, {"mods": {"brakes": 1}}, {"mods": {"tires": 2}}, {"ozel": {"brakes": "ozel", "tires": "ozel", "susp": "ozel"}}, {"tread": "arazi"}]:
+		var h := Game.handling(car.call(q))
+		check(absf(h[0] - stop.call(car.call(q), 1)) < 1.5 and absf(h[2] / turn.call(car.call(q)) - 1.0) < 0.1, "karttaki fren ve viraj doğru: %s %.1f m, %.2f g" % [q, h[0], h[2]])
+	check(Game.figures(car.call({"tread": "dev"}))[0] > Game.figures(bare)[0] + 0.4, "büyük çap kalkışı ağırlaştırır")
+	check(Game.kg(car.call({"engine": "v8"})) > 1030 and Game.kg(bare) == 950, "V8 burna ağırlık bindirir")
+	check(Game.power(car.call({"mods": {"ecu": 1}})) < 80 and Game.power({"model": "atmaca", "defects": [], "mods": {"ecu": 1}}) > 230, "yazılım turbolu motorda çok, ötekinde az kazandırır")
+	# Görünüm: iki renk ve dövme
+	var c: Dictionary = car.call({"color": "Beyaz", "year": 2000, "km": 90000, "id": 3, "known": [], "spent": 0, "plate": "34 A 1"})
+	Game.s.cash = 1000000
+	var v := Game.clean_value(c)
+	var look: Dictionary = Game.look_of(c)
+	look.merge({"iki": "tavan", "iki_renk": "Siyah", "dov": "kurt", "dov_yer": "yankaput"}, true)
+	check(Game.look_cost(c, look) > 2000 and Game.set_look(c, look) and c.iki == "tavan" and c.dov == "kurt" and Game.clean_value(c) > v and Game.look_cost(c, Game.look_of(c)) == 0, "iki renkli boya ve dövme yapılır, değere girer")
+	look = Game.look_of(c)
+	look.dov = "yok"
+	check(Game.look_cost(c, look) > 0 and Boya.safe({"iki": "x", "dov": 5, "dov_renk": "Siyah"}) == {"dov_renk": "Siyah"}, "dövme sildirmek de ücretli, arkadaştan gelen uydurma görünüş atılır")
+	check(Boya.OLCU.keys().all(func(k): return Data.MODELS.has(k)) and Data.MODELS.keys().all(func(k): return Boya.OLCU.has(k)) and Boya.DOVME.size() == Boya.DOVME_AD.size(), "her arabanın boya ölçüsü var")
+	check(not Boya.shown(Data.SKINS, "yok").has("ejder") and Boya.shown(Data.SKINS, "ejder").has("ejder"), "eski desen listede yok, üstünde olan arabada durur")
+	Store.owned = []
+
 func _physics() -> void:
 	# Motorun manası olsun: güçsüz araba belirgin yavaş, motor takınca belirgin hızlı.
 	var slow := Game.quarter({"model": "poyraz", "defects": [], "mods": {}})
@@ -1963,6 +2019,7 @@ func _physics() -> void:
 		_run(c, 5, 0.6, 0, 1, p)
 		print("  %-8s 0-100 %5.1f sn, son hız %3d km/s, 100-0 %3d m, virajda %.2f g" % [k, t, top, dist, absf(p.ay) / 9.81])
 		check(t > 3 and t < 45 and top > 95 and top < 330 and dist > 30 and dist < 70 and is_finite(p.ay) and absf(p.ay) < 11 and p.slide < 0.35, k + " gerçekçi sınırlarda")
+	_parts()
 	var a := {"model": "poyraz", "defects": [], "mods": {}}
 	var b := {"model": "poyraz", "defects": [], "exhaust": "cift", "engine": "i4t", "mods": {"turbo": 2, "tires": 2}}
 	check(_run(b, 8, 1, 0, 0).kmh() > _run(a, 8, 1, 0, 0).kmh() + 15, "modifiyeli araba belirgin hızlı")
@@ -2231,7 +2288,9 @@ func _smooth() -> void:
 	check(M.first_level(null, 0.0, false) == [3, 2], "hafızası okunamayan telefon zayıf sayılır")
 	check(Kit.aa(Viewport.MSAA_4X, true) == Viewport.MSAA_DISABLED and Kit.aa(Viewport.MSAA_2X, false) == Viewport.MSAA_2X, "telefonda kenar yumuşatma kapalı")
 	check(Kit.parse_memory("MemTotal:        3843212 kB\nMemFree: 100 kB\nMemAvailable:    1000000 kB\nVmRSS:\t  500000 kB\n") == [3843212 * 1024 / 1e9, 1.024, 0.512] and Kit.parse_memory("") == [0.0, 0.0, 0.0], "hafıza okunur")
-	check(Kit.end_text(3, 0, 100, 1000000, "<null>") == "hafıza yetmedi (3/0), öndeyken, oyun 1.02 GB" and Kit.end_text(99, 1, 400, 0, "x") == "başka sebep (99/1), arkadayken, oyun 0.00 GB, x" and Kit.last_end() == "" and Kit.bad_end(3, 100) and not Kit.bad_end(3, 400) and not Kit.bad_end(10, 100) and Kit.bad_end(5, 400), "kapanma sebebi yazıya dökülür")
+	check(Kit.end_text(3, 0, 100, "1.02GB", "<null>") == "hafıza yetmedi (3/0), öndeyken, oyun 1.02GB" and Kit.end_text(99, 1, 400, "0", "x") == "başka sebep (99/1), arkadayken, oyun 0, x" and Kit.last_end() == "" and Kit.bad_end(3, 100) and not Kit.bad_end(3, 400) and not Kit.bad_end(10, 100) and Kit.bad_end(5, 400), "kapanma sebebi yazıya dökülür")
+	var end := Kit.read_end("ApplicationExitInfo(timestamp=2027-01-01 20:11:12.345 pid=991 realUid=10 process=a.b reason=5 (APP CRASH(NATIVE)) subreason=0 (UNKNOWN) status=11 importance=100 pss=0.00 rss=1.2GB description=crash here state=empty trace=null")
+	check(end.why == 5 and end.status == 11 and end.rank == 100 and end.rss == "1.2GB" and end.at == "2027-01-01 20:11" and end.more == "crash here" and Kit.read_end("<null>").why == -1, "Android'in kapanma yazısı okunur")
 	for f in DirAccess.get_files_at("res://scripts"):
 		if f.ends_with(".gd"):
 			for l in FileAccess.get_file_as_string("res://scripts/" + f).split("\n"):

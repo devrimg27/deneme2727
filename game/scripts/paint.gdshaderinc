@@ -36,7 +36,17 @@ uniform vec3 skin2 : source_color = vec3(0.0);
 uniform int num = 0;
 uniform sampler2D digits : repeat_disable, filter_linear_mipmap;
 uniform vec3 num_at = vec3(0.0, 0.6, 0.24);
-// 0 parlak, 1 mat, 2 metalik, 3 inci, 4 krom, 5 galaksi, 6 altın, 7 bukalemun, 8 lav, 9 elmas tozu
+// İki renkli boya ve dövme (scripts/boya.gd). iki_yer: bel y, ön cam x, arka cam x, burun x.
+uniform int iki = 0;
+uniform vec3 iki_renk : source_color = vec3(0.0);
+uniform vec4 iki_yer = vec4(0.9, 1.0, -1.5, 2.0);
+uniform int iki_kaput = 2; // 1: bu parça kaput, 0: kaput ayrı parça, 2: gövdeyle bir
+uniform int dov = -1;
+uniform sampler2D dov_tex : repeat_disable, filter_linear_mipmap_anisotropic, hint_default_black;
+uniform vec3 dov_renk : source_color = vec3(0.0);
+uniform vec4 dov_yan = vec4(0.0); // x, y, yarıçap, var mı
+uniform vec4 dov_ust = vec4(0.0); // x, yarıçap, en az yükseklik, var mı
+// 0 parlak/saten/mat, 2 metalik, 3 sedef, 4 krom, 5 candy, 6 altın, 7 bukalemun, 8 karbon fiber, 9 kristal pul
 uniform int finish = 0;
 varying vec3 p;
 varying vec3 pn;
@@ -51,6 +61,7 @@ vec2 cell(vec3 q, vec3 n) {
 	return vec2((w + (n.x > 0.0 ? 0.0 : 1.0)) * 0.5, (v + 3.0) * 0.25);
 }
 
+float lum_(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
 float hash(vec3 q) { q = fract(q * 0.3183099 + 0.1); q *= 17.0; return fract(q.x * q.y * q.z * (q.x + q.y + q.z)); }
 // Üç boyutlu desen tek okumada: env/desen.png'nin yeşili, kırmızısının bir üst katıdır (tools/make_desen.py).
 float noise(vec3 x) {
@@ -89,6 +100,47 @@ vec3 number(vec3 c, vec3 n) {
 		c = mix(c, skin2, textureLod(digits, vec2((float(d) + 0.5 + x * 0.49) / 10.0, 0.5 - y * 0.49), 1.0).r);
 	return c;
 }
+// Kenarı bir piksel yumuşatılmış eşik.
+float kes(float v) { return clamp(v / max(fwidth(v), 1e-4) + 0.5, 0.0, 1.0); }
+
+vec3 ikinci(vec3 c, vec3 n) {
+	float b = p.y - iki_yer.x;
+	float m = 0.0;
+	float cizgi = 0.0;
+	if (iki == 1 || iki == 3) m = kes(b - 0.015) * kes(iki_yer.y + 0.04 - p.x) * step(iki_yer.z - 0.06 - 0.5 * step(0.2, b), p.x);
+	if (iki == 2 || iki == 3) {
+		float k = iki_kaput == 1 ? 1.0 : iki_kaput == 2 ? kes(n.y - 0.6) * kes(p.x - iki_yer.y + 0.1) * kes(iki_yer.w - 0.16 - p.x) * kes(extent.z * 0.84 - abs(p.z)) * step(-0.5, b) : 0.0;
+		m = max(m, k);
+	}
+	if (iki == 4) {
+		float v = -b - iki_yer.x * 0.36;
+		m = kes(v);
+		cizgi = kes(v + 0.032) * kes(-v - 0.018);
+	}
+	if (iki == 5) {
+		float v = b + 0.07;
+		m = kes(v);
+		cizgi = kes(v + 0.032) * kes(-v - 0.018);
+	}
+	if (iki == 6) {
+		// Öne doğru incelen kuşak.
+		float yari = mix(0.1, 0.035, smoothstep(-iki_yer.w, iki_yer.w, p.x));
+		float v = yari - abs(b + 0.2);
+		m = kes(v) * step(0.4, abs(n.z));
+		cizgi = kes(-v - 0.016) * kes(v + 0.028) * step(0.4, abs(n.z));
+	}
+	return mix(c, iki_renk, max(m, cizgi));
+}
+
+vec3 dovme(vec3 c, vec3 n) {
+	vec2 q = vec2(9.0);
+	if (dov_yan.w > 0.5 && abs(n.z) > 0.45) q = vec2(p.x - dov_yan.x, p.y - dov_yan.y) / dov_yan.z;
+	else if (dov_ust.w > 0.5 && n.y > 0.55 && p.y > dov_ust.z) q = vec2(-p.z, dov_ust.x - p.x) / dov_ust.y;
+	if (max(abs(q.x), abs(q.y)) > 0.99) return c;
+	vec2 uv = (vec2(float(dov % 6), float(dov / 6)) + 0.5 + vec2(q.x, -q.y) * 0.5) / vec2(6.0, 4.0);
+	float s = texture(dov_tex, uv).r - 0.5;
+	return mix(c, dov_renk, clamp(s / max(fwidth(s), 0.02) + 0.5, 0.0, 1.0));
+}
 varying float gloss;
 varying float flake;
 void vertex() {
@@ -117,20 +169,24 @@ void fragment() {
 	vec3 t = texture(tex, UV).rgb;
 	vec3 body = base;
 	if (finish == 5) {
-		float neb = noise(p * 2.3 + 4.0) * 0.65 + noise(p * 6.0) * 0.35;
-		body = mix(base * 0.12, mix(vec3(0.35, 0.05, 0.6), vec3(0.03, 0.35, 0.7), noise(p * 1.4)), smoothstep(0.4, 0.8, neb));
-		float st = hash(floor(p * 70.0));
-		body += vec3(1.6) * step(0.988, st) * (1.0 - smoothstep(0.1, 0.45, length(fract(p * 70.0) - 0.5)));
+		// Candy: gümüş astarın üstünde renkli cam gibi boya; rengi doygunlaşır.
+		float en = max(body.r, max(body.g, body.b));
+		body = max(mix(vec3(en), body, 1.45), 0.0);
 	}
-	float ember = 0.0;
+	if (iki > 0) body = ikinci(body, pn);
+	float orgu = 0.0;
 	if (finish == 8) {
-		// Kararmış kabuk, çatlaklarından kor akar.
-		vec3 q = p * 3.2 + vec3(0.0, 0.0, TIME * 0.05);
-		float vein = abs(noise(q) - 0.5) + abs(noise(q * 2.3 + 7.0) - 0.5) * 0.55;
-		ember = (1.0 - smoothstep(0.03, 0.13, vein)) * (0.75 + 0.25 * sin(TIME * 1.7 + p.x * 3.0));
-		body = base * 0.10 + vec3(0.015);
+		// Karbon fiber: 2x2 çapraz dokuma, boyanın rengini hafifçe taşır.
+		vec3 a = abs(pn);
+		vec2 q = (a.y > a.x && a.y > a.z ? p.xz : a.z > a.x ? p.xy : p.zy) * 46.0;
+		float yakin_ = clamp(1.3 - length(fwidth(q)) * 1.6, 0.0, 1.0);
+		float enine = step(mod(floor(q.x) + floor(q.y), 4.0), 1.5);
+		float tel = enine > 0.5 ? fract(q.y) : fract(q.x);
+		orgu = mix(0.5, mix(0.25, 0.9, enine) * (0.55 + 0.45 * sin(tel * 3.1416)), yakin_);
+		body = (body * 0.16 + vec3(0.02)) * (0.35 + 1.3 * orgu);
 	}
 	if (skin_on) body = wrap(body, pn);
+	if (dov >= 0) body = dovme(body, pn);
 	if (num > 0) body = number(body, pn);
 	// Boyasız plastik: zifiri değil, güneşte ağarmış koyu gri.
 	vec3 k = mix(vec3(max(t.b * t.b, 0.03 + 0.012 * n)), mix(body, coat, smoothstep(0.15, 0.55, mk.b + (n - 0.5) * 0.15)) * t.r, t.g);
@@ -204,28 +260,37 @@ void fragment() {
 			ALBEDO = mix(ALBEDO, ALBEDO.gbr * 1.25 + vec3(0.06), pow(1.0 - clamp(nv, 0.0, 1.0), 1.4) * clean * 0.9);
 			deep *= 1.5;
 		} else if (finish == 9) {
-			// Işıltı bakış açısıyla yanıp söner.
-			vec3 g = floor(p * 30.0);
+			// Kristal pul: iri cam pullar güneşte tek tek parlar, uzaktan ince bir ışıltı kalır.
+			vec3 g = floor(p * 85.0);
 			float st = hash(g + floor(vec3(dot(normalize(CAMERA_POSITION_WORLD - wp), vec3(9.0, 7.0, 5.0)))));
-			float dot_ = 1.0 - smoothstep(0.1, 0.5, length(fract(p * 30.0) - 0.5));
-			ALBEDO = mix(ALBEDO, vec3(0.62, 0.74, 0.95), 0.3 * pow(1.0 - clamp(nv, 0.0, 1.0), 1.5) * clean);
-			deep = deep * 1.6 + (0.35 + 0.65 * cos(6.2832 * (st * 40.0 + vec3(0.0, 0.33, 0.67)))) *  step(0.72, st) * dot_ * 4.5 * clamp(1.0 - length(fwidth(p)) * 20.0, 0.6, 1.0);
-			coat_ *= 1.5;
+			float dot_ = 1.0 - smoothstep(0.1, 0.5, length(fract(p * 85.0) - 0.5));
+			float ya = clamp(1.3 - length(fwidth(p)) * 60.0, 0.0, 1.0);
+			deep = deep * 1.5 + mix(vec3(1.0), ALBEDO * 2.0, 0.5) * mix(0.05, step(0.86, st) * dot_ * 1.5, ya) * (0.3 + lum_(deep));
+			coat_ *= 1.25;
 		} else if (finish == 7) {
-			// Bakış açısı değiştikçe renk döner: mor, turkuaz, altın.
-			float h = clamp(nv, 0.0, 1.0) * 1.5 + dot(nn, vec3(0.25, 0.3, 0.15));
-			vec3 flip = 0.5 + 0.5 * cos(6.2832 * (h + vec3(0.0, 0.33, 0.67)));
-			ALBEDO = mix(ALBEDO, flip * (0.35 + 0.65 * max(ALBEDO.r, max(ALBEDO.g, ALBEDO.b))), 0.75 * clean);
-			deep *= 1.6;
+			// Bukalemun: karşıdan kendi rengi, yandan bakınca komşu renge döner (gerçek boyada da iki renk arasında gider gelir).
+			float en = max(ALBEDO.r, max(ALBEDO.g, ALBEDO.b));
+			vec3 kendi = en > 0.12 ? ALBEDO : vec3(0.05, 0.09, 0.2);
+			vec3 obur = max(mix(vec3(dot(kendi, vec3(0.33))), kendi.brg, 1.3), 0.0);
+			ALBEDO = mix(ALBEDO, mix(kendi, obur, smoothstep(0.15, 0.85, 1.0 - clamp(nv, 0.0, 1.0) + 0.25 * nn.x)), clean);
+			deep *= 1.8;
+		} else if (finish == 5) {
+			// Yatay bakışta ışık boyanın içinde uzun yol alır: kenarlar koyulur, orta parlar.
+			ALBEDO *= mix(0.3, 1.0, clamp(nv * 1.3, 0.0, 1.0));
+			deep = env_lod(eq, 2.4) * ALBEDO * 1.7;
+			coat_ *= 1.35;
+		} else if (finish == 8) {
+			// Teller iki yöne yatar: ışığı biri tutarken öteki koyu kalır.
+			deep = env_lod(eq, 2.8) * (ALBEDO + 0.02) * (0.6 + 2.2 * orgu);
+			coat_ *= 1.4;
 		} else if (finish == 4 || finish == 6) {
 			vec3 metal = finish == 6 ? vec3(1.0, 0.72, 0.28) : vec3(1.0);
 			metal = mix(metal, metal * (ALBEDO + 0.25), finish == 6 ? 0.25 : 0.7);
 			coat_ = mix(coat_, env_lod(eq, 0.42) * metal * 1.15, clean);
-			ALBEDO *= mix(1.0, 0.25, clean);
+			ALBEDO = mix(ALBEDO, finish == 6 ? vec3(0.42, 0.28, 0.07) : ALBEDO * 0.25, clean);
 			deep *= 0.2;
 		}
 		EMISSION = (deep * clean + coat_ * gloss) * ao * smoothstep(-0.35, 0.25, nn.y + 0.35);
-		EMISSION += mix(vec3(1.5, 0.16, 0.01), vec3(2.2, 1.1, 0.25), ember * ember) * ember * clean;
 		ALBEDO *= mix(1.0, 0.6, clean);
 	}
 	EMISSION += ALBEDO * lam * 0.8 * (FRONT_FACING ? 1.0 : 0.25);

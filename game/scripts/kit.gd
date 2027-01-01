@@ -34,19 +34,32 @@ static func last_end() -> String:
 	var l = man.getHistoricalProcessExitReasons(ctx.getPackageName(), 0, 10) if man else null
 	if l == null or int(l.size()) == 0:
 		return "kayıt yok"
+	# Kaydın alanları tek tek sorulunca yanlış geliyor; Android'in kendi yazısı tek seferde okunur.
 	var raw := []
 	for i in int(l.size()):
-		var q = l.get(i)
-		raw.append("%d/%d/%d" % [int(q.getReason()), int(q.getStatus()), int(q.getImportance())])
-		if bad_end(int(q.getReason()), int(q.getImportance())):
-			return "%s, %d saat önce" % [end_text(int(q.getReason()), int(q.getStatus()), int(q.getImportance()), int(q.getRss()), str(q.getDescription())), int((Time.get_unix_time_from_system() - int(q.getTimestamp()) / 1000.0) / 3600)]
+		var q := read_end(str(l.get(i).toString()))
+		if q.why < 0:
+			return "okunamadı: " + q.text.left(160)
+		raw.append("%d/%d/%d" % [q.why, q.status, q.rank])
+		if bad_end(q.why, q.rank):
+			return "%s, %s" % [end_text(q.why, q.status, q.rank, q.rss, q.more), q.at]
 	return "kötü kayıt yok: " + " ".join(raw.slice(0, 4))
+
+## "ApplicationExitInfo(timestamp=2027-01-01 20:11:12.345 pid=.. reason=5 (APP CRASH(NATIVE)) status=11 importance=100 pss=.. rss=1.2GB description=.. state=..)"
+static func read_end(t: String) -> Dictionary:
+	var of := func(key: String) -> String:
+		var at := t.find(key + "=")
+		return t.substr(at + key.length() + 1) if at >= 0 else ""
+	var why: String = of.call("reason")
+	var more: String = of.call("description")
+	return {"text": t, "why": why.get_slice(" ", 0).to_int() if why != "" and why[0].is_valid_int() else -1, "status": of.call("status").get_slice(" ", 0).to_int(), "rank": of.call("importance").get_slice(" ", 0).to_int(),
+		"rss": of.call("rss").get_slice(" ", 0), "at": of.call("timestamp").left(16), "more": more.get_slice(" state=", 0).trim_suffix(")")}
 
 static func bad_end(why: int, rank: int) -> bool:
 	return why in [4, 5, 6] or (why in [0, 2, 3, 9, 13] and rank <= 125)
 
-static func end_text(why: int, status: int, rank: int, rss_kb: int, more: String) -> String:
-	return "%s (%d/%d), %s, oyun %.2f GB%s" % [ENDS.get(why, "başka sebep"), why, status, "öndeyken" if rank <= 125 else "arkadayken", rss_kb * 1024 / 1e9, "" if more in ["", "<null>", "null"] else ", " + more.left(90)]
+static func end_text(why: int, status: int, rank: int, rss: String, more: String) -> String:
+	return "%s (%d/%d), %s, oyun %s%s" % [ENDS.get(why, "başka sebep"), why, status, "öndeyken" if rank <= 125 else "arkadayken", rss, "" if more in ["", "<null>", "null"] else ", " + more.left(90)]
 
 static func parse_memory(text: String) -> Array:
 	var r := [0.0, 0.0, 0.0]

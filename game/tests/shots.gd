@@ -874,7 +874,7 @@ func _part_money() -> void:
 	expect(m.screen == "engines", "geri gelince motor listesi")
 	m.set_meta("look", Game.look_of(c))
 	m.go("paint")
-	expect(find_button(m.ui, "Ebru") != null and find_button(m.ui, "Lav") != null, "özel boyalar herkese görünür")
+	expect(find_button(m.ui, "Karbon fiber") != null and find_button(m.ui, "Kristal pullu") != null, "özel boyalar herkese görünür")
 	var a := Sahte.Rek.new()
 	var b := Sahte.Mag.new()
 	Store.owned = []
@@ -1359,7 +1359,7 @@ func _part_garage() -> void:
 	m.go("paint")
 	m.yaw = 0.7
 	await snap("25_boya")
-	m.get_meta("look").merge({"color": "Mor", "finish": "inci", "skin": "dovme", "skin1": "Beyaz", "skin2": "Limon", "num": 27}, true)
+	m.get_meta("look").merge({"color": "Mor", "finish": "inci", "iki": "tavan", "iki_renk": "Siyah", "dov": "kurt", "dov_renk": "Beyaz", "num": 27}, true)
 	m.draw_screen()
 	await snap("25_sticker")
 	await press("Vazgeç")

@@ -74,3 +74,5 @@ Konuşmalar (`../audio/ses/`): VoxCPM2 (openbmb/VoxCPM2, Apache-2.0) ile üretil
 Yayla dağı, yolu ve köyü (`sehir/dag*`, `sehir/ladin*.glb`, `tools/make_dag.py`) bu proje için kuruldu; yüzey fotoğrafları Poly Haven'dan (https://polyhaven.com, CC0): forrest_ground_01, forest_ground_04, rock_face_03, rustic_stone_wall_02, weathered_brown_planks, wood_plank_wall, roof_slates_02. Zincir sesi (`../audio/zincir.wav`) bu projede üretildi.
 
 Ambulans sireni (`../audio/loop_siren.wav`, `tools/make_siren.py`): "Wail and Yelp" - WBJB1, freesound.org 223824, CC0; kısaltıldı, hoparlör ve sokak yankısı eklendi, döngü yapıldı.
+
+Araç dövmeleri (`sticker/dovmeler.png`, `sticker/dovme_menu.png`, `tools/make_dovme.js`): game-icons.net (Lorc, Delapouite, Skoll, Sbed ve öteki çizerler), CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://github.com/game-icons/icons; 24 çizim tek resimde birleştirildi, kenarları uzaklık alanına çevrildi.

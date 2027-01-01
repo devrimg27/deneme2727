@@ -32,6 +32,15 @@ var four := false
 var mode := 0
 const LOW := 2.5
 var stiff := 1.0
+var turn := VIRAJ # virajda tutuş çarpanı: sert süspansiyon lastiği yere dik bastırır
+var roll := 0.012 # yuvarlanma direnci
+## Fren. cap_g: soğuk frenin yapabildiği en büyük yavaşlama (g), bite: basınca dolma hızı, sink: ısıyı atma gücü,
+## kor: diskin sıcaklığı 0..1,3. Isınan fren gevşer; büyük fren geç ısınır.
+var cap_g := 1.0
+var bite := 6.0
+var sink := 1.0
+var kor := 0.0
+var _foot := 0.0
 var rear := false
 var base := 2.5
 var cda := 0.68
@@ -95,19 +104,27 @@ var scrub_r := 0.0
 
 func setup(c: Dictionary, wheelbase := 2.5) -> CarPhysics:
 	var m: Dictionary = Data.MODELS[c.model]
-	mass = m.kg
+	mass = Game.kg(c)
+	var tread: Dictionary = Data.TREADS[c.get("tread", "stok")]
 	hp = Game.power(c)
 	rear = m.drive == "R"
 	four = m.get("four", false)
 	mode = int(c.get("cekis", 0)) if four else 0
 	base = wheelbase
-	mu = grip(c) + 0.07 * Game.mod(c, "tires") - (0.14 if "tires" in c.defects else 0.0)
+	mu = grip(c) + 0.07 * Game.mod(c, "tires") + tread.mu - (0.14 if "tires" in c.defects else 0.0)
 	dry = mu
 	lug = (0.6 if c.get("tread", "stok") == "arazi" else 0.0) + (0.2 if c.get("ride", "stok") == "yuksek" else 0.0)
-	stop = 1.0 + 0.1 * Game.mod(c, "brakes") - (0.55 if "brakes" in c.defects else 0.0)
+	roll = 0.012 + tread.roll
+	stop = 1.0 - (0.55 if "brakes" in c.defects else 0.0)
+	# Fabrika freni fabrika motoruna göredir: motoru büyütüp freni bırakırsan çabuk ısınır.
+	var disk := Game.mod(c, "brakes")
+	cap_g = 1.0 + 0.22 * clampf((m.hp * 1000.0 / m.kg - 90.0) / 290.0, 0.0, 1.0) + [0.0, 0.1, 0.2, 0.35][disk]
+	bite = [6.0, 8.0, 11.0, 14.0][disk]
+	sink = (1.0 + 0.6 * clampf((m.hp * 1000.0 / m.kg - 90.0) / 290.0, 0.0, 1.0)) * [1.0, 1.5, 2.2, 3.6][disk] * m.kg / mass
 	tired = "chassis" in c.defects or "heavy" in c.defects
 	worn = "tires" in c.defects or "brakes" in c.defects
 	stiff = 1.0 + 0.35 * Game.mod(c, "susp") + Game.ride_stiff(c)
+	set_stiff(stiff)
 	cda = 1.0 if m.kg < 3000 and m.kg > 1700 else (3.2 if m.kg >= 3000 else 0.66)
 	var d: Dictionary = CarMeta.M[c.model]
 	side = 0.0
@@ -126,8 +143,18 @@ func setup(c: Dictionary, wheelbase := 2.5) -> CarPhysics:
 		hp *= 0.85
 	zip = pep(hp, mass)
 	var top := pow(hp * 745.7 * 0.85 / (0.5 * 1.2 * cda), 1.0 / 3.0)
-	final = PEAK * TAU / 60.0 * R / (top * GEARS[-1])
+	# Motoru güçlendirmek şanzımanı değiştirmez: dişli fabrikadaki gibi kalır, ancak motor devre dayanacaksa uzatılır.
+	top = maxf(minf(top, pow(m.hp * 745.7 * 0.85 / (0.6 * cda), 1.0 / 3.0)), top / 1.12)
+	final = PEAK * TAU / 60.0 * R / (top * GEARS[-1]) / tread.r
 	return self
+
+func set_stiff(v: float) -> void:
+	stiff = v
+	turn = VIRAJ * (1.0 + 0.055 * clampf((v - 1.0) / 1.05, -0.3, 1.2))
+
+## Bu sıcaklıkta frenin yapabildiği yavaşlama (g).
+func brake_g(heat: float) -> float:
+	return cap_g * (1.0 - 0.42 * smoothstep(0.35, 1.1, heat / sqrt(sink)))
 
 ## Güçlü arabanın lastiği de iyidir, gücünü yere basar. Sonradan takılan motorun payı daha azdır: kalanını lastik almak tamamlar.
 static func grip(c: Dictionary) -> float:
@@ -149,10 +176,10 @@ func torque(r: float) -> float:
 func max_steer() -> float:
 	var v := absf(vx)
 	# Yüksek araçta denge sistemi, devirecek kadar sert dönüşe izin vermez.
-	return minf(0.6, atan(base * minf(mu * VIRAJ, side / high * 0.92) * G * 1.05 / maxf(v * v, 1.0)) + 0.045)
+	return minf(0.6, atan(base * minf(mu * turn, side / high * 0.92) * G * 1.05 / maxf(v * v, 1.0)) + 0.045)
 
 static func tire(slip: float, hold: float, used: float) -> float:
-	return -hold * VIRAJ * sqrt(maxf(0.05, 1.0 - used * used)) * sin(1.35 * atan(9.0 * slip))
+	return -hold * sqrt(maxf(0.05, 1.0 - used * used)) * sin(1.35 * atan(9.0 * slip))
 
 ## Yana kayarken tekere vuran engel (bordür, duvar) arabayı o yana devirmeye çalışır. dir: +1 sağa, v: çarpma hızı.
 func trip(dir: float, v: float) -> void:
@@ -199,7 +226,7 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 	# Kabak lastik ve eğri şase hep bir yana çeker; balata bitikse frende de savurur.
 	var drag := (edge * 0.12 * (1.0 - lug) + pull * (1.0 + 0.45 * sin(clock * 0.8)) + bias * brake * float(gear >= 0)) * clampf((vx - 2.0) / 9.0, 0, 1)
 	var want := clampf(wheel + drag, -1.0, 1.0) * max_steer()
-	steer = move_toward(steer, want, dt * (1.6 if absf(want) > absf(steer) else 2.4) * (0.35 + 0.65 / (1.0 + absf(vx) * 0.05)))
+	steer = move_toward(steer, want, dt * (1.6 if absf(want) > absf(steer) else 2.4) * (0.85 + 0.15 * stiff) * (0.35 + 0.65 / (1.0 + absf(vx) * 0.05)))
 	var back := gear < 0
 	if sel != 0:
 		back = sel < 0
@@ -283,11 +310,15 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 		for i in [2, 3] if rear else [0, 1]:
 			pull4[i] = clampf(drive * 0.5, -hold4[i] * 0.92, hold4[i] * 0.92)
 	drive = pull4[0] + pull4[1] + pull4[2] + pull4[3]
-	var hold := (gas if back else brake) * stop
+	var foot := gas if back else brake
+	_foot = move_toward(_foot, foot, dt * bite) if foot > _foot else foot
+	var hold := _foot * stop
 	# Fren kuvveti ABS sınırında kalır ve iki aksa yük oranında dağılır; direksiyon kırıkken biraz gevşer ki araba dönmeyi sürdürsün.
 	var moving := float(absf(vx) > 0.05)
 	var lean := 1.0 - 0.3 * clampf(absf(steer) / maxf(max_steer(), 0.01), 0, 1) * float(vx > 3.0)
-	var stopk := minf(hold * 0.95, 0.94) * lean * moving
+	var stopk := minf(minf(hold * 0.95, 0.94), brake_g(kor) * minf(_foot, 1.0) / maxf(mu, 0.05)) * lean * moving
+	# Duran her metre diski ısıtır, rüzgâr soğutur.
+	kor = clampf(kor + (stopk * mu * G * absf(vx) / (1150.0 * sink) - kor * (0.006 + 0.0005 * absf(vx))) * dt, 0.0, 1.3)
 	var stopf := stopk * mu * n
 	if hand:
 		drive *= 0.25
@@ -306,7 +337,7 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 		var br := h4 * stopk
 		if i >= 2:
 			br = minf(br * 0.92 + h4 * 0.72 * moving * float(hand), h4 * 0.94)
-		var drag4: float = (0.012 + kar * 0.055 + (sl if i % 2 == 0 else sr) * lerpf(0.065, 0.025, lug)) * load[i] * moving
+		var drag4: float = (roll + kar * 0.055 + (sl if i % 2 == 0 else sr) * lerpf(0.065, 0.025, lug)) * load[i] * moving
 		long4[i] = go - s * (br + drag4)
 		fx += long4[i]
 		used[i] = clampf((absf(go) + br) / maxf(h4, 1.0), 0.0, (0.88 if i < 2 else 0.8) if stopf > 0.0 else 0.95)
@@ -327,7 +358,7 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 			var across := vy + (a if i < 2 else -b) * yaw
 			var along := maxf(1.0, vx - yaw * z)
 			# İçteki ön teker biraz daha çok kırılır (Ackermann).
-			var fy := tire(atan2(across, along) - (steer * (1.0 + z * steer / base) if i < 2 else 0.0), hold4[i], used[i])
+			var fy := tire(atan2(across, along) - (steer * (1.0 + z * steer / base) if i < 2 else 0.0), hold4[i] * turn, used[i])
 			# Toprakta yan kayan teker saplanır: zemini kürer, araba o yana devrilebilir.
 			var dig := sl if i % 2 == 0 else sr
 			if dig > 0.0 and absf(across) > 3.0:
@@ -344,7 +375,7 @@ func step(dt: float, gas: float, brake: float, wheel: float) -> void:
 		slide = absf(back_slip)
 		# Denge sistemi (ESP): frende ve virajda savrulmayı toplar; el freni çekiliyken karışmaz.
 		if not hand:
-			var ref := clampf(vx * tan(steer) / base, -0.92 * VIRAJ * mu * G / vx, 0.92 * VIRAJ * mu * G / vx)
+			var ref := clampf(vx * tan(steer) / base, -0.92 * turn * mu * G / vx, 0.92 * turn * mu * G / vx)
 			if absf(yaw) > absf(ref) or yaw * ref < 0.0:
 				yaw = lerpf(yaw, ref, minf(1.0, help * (5.0 if stopf > 0.0 else 3.0) * clampf(slide * 9.0, 0, 1) * dt))
 			vy = lerpf(vy, yaw * b, minf(1.0, help * 5.0 * clampf((slide - 0.09) * 10.0, 0, 1) * dt))

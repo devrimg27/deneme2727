@@ -388,7 +388,7 @@ static func unlocks(l: int) -> Array:
 		out.append(["yer", u])
 	for q in [[Data.ITEMS, "alet", "Parçacıda: "], [Data.ENGINES, "motor", "Motor: "], [Data.EXHAUSTS, "motor", "Egzoz: "], [Data.SKINS, "boya", "Sticker: "]]:
 		for k in q[0]:
-			if q[0][k].level == l and l > 1:
+			if q[0][k].level == l and l > 1 and not q[0][k].get("eski", false):
 				out.append([q[1], q[2] + q[0][k].name])
 	for k in Data.TUNES:
 		var at: int = Data.TUNES[k].level.find(l)
@@ -745,8 +745,38 @@ func power(c: Dictionary) -> float:
 	var k: float = 1.0 + Data.EXHAUSTS[exhaust(c)].power
 	for id in ["ecu", "turbo"]:
 		if mod(c, id) > 0:
-			k += Data.TUNES[id].ozel.power if special(c, id) != "" else Data.TUNES[id].power[mod(c, id) - 1]
+			var q: Dictionary = Data.TUNES[id].ozel if special(c, id) != "" else Data.TUNES[id]
+			var gain: Variant = q.turbo if q.has("turbo") and blown(c) else q.power
+			k += gain if special(c, id) != "" else gain[mod(c, id) - 1]
 	return base_hp(c) * k
+
+## Motor turbolu mu: fabrikadan, sonradan takılan motorla ya da takılan turboyla.
+func blown(c: Dictionary) -> bool:
+	if mod(c, "turbo") > 0:
+		return true
+	if engine(c) != "stok":
+		return Data.ENGINES[engine(c)].get("turbo", false)
+	return Data.MODELS[c.get("swap", {}).get("model", c.model)].voice in ["dizel", "i4t"]
+
+## Arabanın bugünkü ağırlığı: büyük motor burnu ağırlaştırır.
+func kg(c: Dictionary) -> float:
+	var q: Dictionary = Data.MODELS[c.model]
+	var own: float = 90.0 + q.hp * 0.35
+	var now := own
+	if engine(c) != "stok":
+		now = Data.ENGINES[engine(c)].kg
+	elif c.has("swap"):
+		now = 90.0 + Data.MODELS[c.swap.model].hp * 0.35
+	return q.kg + maxf(0.0, now - own) + [0.0, 12.0, 20.0, 28.0][mod(c, "turbo")]
+
+## Yol tutuşu: [100'den duruş (m), soğuk; üst üste frenden ısınınca; virajda tutuş (g)]. CarPhysics'in yaptığının kâğıt üstü hâli.
+func handling(c: Dictionary) -> Array:
+	var p := CarPhysics.new().setup(c)
+	var out := []
+	for heat in [0.0, 0.9]:
+		var g: float = minf(p.mu * 0.94 * minf(1.0, p.stop * 0.95 / 0.94), p.brake_g(heat)) + 0.03
+		out.append(27.78 * 27.78 / (2.0 * 9.81 * g) + 27.78 * 0.5 / p.bite)
+	return out + [minf(p.mu * p.turn * 0.88, p.side / p.high * 0.92)]
 
 func base_hp(c: Dictionary) -> float:
 	return c.hp if c.has("hp") else float(Data.ENGINES[engine(c)].hp if engine(c) != "stok" else Data.MODELS[c.get("swap", {}).get("model", c.model)].hp)
@@ -762,13 +792,15 @@ func engines_for(c: Dictionary) -> Array:
 ## Kâğıt üstünde hız: [0-100 saniye, son hız]. Motor listesindeki çubuklar için.
 func figures(c: Dictionary) -> Array:
 	var q: Dictionary = Data.MODELS[c.model]
-	var p := power(c) * 745.7 * 0.85 * CarPhysics.pep(power(c), q.kg)
+	var w := kg(c)
+	var tr: Dictionary = Data.TREADS[c.get("tread", "stok")]
+	var p := power(c) * 745.7 * 0.85 * CarPhysics.pep(power(c), w)
 	var cda := 1.0 if q.kg < 3000 and q.kg > 1700 else (3.2 if q.kg >= 3000 else 0.66)
-	var grip: float = (CarPhysics.grip(c) + 0.07 * mod(c, "tires")) * 0.92 * 9.81 * (0.56 if q.drive == "R" else 0.5)
+	var grip: float = (CarPhysics.grip(c) + 0.07 * mod(c, "tires") + tr.mu) * 0.92 * 9.81 * (0.56 if q.drive == "R" else 0.5)
 	var v := 0.5
 	var t := 0.0
 	while v < 27.8 and t < 60:
-		v += (minf(p * 0.88 / maxf(v, 4.0), grip * q.kg) - 0.6 * cda * v * v - 0.118 * q.kg) / q.kg * 0.05
+		v += (minf(p * 0.88 / tr.r / maxf(v, 4.0), grip * w) - 0.6 * cda * v * v - (0.118 + tr.roll * 9.81) * w) / w * 0.05
 		t += 0.05
 	return [t + 0.6, pow(p / (0.6 * cda), 1.0 / 3.0) * 3.6 * 0.97]
 
@@ -991,7 +1023,7 @@ func make_car(want := "") -> Dictionary:
 			priced += loss(c, d) * (0.12 if c.huy == "kazikci" else 0.35)
 	c["told"] = c.known.duplicate()
 	if rng.randf() < 0.12:
-		c.merge({"skin": ["ikiton", "serit"][rng.randi() % 2], "skin1": ["Beyaz", "Siyah", "Gümüş"][rng.randi() % 3]}, true)
+		c.merge({"iki": ["tavan", "alt", "tavankaput"][rng.randi() % 3], "iki_renk": ["Sedef beyaz", "Siyah", "Gümüş"][rng.randi() % 3]}, true)
 	Bakim.born(c)
 	# Muayenesi bitmiş arabayı dürüst satıcı ucuza koyar, kazıkçı hiç anmaz.
 	var ask := clean_value(c) * maxf(0.3, 1.0 - priced) * (1.0 if c.huy == "kazikci" else Bakim.rate(c)) * rng.randf_range(0.9, 1.15)
@@ -1606,7 +1638,7 @@ const TAXI := 250
 const AUCTION_EVERY := 3
 
 ## Görünüm: renk, boya cinsi, sticker, iki sticker rengi ve kapı numarası.
-const LOOK := {"color": "Beyaz", "finish": "parlak", "skin": "yok", "skin1": "Beyaz", "skin2": "Siyah", "num": 0}
+const LOOK := {"color": "Beyaz", "finish": "parlak", "skin": "yok", "skin1": "Beyaz", "skin2": "Siyah", "num": 0, "iki": "yok", "iki_renk": "Siyah", "dov": "yok", "dov_yer": "kapi", "dov_boy": "orta", "dov_renk": "Siyah"}
 
 func look_of(c: Dictionary) -> Dictionary:
 	var q := LOOK.duplicate()
@@ -1618,7 +1650,7 @@ func look_of(c: Dictionary) -> Dictionary:
 
 func wrap_cost(c: Dictionary, look: Dictionary) -> int:
 	var b: float = Data.MODELS[c.model].base
-	return _round(b * (Data.SKINS[look.get("skin", "yok")].cost + Data.FINISHES[look.get("finish", "parlak")].cost), 100) + (1500 if int(look.get("num", 0)) > 0 else 0)
+	return _round(b * (Data.SKINS[look.get("skin", "yok")].cost + Data.FINISHES[look.get("finish", "parlak")].cost + Boya.cost(look)), 100) + (1500 if int(look.get("num", 0)) > 0 else 0)
 
 ## Yeni görünümün bedeli: gövde rengi değişirse boya, desen değişirse sticker parası. Kendi tabancanla üçte biri.
 func look_cost(c: Dictionary, look: Dictionary, home := false) -> int:
@@ -1628,6 +1660,10 @@ func look_cost(c: Dictionary, look: Dictionary, home := false) -> int:
 		t += Data.MODELS[c.model].base * (REPAINT + Data.FINISHES[look.finish].cost)
 	if look.skin != old.skin or look.skin1 != old.skin1 or look.skin2 != old.skin2:
 		t += Data.MODELS[c.model].base * maxf(0.004, Data.SKINS[look.skin].cost)
+	if look.iki != old.iki or look.iki_renk != old.iki_renk and look.iki != "yok":
+		t += Data.MODELS[c.model].base * maxf(0.006, Boya.IKILI[look.iki].cost)
+	if look.dov != old.dov or look.dov != "yok" and ["dov_yer", "dov_boy", "dov_renk"].any(func(k): return look[k] != old[k]):
+		t += Data.MODELS[c.model].base * maxf(0.003, Boya.tattoo_cost(look)) # silmek de para
 	if look.num != old.num:
 		t += 1500
 	return _round(t * (0.55 if home else 1.0), 100)
@@ -2874,9 +2910,9 @@ func make_rival(c: Dictionary, kind: String) -> Dictionary:
 	var who: Dictionary = Data.RACERS[rng.randi() % Data.RACERS.size()]
 	var model: String = keys[rng.randi() % 3]
 	var years: Array = Data.MODELS[model].years
-	car.merge({"model": model, "year": rng.randi_range((years[0] + years[1]) / 2, years[1]), "defects": [], "known": [], "told": [], "color": Data.PAINTS.keys()[rng.randi() % Data.PAINTS.size()],
-		"skin": Data.SKINS.keys()[rng.randi_range(2, 12)], "skin1": ["Beyaz", "Siyah", "Altın", "Limon"][rng.randi() % 4], "skin2": Data.PAINTS.keys()[rng.randi() % Data.PAINTS.size()],
+	car.merge({"model": model, "year": rng.randi_range((years[0] + years[1]) / 2, years[1]), "defects": [], "known": [], "told": [], 
 		"num": rng.randi_range(1, 99), "exhaust": ["spor", "cift", "titan"][rng.randi() % 3], "rim": Data.RIMS.keys()[rng.randi_range(1, 4)], "mods": {"tires": 1}}, true)
+	car.merge(Boya.racer(rng), true)
 	var lo := 20.0
 	var hi := 1600.0
 	for i in 9:

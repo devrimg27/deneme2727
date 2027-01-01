@@ -18,7 +18,6 @@ static func sanal() -> bool:
 	if not FileAccess.file_exists("user://dustu"):
 		FileAccess.open("user://dustu", FileAccess.WRITE).store_string("1")
 		OS.crash("deneme: kapanma kaydı")
-	print("LAB|BITTI")
 	return true
 
 func say(s: String) -> void:
