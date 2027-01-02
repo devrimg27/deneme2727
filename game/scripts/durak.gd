@@ -4,7 +4,7 @@ extends Node3D
 
 const BEKLER := 10.0 # otobüsün durakta kaldığı süre
 const YAN := 2.2 # kaldırıma yanaşırken şeridinden ne kadar kayar
-const ARA := 100.0
+const ARA := 90.0
 const BILET := 30
 const ADLAR := ["Çarşı", "Sanayi", "Belediye", "Park", "Okul", "Hastane", "Pazar yeri", "Postane", "Kordon", "Yeni Mahalle", "Değirmen", "Kavaklı", "Çınaraltı", "Stadyum", "İskele", "Bahçelievler"]
 
@@ -101,9 +101,48 @@ func onunde(a: Dictionary, f: Vector3) -> Array:
 			return [k, z]
 	return []
 
+## Otobüsün bu karede saptığı yön: son uğradıkları dışındaki en yakın durağa giden yol. Yol yoksa -1.
+func yon(a: Dictionary) -> int:
+	var key := Vector3i(a.cell.x, a.cell.y, a.dir)
+	if not a.get("rota", {}).has(key):
+		_rota(a, key)
+	return a.rota.get(key, -1)
+
+func _rota(a: Dictionary, start: Vector3i) -> void:
+	var w := city.world
+	var hedef := {}
+	for z in list:
+		if not z in a.get("gidilen", []):
+			var k: Vector2i = city.road_cell(z.pos - z.sag * (1.75 + YAN))
+			for d in 4:
+				if Vector3(City.DIRS[d].x, 0, City.DIRS[d].y).dot(z.f) > 0.9:
+					hedef[Vector3i(k.x, k.y, d)] = z
+	a["rota"] = {}
+	a["sonraki"] = {}
+	var from := {start: start}
+	var q := [start]
+	var i := 0
+	while i < q.size():
+		var s: Vector3i = q[i]
+		i += 1
+		if s != start and hedef.has(s):
+			a.sonraki = hedef[s]
+			while s != start:
+				a.rota[from[s]] = s.z
+				s = from[s]
+			return
+		for d in 4:
+			var k: Vector2i = Vector2i(s.x, s.y) + City.DIRS[d]
+			var n := Vector3i(k.x, k.y, d)
+			if d != (s.z + 2) % 4 and not from.has(n) and w.is_road(k) and not w.chain(k) and city._pavement(k):
+				from[n] = s
+				q.append(n)
+
 ## Otobüs durdu: kapılar açılır, yolcular yer değiştirir.
 func geldi(a: Dictionary, z: Dictionary) -> void:
 	a["son"] = z
+	a["gidilen"] = (a.get("gidilen", []) + [z]).slice(-5)
+	a.erase("rota")
 	a["kalan"] = BEKLER
 	a["durakta"] = z
 	if a.car == null:

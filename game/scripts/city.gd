@@ -988,6 +988,7 @@ func _recycle(a: Dictionary, me: Vector3, near: float, far: float) -> void:
 	a["jam"] = 0.0
 	a.wait = 0.0
 	a.erase("son")
+	a.erase("rota")
 	a.erase("durakta")
 	a.cell = c
 	a.t = 0.1
@@ -1020,10 +1021,13 @@ func _next(a: Dictionary) -> void:
 	if a.lane > 5 and out.size() > 1:
 		out.erase((a.dir + 3) % 4)
 	if a.has("bus"):
-		# Otobüs çarşı yollarından ayrılmaz, köşe dönmektense düz gider.
+		# Otobüs sıradaki durağa giden yolu izler, çarşı yollarından ayrılmaz.
 		var ic := out.filter(func(d): return not world.chain(a.cell + DIRS[d]) and _pavement(a.cell + DIRS[d]))
-		if not ic.is_empty():
-			out = [a.dir] if a.dir in ic else [(a.dir + 3) % 4] if (a.dir + 3) % 4 in ic else ic
+		var d := durak.yon(a)
+		if d in out:
+			out = [d]
+		elif not ic.is_empty():
+			out = [a.dir] if a.dir in ic else ic
 	a["out"] = out[rng.randi() % out.size()] if not out.is_empty() else (a.dir + 2) % 4
 	if a.has("map"):
 		for d in out:

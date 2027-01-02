@@ -390,7 +390,7 @@ func _context() -> void:
 	var hat := city().durak.binilir(pos) if otobus.is_empty() else {}
 	if not otobus.is_empty():
 		near = {}
-		act.text = "İn: %s" % otobus.durakta.ad if otobus.has("durakta") else "Otobüs yolda"
+		act.text = "İn: %s" % otobus.durakta.ad if otobus.has("durakta") else "Sonraki durak: %s" % otobus.sonraki.ad if not otobus.get("sonraki", {}).is_empty() else "Otobüs yolda"
 		act.visible = true
 		if otobus.has("durakta"):
 			act_do = in_
