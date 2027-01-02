@@ -6,6 +6,10 @@ from mathutils import Vector,Matrix
 from scipy.cluster.vq import kmeans2
 NPZ,T,OUT=sys.argv[1:4]
 Z=np.load(NPZ); co,tr,mi,uv=Z['co'],Z['tr'],Z['mi'],Z['uv']
+# Model bir yana yatık: gövde kendi yerinde dik dursun, taç ortalansın ki duvara girmesin.
+_c=co[tr[mi==1]].mean((0,1)); _g=co[np.unique(tr[mi==2])]; _z=[.0,.35,.65,.9]; _o=np.array([_g[abs(_g[:,2]-z)<.12][:,:2].mean(0) for z in _z])
+_zz=np.array(_z+[_c[2],9.]); _xy=np.vstack([_o,_c[:2],_c[:2]]); co=co.copy()
+for _i in (0,1): co[:,_i]-=np.interp(co[:,2],_zz,_xy[:,_i])
 cen=co[tr].mean(1); lf=np.where(mi==1)[0]; br=np.where(mi!=1)[0]; SC=1.32
 def cells(k,seed):
     s=np.random.default_rng(seed).choice(lf,60000); c,_=kmeans2(cen[s],k,seed=seed,minit='++')
