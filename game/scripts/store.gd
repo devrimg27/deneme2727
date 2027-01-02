@@ -7,15 +7,15 @@ signal changed
 ## Ürün kimlikleri Play Console ve App Store Connect'teki ile aynı olmalı. Yayından sonra değişmez.
 ## Sıra, mağazadaki sıradır. gives: içindeki öteki paketler.
 const ITEMS := {
-	"motor": {"name": "Özel motor paketi", "kisa": "1000 beygire kadar üç özel motor", "about": "Üç özel motor. Her arabana takarsın, seviye ve alet istemez. İlk takılışı bedava, sonraki arabalarda oyun parasıyla."},
-	"yukseltme": {"name": "Özel yükseltme paketi", "kisa": "Turbo, yazılım, fren, lastik, egzoz", "about": "Çift turbo, usta yazılımı, sakız lastik, seramik fren, pist amortisörü ve özel egzoz. İlk takılışı bedava, sonraki arabalarda oyun parasıyla."},
-	"vitrin": {"name": "Özel jant ve boya paketi", "kisa": "Özel jantlar, parlak boyalar, neon", "about": "Üç özel jant, karbon fiber ve kristal pullu boya, gökkuşağı neon. Her jantın ilk takılışı bedava, sonraki arabalarda oyun parasıyla; boyanın yalnız oyundaki işçiliği ödenir."},
-	"govde": {"name": "Özel tampon ve hava paketi", "kisa": "Spor tampon, kanat, havalı süspansiyon", "about": "Spor tampon, marşpiyel, difüzör, kanat ve düğmeyle inip kalkan havalı süspansiyon. Her arabanın ölçüsüne göre. İlk takılışı bedava, sonraki arabalarda oyun parasıyla."},
-	"efsane": {"name": "Efsane arabalar paketi", "kisa": "Şahan, Toras ve Serçem garajında", "about": "Şahan, Toras ve Serçem ilanlara düşmeye başlar, alıp satarsın. Modifiyeli birer tanesi de garajına hediye!"},
-	"arazi": {"name": "Arazi canavarı paketi", "kisa": "Dev lastikli Yırtıcı 4x4 garajında", "about": "Yırtıcı 4x4 ilanlara düşmeye başlar. Dev lastikli, ışık barlı, şnorkelli bir tanesi de garajına hediye!"},
-	"hepsi": {"name": "Büyük usta paketi", "kisa": "Bütün paketler ve reklamsız oyun", "about": "Bütün özel paketler ve reklamsız oyun bir arada, ayrı ayrı almaktan ucuz.", "gives": ["motor", "yukseltme", "vitrin", "govde", "efsane", "arazi", "koleksiyon", "reklamsiz"]},
-	"reklamsiz": {"name": "Reklamsız oyna", "kisa": "Araya giren reklam yok, haklar bedava", "about": "Araya giren reklamlar tamamen kalkar. Reklam izleyince verilen bütün haklar da reklamsız senin olur. Bir kere ödenir, hep geçerlidir."},
-	"koleksiyon": {"name": "Koleksiyon paketi", "kisa": "Özel sticker, boya ve plakalar", "about": "Ebru, kilim ve yıldızlı gece sticker'ları, bukalemun boya, iki özel plaka. Yalnız görünüş; arabayı hızlandırmaz."},
+	"motor": {"name": "Özel motor paketi", "tl": "199,99 TL", "kisa": "1000 beygire kadar üç özel motor", "about": "Üç özel motor. Her arabana takarsın, seviye ve alet istemez. İlk takılışı bedava, sonraki arabalarda oyun parasıyla."},
+	"yukseltme": {"name": "Özel yükseltme paketi", "tl": "179,99 TL", "kisa": "Turbo, yazılım, fren, lastik, egzoz", "about": "Çift turbo, usta yazılımı, sakız lastik, seramik fren, pist amortisörü ve özel egzoz. İlk takılışı bedava, sonraki arabalarda oyun parasıyla."},
+	"vitrin": {"name": "Özel jant ve boya paketi", "tl": "129,99 TL", "kisa": "Özel jantlar, parlak boyalar, neon", "about": "Üç özel jant, karbon fiber ve kristal pullu boya, gökkuşağı neon. Her jantın ilk takılışı bedava, sonraki arabalarda oyun parasıyla; boyanın yalnız oyundaki işçiliği ödenir."},
+	"govde": {"name": "Özel tampon ve hava paketi", "tl": "169,99 TL", "kisa": "Spor tampon, kanat, havalı süspansiyon", "about": "Spor tampon, marşpiyel, difüzör, kanat ve düğmeyle inip kalkan havalı süspansiyon. Her arabanın ölçüsüne göre. İlk takılışı bedava, sonraki arabalarda oyun parasıyla."},
+	"efsane": {"name": "Efsane arabalar paketi", "tl": "299,99 TL", "kisa": "Şahan, Toras ve Serçem garajında", "about": "Şahan, Toras ve Serçem ilanlara düşmeye başlar, alıp satarsın. Modifiyeli birer tanesi de garajına hediye!"},
+	"arazi": {"name": "Arazi canavarı paketi", "tl": "199,99 TL", "kisa": "Dev lastikli Yırtıcı 4x4 garajında", "about": "Yırtıcı 4x4 ilanlara düşmeye başlar. Dev lastikli, ışık barlı, şnorkelli bir tanesi de garajına hediye!"},
+	"hepsi": {"name": "Büyük usta paketi", "tl": "1.199,99 TL", "kisa": "Bütün paketler ve reklamsız oyun", "about": "Bütün özel paketler ve reklamsız oyun bir arada, ayrı ayrı almaktan ucuz.", "gives": ["motor", "yukseltme", "vitrin", "govde", "efsane", "arazi", "koleksiyon", "reklamsiz"]},
+	"reklamsiz": {"name": "Reklamsız oyna", "tl": "349 TL", "kisa": "Araya giren reklam yok, haklar bedava", "about": "Araya giren reklamlar tamamen kalkar. Reklam izleyince verilen bütün haklar da reklamsız senin olur. Bir kere ödenir, hep geçerlidir."},
+	"koleksiyon": {"name": "Koleksiyon paketi", "tl": "79,99 TL", "kisa": "Özel sticker, boya ve plakalar", "about": "Ebru, kilim ve yıldızlı gece sticker'ları, bukalemun boya, iki özel plaka. Yalnız görünüş; arabayı hızlandırmaz."},
 }
 
 ## Haklar oyun kaydından ayrı durur: "Baştan başla" bunları silmez.
@@ -77,7 +77,7 @@ func sells(id: String) -> bool:
 	var gives: Array = ITEMS[id].get("gives", [])
 	return prices.has(id) and not has(id) and (gives.is_empty() or not gives.all(has))
 
-## Mağazasız deneme APK'sı: paketler oyunda denensin diye bedava açılıp kapanır. Play Store paketinde bu özellik yoktur.
+## Mağazasız deneme APK'sı: eskiden bedava açılmış paket kapatılabilir; yenisi ekrandan açılmaz. Play Store paketinde bu özellik yoktur.
 func trial() -> bool:
 	return bill == null and OS.has_feature("deneme")
 
@@ -90,9 +90,9 @@ func trial_set(id: String, on: bool) -> void:
 	said = "Deneme için %s: %s" % ["açıldı" if on else "kapatıldı", ITEMS[id].name]
 	_apply()
 
-## Satın alma düğmesinin yazısı.
+## Satın alma düğmesinin yazısı. Mağazasız deneme sürümünde kararlaştırılan fiyat (PARA.md) görünür; mağaza varsa fiyatı hep o söyler.
 func price(id: String) -> String:
-	return prices.get(id, "Bedava dene" if trial() else "Satın al")
+	return prices.get(id, ITEMS[id].tl if bill == null else "Satın al")
 
 ## Paketin içindekiler: [tür, kimlik, ad, açıklama]. tür: engine, exhaust, rim, TUNES adı, finish, skin, plate.
 static func contents(id: String) -> Array:

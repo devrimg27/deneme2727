@@ -636,6 +636,7 @@ func _money() -> void:
 	check(not Store.sells("motor") and not Store.trial() and not Store.can_gift("tow") and not Store.can_break(), "eklenti yokken reklam çıkmaz, bir şey satılmaz")
 	var a := Sahte.Rek.new()
 	var b := Sahte.Mag.new()
+	check(Store.price("hepsi") == "1.199,99 TL" and Store.price("reklamsiz") == "349 TL", "mağazasız sürümde kararlaştırılan fiyat görünür")
 	Store.setup(a, b)
 	check(Store.sells("reklamsiz") and Store.prices.reklamsiz == "79,99 TL", "fiyatı mağaza söyler")
 	Game.s.day = 2

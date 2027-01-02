@@ -1,7 +1,7 @@
 class_name Billing
 extends RefCounted
 ## Gerçek parayla satın alma: Android'de Google Play, iPhone'da App Store. İkisi de yoksa make() null döner.
-## Fiyatı hep mağaza söyler; oyunda yazılı fiyat yoktur.
+## Fiyatı hep mağaza söyler; oyunda yazılı fiyat yalnız mağazasız deneme sürümünde görünür (Store.price).
 
 ## {ürün: "49,99 TL"}
 signal prices(list: Dictionary)

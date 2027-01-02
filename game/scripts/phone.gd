@@ -964,7 +964,7 @@ func _cover(p: Control, id: String) -> void:
 
 func _price_b(id: String) -> Button:
 	var have := Store.has(id)
-	var t: String = "Senin" if have else (Store.price(id) if Store.prices.has(id) else "İncele")
+	var t: String = "Senin" if have else (Store.price(id) if Store.prices.has(id) or Store.bill == null else "İncele")
 	var b: Button = m.button(t, m.open_pack.bind(id), m.GREEN if have else m.YELLOW)
 	b.custom_minimum_size = Vector2(0, 68)
 	b.add_theme_font_size_override("font_size", 31)
@@ -1103,10 +1103,13 @@ func pack(id: String) -> void:
 	two.add_child(right)
 	m.body.add_child(two)
 	m.foot.add_child(m.button("Geri", m.back, m.PETROL))
-	if Store.trial():
-		m.foot.add_child(m.button("Denemeyi kapat", Store.trial_set.bind(id, false), BEIGE) if id in Store.owned else m.button("Bedava dene", Store.trial_set.bind(id, true), m.GREEN, not Store.has(id)))
+	if Store.trial() and id in Store.owned:
+		m.foot.add_child(m.button("Denemeyi kapat", Store.trial_set.bind(id, false), BEIGE))
 	elif Store.has(id):
 		m.foot.add_child(m.button("Senin", Callable(), m.GREEN, false))
+	elif Store.bill == null:
+		m.foot.add_child(m.button("Satın al: " + Store.price(id), func():
+			m.ask(q.name, "Fiyatı %s. Google Play bağlanınca ödeme ekranı burada açılacak. Şimdi para çekilmez." % Store.price(id), [["Tamam", Callable()]]), m.GREEN))
 	elif not Store.sells(id):
 		m.foot.add_child(m.button("Mağazaya bağlanılamadı", Callable(), m.GREEN, false))
 	else:
