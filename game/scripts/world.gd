@@ -491,6 +491,10 @@ func town() -> World:
 		if Lunapark.inside(p[0], p[1], 1.5) or Venue.clears(p[0], p[1]) or Dogu.clears(p[0], p[1]) or Dag.clears(p[0], p[1]) or absf(p[0] + 6.0) < 0.5 and absf(p[1] + 38.05) < 0.1: # garajın önündeki eski lastikler kalktı
 			continue
 		_post(Vector3(p[0], p[1], p[2]))
+	# Kepenklerin iki yanı: ince duvarın ucu, çapraz çıkan arabanın köşeleri arasından gövdeye girmesin.
+	for x in Salon.LANES:
+		for s in [-1.0, 1.0]:
+			_post(Vector3(Salon.AT.x + x + s * (Salon.HALF + 0.3), Salon.AT.z + Salon.FRONT + 0.1, 0.2))
 	for p in MotorData.AT:
 		_post(Vector3(p[1], p[2], 0.5))
 	var top := {"col": "yuzey.jpg", "nor": "yuzey_n.jpg", "glow": "isik.jpg", "shade": "golge.jpg", "leke": "leke.jpg", "yollar": _ways()}
