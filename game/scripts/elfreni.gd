@@ -30,5 +30,5 @@ func _draw() -> void:
 	draw_texture_rect(BODY, Rect2(o, Vector2(582, 232) * k), false)
 	var f := get_theme_default_font()
 	var c := Color.WHITE.lerp(Color("ff6a58"), pull)
-	draw_string_outline(f, Vector2(0, size.y + 20), "El freni", HORIZONTAL_ALIGNMENT_CENTER, size.x, 23, 7, Color(0, 0, 0, 0.6))
-	draw_string(f, Vector2(0, size.y + 20), "El freni", HORIZONTAL_ALIGNMENT_CENTER, size.x, 23, c)
+	draw_string_outline(f, Vector2(0, size.y + 20), Dil.c("El freni"), HORIZONTAL_ALIGNMENT_CENTER, size.x, 23, 7, Color(0, 0, 0, 0.6))
+	draw_string(f, Vector2(0, size.y + 20), Dil.c("El freni"), HORIZONTAL_ALIGNMENT_CENTER, size.x, 23, c)

@@ -1631,6 +1631,7 @@ func _banner(text: String, col: Color, side: int) -> void:
 		return
 	# Cam kavislidir: yazı düz levha değil, cama yatan bir şerittir.
 	var font: Font = preload("res://fonts/Baloo2.ttf")
+	text = Dil.c(text)
 	var ratio := (font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 92).x + 30.0) / 96.0
 	var tall := minf(0.19, wide * 1.68 / ratio)
 	var w := tall * ratio

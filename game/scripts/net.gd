@@ -70,7 +70,7 @@ class Link:
 
 class Clipboard extends Link:
 	func send(msg: Dictionary, text := "") -> bool:
-		DisplayServer.clipboard_set((text + "\n\n" if text != "" else "") + Net.pack(msg))
+		DisplayServer.clipboard_set((Dil.c(text) + "\n\n" if text != "" else "") + Net.pack(msg))
 		return true
 	func fetch(kind: String) -> Dictionary:
 		return Net.unpack(DisplayServer.clipboard_get(), kind)

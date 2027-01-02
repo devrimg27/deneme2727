@@ -4,7 +4,7 @@ class_name Hava
 
 const SEASONS := ["Sonbahar", "Kış", "İlkbahar", "Yaz"]
 const LONG := 7 # bir mevsim bir hafta sürer
-const NAMES := {"acik": "Açık", "parcali": "Parçalı bulutlu", "bulut": "Kapalı", "yagmur": "Yağmurlu", "saganak": "Sağanak", "kar": "Kar yağışlı", "tipi": "Yoğun kar", "sis": "Sisli"}
+const NAMES := {"acik": "Açık", "parcali": "Parçalı bulutlu", "bulut": "Bulutlu", "yagmur": "Yağmurlu", "saganak": "Sağanak", "kar": "Kar yağışlı", "tipi": "Yoğun kar", "sis": "Sisli"}
 ## Mevsime göre dilimin olasılığı
 const ODDS := [
 	{"acik": 26, "parcali": 24, "bulut": 20, "yagmur": 18, "saganak": 7, "sis": 5},

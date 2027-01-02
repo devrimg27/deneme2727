@@ -27,7 +27,7 @@ func _ring(c: Vector2, r: float, w: float, v: float, a: Color, b: Color, n: int)
 		Ciz.circle(self, c + Vector2.from_angle(FROM + SPAN * v) * r, w * 0.5 + 2.5, a.lerp(b, v).lightened(0.55))
 
 func _text(p: Vector2, t: String, s: int, col := Color.WHITE) -> void:
-	draw_string(font, p - Vector2(100, 0), t, HORIZONTAL_ALIGNMENT_CENTER, 200, s, col)
+	draw_string(font, p - Vector2(100, 0), Dil.c(t), HORIZONTAL_ALIGNMENT_CENTER, 200, s, col)
 
 func _draw() -> void:
 	for i in lamps.size():

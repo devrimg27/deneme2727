@@ -199,8 +199,8 @@ func _draw() -> void:
 	draw_texture_rect(WHEEL, Rect2(-188, -184, 376, 360), false)
 	draw_set_transform(Vector2.ZERO)
 	if gyro:
-		draw_string_outline(f, t.position + Vector2(0, -14), "Telefonu direksiyon gibi çevir", HORIZONTAL_ALIGNMENT_CENTER, t.size.x, 28, 8, Color(0, 0, 0, 0.6))
-		draw_string(f, t.position + Vector2(0, -14), "Telefonu direksiyon gibi çevir", HORIZONTAL_ALIGNMENT_CENTER, t.size.x, 28, Color.WHITE)
+		draw_string_outline(f, t.position + Vector2(0, -14), Dil.c("Telefonu direksiyon gibi çevir"), HORIZONTAL_ALIGNMENT_CENTER, t.size.x, 28, 8, Color(0, 0, 0, 0.6))
+		draw_string(f, t.position + Vector2(0, -14), Dil.c("Telefonu direksiyon gibi çevir"), HORIZONTAL_ALIGNMENT_CENTER, t.size.x, 28, Color.WHITE)
 	draw_texture_rect(BASE, Rect2(_rig(0, 334), Vector2(640, 284) * UNIT), false)
 	for i in 2:
 		var v: float = brake if i == 0 else gas
@@ -210,8 +210,8 @@ func _draw() -> void:
 					Ciz.line(self, _rig(LED[i][k].x, LED[i][k].y), _rig(LED[i][k + 1].x, LED[i][k + 1].y), Color([Color("ff3b28"), Color("35ff7e")][i].lightened(0.5 if w[1] == 1.0 else 0.0), float(w[1]) * v), w[0])
 		press(self, PEDALS[i], _face(i), v)
 		var q := _face(i)
-		draw_string_outline(f, q.position + Vector2(0, -9), ["FREN", "GAZ"][i], HORIZONTAL_ALIGNMENT_CENTER, q.size.x, 23, 7, Color(0, 0, 0, 0.6))
-		draw_string(f, q.position + Vector2(0, -9), ["FREN", "GAZ"][i], HORIZONTAL_ALIGNMENT_CENTER, q.size.x, 23, Color(1, 1, 1, 0.9))
+		draw_string_outline(f, q.position + Vector2(0, -9), Dil.c(["FREN", "GAZ"][i]), HORIZONTAL_ALIGNMENT_CENTER, q.size.x, 23, 7, Color(0, 0, 0, 0.6))
+		draw_string(f, q.position + Vector2(0, -9), Dil.c(["FREN", "GAZ"][i]), HORIZONTAL_ALIGNMENT_CENTER, q.size.x, 23, Color(1, 1, 1, 0.9))
 	# Vites: deri körüklü kol, yanındaki cam levhada P R N D. Seçilenin altında ışıklı taş kayar, topuz da onunla oynar.
 	var r := lever()
 	var g := Rect2(r.position.x, r.position.y + 6, 68, r.size.y - 12)

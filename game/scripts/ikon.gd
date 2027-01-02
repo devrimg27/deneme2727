@@ -71,4 +71,4 @@ class Tile extends Control:
 			s.bg_color = Color("f5b81c")
 			s.set_corner_radius_all(12)
 			draw_style_box(s, Rect2(size.x / 2 - 58, size.y - 34, 116, 30))
-			draw_string(font, Vector2(size.x / 2 - 58, size.y - 11), "YAKINDA", HORIZONTAL_ALIGNMENT_CENTER, 116, 22, Color("17262b"))
+			draw_string(font, Vector2(size.x / 2 - 58, size.y - 11), Dil.c("YAKINDA"), HORIZONTAL_ALIGNMENT_CENTER, 116, 22, Color("17262b"))

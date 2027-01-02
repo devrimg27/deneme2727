@@ -132,7 +132,15 @@ func _touch_test() -> void:
 	m.yaw = 0.65
 	Input.emulate_touch_from_mouse = false
 
+## DIL=en DIL_LOG=dosya: turda ekrana çıkıp İngilizcesi bulunamayan yazılar dosyaya eklenir.
+func _exit_tree() -> void:
+	var where := OS.get_environment("DIL_LOG")
+	if where != "" and Dil.on:
+		var f := FileAccess.open(where + OS.get_environment("PART"), FileAccess.WRITE)
+		f.store_string(JSON.stringify(Dil.missed))
+
 func _ready() -> void:
+	Dil.watch = OS.get_environment("DIL_LOG") != ""
 	Game.autosave = false
 	RenderingServer.render_loop_enabled = false # snap() açar
 	Game.rng.seed = 21

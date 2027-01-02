@@ -170,5 +170,5 @@ func _draw() -> void:
 		var s: float = t[1]
 		draw_polyline(PackedVector2Array([a + Vector2(-8 * s, 15), a + Vector2(-8 * s, -4), a + Vector2(5 * s, -4)]), Color.WHITE, 6)
 		draw_colored_polygon(PackedVector2Array([a + Vector2(18 * s, -4), a + Vector2(4 * s, -15), a + Vector2(4 * s, 7)]), Color.WHITE)
-	var say := "Geri dön" if t[1] == 2 else "%d m" % (roundi(t[0] / 5) * 5)
+	var say := Dil.c("Geri dön") if t[1] == 2 else "%d m" % (roundi(t[0] / 5) * 5)
 	draw_string(preload("res://fonts/Baloo2.ttf"), b.position + Vector2(58, 34), say, HORIZONTAL_ALIGNMENT_LEFT, 120, 28, Color.WHITE)

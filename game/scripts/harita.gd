@@ -498,6 +498,7 @@ func _draw_top() -> void:
 			top.draw_string(f, o + Vector2(-7, 7), "D", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
 	var used: Array[Rect2] = []
 	for q in [["ESKİ MAHALLE", Vector3(-110, 0, -128)], ["YENİ ŞEHİR", Vector3(480, 0, -215)], ["DENİZ", Vector3(300, 0, 150)], ["YAYLA", Vector3(-560, 0, -330)], ["DORUK", Vector3(860, 0, -800)]]:
+		q[0] = Dil.c(q[0])
 		var s := f.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 40)
 		top.draw_string_outline(f, at(q[1]) - Vector2(s.x / 2, 0), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 40, 10, Color(m.INK, 0.35))
 		top.draw_string(f, at(q[1]) - Vector2(s.x / 2, 0), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color(1, 1, 1, 0.62))
@@ -526,7 +527,8 @@ func _draw_top() -> void:
 			continue
 		var fs := 29 if on else 23
 		var up := (44.0 if on else 35.0) * big * 1.45
-		var s := f.get_string_size(q.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs) + Vector2(14, -8)
+		var named := Dil.c(q.name)
+		var s := f.get_string_size(named, HORIZONTAL_ALIGNMENT_LEFT, -1, fs) + Vector2(14, -8)
 		for d in [Vector2(-s.x / 2, 5), Vector2(up * 0.72, -up - s.y / 2), Vector2(-s.x - up * 0.72, -up - s.y / 2)]:
 			var b := Rect2(p + d, s)
 			if on or not used.any(func(u): return u.grow(1).intersects(b)):
@@ -536,8 +538,8 @@ func _draw_top() -> void:
 				if on:
 					top.draw_style_box(m.style(INKS[q.kind], 12, 0), b.grow(3))
 				else:
-					top.draw_string_outline(f, o, q.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 9, Color(1, 1, 1, 0.92))
-				top.draw_string(f, o, q.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, m.INK if not on or INKS[q.kind].get_luminance() > 0.5 else Color.WHITE)
+					top.draw_string_outline(f, o, named, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 9, Color(1, 1, 1, 0.92))
+				top.draw_string(f, o, named, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, m.INK if not on or INKS[q.kind].get_luminance() > 0.5 else Color.WHITE)
 				break
 	var a := _face()
 	var v := Vector2(sin(a), cos(a)) if m.where == "out" else Vector2(0, 1)

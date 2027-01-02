@@ -444,8 +444,8 @@ class Panel_ extends Control:
 				var col := Color("4be36b") if i == 3 else Color("ffc02e")
 				draw_circle(Vector2(w / 2 - 165 + i * 110, y0 + 165), 44, col if on else Color("3a4448"))
 		if r.said_t > 0:
-			draw_string_outline(f, Vector2(0, h * 0.42), r.said, HORIZONTAL_ALIGNMENT_CENTER, w, 84, 22, ink)
-			draw_string(f, Vector2(0, h * 0.42), r.said, HORIZONTAL_ALIGNMENT_CENTER, w, 84, Color("f5b81c"))
+			draw_string_outline(f, Vector2(0, h * 0.42), Dil.c(r.said), HORIZONTAL_ALIGNMENT_CENTER, w, 84, 22, ink)
+			draw_string(f, Vector2(0, h * 0.42), Dil.c(r.said), HORIZONTAL_ALIGNMENT_CENTER, w, 84, Color("f5b81c"))
 		# Devir saati
 		var c := Vector2(w / 2, h - 212)
 		var rad := 170.0
@@ -463,7 +463,7 @@ class Panel_ extends Control:
 		draw_line(c, c + nd * (rad - 28), Color("ff5a36"), 11)
 		draw_circle(c, 22, cream)
 		draw_string(f, c + Vector2(-100, 98), "%d" % r.me.kmh(), HORIZONTAL_ALIGNMENT_CENTER, 200, 66, cream)
-		draw_string(f, c + Vector2(-100, 134), "km/s   %d. vites" % (r.me.gear + 1), HORIZONTAL_ALIGNMENT_CENTER, 200, 25, cream)
+		draw_string(f, c + Vector2(-100, 134), Dil.c("km/s   %d. vites" % (r.me.gear + 1)), HORIZONTAL_ALIGNMENT_CENTER, 200, 25, cream)
 		# Düğmeler
 		var ready: bool = r.t >= Race.GO and r.me.rpm >= Race.SWEET[0] and r.me.gear < 4
 		Pad.press(self, Pad.PEDALS[1], Rect2(r.m.edge + 80, h - 400, 236, 360), float(r.gas))
@@ -473,4 +473,4 @@ class Panel_ extends Control:
 		draw_texture_rect(Tus.BASE, Rect2(o - Vector2(142, 142), Vector2(284, 284)), false)
 		draw_arc(o, 118, 0, TAU, 60, hue, 9, true)
 		draw_colored_polygon(PackedVector2Array([o + Vector2(0, -88), o + Vector2(-38, -44), o + Vector2(38, -44)]), hue)
-		draw_string(f, o + Vector2(-130, 24), "VİTES", HORIZONTAL_ALIGNMENT_CENTER, 260, 56, cream)
+		draw_string(f, o + Vector2(-130, 24), Dil.c("VİTES"), HORIZONTAL_ALIGNMENT_CENTER, 260, 56, cream)

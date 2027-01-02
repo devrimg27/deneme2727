@@ -114,8 +114,8 @@ func _draw() -> void:
 	_icon(Vector2.ZERO, col.lightened(0.3) if lit else Color("e8eef0"))
 	draw_set_transform(Vector2.ZERO)
 	var f := get_theme_default_font()
-	draw_string_outline(f, Vector2(-30, size.y - 6), text, HORIZONTAL_ALIGNMENT_CENTER, size.x + 60, fs, 7, Color(0.02, 0.05, 0.06, 0.85))
-	draw_string(f, Vector2(-30, size.y - 6), text, HORIZONTAL_ALIGNMENT_CENTER, size.x + 60, fs, Color.WHITE)
+	draw_string_outline(f, Vector2(-30, size.y - 6), Dil.c(text), HORIZONTAL_ALIGNMENT_CENTER, size.x + 60, fs, 7, Color(0.02, 0.05, 0.06, 0.85))
+	draw_string(f, Vector2(-30, size.y - 6), Dil.c(text), HORIZONTAL_ALIGNMENT_CENTER, size.x + 60, fs, Color.WHITE)
 
 func _icon(o: Vector2, k: Color) -> void:
 	match kind:

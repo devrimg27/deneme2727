@@ -42,7 +42,7 @@ static func about() -> String:
 		var n := next_day() - int(Game.s.day)
 		return "Lunapark %s" % ("yarın geliyor" if n == 1 else "%d gün sonra gelecek" % n)
 	var last: bool = int(Game.s.day) == int(stay(Game.s.day)[1])
-	return ("Açık" if open() else "Saat 12:00'de açılır") + (", bugün son gün!" if last else ", %d. güne kadar burada" % int(stay(Game.s.day)[1]))
+	return ("Şu an açık" if open() else "Saat 12:00'de açılır") + (", bugün son gün!" if last else ", %d. güne kadar burada" % int(stay(Game.s.day)[1]))
 
 static func morning(news: Array) -> void:
 	if not here():

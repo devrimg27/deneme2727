@@ -637,6 +637,7 @@ class Card extends Control:
 	var pic: Texture2D
 	func _t(p: Vector2, t: String, s: int, c: Color, w := -1.0, a := HORIZONTAL_ALIGNMENT_LEFT) -> void:
 		var f: Font = m.bold
+		t = Dil.c(t)
 		if w > 0:
 			while s > 16 and f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x > w:
 				s -= 2

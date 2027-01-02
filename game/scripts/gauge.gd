@@ -90,7 +90,7 @@ func _c(k: String) -> Color:
 	return Color(String(look[k]))
 
 func _t(p: Vector2, s: String, size_: int, col := Color.WHITE) -> void:
-	ci.draw_string(font, p - Vector2(100, 0), s, HORIZONTAL_ALIGNMENT_CENTER, 200, size_, col)
+	ci.draw_string(font, p - Vector2(100, 0), Dil.c(s), HORIZONTAL_ALIGNMENT_CENTER, 200, size_, col)
 
 ## Yuvarlak kadran: n büyük çizgi, her birinin yanında sayı.
 func _dial(c: Vector2, r: float, v: float, n: int, step: int, red: float) -> void:

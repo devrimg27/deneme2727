@@ -503,7 +503,7 @@ class Scheme extends Control:
 			b.border_color = Color("17262b")
 			var q := Rect2(o + r.position * k, r.size * k)
 			draw_style_box(b, q)
-			draw_string(font, q.position + Vector2(0, q.size.y / 2 + 9), t, HORIZONTAL_ALIGNMENT_CENTER, q.size.x, 24, Color("17262b"))
+			draw_string(font, q.position + Vector2(0, q.size.y / 2 + 9), Dil.c(t), HORIZONTAL_ALIGNMENT_CENTER, q.size.x, 24, Color("17262b"))
 		part.call(Rect2(0, -100, 60, 200), red if "bumper" in bad or "bumper_off" in bad else ok, "")
 		part.call(Rect2(66, -100, 190, 200), blue if "hood" in bad else ok, "Boyalı" if "hood" in bad else "Kaput")
 		part.call(Rect2(262, -88, 90, 176), red if "cam" in bad else Color("b9c9d2"), "Cam")

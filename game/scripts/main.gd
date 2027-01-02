@@ -123,6 +123,7 @@ var cam_at := Vector3.ZERO
 
 func _ready() -> void:
 	get_tree().quit_on_go_back = false
+	Dil.start()
 	if Lab.wanted() and Lab.sanal():
 		process_mode = Node.PROCESS_MODE_DISABLED
 		for i in 60:
@@ -5054,6 +5055,9 @@ func settings() -> void:
 		["Bize yaz: hata, öneri", Bildir.open.bind(self)],
 		["Sürüş, jiroskop, titreşim", drive_settings],
 		["Görüntü ve hız", gfx_settings],
+		["Dil / Language: Türkçe", func():
+			Dil.choose("tr" if Dil.on else "en")
+			settings.call_deferred()],
 		["Kayıt ve gizlilik", save_menu],
 		["Emeği geçenler", func(): ask("Emeği geçenler", Data.CREDITS, [["Kapat", Callable()]])],
 		["Ses, konuşma ve ezan", sound_settings]] + ([["Araba kataloğu", func(): go("catalog")]] if screen in CALM else []) + [
