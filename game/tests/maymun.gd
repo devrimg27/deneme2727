@@ -173,7 +173,7 @@ func press() -> void:
 	# Düğmede yazan para ile kasadan çıkan para aynı olmalı.
 	if due.size() == 1 and paid > 0 and paid != due[0] and Game.s.day == day and not t.contains("+"):
 		wrong("yazan %s, alınan başka" % from, "“%s” yazıyor, %d TL gitti. Defter: %s" % [t, paid, Game.s.book.days.slice(-1)])
-	if due.is_empty() and not t.contains(" paketini al") and not t.begins_with("Kaç") and from != "haggle" and paid > 2000 and Game.s.day == day:
+	if due.is_empty() and not t.contains(" paketini al") and not t.begins_with("Kaç") and not t.begins_with("112") and from != "haggle" and paid > 2000 and Game.s.day == day:
 		wrong("habersiz para: %s %s" % [from, t.left(20)], "%d TL" % paid)
 
 func drive() -> void:

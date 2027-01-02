@@ -4643,7 +4643,7 @@ func _hurt_step(dt: float) -> bool:
 		hurt.t = 12.0
 		pulled = screen == "drive"
 		play("bad")
-		ask("Birine çarptın!", "%s yerde yatıyor, kalkamıyor. %s" % [hurt.who, hurt.why], [["112'yi ara, başında bekle", _hurt_help], ["Kaç!", _hurt_flee]])
+		ask("Birine çarptın!", "%s yerde yatıyor, kalkamıyor. %s%s" % [hurt.who, hurt.why, " Cezası %s, kaçarsan üç katı." % Data.money(Game.HIT_FINE) if hurt.fault else ""], [["112'yi ara, başında bekle", _hurt_help], ["Kaç!", _hurt_flee]])
 		return true
 	# Ambulans yaralıyı alınca hastaneden haber gelir.
 	if hurt.s.state != Savrul.GONE and hurt.stage == 1 and hurt.t > -45.0:
