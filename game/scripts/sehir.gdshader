@@ -109,10 +109,10 @@ vec3 eskime(vec3 c, vec2 w, float p, float o) {
 		float d = max(d2.x, d2.y);
 		float fw = max(fwidth(d), 0.01);
 		float ic = 1.0 - smoothstep(-fw, fw, d);
-		float ton = mix(0.58, 1.32, step(0.45, h3));
-		c = mix(c, mix(vec3(dot(c, vec3(0.33))), c, 0.4) * ton, ic * 0.85);
+		float ton = mix(0.76, 1.2, step(0.45, h3));
+		c = mix(c, mix(vec3(dot(c, vec3(0.33))), c, 0.4) * ton, ic * 0.75);
 		float katran = (1.0 - smoothstep(0.035, 0.05 + fw, abs(d + 0.02 * sin(q.x * 9.0 + q.y * 7.0)))) / (1.0 + fw * 12.0);
-		c = mix(c, vec3(0.022), katran * 0.75);
+		c = mix(c, vec3(0.022), katran * 0.5);
 	}
 	return c;
 }

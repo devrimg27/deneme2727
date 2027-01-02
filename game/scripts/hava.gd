@@ -231,6 +231,7 @@ static func paint(env: Environment, sun: DirectionalLight3D, street := true) -> 
 	var night := Game.night()
 	sun.light_energy *= 1.0 - 0.97 * smoothstep(0.2, 0.95, l[0])
 	env.background_energy_multiplier *= 1.0 - 0.28 * l[0]
+	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.56, 0.58, 0.60) * lerpf(1.0, 0.16, sqrt(night)), l[0])
 	var grey := Color("b7bfc6").lerp(Color("dfe5ea"), smoothstep(0.0, 0.5, l[2]))
 	env.fog_light_color = env.fog_light_color.lerp(grey.lerp(Color("1b1917"), sqrt(night)), smoothstep(0.2, 0.9, l[0]))
 	env.fog_sun_scatter = maxf(env.fog_sun_scatter * (1.0 - l[0]), 0.0015) # sıfıra inmez: world.gd'deki nota bak

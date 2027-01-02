@@ -373,6 +373,9 @@ static func daylight(env: Environment, sun: DirectionalLight3D, night := 0.0, st
 	env.sky_rotation = Vector3(0, 2.894, 0)
 	env.background_energy_multiplier = lerpf(1.5, 0.17, sqrt(night))
 	env.ambient_light_energy = lerpf(1.8, 1.15, smoothstep(0.0, 0.5, night))
+	# Gölgeye yalnız gök değil, güneş vuran duvar ve yol da ışık verir: gölgedeki araba lacivert görünmez.
+	env.ambient_light_color = Color(0.72, 0.71, 0.69).lerp(Color(0.10, 0.10, 0.12), sqrt(night))
+	env.ambient_light_sky_contribution = 0.45
 	# Canlı renk: sinema tonu, az doygunluk ve kontrast. Parlamayı main.quality() telefona göre açar.
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	# Gündüz sayıları on gerçek sokak fotoğrafının parlaklık dağılımına göre seçildi: gölgede kalan simsiyah olmaz.

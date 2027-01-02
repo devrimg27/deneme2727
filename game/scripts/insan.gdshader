@@ -15,6 +15,8 @@ varying vec3 renk;
 varying vec3 lam;
 void vertex() {
 	lam = sokak_isigi((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize(mat3(MODEL_MATRIX) * NORMAL));
+	// Kendi ellerin: kabine sokak lambası az girer.
+	lam *= mix(0.25, 1.0, smoothstep(0.75, 1.15, distance((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD)));
 }
 
 void fragment() {

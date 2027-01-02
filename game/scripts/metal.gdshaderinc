@@ -2,6 +2,13 @@
 // o yüzden eski konsolu silen satır yalnız kabin programında vardır.
 // Döşeme, krom, plastik, lastik: renk + metal/pürüz haritası + çevre yansıması.
 #include "araba.gdshaderinc"
+#if defined(KONSOL)
+#define KGOK 4.6
+#elif defined(KABIN)
+#define KGOK 3.0
+#else
+#define KGOK 1.55
+#endif
 uniform sampler2D col : source_color, repeat_enable, filter_linear_mipmap, hint_default_white;
 // g: pürüz, b: metal
 uniform sampler2D mr : repeat_enable, filter_linear_mipmap, hint_default_white;
@@ -111,7 +118,7 @@ void fragment() {
 	}
 	// Tavan döşemesi: kabinin üstünde aşağı bakan yüzler açık bez rengidir.
 	float tavan = gren > 0.5 && gren < 2.5 ? (1.0 - smoothstep(-0.75, -0.35, on.y)) * smoothstep(0.98, 1.08, op.y) : 0.0;
-	c = max(c, vec3(0.2, 0.193, 0.178) * tavan);
+	c = mix(c, vec3(0.34, 0.33, 0.30), tavan * 0.75);
 	los = 1.0;
 	float ort = 0.0; // çevreden yumuşak ışık
 	if (gren > 0.0 && m < 0.5) {
@@ -137,21 +144,28 @@ void fragment() {
 	if (ucuz) ic = cevre;
 	else if (gren > 0.0) ic = env_at(tavan > 0.5 ? normalize(vec3(gn.x, 0.8, gn.z)) : normalize(gn + vec3(0.0, 0.35, 0.0)), 6.3);
 	// Kabine giren gök ışığı döşemeden, camdan, yoldan seke seke ısınır: masmavi kalmaz.
-	if (gren > 1.5 || tavan > 0.5) ic = mix(ic, vec3(dot(ic, vec3(0.3, 0.55, 0.15))) * vec3(1.09, 1.0, 0.9), 0.72) * 1.55 + 0.02 * ic;
+	if (gren > 1.5 || tavan > 0.5) ic = mix(ic, vec3(dot(ic, vec3(0.3, 0.55, 0.15))) * vec3(1.03, 1.0, 0.95), 0.78) * KGOK + 0.02 * ic;
 	if (gren > 1.5) {
 		// Gerçek kabin sokaktan çok loştur: ışık yalnız camdan girer, aşağı ve geriye indikçe söner; ön camın dibi aydınlık kalır.
 		float derin = smoothstep(gren > 2.5 ? -0.42 : 0.45, gren > 2.5 ? 0.06 : 1.0, op.y);
 		float ustte = smoothstep(0.2, 0.95, nn.y);
-		los = mix(0.16, 0.5, derin) * mix(0.72, 1.2, ustte);
+		los = mix(0.24, 0.5, derin) * mix(0.72, 1.2, ustte);
 		ic *= los;
 		// Dokunun kendi kiri: plastik her yerde aynı tonda olmaz.
 		float leke = textureLod(desen, op.xz * 0.021 + op.y * 0.013, 2.0).r;
 		c *= 0.86 + 0.28 * leke;
+		// Torpidonun üstü güneş camda parlamasın diye koyu, mat plastiktir; cama yakın kısmı hafif tozludur.
+		float gri = 1.0 - smoothstep(0.1, 0.35, (max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b))) / max(max(c.r, c.g), 1e-3));
+		float ust = ustte * (1.0 - m) * (gren > 2.5 ? smoothstep(-0.25, -0.1, op.y) : smoothstep(0.55, 0.7, op.y));
+		c *= mix(1.0, mix(0.6, 0.36, gri), ust);
+		c = mix(c, vec3(0.16, 0.15, 0.135), ust * 0.16 * smoothstep(0.45, 0.7, leke));
+		ALBEDO = c * (1.0 - m * (vcol ? 0.45 : 0.85));
 	}
 	vec3 yan = parilti;
 	if (!ucuz || ro < 0.45 || cov > 0.0) yan = env_ref(CAMERA_POSITION_WORLD, gn, max(ro * 0.8, 0.35 * cov));
 	if (gren > 1.5) {
 		// Parlak yerler camdan gelen göğü tutar ama patlamaz.
+		yan = mix(yan, vec3(dot(yan, vec3(0.3, 0.55, 0.15))) * vec3(1.05, 1.0, 0.93), 0.6);
 		yan = min(yan, vec3(1.1)) * mix(0.55, 0.8, clamp(los * 2.0, 0.0, 1.0)) * mix(1.0, 0.5, m);
 		ALBEDO *= 1.0 - 0.75 * m;
 		f = mix(f, f + vec3(0.05) * pow(1.0 - nv, 3.0), 1.0 - m);
@@ -159,7 +173,7 @@ void fragment() {
 	EMISSION = yan * f * shine * mix(1.0, 0.35, ro * (1.0 - m)) + (gren > 0.0 ? c * ic * ort * (gren > 1.5 ? 1.3 : 0.55) + c * fill * 0.25 : c * fill * (0.7 + 0.3 * nn.y)) + c * (ox > 0.0 || glow.r > 0.0 && glow_back.r == 0.0 ? glow : glow_back) + c * neon * step(0.3, c.b - c.r);
 	EMISSION += ALBEDO * lam * 0.7;
 	// Gece kabin loştur: sokak lambasının ışığı tavanın altına az girer, göstergeler öne çıkar.
-	if (gren > 1.5) EMISSION *= mix(1.0, 0.42, lamba);
+	if (gren > 1.5) EMISSION *= mix(1.0, 0.68, lamba);
 #ifdef KABIN
 	// Sürücü koltuğundan bakınca ayna camları: yanlarda ve ortada arkadaki yol görünür.
 	vec2 ay = vec2(op.x - icten.y, op.y - icten.z);

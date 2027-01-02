@@ -1207,7 +1207,7 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 			a["kay"] = true
 		if ahead > 0 and ahead < 19 and (d - f * ahead).length() < (1.7 if hot or o.get("siren", false) else 1.9) and ahead - 5.4 - uz - _uzun(o) < free:
 			# Yan yoldan çıkanla burun buruna gelip kilitlenmesinler: biri yol verir.
-			if _way(o).dot(f) < 0.3 and (j > i or hot) and a.slip > 0 or hot and a.jam > 7:
+			if _way(o).dot(f) < 0.3 and (j > i or hot or o.get("siren", false) and o.wait > 2.0) and a.slip > 0 or hot and a.jam > 7:
 				continue
 			# Kavşağın içinde birbirini bekleyip kilitlenenler: aynı yöne giden dışında kimseyi beklemez, kavşak açılır.
 			if a.jam > 12 and mid and _way(o).dot(f) < 0.8:
@@ -1318,6 +1318,11 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 	if a.v > 1:
 		a.erase("honk")
 	# Yana ancak ilerlerken kayar: direksiyon kırar gibi.
+	if not hot and a.get("geri", 0.0) > 0:
+		# Kavşakta ambulansla burun buruna kalan araba biraz geri çekilir, yolu açar.
+		a.geri -= dt
+		back = not siren.is_empty() and a.t > 0.06 and _free_back(a, i, f)
+		a.geri = a.geri if back else 0.0
 	var go: float = -0.9 * dt if back else a.v * dt
 	if hot:
 		# Birine yanaşmış, sıyrılıp geçemiyor: biraz geri alır, öyle dener.
@@ -1372,6 +1377,8 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 		a.v = 0.0
 		a["bumped"] = 0.0
 		a.wait = maxf(a.wait, was_wait + dt)
+		if not hot and a.wait > 2.0:
+			a["geri"] = 2.2
 		mv = Vector3.ZERO
 	elif not siren.is_empty() and not hot and a.cell == was and a.side != side0 and a.pos.distance_squared_to(siren.pos) < 49 and _bumps(a, i, old, h0):
 		# Yanından geçerken yol verecek diye ambulansın üstüne kaymaz: şeridini tutar, yalnız ileri gider.

@@ -760,7 +760,7 @@ func _konsol(on: bool) -> void:
 				m.material_override = y
 			else:
 				var s := ShaderMaterial.new()
-				s.shader = preload("res://scripts/metal.gdshader")
+				s.shader = preload("res://scripts/metal_konsol.gdshader")
 				s.set_shader_parameter("vcol", true)
 				s.set_shader_parameter("metal", 0.0)
 				s.set_shader_parameter("rough", 0.62)

@@ -154,8 +154,9 @@ void fragment() {
 	// Kir ince bir toz tabakasıdır: etekte koyulaşır, yağmurla aşağı süzülüp iz bırakır.
 	float film = 0.0;
 	if (dirt > 0.0) {
-		float akinti = noise(vec3(p.x * 26.0, p.y * 1.6, p.z * 26.0));
-		film = clamp(0.5 + 0.75 * smoothstep(0.75, 0.15, p.y + (n - 0.5) * 0.3) + (n - 0.5) * 0.5 - 0.3 * smoothstep(0.55, 0.8, akinti), 0.12, 1.0);
+		float dik = 1.0 - smoothstep(0.25, 0.75, abs(pn.y)); // süzülme izi yalnız yanlarda olur, üstte toz eşit durur
+		float akinti = noise(vec3(p.x * 34.0, p.y * 1.1, p.z * 34.0)) * 0.6 + noise(vec3(p.x * 75.0, p.y * 2.0, p.z * 75.0)) * 0.4;
+		film = clamp(0.42 + 0.85 * smoothstep(0.8, 0.15, p.y + (n - 0.5) * 0.22) + (noise(p * 1.7) - 0.5) * 0.3 - 0.2 * dik * smoothstep(0.35, 0.85, akinti) + (noise(p * 160.0) - 0.5) * 0.08, 0.1, 1.0);
 	}
 	float d = dirt * film * (1.0 - smoothstep(0.25, 0.6, mk.r + n * 0.1));
 	float r = 0.0;
@@ -192,7 +193,7 @@ void fragment() {
 	vec3 k = mix(vec3(max(t.b * t.b, 0.03 + 0.012 * n)), mix(body, coat, smoothstep(0.15, 0.55, mk.b + (n - 0.5) * 0.15)) * t.r, t.g);
 	// Yıkanmış arabanın bile eteğinde ince yol tozu durur.
 	float road = 0.22 * (1.0 - smoothstep(0.18, 0.5, p.y + (n - 0.5) * 0.25)) * (1.0 - mk.b);
-	vec3 c = mix(k, vec3(0.30, 0.255, 0.195), max(d * 0.72, road));
+	vec3 c = mix(k, vec3(0.315, 0.285, 0.235), max(d * 0.7, road));
 	c = max(mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, mix(1.0, canli, 0.35)), 0.0);
 	ALBEDO = c;
 	if (rust > 0.0) {
@@ -252,7 +253,7 @@ void fragment() {
 		// Alttaki metalik kat rengi taşır, üstteki vernik çevreyi ayna gibi gösterir.
 		vec2 eq = env_uv(reflect(normalize(wp - CAMERA_POSITION_WORLD), nn));
 		vec3 deep = env_lod(eq, 3.85) * ALBEDO * 0.75;
-		vec3 coat_ = env_lod(eq, max(3.5 * matte, 4.0 * pl)) * schlick(nv, 0.075) * mix(1.25, 0.45, matte);
+		vec3 coat_ = env_lod(eq, max(3.5 * matte, 4.0 * pl)) * schlick(nv, 0.075) * mix(mix(3.0, 1.25, smoothstep(0.03, 0.45, lum_(ALBEDO))), 0.45, matte); // koyu boyada sokak ayna gibi okunur
 		// Gümüş ve griler fabrikadan metaliktir: karşıdan parlak, yana dönünce koyulaşır.
 		float en_ = max(ALBEDO.r, max(ALBEDO.g, ALBEDO.b));
 		float az_ = min(ALBEDO.r, min(ALBEDO.g, ALBEDO.b));

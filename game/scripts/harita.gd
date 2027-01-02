@@ -490,6 +490,12 @@ func _draw_top() -> void:
 		for w in [[18.0, Color("12407f")], [11.0, Color("4d9bff")]]:
 			top.draw_line(at(route[i]), at(route[i + 1]), w[1], w[0])
 			top.draw_circle(at(route[i]), w[0] / 2, w[1])
+	# Otobüs durakları: yakınlaşınca küçük mavi D levhası.
+	if zoom > 2.2 and m.town:
+		for z in m.town.city.durak.list:
+			var o := at(z.pos + z.sag * 6.0)
+			top.draw_style_box(m.style(Color("1d5fa8"), 5, 0), Rect2(o - Vector2(12, 12), Vector2(24, 24)))
+			top.draw_string(f, o + Vector2(-7, 7), "D", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
 	var used: Array[Rect2] = []
 	for q in [["ESKİ MAHALLE", Vector3(-110, 0, -128)], ["YENİ ŞEHİR", Vector3(480, 0, -215)], ["DENİZ", Vector3(300, 0, 150)], ["YAYLA", Vector3(-560, 0, -330)], ["DORUK", Vector3(860, 0, -800)]]:
 		var s := f.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 40)

@@ -11,6 +11,7 @@ uniform vec4 crack = vec4(0.0);
 varying vec3 lp;
 varying float front; // yan camlar çatlamaz
 uniform float damla = 1.0;
+global uniform sampler2D desen : filter_linear_mipmap, repeat_enable;
 
 float shatter() {
 	vec2 p = vec2(lp.z - crack.z, (lp.y - crack.y) * 1.35);
@@ -40,9 +41,17 @@ void fragment() {
 	vec3 nn = normalize(wn);
 	float nv = dot(nn, normalize(CAMERA_POSITION_WORLD - wp));
 	if (!FRONT_FACING) {
-		// İçeriden: tertemiz cam.
+		// İçeriden: ince toz, parmak izi; ön camda torpidonun soluk yansıması.
 		ALBEDO = tint.rgb;
-		ALPHA = tint.a * 0.25;
+		ALPHA = tint.a * 0.15;
+		vec2 tz = (front < 0.8 ? lp.zy : lp.xy);
+		float kir = textureLod(desen, tz * 0.11, 1.5).r * textureLod(desen, tz * vec2(0.31, 0.19) + 0.37, 1.0).r;
+		float on_ = front < 0.8 && lp.x > 0.0 ? 1.0 : 0.0;
+		float bak = normalize(wp - CAMERA_POSITION_WORLD).y;
+		float yans = on_ * (1.0 - smoothstep(-0.22, 0.1, bak));
+		float tul = (kir * 0.05 + yans * 0.045) * smoothstep(0.02, 0.3, car_env_gain);
+		EMISSION = vec3(1.5, 1.45, 1.36) * car_env_gain * tul / max(ALPHA + tul, 0.02);
+		ALPHA += tul;
 		SPECULAR = 0.0;
 		a = 0.0;
 	} else {
