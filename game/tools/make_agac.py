@@ -39,14 +39,20 @@ qk=np.unique(np.round(co/2e-4).astype(np.int64),axis=0,return_inverse=True)[1].r
 wgt=np.bincount(lb,weights=ar); ordr=np.argsort(-wgt); print('PARCA',(wgt>0).sum(),(wgt[ordr[:30]]/wgt.sum()).round(3),flush=True)
 def keep(n): return br[np.isin(lb,ordr[:n])]
 thin=br[ar<np.percentile(ar,72)]
+# Yaprak yaprak ayır: resmin kenarını aşan yaprak bütünüyle çıkarılır, dal düz kesilmiş görünmez.
+qa=np.unique(np.round(co/2e-4).astype(np.int64),axis=0,return_inverse=True)[1].ravel(); e1=qa[tr[lf]]
+yl=connected_components(coo_matrix((np.ones(len(lf)*2),(np.r_[e1[:,0],e1[:,1]],np.r_[e1[:,1],e1[:,2]])),shape=(len(co),)*2),False)[1][e1[:,0]]
+def sigan(s,i,grup=None):
+    d,z=frame(i); x=d.cross(z); p=co[tr[s]]-C[i]; r=np.hypot(p@np.array(x),p@np.array(d)).max(1)>rad[i]*K*.97
+    return s[~np.isin(grup,np.unique(grup[r]))] if grup is not None else s[~r]
 for q,i in enumerate(pick):
-    near=thin[np.linalg.norm(cen[thin]-C[i],axis=1)<rad[i]*.95]; s=np.concatenate([lf[lab==i],near])
+    near=thin[np.linalg.norm(cen[thin]-C[i],axis=1)<rad[i]*.95]; s=np.concatenate([sigan(lf[lab==i],i,yl[lab==i]),sigan(near,i)])
     F=tr[s]; u,inv=np.unique(F,return_inverse=True); me=bpy.data.meshes.new('m'); me.from_pydata(co[u].tolist(),[],inv.reshape(-1,3).tolist())
     l=me.uv_layers.new(name='u'); l.data.foreach_set('uv',uv[s].reshape(-1)); me.polygons.foreach_set('material_index',(mi[s]==1).astype(np.int32))
     for m in ms: me.materials.append(m)
     o=bpy.data.objects.new('m',me); sc.collection.objects.link(o); d,z=frame(i); x=d.cross(z); cam.data.ortho_scale=rad[i]*2*K
     cam.matrix_world=Matrix.Translation(Vector(C[i])+z*5)@Matrix((x,d,z)).transposed().to_4x4()
-    p=f'{OUT}/_k{q}.png'; sc.render.filepath=p; bpy.ops.render.render(write_still=True); sheet.paste(Image.open(p),(q%2*512,q//2*512)); os.remove(p); print('K',q,i,cnt[i],round(rad[i],2),flush=True)
+    p=f'{OUT}/_k{q}.png'; sc.render.filepath=p; bpy.ops.render.render(write_still=True); sheet.paste(Image.open(p),(q%2*512,q//2*512)); os.remove(p); bpy.data.objects.remove(o); print('K',q,i,cnt[i],round(rad[i],2),flush=True)
 # Saydam yerin rengi yaprağınki olsun: uzaktan bakınca siyah kenar çıkmaz.
 a=np.asarray(sheet).astype(np.float32); al=a[...,3:]/255; from scipy.ndimage import gaussian_filter
 acc=np.zeros_like(a[...,:3]); wt=np.zeros_like(al)

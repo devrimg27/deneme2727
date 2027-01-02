@@ -80,3 +80,5 @@ Araç dövmeleri (`sticker/dovmeler.png`, `sticker/dovme_menu.png`, `tools/make_
 Telefon ve harita simgeleri (`ikon.png`, `tools/make_ikon.py`): Fluent Emoji, Copyright (c) Microsoft Corporation, MIT lisansı, https://github.com/microsoft/fluentui-emoji; npm paketi @lobehub/fluent-emoji-3d 1.1.0'dan 71 simge seçilip tek resimde birleştirildi.
 
 Sokak ağaçları (`sehir/agac.glb`, `agac2.glb`, `agac_u.glb`) ve yaprak öbekleri (`sehir/yaprak.png`): Poly Haven "tree_small_02" (CC0, https://polyhaven.com/a/tree_small_02) modelinden `tools/make_agac.py` ile sadeleştirildi.
+
+Yol yamaları (`sehir/yuzey.jpg` 16. katman): `tools/yol_yamasi.py`.

@@ -196,9 +196,9 @@ void fragment() {
 			vec2 ky = wp.xz + vec2(sin(wp.z * 0.43 + 1.7 * sin(wp.x * 0.11)) + 0.32 * sin(wp.z * 1.9 + wp.x * 0.3) + 0.09 * sin(wp.z * 5.3), sin(wp.x * 0.37 + 1.4 * sin(wp.z * 0.13)) + 0.3 * sin(wp.x * 1.7) + 0.08 * sin(wp.x * 6.1)) * vec2(0.9, 0.8);
 			vec2 kh = abs(fract(ky / vec2(13.0, 19.0)) - 0.5) * vec2(13.0, 19.0);
 			float kg = fwidth(ky.x) + fwidth(ky.y);
-			float kw = 0.014 + 0.022 * p;
-			float kat_ = max(1.0 - smoothstep(kw, kw + 0.012 + kg, kh.x), 1.0 - smoothstep(kw, kw + 0.012 + kg, kh.y)) * smoothstep(-0.1, 0.1, sin(wp.x * 0.091 + 2.0) * sin(wp.z * 0.083)) * (1.0 - smoothstep(0.12, 0.6, kg));
-			c = mix(c, vec3(0.03, 0.03, 0.032), kat_ * 0.68);
+			float kw = 0.006 + 0.02 * p * p;
+			float kat_ = max(1.0 - smoothstep(kw, kw + 0.012 + kg, kh.x), 1.0 - smoothstep(kw, kw + 0.012 + kg, kh.y)) * smoothstep(0.1, 0.5, sin(wp.x * 0.091 + 2.0) * sin(wp.z * 0.083)) * smoothstep(0.16, 0.4, o + 0.25 * p) * (1.0 - smoothstep(0.12, 0.6, kg));
+			c = mix(c, vec3(0.036, 0.036, 0.038), kat_ * 0.5);
 			}
 			// Asfalt yandan bakınca göğü yansıtır; aşınmış yerler daha parlaktır.
 			vec3 eye = normalize(CAMERA_POSITION_WORLD - wp);
