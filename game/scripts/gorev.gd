@@ -25,6 +25,17 @@ static func now() -> Dictionary:
 		return {"id": "zirve", "icon": "dag", "title": "Zirve: %s" % Zirve.STEPS[Zirve.step()].title, "text": why if why != "" else Zirve.STEPS[Zirve.step()].hint, "gift": "60 tecrübe, sonunda Zirve arazi arabası", "time": "%d gün" % Zirve.waiting() if Zirve.waiting() > 0 else "hava ve yola bağlı"}
 	return {"id": "bitti", "icon": "kupa", "title": "Bütün görevler bitti", "text": "Zirvedesin usta. Artık keyfine bak.", "gift": "Şehrin en büyük ustası", "time": ""}
 
+## Bugünün küçük işi, aynı biçimde; yoksa boş.
+static func daily() -> Dictionary:
+	var d := Gunluk.data()
+	if d.kind == "":
+		return {}
+	var q := {"id": "gunluk", "icon": Gunluk.ICON[d.kind], "title": Gunluk.title(), "text": Gunluk.text(), "gift": "%s, %d tecrübe" % [Data.money(Gunluk.prize()), Gunluk.XP], "n": int(d.n), "need": int(d.need), "done": d.done, "time": {"sat": "yaklaşık 10 dakika", "tamir": "5-10 dakika", "incele": "yaklaşık 5 dakika", "kurye": "yaklaşık 5 dakika", "yardim": "yaklaşık 4 dakika", "bul": "3 gün vaktin var", "yaris": "akşam, yaklaşık 5 dakika"}[d.kind]}
+	var at := Gunluk.stop()
+	if not at.is_empty():
+		q.merge({"pos": at.pos, "name": at.name})
+	return q
+
 ## Yürüyerek değil arabayla: gerçek dakika.
 static func trip(p: Vector3) -> String:
 	return "arabayla %d dakika" % (1 + ceili(Game.far_of(at_me(), p) / 660.0))

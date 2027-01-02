@@ -34,6 +34,7 @@ var c_head: Label
 var c_title: Label
 var c_sub: Label
 var c_bar: ProgressBar
+var c_day: Label # bugünün küçük işi
 var c_t := 0.0
 var strip: PanelContainer
 var text: Label
@@ -82,14 +83,15 @@ func _build_chip() -> void:
 	c_head = m.label("", 24, m.YELLOW, true)
 	c_title = m.label("", 31, m.CREAM, true)
 	c_sub = m.label("", 24, Color("d9e4e2"))
-	for l in [c_head, c_title, c_sub]:
+	c_day = m.label("", 24, m.YELLOW, true)
+	for l in [c_head, c_title, c_sub, c_day]:
 		l.autowrap_mode = TextServer.AUTOWRAP_OFF
 		if l != c_head:
 			l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			l.clip_text = true
 	c_head.size_flags_horizontal = Control.SIZE_SHRINK_END
 	c_bar = m._bar(m.YELLOW, 8)
-	var v: VBoxContainer = m.phone._lines([m.row([c_title, c_head]), c_sub, c_bar])
+	var v: VBoxContainer = m.phone._lines([m.row([c_title, c_head]), c_sub, c_bar, c_day])
 	v.add_theme_constant_override("separation", 3)
 	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var r: HBoxContainer = m.row([c_icon, v], 14)
@@ -109,6 +111,8 @@ func tall() -> float:
 func _tap() -> void:
 	var q := Gorev.now()
 	if m.screen == "drive":
+		if not q.has("pos") and Gorev.daily().has("pos"):
+			q = Gorev.daily()
 		if q.has("pos"):
 			m.outside.set_goal(q.pos, q.name)
 			m.toast("Yol çizildi, mavi çizgiyi izle.")
@@ -130,6 +134,11 @@ func _mission(dt: float) -> void:
 	c_sub.text = ("Ödül: %s" % q.gift if m.screen != "drive" or not q.has("pos") else "Dokun, yolu çizilsin")
 	c_bar.visible = q.has("bar")
 	c_bar.value = q.get("bar", 0.0)
+	var d := Gorev.daily()
+	c_day.visible = not d.is_empty()
+	if c_day.visible:
+		c_day.text = "Bugün: " + d.title + ("  ✓ bitti" if d.done else ("  %d/%d" % [d.n, d.need] if d.need > 1 else ""))
+		c_day.add_theme_color_override("font_color", Color("8fd19a") if d.done else m.YELLOW)
 
 func active() -> bool:
 	return Game.s.guide >= 0 and Game.s.guide < STEPS.size()
@@ -321,7 +330,7 @@ func _seat(what: Control, most: float) -> void:
 	var below: bool = m.hud.visible and not m.screen in ["walk", "room"]
 	var x: float = m.edge + (440.0 if m.screen == "drive" else (0.0 if below else 680.0))
 	var right: float = size.x - m.edge - 270.0 if m.screen in ["walk", "room", "drive"] else m.free_w() - 20.0
-	what.size = Vector2(clampf(right - x, 480, most), 0 if what == strip else (116 if c_bar.visible else 100))
+	what.size = Vector2(clampf(right - x, 480, most), 0 if what == strip else (100 + (16 if c_bar.visible else 0) + (32 if c_day.visible else 0)))
 	what.position = Vector2(x, m.hud.size.y + 24.0 if below else 14.0)
 
 func _advance() -> void:

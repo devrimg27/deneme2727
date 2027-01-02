@@ -23,7 +23,7 @@ var moved := false
 const INKS := {"yer": Color("2f86c9"), "kapali": Color("7b807d"), "ev": Color("e8694f"), "satici": Color("f5b81c"), "araba": Color("3f8f5c"), "semt": Color("8a5fc0"), "hikaye": Color("d23a7a"), "bayrak": Color("17262b")}
 ## Her yerin kendi simgesi.
 const ICONS := {"garaj": "garaj", "karakol": "karakol", "yuva": "yuva", "dugun": "dugun", "market": "market", "yayla": "yayla", "lunapark": "lunapark", "zincirci": "zincirci", "istasyon": "istasyon", "yikama": "yikama", "parts": "parts", "bank": "banka", "mechanic": "mechanic", "expert": "expert", "scrap": "scrap", "depot": "depot", "race": "bayrak", "gallery": "galeri", "cami": "cami", "kilise": "kilise", "kuafor": "kuafor", "kafe": "kafe",
-	"araba": "araba", "satici": "ilan", "hikaye": "unlem", "zirve": "dag", "bayrak": "igne", "kule": "saat", "stadyum": "stadyum", "okul": "okul", "hastane": "hastane", "liman": "liman", "fener": "fener", "tayfun": "plaza", "tepe": "villa", "plaza": "sehir", "halisaha": "top", "pist": "yaris", "kopru": "taksi", "sahil": "sahil", "kordon": "park"}
+	"araba": "araba", "satici": "ilan", "hikaye": "unlem", "zirve": "dag", "gunluk": "gorev", "bayrak": "igne", "kule": "saat", "stadyum": "stadyum", "okul": "okul", "hastane": "hastane", "liman": "liman", "fener": "fener", "tayfun": "plaza", "tepe": "villa", "plaza": "sehir", "halisaha": "top", "pist": "yaris", "kopru": "taksi", "sahil": "sahil", "kordon": "park"}
 ## Üstteki seçim: yalnız aradığını göster.
 const TABS := [["harita", "Hepsi", []], ["unlem", "Görev", ["hikaye"]], ["ilan", "Satıcı", ["satici"]], ["mechanic", "Dükkân", ["yer", "kapali"]], ["araba", "Benim", ["ev", "araba"]], ["sahil", "Gez", ["semt"]]]
 var tab := 0
@@ -142,6 +142,9 @@ func _gather() -> void:
 	var stop := Story.stop()
 	if not stop.is_empty():
 		spots.append({"id": "hikaye", "name": stop.name, "pos": stop.pos, "kind": "hikaye", "about": stop.about})
+	var day := Gunluk.stop()
+	if not day.is_empty():
+		spots.append({"id": "gunluk", "name": day.name, "pos": day.pos, "kind": "hikaye", "about": day.about})
 	var z := Zirve.stop()
 	if not z.is_empty():
 		spots.append({"id": "zirve", "name": z.name, "pos": z.pos, "kind": "hikaye", "about": z.about})
@@ -283,7 +286,7 @@ func _side(warn := "") -> void:
 	l.add_theme_constant_override("separation", 10)
 	sc.add_child(l)
 	var any := false
-	for g in [["Hikâyede sırada", ["hikaye"]], ["Garajın ve arabaların", ["ev", "araba"]], ["Satıcılar", ["satici"]], ["Dükkânlar", ["yer", "kapali"]], ["Gezilecek yerler", ["semt"]]]:
+	for g in [["Görevlerin", ["hikaye"]], ["Garajın ve arabaların", ["ev", "araba"]], ["Satıcılar", ["satici"]], ["Dükkânlar", ["yer", "kapali"]], ["Gezilecek yerler", ["semt"]]]:
 		var some := spots.filter(func(q): return q.kind in g[1] and seen(q))
 		some.sort_custom(func(a, b): return Game.far_of(me(), a.pos) < Game.far_of(me(), b.pos))
 		if some.is_empty():

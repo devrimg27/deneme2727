@@ -17,10 +17,13 @@ func _ready() -> void:
 		_simulate("dikkatli", true)
 	if part in ["", "dikkatsiz"]:
 		_simulate("dikkatsiz", false)
+	if part in ["", "orta"]:
+		_simulate("orta", true, true)
 	if part in ["", "mezat"]:
 		_court()
 		_yadigar()
 		_missions()
+		_daily()
 	_echoes()
 	if part in ["", "para"]:
 		_old_saves()
@@ -383,6 +386,105 @@ func _missions() -> void:
 	var h := Harita.home_pos()
 	c["out"] = [h.x + 700.0, h.z, 0.0]
 	check(Game.tow_cost(c) > near, "çekici uzaktan daha pahalı")
+	Game.new_game()
+
+## Günlük işler: her türü biter, ödülü bir kere verir, kayıttan döner; Yadigâr alıcıya güven verir.
+func _daily() -> void:
+	Game.new_game()
+	Game.next_day()
+	check(Gunluk.data().kind == "" and Gorev.daily().is_empty(), "ilk satıştan önce günlük iş yok")
+	Game.s.sold = 3
+	Game.s.cash = 900000
+	Game.s.xp = Game.xp_for(8) + 1
+	var seen := {}
+	var same := 0
+	for i in 60:
+		var old: String = Gunluk.data().kind
+		if old != "bul":
+			Gunluk.data().done = true
+		Game.next_day()
+		Game.s.cash = 900000
+		var q := Gorev.daily()
+		seen[Gunluk.data().kind] = true
+		same += int(old != "bul" and Gunluk.data().kind == old)
+		if q.title == "" or q.text.contains("%") and Gunluk.data().kind != "bul" or q.time == "" or not q.gift.contains("TL"):
+			check(false, "günlük iş eksik yazıyor: %s" % str(q))
+		if Gunluk.data().kind == "yardim" and Game.s.market.any(func(c): return c.get("huy", "") != "kapora" and int(c.spot) == int(Gunluk.data().spot)):
+			check(false, "yolda kalanın yerinde satıcı var")
+		if Gunluk.data().kind == "bul" and int(Gunluk.data().day) == Game.s.day and not Game.s.market.any(func(c): return c.model == Gunluk.data().model) and not Game.s.garage.any(func(c): return c.model == Gunluk.data().model):
+			check(false, "aranan araba ilanlarda yok: " + Gunluk.data().model)
+	check(seen.size() == Gunluk.RATE.size() and same == 0, "altmış günde yedi iş de gelir, iki gün üst üste aynısı gelmez: %s" % str(seen.keys()))
+	Gunluk.data().count = 0
+	for k in Gunluk.RATE:
+		Gunluk.make(k)
+		var won := Gunluk.prize() + (Gunluk.bonus() if Gunluk.steps_left() == 1 else 0)
+		var c := Game.make_car(Gunluk.data().model if k == "bul" else "cekirge")
+		c.defects = ["dirt", "renk"] if k == "tamir" else []
+		c.known = c.defects.duplicate()
+		c.erase("out")
+		Game.s.garage = [c]
+		var was: int = Game.s.cash
+		match k:
+			"sat":
+				was += 100000
+				Game.sell(c, {"name": "Deneme", "offer": 100000, "seen": []})
+			"tamir":
+				Game.clean(c, "dirt")
+				check(not Gunluk.data().done, "tek kusur yetmez")
+				Game.mend(c, "renk")
+			"incele":
+				c.patience = 20
+				for sp in ["engine", "exhaust", "seat", "under", "wheels"]:
+					Game.inspect(c, sp)
+				Game.inspect(Game.s.market[0], "engine")
+			"kurye":
+				check(Gunluk.stop().has("pos"), "kuryenin yeri var")
+				var from: Vector3 = Gunluk.stop().pos
+				Gunluk.mark("kurye")
+				check(Gunluk.stop().pos.distance_to(from) > 30, "emanet başka yere gider")
+				Gunluk.mark("kurye")
+			"yardim":
+				check(Gunluk.stop().has("pos"), "yolda kalanın yeri var")
+				Gunluk.mark("yardim")
+			"bul":
+				check(is_same(Gunluk.ready(), c), "aranan araba garajda")
+				was += Gunluk.offer(c)
+				Gunluk.deliver(c)
+			"yaris":
+				was += 400 * Game.level()
+				Game.finish_race(c, {"c": c}, "fun", 0, true)
+		check(Gunluk.data().done and Game.s.cash == was + won, "%s biter, yazan para gelir: %d, %d" % [k, Game.s.cash - was, won])
+		Gunluk.mark(k)
+		if k != "incele" and Game.s.cash != was + won:
+			check(false, k + " iki kere ödüyor")
+	check(Gunluk.news.size() == Gunluk.RATE.size() and Gunluk.news.any(func(t): return t.contains("İkramiyen")), "beşinci işte ikramiye")
+	Gunluk.news.clear()
+	# Saklayan satıcı dürüst sayılmaz
+	Gunluk.make("sat")
+	var d := Game.make_car("cekirge")
+	d.defects = ["gearbox"]
+	d.known = ["gearbox"]
+	Game.s.garage = [d]
+	Game.sell(d, {"name": "Deneme", "offer": 90000, "seen": []})
+	check(not Gunluk.data().done, "kusuru saklayan satış sayılmaz")
+	# Yadigâr
+	check(not Gunluk.charm(), "Yadigâr yokken etkisi yok")
+	Game.heirloom()
+	var y: Dictionary = Game.s.garage[-1]
+	check(Gunluk.charm() and Game.power(y) > 72 and Game.power(Game.make_car("cekirge")) < 60, "Yadigâr alıcıya güven verir, motoru daha güçlü: %d beygir" % Game.power(y))
+	y.defects = ["dirt"]
+	check(not Gunluk.charm(), "kirli Yadigâr göz doldurmaz")
+	y.defects = []
+	y["out"] = [900.0, 0.0, 0.0]
+	check(not Gunluk.charm(), "uzaktaki Yadigâr'ı alıcı görmez")
+	check(Gunluk.cheer() and not Gunluk.cheer(), "mahalle günde bir kere selamlar")
+	# Eski kayıt
+	var old: Dictionary = JSON.parse_string(JSON.stringify(Game.s))
+	old.erase("is")
+	Game._open(old)
+	check(Gunluk.data().kind == "" and Gorev.daily().is_empty(), "eski kayıtta günlük iş sabah başlar")
+	Game.next_day()
+	check(Gunluk.data().kind != "", "ertesi sabah iş gelir")
 	Game.new_game()
 
 ## Hikâyede verilen cevaplar sonradan karşına çıkar: metin, para ve kalıcı fark.
@@ -1836,13 +1938,14 @@ func _rules() -> void:
 	check(Game.s.garage.size() == n, "araba hurdaya verilir")
 
 ## Ekonomi dengesi: iki farklı oyuncu 40 gün oynar. Dikkatli olan bakar, sorar, tamir eder, alet alır; öteki ilk fiyata alıp satar.
-func _simulate(label: String, careful: bool) -> void:
+func _simulate(label: String, careful: bool, mid := false) -> void:
 	var ends := []
 	var lv := 0.0
 	var loans := 0
 	var track := {}
 	const N := 40
 	var deals := [0, 0, 0, 0]
+	var paid := 0.0
 	for run in N:
 		Game.rng.seed = 1000 + run
 		Game.new_game()
@@ -1851,12 +1954,14 @@ func _simulate(label: String, careful: bool) -> void:
 				if Game.s.garage.size() >= Game.slots() or c.ask * 0.9 > Game.s.cash:
 					continue
 				if careful:
-					for sp in ["engine", "exhaust", "under", "seat", "obd", "hood", "door", "wheels"]:
+					# Orta oyuncu üç yere bakar, şasi sorgulatmaz, kâr payını az bırakır.
+					for sp in (["engine", "exhaust", "wheels"] if mid else ["engine", "exhaust", "under", "seat", "obd", "hood", "door", "wheels"]):
 						Game.inspect(c, sp)
-					Game.query(c, "hepsi")
+					if not mid:
+						Game.query(c, "hepsi")
 					for d in c.known:
 						Game.argue(c, d)
-					var limit: float = Game.known_value(c) * 0.88
+					var limit: float = Game.known_value(c) * (0.97 if mid else 0.92)
 					for t in 3:
 						var want: int = int(minf(limit, (c.counter if c.counter > 0 else c.ask * 0.85)))
 						if Game.offer(c, want) != "counter" or c.counter > limit:
@@ -1882,6 +1987,7 @@ func _simulate(label: String, careful: bool) -> void:
 				if not b.is_empty():
 					var p := Game.sell(c, b)
 					deals[0] += 1
+					paid += c.paid + c.spent
 					deals[1] += int(p < 0)
 					deals[2 + int(p < 0)] += p
 			Game.next_day()
@@ -1895,8 +2001,16 @@ func _simulate(label: String, careful: bool) -> void:
 		var l: Array = track[k].map(func(q): return q[1])
 		l.sort()
 		print("    %d. gün: seviye %.1f, varlık %s" % [k, track[k].reduce(func(x, q): return x + q[0], 0.0) / N, Data.money(l[N / 2])])
+	var gain: float = 100.0 * (deals[2] + deals[3]) / maxf(paid, 1)
+	print("    araba başına ortalama yüzde %.1f, %.1f satış" % [gain, deals[0] / float(N)])
 	print("    satışların yüzde %d'i zararına, ortalama kâr %s, ortalama zarar %s" % [100 * deals[1] / maxi(deals[0], 1), Data.money(deals[2] / maxi(deals[0] - deals[1], 1)), Data.money(deals[3] / maxi(deals[1], 1))])
 	print("  %s oyuncu, 40 gün: ortanca varlık %s, en kötü %s, en iyi %s, seviye %.1f, borçlu %d/%d" % [label, Data.money(ends[N / 2]), Data.money(ends[0]), Data.money(ends[-1]), lv / N, loans, N])
+	if mid:
+		var bad: float = 100.0 * deals[1] / maxi(deals[0], 1)
+		check(gain > 4 and gain < 11 and bad > 20 and bad < 42, "orta oyuncu az kazanır, her üç satıştan biri zarar: yüzde %.1f, yüzde %d zararına" % [gain, bad])
+		check(loans <= N / 4, "orta oyuncu batmaz")
+	elif careful:
+		check(gain < 20, "dikkatli oyuncu bile çok kazanmaz")
 	if careful:
 		check(ends[N / 2] > Game.START_CASH * 2 and lv / N > 5 and lv / N < 22, "dikkatli oyuncu yavaş yavaş kazanır")
 	else:

@@ -309,6 +309,7 @@ func missions() -> void:
 	if q.has("pos"):
 		rows.append(m.button("Yol tarifi", func(): m.harita.show_place(q.id), m.YELLOW))
 	m.body.add_child(m.card(rows, Color("fff3cf")))
+	_daily()
 	m.body.add_child(m.label("Ana görevler: dedenin arabası Yadigâr", 33, m.INK, true))
 	for i in Story.SAGA.size():
 		var c: Dictionary = Story.SAGA[i]
@@ -317,6 +318,57 @@ func missions() -> void:
 		m.body.add_child(m.card([m.row([Ikon.make("kupa" if was else ("gorev" if on else "kilit"), 60), _lines([m.label("%d. %s" % [i + 1, c.title], 32, m.INK if was or on else m.MUTED, true), m.label("Bitti" if was else ("Seviye %d. Ödül: %s" % [c.level, Story.reward(i)]), 26, m.GREEN if was else m.MUTED)])], 16)], Color("eef6ea") if was else Color("fffdf7")))
 	m.body.add_child(m.card([m.row([Ikon.make("dag", 60), _lines([m.label("Zirve: dağdaki araba", 32, m.INK, true), m.label("Bitti" if Zirve.done() else ("Adım %d / %d" % [Zirve.step() + 1, Zirve.STEPS.size()] if Zirve.live() else "Seviye %d olunca başlar. 12 adım, ödülü satılmayan arazi arabası." % Zirve.OPEN), 26, m.MUTED)])], 16)]))
 	m.foot.add_child(m.button("Geri", m.back, m.PETROL))
+
+## Bugünün küçük işi ve beşlik ikramiye.
+func _daily() -> void:
+	m.body.add_child(m.label("Bugünün işi", 33, m.INK, true))
+	var q := Gorev.daily()
+	if q.is_empty():
+		m.body.add_child(m.card([m.label("İlk arabanı satınca her sabah yeni bir iş gelir.", 30, m.MUTED)]))
+		return
+	var rows := [m.row([Ikon.make("kupa" if q.done else q.icon, 84), _lines([m.label(q.title, 35, m.INK, true), m.label("Bitti! Yarın sabah yenisi gelecek." if q.done else q.text, 28, m.GREEN if q.done else m.INK)])], 18)]
+	if not q.done:
+		if q.need > 1:
+			var b: ProgressBar = m._bar(Color("2f9d5b"), 16)
+			b.value = float(q.n) / q.need
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			b.size_flags_stretch_ratio = 6
+			rows.append(m.row([b, m._right(m.label("%d / %d" % [q.n, q.need], 28, m.MUTED, true))], 12))
+		rows.append(m.row([Ikon.make("hediye", 46), m.label("Ödülün: " + q.gift, 29, Color("2f7d4f"), true)], 14))
+		rows.append(m.row([Ikon.make("sure", 46), m.label("Ne kadar sürer: " + q.time, 29)], 14))
+		var c := Gunluk.ready()
+		if q.has("pos"):
+			rows.append(m.button("Yol tarifi", func(): m.harita.show_place("gunluk"), m.YELLOW))
+		elif not c.is_empty():
+			rows.append(m.button("Arabayı teslim et: %s" % Data.money(Gunluk.offer(c)), _hand_over.bind(c), m.GREEN))
+	m.body.add_child(m.card(rows, Color("eef6ea") if q.done else Color("e6f0fb")))
+	var n: int = Gunluk.BONUS - Gunluk.steps_left()
+	var pips := []
+	for i in Gunluk.BONUS:
+		var p := Ikon.make("yildiz", 50)
+		p.modulate = Color.WHITE if i < n else Color(0.35, 0.35, 0.35, 0.28)
+		pips.append(p)
+	var stars_ := HBoxContainer.new()
+	stars_.add_theme_constant_override("separation", 4)
+	for p in pips:
+		stars_.add_child(p)
+	stars_.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	m.body.add_child(m.card([m.row([stars_, m.label("%d iş daha: %s ikramiye" % [Gunluk.steps_left(), Data.money(Gunluk.bonus())], 29, m.INK, true)], 18)]))
+
+func _hand_over(c: Dictionary) -> void:
+	var k := Game.profit_at(c, Gunluk.offer(c))
+	m.ask("%s teslim alacak" % Gunluk.data().who, "%s için %s veriyor. %s: %s." % [Data.MODELS[c.model].name, Data.money(Gunluk.offer(c)), "Kârın" if k >= 0 else "Zararın", Data.money(absi(k))], [["Sat, hayrını görsün", func():
+		if Gunluk.deliver(c) == 0 and c in Game.s.garage:
+			m.toast("Araba garajda olmalı.")
+			return
+		m.forget(c)
+		m.cur = {}
+		m.play("cash")
+		if m.town:
+			m.town.city.sync()
+		m._hud()
+		m.go("gorev")], ["Kalsın", Callable()]])
 
 ## Zirve: dağdaki arabanın defteri.
 func summit() -> void:

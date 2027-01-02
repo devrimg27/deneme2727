@@ -44,6 +44,8 @@ const SOKAK := ["Beyaz", "Füme", "Gümüş", "Siyah", "Beyaz", "Gece mavisi", "
 func _car(id: int, model: String, i: int) -> Dictionary:
 	return {"id": id, "model": model, "color": SOKAK[(i * 5 + 1) % SOKAK.size()], "defects": ["dirt"] if i % 4 == 0 else [], "plate": "34 %s%s %d" % [char(65 + i * 7 % 26), char(65 + i * 11 % 26), 210 + i * 37]}
 
+var daily := "" # sokakta kurulu günlük iş
+
 ## Kaldırım kenarına bırakılmış arabalar.
 var parked := []
 
@@ -213,6 +215,7 @@ func sync() -> void:
 	_ustalar()
 	Yayla.scene(self)
 	Zirve.scene(self)
+	Gunluk.scene(self)
 	var deal: Dictionary = Game.s.get("cafe", {}).get("deal", {})
 	if not deal.is_empty():
 		var at := Venue.car_spot()
@@ -371,11 +374,13 @@ func step(dt: float, me: Vector3, cars_only := false) -> void:
 			_drop(q)
 		elif d < NEAR and q.car == null and not busy and not (World.lite and q.get("ek", false)):
 			busy = true
-			q.car = Car.new().build(q.c, true)
+			q.car = Car.new().build(q.c, not q.has("kaput"))
 			q.car.refresh(q.c)
 			add_child(q.car)
 			q.car.position = q.pos
 			settle(q.car, q.angle)
+			if q.get("kaput", false): # yolda kalan: kaputu açık
+				q.car.open_hood(true)
 			if q.has("cop"):
 				_bar(q.car, "polis")
 	for i in range(turn % 6, folk.size(), 6):
@@ -1731,6 +1736,20 @@ func _walk(a: Dictionary, dt: float, me: Vector3) -> void:
 		for o in traffic:
 			if o.pos.distance_to(mid) < 8 and o.v > 1.5:
 				go = false
+	# Yadigâr geçerken durur, döner, el sallar; birkaç saniye sonra yoluna gider.
+	var near_idol: bool = idol != Vector3.INF and a.man != null and not a.cross and a.pos.distance_to(idol) < 12.0
+	if near_idol and a.get("star", 0.0) < 4.0:
+		a["star"] = a.get("star", 0.0) + dt
+		go = false
+		if a.v < 0.1:
+			var to: Vector3 = idol - a.man.position
+			a.man.rotation.y = lerp_angle(a.man.rotation.y, atan2(to.x, to.z), minf(1, dt * 5))
+			if not a.get("hi", false):
+				a["hi"] = true
+				a.man.gesture("salla" if a.man.ap.has_animation("salla") else "evet")
+	elif a.has("star") and a.pos.distance_to(idol) > 40.0:
+		a.erase("star")
+		a.erase("hi")
 	a.v = move_toward(a.v, a.pace * (1.45 if Human.rain and a.man and a.man.brolly < 0 else 1.0) if go else 0.0, dt * 3)
 	var old: Vector3 = a.pos
 	_advance(a, a.v * dt)
@@ -1780,6 +1799,7 @@ func _walk(a: Dictionary, dt: float, me: Vector3) -> void:
 	a.man.tick(frame, far, _seen(a.man))
 
 var hazard_car := false
+var idol := Vector3.INF # Yadigâr sokakta dolaşırken nerede
 
 # --- Çarpışma ---
 static func in_box(p: Vector3, at: Vector3, angle: float, hx: float, hz: float) -> bool:

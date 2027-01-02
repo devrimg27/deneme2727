@@ -104,7 +104,7 @@ static func _hurry(c: Dictionary) -> void:
 		if not d in c.known:
 			c.known.append(d)
 	c.told = c.known.duplicate()
-	c.ask = Game._round(minf(c.ask, Game.real_value(c)) * Game.rng.randf_range(0.7, 0.8), 1000)
+	c.ask = Game._round(minf(c.ask, Game.real_value(c)) * Game.rng.randf_range(0.8, 0.9), 1000)
 	c.floor = c.ask * 0.95
 	c.patience = patience(c)
 

@@ -517,6 +517,7 @@ func _hud(dt: float) -> void:
 		m.toast("Geldin: " + goal_name)
 		set_goal(null)
 	m.story_stop(pos)
+	m.job_stop(pos)
 
 func draw_map(at: Vector3, f: float, dt: float) -> void:
 	map.visible = true
@@ -550,6 +551,9 @@ func draw_map(at: Vector3, f: float, dt: float) -> void:
 		var job := Gorev.now()
 		if job.has("pos"):
 			map.marks.append([job.pos, Color("d23a7a"), job.icon])
+		var day := Gunluk.stop()
+		if not day.is_empty():
+			map.marks.append([day.pos, Color("d23a7a"), "gorev"])
 		map.queue_redraw()
 
 var map_t := 0.0

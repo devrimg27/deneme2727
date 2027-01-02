@@ -1669,7 +1669,11 @@ func _clock(dt: float) -> void:
 		World.daylight(env, sun, night_at)
 		Ic.tone(get_tree(), env)
 		Cami.glow(get_tree(), night_at)
-	if screen in CALM and Game.level() > Game.s.level_seen:
+	if screen in CALM + ["drive"] and not Gunluk.news.is_empty():
+		play("cash")
+		ask("Aferin usta!", Gunluk.news.pop_front(), [["Bereket versin", Callable()]])
+		_hud()
+	elif screen in CALM and Game.level() > Game.s.level_seen:
 		_level_up()
 	elif not hurt.is_empty() and _hurt_step(dt):
 		pass
@@ -1815,6 +1819,77 @@ func story_stop(p: Vector3, near := 7.5) -> void:
 		actor = {"i": q.i, "q": man}
 	if p.distance_to(q.pos) < near:
 		_saga(q.i)
+
+## Günlük işin durağı: emaneti al, teslim et ya da yolda kalana yardım et.
+var job_told := false
+func job_stop(p: Vector3, near := 4.5) -> void:
+	var q := Gunluk.stop()
+	if q.is_empty() or modal.visible or veil:
+		return
+	var d: float = p.distance_to(q.pos)
+	if d > near + 8.0:
+		job_told = false
+	if d > near or job_told:
+		return
+	job_told = true
+	if outside.goal != null and outside.goal.distance_to(q.pos) < 1:
+		outside.set_goal(null)
+	var g := Gunluk.data()
+	play("mesaj")
+	if g.kind == "kurye":
+		var e: Array = Gunluk.ERRANDS[g.i]
+		if int(g.n) == 0:
+			ask(e[1], "“Tam zamanında geldin! Şunu %s götürür müsün? Dikkat et: %s.”" % [Gunluk._dat(e[5]), e[3]], [["Aldım, yola çıkıyorum", func():
+				Gunluk.mark("kurye")
+				Game.commit()
+				job_told = false
+				play("good")
+				outside.set_goal(Gunluk.stop().pos, Gunluk.stop().name)
+				toast("Yol çizildi, mavi çizgiyi izle.")], ["Sonra", Callable()]])
+		else:
+			ask(e[5], "“Oh, %s geldi demek! Eline sağlık, çok beklemiştim.”" % e[3], [["Buyur, teslim", func():
+				Gunluk.mark("kurye")
+				Game.commit()]])
+		return
+	var e: Array = Gunluk.STUCK[g.i]
+	var by_car: bool = screen == "drive" or town.city.stands.values().any(func(x): return x.mine and x.pos.distance_to(q.pos) < 30.0)
+	if not by_car:
+		ask(e[0], "“%s”\n\nAlet çantan arabanda. Kendi arabanla gel." % e[3], [["Arabamla gelirim", Callable()]])
+		return
+	ask(e[0], "“%s”" % e[3], [[e[4], func():
+		curtain(e[4], func():
+			Game.tick(12)
+			Gunluk.mark("yardim")
+			Game.commit()
+			Gunluk.fixed(town.city)
+			play("ratchet")
+			_hud())], ["Acelem var", Callable()]])
+
+## Yadigâr sokakta: insanlar döner bakar, arabalar selam verir, duranın yanına gelip fotoğraf isterler.
+var honk_t := 5.0
+func _idol(v: float, dt: float) -> void:
+	var on: bool = cur.get("yadigar", false) and trip != "test"
+	town.city.idol = car_node.position if on else Vector3.INF
+	if not on:
+		return
+	var some: Array = town.city.walkers.filter(func(w): return w.man and w.man.visible and w.pos.distance_to(car_node.position) < 12.0)
+	honk_t -= dt
+	if honk_t <= 0:
+		honk_t = randf_range(9, 18)
+		for a in town.city.traffic:
+			if a.car and a.crash <= 0 and a.pos.distance_to(car_node.position) < 22.0:
+				town.city.honked.emit(a.pos, a.c.model)
+				break
+	if some.is_empty() or v > 45:
+		return
+	if Gunluk.cheer():
+		toast("“Osman Usta'nın arabası bu! Yadigâr geri dönmüş!” Mahalle seni selamlıyor.", 4)
+	elif v < 2 and trip_m > 80 and Gunluk.may_pose() and some.any(func(w): return w.pos.distance_to(car_node.position) < 7.0):
+		drive.set_velocity(Vector2.ZERO)
+		ask("Bir fotoğraf?", "Yoldan geçen biri Yadigâr'ın yanında durdu.\n\n“Dedem bu arabayı anlatırdı. Yanında bir fotoğraf çektirebilir miyim?”", [["Tabii, geç yanına", func():
+			Gunluk.posed(true)
+			play("good")
+			toast("Fotoğraf mahallede elden ele dolaştı. İtibarın arttı.", 3)], ["Acelem var", func(): Gunluk.posed(false)]])
 
 func _actor_off() -> void:
 	if not actor.is_empty() and town:
@@ -2460,6 +2535,8 @@ func _s_garage() -> void:
 			Game.put_away(c)
 			toast("%s koleksiyonda. Mağazadaki paketinden geri getirirsin." % Data.MODELS[c.model].name, 3)
 			go("garage"), Color("e6d9b8")))]))
+		if c.get("yadigar", false):
+			body.add_child(label("Alıcılar onu görünce sana güveniyor, %3 fazla veriyor." if Gunluk.charm() else "Bakımlı hâlde dükkânda durursa alıcılar sana daha çok güvenir, %3 fazla verir.", 29, GREEN if Gunluk.charm() else MUTED))
 	elif c.listed > 0:
 		body.add_child(button("Alıcılar (%d)   İlan: %s" % [c.buyers.size(), Data.money(c.listed)], func(): go("buyers"), GREEN))
 	else:
@@ -3463,6 +3540,8 @@ func start_drive(c: Dictionary, from := [], why := "free") -> void:
 	town.dogu.lap = -1.0
 	_shadow(70)
 	show_car(c)
+	if c.get("yadigar", false):
+		Human.party() # el sallama hareketi
 	drive = CarPhysics.new().setup(c, car_node.base)
 	crash_fx = 0.0
 	if kaza:
@@ -3663,6 +3742,8 @@ func _drive_step(dt: float) -> void:
 	dials.radar = town.rules.radar_ahead(car_node.position)
 	if v < 6 and trip != "test":
 		story_stop(car_node.position, 15.0)
+		job_stop(car_node.position, 11.0)
+	_idol(v, dt)
 	# ABS ayağın altında titrer; kilitlenen tekeri oyuncu ilk seferinde anlasın.
 	if drive.pulse and v > 12 and Engine.get_process_frames() % 6 == 0:
 		Game.buzz(18)

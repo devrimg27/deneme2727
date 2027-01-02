@@ -110,6 +110,8 @@ func begin(car_: Dictionary, buyer: Dictionary) -> void:
 		man.position = at + (away - at) * 0.6
 	man.foot = func(_i): m.steps.hit(m.world.surface(man.position), man.speed, maxf(0.0, man.position.distance_to(me) - 1.0))
 	m.go("visit", c)
+	if home and Gunluk.charm():
+		m.toast("%s dükkânda Yadigâr'ı gördü, yüzü güldü." % b.name, 3)
 	Konus.say(line, look_of(b.name), "visit")
 	m.tip("visit", "Necati Usta", "Alıcı geldi! Arabanın etrafını dolaşıp bakacak, gördüğü kusuru yüzüne söyleyecek.\n\nSonra pazarlık başlar. Her lafına cevap verebilirsin; itibarın yüksekse sana inanır, teklifini artırır.")
 

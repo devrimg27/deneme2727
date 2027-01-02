@@ -2428,6 +2428,35 @@ func _part_story() -> void:
 	await frames(3)
 	close()
 	await snap("195_telefon")
+	# Günlük iş: kurye iki durakta tamamlanır, parası gelir
+	Game.s.sold = maxi(Game.s.sold, 1)
+	Gunluk.make("kurye")
+	m.town.city.sync()
+	m.go("gorev")
+	await frames(3)
+	expect(find_label("Bugünün işi") and find_label(Gunluk.title()), "günlük iş görevler sayfasında")
+	await snap("195_gunluk")
+	await press("Yol tarifi")
+	expect(m.harita.visible and m.outside.goal.distance_to(Gunluk.stop().pos) < 1, "günlük işin yolu çizilir")
+	m.harita.close()
+	var was_cash: int = Game.s.cash
+	var won := Gunluk.prize() + (Gunluk.bonus() if Gunluk.steps_left() == 1 else 0)
+	for b in ["Aldım", "Buyur"]:
+		m.outside.enter(Gunluk.stop().pos, 0.0)
+		await wait_veil()
+		for i in 60:
+			await frames(5)
+			if m.modal.visible:
+				break
+		await snap("195_gunluk_" + b.to_lower())
+		await press(b)
+	expect(Gunluk.data().done and Game.s.cash == was_cash + won, "emanet teslim edilir, para gelir")
+	for i in 40:
+		await frames(5)
+		if m.modal.visible:
+			break
+	expect(find_label("Bugünün işi bitti"), "iş bitince haber verilir")
+	await press("Bereket")
 	m.go("hikaye")
 	await snap("196_yadigar")
 	# Eski cevapların izleri: en uzun bölümler ekrana sığmalı

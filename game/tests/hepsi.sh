@@ -8,7 +8,7 @@ export GODOT OUT
 one() {
 	name=$1
 	case $name in
-		kurallar|mezat|dikkatli|dikkatsiz|para) scene=tests; export PART=$name ;;
+		kurallar|mezat|dikkatli|orta|dikkatsiz|para) scene=tests; export PART=$name ;;
 		*) scene=$name ;;
 	esac
 	start=$SECONDS
@@ -30,7 +30,7 @@ one() {
 	fi
 }
 export -f one
-printf '%s\n' ${TESTS:-insan bina kapak garaj fizik takla dikkatli kurallar traffic sollama ambulans dikkatsiz mezat para kural fren mekan dogu yon yaya engel hava yayla zirve lunapark yer inis} | xargs -P "${JOBS:-3}" -I{} bash -c 'one {}'
+printf '%s\n' ${TESTS:-insan bina kapak garaj fizik takla dikkatli orta kurallar traffic sollama ambulans dikkatsiz mezat para kural fren mekan dogu yon yaya engel hava yayla zirve lunapark yer inis} | xargs -P "${JOBS:-3}" -I{} bash -c 'one {}'
 if [ -e "$OUT/kirik" ]; then
 	echo "SONUÇ: bozulan bir şey var. Ayrıntı: $OUT"
 	exit 1
