@@ -9,7 +9,8 @@ const GOZ := Vector3(0, 1.27, 0.09)
 
 static func _eye(model: String) -> Vector3:
 	var d: Dictionary = CarMeta.M[model]
-	return Vector3(d.steer[0] - 0.55, minf(d.steer[1] + 0.34, d.top - 0.235), d.steer[2])
+	# Gözü güneşliğin altında kalır; dar arabada dirseği kapıdan çıkmasın diye biraz ortaya oturur.
+	return Vector3(d.steer[0] - 0.58, minf(d.steer[1] + 0.3, d.top - 0.31), signf(d.steer[2]) * minf(absf(d.steer[2]), d.side - 0.41))
 
 static func _doll(pose: String, who: String) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
@@ -35,7 +36,7 @@ static func _put(car: Car, pose: String, who: String, at: Vector3) -> void:
 	car.chassis.add_child(d)
 	d.name = "sofor"
 	# Alçak arabada insan biraz küçülmez, koltuğa gömülür; çok alçakta hafifçe ufalır.
-	var k := clampf(at.y / 1.06, 0.88, 1.0)
+	var k := clampf(at.y / 1.1, 0.85, 1.0)
 	d.basis = Basis(Vector3.UP, PI / 2).scaled(Vector3.ONE * k)
 	d.position = at - d.basis * GOZ
 
