@@ -1,0 +1,9 @@
+.godot/
+build/
+*.tmp
+/android/
+addons/admob/ios/bin/
+*.keystore
+!android_key/debug.keystore
+*.jks
+__pycache__/

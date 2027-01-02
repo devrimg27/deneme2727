@@ -1,0 +1,135 @@
+# iPhone denemesi: GitHub'ın Mac'inde derler, sanal iPhone'da açıp ekran görüntüsü alır.
+# İmzasızdır. hurdadan-zirveye.ipa dosyası bilgisayardaki Sideloadly ile, ücretsiz Apple hesabıyla imzalanıp iPhone'a kurulabilir (7 gün çalışır).
+name: iPhone denemesi
+
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/ios.yml', 'game/tools/ios_*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: false # gerçek iPhone derlemesi uzun sürer, yarıda kesilmesin
+
+jobs:
+  iphone:
+    name: ${{ matrix.ad }}
+    # Reklam eklentisinin sanal iPhone dosyası Intel içindir, o yüzden ikinci iş Intel'li Mac'te döner.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { ad: Gerçek iPhone derlemesi, mac: macos-26, sanal: false }
+          - { ad: Sanal iPhone'da açma, mac: macos-15-intel, sanal: true }
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 60
+    env:
+      GODOT_V: 4.8-stable
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Godot'yu ve iPhone şablonunu indir
+        run: |
+          cd "$RUNNER_TEMP"
+          base=https://github.com/godotengine/godot/releases/download/$GODOT_V
+          app=Godot_v${GODOT_V}_macos.$(uname -m).zip # 4.8'den beri Intel ve Apple işlemci için ayrı
+          tpz=Godot_v${GODOT_V}_export_templates.tpz
+          curl -fsSL --retry 4 -O "$base/$app" -O "$base/$tpz" -O "$base/SHA512-SUMS.txt"
+          grep -e " $app\$" -e " $tpz\$" SHA512-SUMS.txt | shasum -a 512 -c -
+          unzip -q "$app"
+          t="$HOME/Library/Application Support/Godot/export_templates/4.8.stable"
+          mkdir -p "$t" bin
+          unzip -qj "$tpz" templates/ios.zip templates/version.txt -d "$t"
+          ln -s "$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" bin/godot
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          rm "$app" "$tpz"
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          xcodebuild -version
+      - uses: actions/cache@v4
+        with:
+          path: game/.godot/imported
+          key: import-mac-${{ runner.arch }}-${{ env.GODOT_V }}-${{ hashFiles('game/models/**', 'game/audio/**', 'game/tools/*.gd') }}
+      - name: Oyun dosyalarını hazırla
+        run: godot --headless --path game --import 2>&1 | tail -20
+      - name: Sahneleri kayıpsız küçült
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" -q install zstandard
+          "$RUNNER_TEMP/venv/bin/python" -I game/tools/sahne_sikistir.py game
+      - name: Xcode projesini çıkar
+        # Takım kimliği burada yalnız boş geçilmesin diye var; imza atılmıyor.
+        run: |
+          TEAM=0000000000 sh game/tools/ios_hazirla.sh > export.log 2>&1 || { tail -40 export.log; exit 1; }
+          grep -E "ERROR|WARNING" export.log | sort | uniq -c | head -20 || true
+          ls -la game/build/ios
+      - name: Gerçek iPhone için derle (imzasız)
+        if: ${{ !matrix.sanal }}
+        run: |
+          cd game/build/ios
+          set -o pipefail
+          xcodebuild -project al-sat-usta.xcodeproj -scheme al-sat-usta -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build \
+            > "$RUNNER_TEMP/iphone.log" 2>&1 || { grep -nE "error:|Undefined|ld:" -A3 "$RUNNER_TEMP/iphone.log" | head -60; tail -30 "$RUNNER_TEMP/iphone.log"; exit 1; }
+          app=$(find "$RUNNER_TEMP/dd/Build/Products" -maxdepth 2 -name '*.app' | head -1)
+          du -sh "$app"; file "$app/$(basename "$app" .app)" || ls "$app"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$app" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry hurdadan-zirveye.ipa Payload && ls -la hurdadan-zirveye.ipa)
+      - uses: actions/upload-artifact@v4
+        if: ${{ !matrix.sanal }}
+        with:
+          name: hurdadan-zirveye-iphone
+          path: ${{ runner.temp }}/ipa/hurdadan-zirveye.ipa
+          retention-days: 30
+      - name: Sanal iPhone için derle
+        if: ${{ matrix.sanal }}
+        run: |
+          cd game/build/ios
+          # Godot 4.8'in sanal iPhone dosyası Intel, içindeki AccessKit (ekran okuyucu) ise yalnız Apple işlemci içindir.
+          # Yalnız bu denemede Intel tarafına boş bir AccessKit konur; gerçek iPhone derlemesi asıl dosyayı kullanır.
+          ak=$(ls AccessKit.xcframework/*simulator/libaccesskit.a)
+          (nm -gU "$ak" 2>/dev/null || true) | awk '$2 == "T" && $3 ~ /^_accesskit_/ { print "long " substr($3, 2) "(void) { return 0; }" }' | sort -u > "$RUNNER_TEMP/bos.c"
+          [ "$(wc -l < "$RUNNER_TEMP/bos.c")" -gt 100 ]
+          xcrun -sdk iphonesimulator clang -target x86_64-apple-ios15.0-simulator -c "$RUNNER_TEMP/bos.c" -o "$RUNNER_TEMP/bos.o"
+          ar rcs "$RUNNER_TEMP/bos.a" "$RUNNER_TEMP/bos.o"
+          lipo -create "$ak" "$RUNNER_TEMP/bos.a" -output "$RUNNER_TEMP/iki.a" && mv "$RUNNER_TEMP/iki.a" "$ak"
+          xcodebuild -project al-sat-usta.xcodeproj -scheme al-sat-usta -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/ds" ARCHS=x86_64 CODE_SIGNING_ALLOWED=NO build \
+            > "$RUNNER_TEMP/sanal.log" 2>&1 || { grep -nE "error:|Undefined|ld:" -A3 "$RUNNER_TEMP/sanal.log" | head -60; tail -30 "$RUNNER_TEMP/sanal.log"; exit 1; }
+      - name: Sanal iPhone'da aç
+        if: ${{ matrix.sanal }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/resim"
+          app=$(find "$RUNNER_TEMP/ds/Build/Products" -maxdepth 2 -name '*.app' | head -1)
+          id=$(xcrun simctl list devices available | grep "iPhone 1[67]" | grep -oE "[0-9A-F-]{36}" | tail -1)
+          xcrun simctl list devices available | grep "$id"
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b > /dev/null
+          xcrun simctl install "$id" "$app"
+          bas=$SECONDS
+          (xcrun simctl launch --console-pty "$id" com.alsatusta.oyun --accessibility disabled > "$RUNNER_TEMP/resim/oyun.log" 2>&1 &)
+          # Sanal iPhone ekran kartsız çizer, açılış dakikalar sürer: logo geçene kadar beklenir, takılırsa ne yaptığı yazılır.
+          for t in 60 300 600 900 1200 1500; do
+            while [ $((SECONDS - bas)) -lt $t ]; do sleep 1; done
+            xcrun simctl io "$id" screenshot "$RUNNER_TEMP/resim/$t.png" || true
+            p=$(pgrep -n al-sat-usta) && ps -o time=,rss= -p "$p" && { sample "$p" 2 -file "$RUNNER_TEMP/resim/is_$t.txt" > /dev/null 2>&1; echo "IS $t"; grep -m1 -A45 "Call graph" "$RUNNER_TEMP/resim/is_$t.txt" | cut -c1-170; } || true
+          done
+          # Küçük kopyalar kayda da yazılır, indirmeden bakılabilsin.
+          for t in 60 300 600 900 1200 1500; do
+            sips -s format jpeg -s formatOptions 45 -Z 900 "$RUNNER_TEMP/resim/$t.png" --out k.jpg > /dev/null && { echo "RESIM $t"; base64 -b 4000 -i k.jpg | sed 's/^/R64 /'; } || true
+          done
+          xcrun simctl spawn "$id" launchctl list | grep alsatusta || { echo "Oyun kapanmış"; kapandi=1; }
+          tail -60 "$RUNNER_TEMP/resim/oyun.log"
+          cp ~/Library/Logs/DiagnosticReports/*.ips "$RUNNER_TEMP/resim/" 2>/dev/null || true
+          exit ${kapandi:-0}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: iphone-deneme-${{ matrix.sanal && 'sanal' || 'gercek' }}
+          path: |
+            ${{ runner.temp }}/resim
+            ${{ runner.temp }}/*.log
+          retention-days: 7

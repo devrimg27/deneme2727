@@ -1,0 +1,4 @@
+
+# Yalnız bakıp karşılaştırmak için indirilen gerçek fotoğraflar: oyuna girmez, yollanmaz
+/referans/*
+!/referans/kaynak.md
