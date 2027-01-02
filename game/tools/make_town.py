@@ -259,9 +259,10 @@ def dress(o, u, n, W, y0, y1, look, shops, k):
             p0 = a + u * .066 * q + (n * w if q < 0 else 0); p1 = a + u * .066 * q + (0 if q < 0 else n * w)
             p0, p1 = (p1, p0) if (np.cross(p1 - p0, UP) @ (u * q)) < 0 else (p0, p1)
             B("tabela").q(p0 + UP * b, p1 + UP * b, p1 + UP * (b + h), p0 + UP * (b + h), [(x0 + .5, v0 + 1 / 16), (x0 + .5, v0), (x0, v0), (x0, v0 + 1 / 16)])
+    # Buradaki sarmaşık kaldırıldı (boncuk gibi duruyordu); zarlar yine atılır ki sonraki binaların yerleşimi değişmesin.
     if look["old"] and Z.random() < .35:
-        a = o + u * Z.choice([.3, W - .3]) + n * .12; y = .4
-        while y < y1 - Z.uniform(.5, 3): put("cali", *(a + u * Z.uniform(-.35, .35) + UP * y), Z.uniform(0, 6), Z.uniform(.34, .6)); y += .42
+        Z.choice([0, 1]); y = .4
+        while y < y1 - Z.uniform(.5, 3): [Z.random() for _ in range(3)]; y += .42
 
 def building(x0, x1, z0, z1, side, floors, look, shops=True):
     """side: her yüz için [boşluk, tür]; tür: yol, park, kor (bitişik), arka."""

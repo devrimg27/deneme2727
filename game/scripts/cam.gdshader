@@ -11,7 +11,7 @@ void vertex() {
 
 void fragment() {
 	FOG = sis;
-	float f = 0.2 + 0.7 * pow(1.0 - clamp(dot(normalize(CAMERA_POSITION_WORLD - wp), wn), 0.0, 1.0), 3.0);
+	float f = mix(0.3, 0.2, night) + 0.65 * pow(1.0 - clamp(dot(normalize(CAMERA_POSITION_WORLD - wp), wn), 0.0, 1.0), 3.0);
 	ALBEDO = mirror(CAMERA_POSITION_WORLD, wn, 0.0);
 	ALPHA = f;
 }
