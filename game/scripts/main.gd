@@ -881,6 +881,7 @@ func show_car(c: Dictionary) -> void:
 			car_node.transform = Transform3D.IDENTITY
 			car_node.chassis.rotation = Vector3.ZERO
 			car_node.remove_meta("tilt")
+			Sofor.leave(car_node)
 			car_node.lights(false, false)
 			car_node.cockpit(false)
 			car_node.cabin_light(false)

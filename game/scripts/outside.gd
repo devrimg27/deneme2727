@@ -26,6 +26,7 @@ var act_do := Callable()
 var sig := ""
 var line := ""
 var walk_v := 0.0
+var otobus := {} # içinde olduğun halk otobüsü (City.traffic)
 
 func build(ui: Control) -> void:
 	stick = Stick.new()
@@ -61,6 +62,7 @@ func city() -> City:
 ## Yürümeye başlar. at boşsa garajın önüne çıkar.
 func enter(at = null, yaw := 0.0) -> void:
 	m.set_world("town")
+	otobus = {}
 	if at != null:
 		pos = at
 		face = yaw
@@ -91,6 +93,40 @@ func door() -> void:
 	pos = m.world.town_pos(World.GARAGE.x, World.GARAGE.y) + Vector3(0, 0, 7.3)
 	face = 0.0
 	cyaw = 0.0
+
+## Halk otobüsüne binersin: cam kenarında oturur, hangi durakta istersen inersin.
+func bin_(a: Dictionary) -> void:
+	if int(Game.s.cash) < Durak.BILET:
+		m.toast("Otobüse paran yetmiyor.")
+		return
+	Game.s.cash -= Durak.BILET
+	Game._log("yol")
+	Game.commit()
+	m.play("cash")
+	otobus = a
+	a.car.otur(Otobus.BENIM, false)
+	cyaw = 0.0
+	cpitch = 0.2
+	m.toast("%s numaralı otobüstesin. Durakta düğmeye basıp inersin." % a.c.hat, 4)
+
+func in_() -> void:
+	var z: Dictionary = otobus.get("durakta", {})
+	if z.is_empty():
+		return
+	otobus = {}
+	pos = landing(z.pos + z.sag * 2.6)
+	face = atan2(z.sag.x, z.sag.z)
+	cyaw = face
+	cpitch = 0.22
+	m.toast("%s durağında indin." % z.ad, 2.5)
+
+func _yolda() -> void:
+	if not otobus in city().traffic or otobus.car == null and otobus.pos.distance_to(pos) > 30.0:
+		otobus = {}
+		pos = landing(pos)
+		return
+	pos = Vector3(otobus.pos.x, pos.y, otobus.pos.z)
+	face = otobus.get("angle", 0.0) + PI / 2
 
 ## İşyerlerinin kapı önü.
 func place_at(id: String) -> Vector3:
@@ -194,7 +230,7 @@ func step(dt: float) -> void:
 	me.visible = true
 	stick.visible = m.screen == "walk"
 	var walking: bool = m.screen == "walk" and not m.modal.visible and peek.is_empty()
-	var v := stick.vec if walking else Vector2.ZERO
+	var v := stick.vec if walking and otobus.is_empty() else Vector2.ZERO
 	if walking:
 		cyaw -= stick.look.x * 0.0055
 		cpitch = clampf(cpitch + stick.look.y * 0.004, -0.15, 0.9)
@@ -214,6 +250,8 @@ func step(dt: float) -> void:
 				pos += q
 		if not m.world.inside(pos):
 			pos -= go
+	if not otobus.is_empty():
+		_yolda()
 	pos.y = lerpf(pos.y, m.world.ground(pos), minf(1, dt * 15))
 	m.world.loose.nudge(pos, Vector3(sin(face), 0, cos(face)) * walk_v)
 	m.world.loose.step(pos, city().around(pos, 12.0) if not m.world.loose.free_.is_empty() else [])
@@ -244,7 +282,7 @@ func step(dt: float) -> void:
 	me.step(dt)
 	m.world.park.hold(me, dt)
 	m.social.follow(dt, pos)
-	city().hazards = [pos]
+	city().hazards = [pos] if otobus.is_empty() else []
 	city().hazard_car = false
 	for q in city().stands.values():
 		if q.mine:
@@ -303,6 +341,15 @@ func _camera(dt: float) -> void:
 		cam.global_transform = m.world.park.eye()
 		cam.fov = m.world.park.fov()
 		return
+	elif not otobus.is_empty() and otobus.car:
+		var o: Otobus = otobus.car
+		var d := Vector3(cos(cyaw) * cos(cpitch - 0.2), -sin(cpitch - 0.2), -sin(cyaw) * cos(cpitch - 0.2))
+		me.visible = false
+		cam.near = 0.05
+		cam.fov = 66.0
+		var goz: Vector3 = Otobus.KOLTUK[Otobus.BENIM] + Vector3(0.12, 1.18, 0)
+		cam.global_transform = o.chassis.global_transform * Transform3D(Basis.IDENTITY, goz).looking_at(goz + d)
+		return
 	elif m.screen == "atolye":
 		# Atölyenin içi: lift, arabalar ve çalışan ustalar karşıda.
 		var a := Tamir.inside()
@@ -340,6 +387,14 @@ func _context() -> void:
 	near = city().nearest(pos, 3.0)
 	act_do = Callable()
 	var t := ""
+	var hat := city().durak.binilir(pos) if otobus.is_empty() else {}
+	if not otobus.is_empty():
+		near = {}
+		act.text = "İn: %s" % otobus.durakta.ad if otobus.has("durakta") else "Otobüs yolda"
+		act.visible = true
+		if otobus.has("durakta"):
+			act_do = in_
+		return
 	if not near.is_empty() and near.man and near.man.position.distance_to(pos) < 2.4:
 		t = "Satıcıyla konuş"
 		act_do = func(): start_talk(near)
@@ -362,6 +417,9 @@ func _context() -> void:
 		var h := Zirve.near(pos)
 		t = Zirve.label(h)
 		act_do = func(): Zirve.talk(m, h)
+	elif not hat.is_empty():
+		t = "Otobüse bin: %s" % Data.money(Durak.BILET)
+		act_do = bin_.bind(hat)
 	elif pos.distance_to(at_garage()) < 3.5:
 		t = "Garaja gir"
 		act_do = func(): m.go("room")
