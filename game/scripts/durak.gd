@@ -299,7 +299,7 @@ func _kur(z: Dictionary) -> Node3D:
 		b.visibility_range_end = 60
 		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_yaz(b, r[0], Vector3(0, 0.15, 0.008), 0.00135, Color("fff4e0"))
-	_yaz(n, String(z.ad).to_upper(), Vector3(-0.3, 2.49, 0.743), 0.0012, Color.WHITE)
+	_yaz(n, Game.caps(String(z.ad)), Vector3(-0.3, 2.49, 0.743), 0.0012, Color.WHITE)
 	return n
 
 func _yaz(n: Node3D, t: String, at: Vector3, px: float, col: Color) -> void:

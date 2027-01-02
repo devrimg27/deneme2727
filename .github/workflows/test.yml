@@ -41,5 +41,7 @@ jobs:
           key: import-${{ env.GODOT_V }}-${{ hashFiles('game/models/**', 'game/audio/**', 'game/tools/*.gd') }}
       - name: Oyun dosyalarını hazırla
         run: timeout 1200 godot --headless --path game --import 2>&1 | tail -20
+      - name: İngilizcesi eksik yazı var mı
+        run: python3 game/tools/dil.py
       - name: Testleri çalıştır
         run: JOBS=4 bash game/tests/hepsi.sh

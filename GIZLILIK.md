@@ -1,6 +1,6 @@
 # Hurdadan Zirveye Gizlilik Metni
 
-Son güncelleme: 27 Aralık 2026
+Son güncelleme: 2 Ocak 2027 (English below)
 
 **Oyunun kendisi** adını, telefon numaranı, rehberini, konumunu ya da fotoğraflarını istemez. Oyun kaydın telefonunda durur. Android yedeklemen açıksa kaydın Google hesabındaki uygulama yedeğine de girer.
 
@@ -17,3 +17,25 @@ Son güncelleme: 27 Aralık 2026
 **Silme.** Oyunu silince telefondaki bütün veriler silinir. Google yedeğini Google hesabı ayarlarından silebilirsin.
 
 **İletişim.** Nexvorastudioss@gmail.com
+
+---
+
+# Hurdadan Zirveye Privacy Policy
+
+Last updated: January 2, 2027
+
+**The game itself** does not ask for your name, phone number, contacts, location or photos. Your save stays on your phone. If Android backup is on, your save is also included in the app backup of your Google account.
+
+**Ads.** In the store version, ads are shown by Google AdMob. For this, AdMob processes data such as the advertising ID, IP address, device information and interaction with ads. Where consent is required for personalized ads, you are asked first; you can change your choice in the game under "Settings > Save and privacy". Details: https://policies.google.com/technologies/partner-sites
+
+**Purchases** are made through Google Play or the App Store. Your card details never reach us; we only learn which pack you bought.
+
+**Race a friend.** You send the code yourself. It contains the name you typed, a random player number, your car's specs and your race time.
+
+**Write to us.** You send bug reports, ideas and questions from your own mail app; the game sends nothing by itself. Your phone model, Android version, memory, screen size, in-game day and level are added at the end of the mail; you see them before sending and can delete them. We receive your mail address and what you wrote, and use them only to answer you and fix the problem.
+
+**Children.** The game is not made for children under 13.
+
+**Deletion.** Deleting the game deletes all data on the phone. You can delete the Google backup from your Google account settings.
+
+**Contact.** Nexvorastudioss@gmail.com

@@ -77,7 +77,7 @@ func enter(near := {}) -> void:
 		came = {}
 	_kid_in()
 	sig = ""
-	m.world.board.text = "BUGÜN: %s\nYarış: %s\nMezat: %s\nKredi: %s\nKira: %s" % [Data.DAYS[Game.weekday()].to_upper(),
+	m.world.board.text = "BUGÜN: %s\nYarış: %s\nMezat: %s\nKredi: %s\nKira: %s" % [Game.caps(Data.DAYS[Game.weekday()]),
 		"bu akşam 20:00" if Game.weekday() in Data.RACE_DAYS and Game.unlocked("race") else ("yok" if Game.unlocked("race") else "seviye 6"),
 		("bugün" if Game.auction_in() == 0 else "%d gün sonra" % Game.auction_in()) if Game.unlocked("depot") else "seviye 10",
 		"yok" if Game.s.loan.is_empty() else "günde " + Data.money(Game.s.loan.daily), "günde " + Data.money(Game.rent())]
