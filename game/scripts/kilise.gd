@@ -161,8 +161,9 @@ static func robe(h: Human, c := Color("15151a"), plain := false) -> void:
 		return
 	# Başlık
 	var cap := Dress._on_head(h)
+	SacTel.under(h, true)
 	var p: Node3D = cap.get_meta("in")
-	var b: AABB = Cami._skull(h.sk, h.sk.find_children("*", "MeshInstance3D", true, false).filter(func(x): return x.skin != null))
+	var b: AABB = Cami._skull(h.sk, h.sk.find_children("*", "MeshInstance3D", true, false).filter(func(x): return x.skin != null and x.name != &"SacTel"))
 	var mid := Vector3(b.get_center().x, 0, b.get_center().z)
 	Dress._lathe(p, [[1.0, b.end.y - 0.07], [1.02, b.end.y - 0.02], [1.08, b.end.y + 0.075], [1.04, b.end.y + 0.085], [0.0, b.end.y + 0.088]], b.size.x / 2 + 0.014, b.size.z / 2 + 0.014, mid, Dress._cloth(c, 0.8))
 	# Haç ve zinciri
@@ -193,7 +194,8 @@ static func robe(h: Human, c := Color("15151a"), plain := false) -> void:
 static func imam(h: Human) -> void:
 	_dye(h, Color("4a4d50"))
 	var cap := Dress._on_head(h)
-	var b: AABB = Cami._skull(h.sk, h.sk.find_children("*", "MeshInstance3D", true, false).filter(func(x): return x.skin != null))
+	SacTel.under(h, true)
+	var b: AABB = Cami._skull(h.sk, h.sk.find_children("*", "MeshInstance3D", true, false).filter(func(x): return x.skin != null and x.name != &"SacTel"))
 	var y := b.end.y
 	Dress._lathe(cap.get_meta("in"), [[1.0, y - 0.06], [1.0, y - 0.02], [0.9, y + 0.006], [0.6, y + 0.02], [0.0, y + 0.024]], b.size.x / 2 + 0.01, b.size.z / 2 + 0.01, Vector3(b.get_center().x, 0, b.get_center().z), Dress._cloth(Color("f4f1ea")))
 

@@ -92,6 +92,7 @@ static func wear(h: Human, q := {}, bare := false) -> Human:
 		if is_instance_valid(n):
 			n.queue_free()
 	var add := []
+	SacTel.under(h, not bare and q.bas != "yok")
 	if not bare and q.bas != "yok":
 		add.append(_hat(h, q.bas, tone(q.bas_renk)))
 	if q.pelerin != "yok":
@@ -325,7 +326,7 @@ static func _brim(p: Node3D, c: Vector3, rx: float, rz: float, long: float, dir:
 
 static func _hat(h: Human, k: String, c: Color) -> Node3D:
 	if not _skull.has(h.who):
-		_skull[h.who] = {"b": Cami._skull(h.sk, h.sk.find_children("*", "MeshInstance3D", true, false).filter(func(x): return x.skin != null))}
+		_skull[h.who] = {"b": Cami._skull(h.sk, h.sk.find_children("*", "MeshInstance3D", true, false).filter(func(x): return x.skin != null and x.name != &"SacTel"))}
 	var b: AABB = _skull[h.who].b
 	var at := _on_head(h)
 	var p: Node3D = at.get_meta("in")

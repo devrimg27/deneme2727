@@ -164,6 +164,8 @@ func _build(name_: String) -> Human:
 				mt.cull_mode = BaseMaterial3D.CULL_DISABLED
 			elif mt.resource_name == "bas" or not World.lite:
 				m.set_surface_override_material(s, _deri(mt, who, mt.resource_name == "bas"))
+				if mt.resource_name == "bas" and not World.lite and SacTel.has(who):
+					SacTel.add(m, s, who)
 	ap = AnimationPlayer.new()
 	sk.get_parent().add_child(ap)
 	ap.root_node = NodePath("..")

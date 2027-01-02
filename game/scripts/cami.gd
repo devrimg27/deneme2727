@@ -189,7 +189,7 @@ static func apply(h: Human, q: Dictionary) -> void:
 static var ready_ := {}
 
 static func unshod(h: Human, who: String, cap: bool, c := Color("b9b4aa")) -> void:
-	var list: Array = h.sk.find_children("*", "MeshInstance3D", true, false).filter(func(x): return x.skin != null)
+	var list: Array = h.sk.find_children("*", "MeshInstance3D", true, false).filter(func(x): return x.skin != null and x.name != &"SacTel")
 	if not ready_.has(who):
 		ready_[who] = {"mesh": list.map(func(x): return _tall(x)), "cap": _skull(h.sk, list)}
 	for i in list.size():
@@ -215,6 +215,7 @@ static func unshod(h: Human, who: String, cap: bool, c := Color("b9b4aa")) -> vo
 			list[i].set_surface_override_material(k, sock)
 	if not cap:
 		return
+	SacTel.under(h, true)
 	var at := BoneAttachment3D.new()
 	at.bone_name = "Bip01 Head"
 	h.sk.add_child(at)
