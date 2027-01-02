@@ -27,6 +27,9 @@ var cash_l: Label
 var info_l: Label
 var bar: ProgressBar
 var sheet: PanelContainer
+var shop_b: Button
+## Mağaza ekranları: koyu zemin, tam genişlik.
+const SHOP := ["store", "pack"]
 var body: VBoxContainer
 var scroll: ScrollContainer
 var foot: HBoxContainer
@@ -1103,7 +1106,7 @@ func _pins() -> void:
 
 ## Sağ panelin genişliği; dar ekranda sahneye de yer kalsın.
 func sheet_w() -> float:
-	return clampf(ui.size.x * 0.44, 820, 960)
+	return ui.size.x - edge * 2 if screen in SHOP else clampf(ui.size.x * 0.44, 820, 960)
 
 ## Panelden arta kalan genişlik.
 func free_w() -> float:
@@ -1121,7 +1124,8 @@ func frame(d: float) -> void:
 ## Para kutusu solda, panel sağda. Metin satırları kesinleşince her karede yerine oturur.
 func _place(vs: Vector2) -> void:
 	hud.position = Vector2(edge, 14)
-	hud.size = Vector2(660, 0)
+	shop_b.visible = screen in ["walk", "room", "garage"]
+	hud.size = Vector2(800 if shop_b.visible else 660, 0)
 	var w := sheet_w()
 	var room_y := vs.y - 28 - 52 - (foot.get_combined_minimum_size().y + 18 if foot.get_child_count() > 0 else 18.0)
 	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, room_y)
@@ -1341,7 +1345,10 @@ func back() -> void:
 	elif screen == "fiyat":
 		phone.leave_price()
 	elif screen == "store":
-		go(get_meta("store_from", "apps"))
+		if get_meta("store_from", "apps") == "":
+			home()
+		else:
+			go(get_meta("store_from", "apps"))
 	elif screen == "pack":
 		go(get_meta("pack_from", "store"))
 	elif screen == "friends":
@@ -1510,7 +1517,16 @@ func _layout() -> void:
 	gear.custom_minimum_size = Vector2(108, 68)
 	gear.autowrap_mode = TextServer.AUTOWRAP_OFF
 	gear.add_theme_font_size_override("font_size", 27)
-	hv.add_child(row([cash_l, info_l, gear]))
+	shop_b = button("Mağaza", func():
+		if modal.visible or not auc.is_empty() or not ride.is_empty() or booting:
+			return
+		set_meta("store_from", "garage" if screen == "garage" else "")
+		go("store"), YELLOW)
+	shop_b.size_flags_horizontal = Control.SIZE_FILL
+	shop_b.custom_minimum_size = Vector2(132, 68)
+	shop_b.autowrap_mode = TextServer.AUTOWRAP_OFF
+	shop_b.add_theme_font_size_override("font_size", 27)
+	hv.add_child(row([cash_l, info_l, shop_b, gear]))
 	hv.add_child(bar)
 	hud.add_child(hv)
 
@@ -2062,7 +2078,7 @@ func go(name: String, c := {}) -> void:
 	foam.queue_redraw()
 	toast_l.modulate.a = 0
 	pad.visible = name == "drive"
-	hud.visible = not name in ["cami", "abdest", "kilise", "tanit", "kim", "lunapark"]
+	hud.visible = not name in ["cami", "abdest", "kilise", "tanit", "kim", "lunapark"] + SHOP
 	if not hud.visible:
 		note_b.visible = false
 	if name != "drive":
@@ -2105,6 +2121,7 @@ func draw_screen() -> void:
 	for n in body.get_children() + foot.get_children() + pins.get_children():
 		n.get_parent().remove_child(n)
 		n.queue_free()
+	sheet.add_theme_stylebox_override("panel", style(Phone.NIGHT if screen in SHOP else CREAM, 36, 26))
 	sheet.visible = true
 	call("_s_" + screen)
 
@@ -3801,6 +3818,7 @@ func _drive_step(dt: float) -> void:
 	dials.rpm = drive.rpm
 	dials.gear = pad.sel if pad.sel in ["P", "N"] else ("R" if drive.gear < 0 else str(drive.gear + 1))
 	dials.fuel = c.fuel
+	dials.heat = ctl.heat
 	dials.lamps = Lamba.of(c, drive) if ctl.on else []
 	_symptoms(v, brake)
 	dials.position = Vector2(edge, hud.size.y + 34)
@@ -3809,7 +3827,6 @@ func _drive_step(dt: float) -> void:
 		dials.set_meta("dolu", not cabin or dials.lamps != [])
 	var n := 0
 	out_b.visible = v < 4 and trip == "free"
-	horn_b.visible = not cabin
 	air_b.visible = c.get("ride", "stok") == "hava"
 	air_b.text = Data.AIR[posmod(c.get("air", 1) - 1, 3)][0]
 	gyro_b.lit = pad.gyro

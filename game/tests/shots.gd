@@ -863,6 +863,8 @@ func _part_money() -> void:
 	m.go("apps")
 	close()
 	expect(find_button(m.ui, "Mağaza") != null, "Mağaza herkese görünür")
+	# Köşe gölgesi ekranın önünde durur: gölgelendiricisi bozulursa ortada gri kare çıkar.
+	expect(m.lens.kose.material_override.shader.get_mode() == Shader.MODE_SPATIAL, "köşe gölgesi sağlam")
 	m.go("work", c)
 	close()
 	await frames(6)
@@ -899,7 +901,7 @@ func _part_money() -> void:
 	await frames(2)
 	await press("Mağaza")
 	await snap("92_magaza")
-	await press("İçine bak: 99")
+	await press("99")
 	await frames(3)
 	await snap("82_paket")
 	b.next = "iptal"
@@ -2921,15 +2923,18 @@ func _part_crash2() -> void:
 		await snap("78_hiz_%d" % v)
 		if v == 30.0:
 			expect(m.cam.fov > 68 and m.ctl.snd.loop_ruzgar.playing, "hızda görüş açılır, rüzgâr duyulur")
-	# Telefon ölçümü
-	m.go("room")
+	# Telefon ölçümü: bitince oyuncu kaldığı yerdedir
+	m.outside.enter(m.outside.place_at("mechanic") + Vector3(0, 0, 3))
+	await frames(3)
 	close()
+	var stood: Vector3 = m.outside.pos
 	var o := Olcum.run(m)
 	o.quick = 0.02
 	for i in 900:
 		await frames(1)
 		if not is_instance_valid(o):
 			break
+	expect(m.screen == "walk" and m.outside.pos.distance_to(stood) < 1.0, "ölçümden sonra oyuncu kaldığı yerde")
 	expect(m.modal.visible and find_label("Ölçüm bitti") and m.is_processing() and m.ui.visible and not get_viewport().disable_3d, "ölçüm biter, her şey geri gelir")
 	await press("Bize gönder")
 	expect(Bildir.draft.begins_with("Ölçüm") and Bildir.draft.split("\n").size() == 18, "ölçüm maile yazılır: " + Bildir.draft)

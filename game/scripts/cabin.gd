@@ -2,8 +2,8 @@ class_name Cabin
 extends Control
 ## Arabanın kumandaları: kontak, far, sinyal, silecek, radyo, cam, el freni. Düğmeler ekranda, etkisi arabada görünür.
 
-const KEYS := ["motor", "beam", "left", "hazard", "right", "hand", "wipe", "radio", "window", "dome", "washer", "horn"]
-const NAMES := {"motor": "Motor", "beam": "Far", "left": "Sol", "hazard": "Dörtlü", "right": "Sağ", "hand": "El freni", "wipe": "Silecek", "radio": "Radyo", "window": "Cam", "dome": "Lamba", "washer": "Fıskiye", "horn": "Korna"}
+const KEYS := ["motor", "beam", "left", "hazard", "right", "wipe", "radio", "window", "dome", "washer"]
+const NAMES := {"motor": "Motor", "beam": "Far", "left": "Sol", "hazard": "Dörtlü", "right": "Sağ", "wipe": "Silecek", "radio": "Radyo", "window": "Cam", "dome": "Lamba", "washer": "Fıskiye"}
 const SONGS := ["Kapalı", "Mahalle FM: Oyun havası", "Gece FM: Uzun yol", "Usta FM: Telli türkü"]
 
 var m
@@ -31,6 +31,15 @@ var clock := 0.0
 var blink := false
 var knobs := {}
 var start_b: Tus
+## Az kullanılan düğmeler (silecek, radyo, cam...) bu çekmecede durur.
+var more_b: Tus
+var more := false
+var hand_b: ElFreni
+## Park sensörü: önde ve arkada engele kalan yer, 0 uzak, 1 dibinde.
+var near := [0.0, 0.0]
+var near_t := 0.0
+var beep := 0.0
+var dock := Rect2()
 var view: SubViewport
 var dial_t := 0.0
 var seen := false # geçen karede içeriden mi bakılıyordu
@@ -59,11 +68,19 @@ func setup(main) -> void:
 		b.pressed.connect(tap.bind(k))
 		add_child(b)
 		knobs[k] = b
+	hand_b = ElFreni.new().setup()
+	hand_b.pressed.connect(tap.bind("hand"))
+	add_child(hand_b)
+	more_b = Tus.new().setup("more", "Daha")
+	more_b.pressed.connect(func():
+		say("dugme", -6)
+		more = not more)
+	add_child(more_b)
 	start_b = Tus.new().setup("motor", "MOTORU ÇALIŞTIR")
 	start_b.col = Color("ff4a36")
 	start_b.pressed.connect(tap.bind("motor"))
 	add_child(start_b)
-	for n in ["mars", "mars_uzun", "mars_yok", "tik", "tak", "dugme", "elfren", "silecek", "cam", "loop_ruzgar", "radyo1", "radyo2", "radyo3"]:
+	for n in ["mars", "mars_uzun", "mars_yok", "tik", "tak", "bip", "dugme", "elfren", "silecek", "cam", "loop_ruzgar", "radyo1", "radyo2", "radyo3"]:
 		var p := AudioStreamPlayer.new()
 		var w: AudioStreamWAV = load("res://audio/%s.wav" % n)
 		if n.begins_with("radyo") or n.begins_with("loop"):
@@ -375,6 +392,7 @@ func step(dt: float, inside: bool) -> void:
 		panel.material_override.albedo_color = Color.WHITE * lerpf(0.9, 0.5 if pale else 0.8, clampf(m.night_at, 0, 1))
 	seen = inside
 	_place(inside)
+	_sensor(dt, p.kmh())
 
 func lit(k: String) -> bool:
 	match k:
@@ -394,24 +412,82 @@ func lit(k: String) -> bool:
 func _place(inside: bool) -> void:
 	size = m.ui.size
 	# Direksiyonla pedalların arasındaki boşluk.
-	var a: float = m.edge + 520
-	var z: float = size.x - m.edge - 610
+	var a: float = m.edge + 440
+	var z: float = m.pad.lever().position.x - 6
 	mid = (a + z) / 2
-	var w := minf((z - a - 50) / 6.0, 150)
-	a = mid - w * 3 - 25
-	var y := size.y - 146
+	var per := 6 if inside else 5
+	var w := minf((z - a - 36 - (per - 1) * 8) / per, 136)
+	a = mid - (w * per + (per - 1) * 8) / 2
+	var y := size.y - 144
+	var open := inside and more
 	for i in KEYS.size():
 		var k: String = KEYS[i]
 		var b: Tus = knobs[k]
-		b.visible = i < 6 or inside
+		b.visible = i < 5 or open
 		b.disabled = k == "window" and glass_l.is_empty()
 		b.modulate.a = 0.4 if b.disabled else 1.0
 		b.size = Vector2(w, 122)
-		b.position = Vector2(a + (i % 6) * (w + 10), y - 128 * (i / 6)).round()
+		b.position = Vector2(a + (i % 5 + (0.5 if i >= 5 else 0.0)) * (w + 8), y - 134 * (i / 5)).round()
 		var l := lit(k)
-		b.col = Color("ff5a48") if k in ["hand", "hazard"] else (Color("4be07a") if k in ["left", "right", "motor"] else Color("f5b81c"))
+		b.col = Color("ff5a48") if k == "hazard" else (Color("4be07a") if k in ["left", "right", "motor"] else Color("f5b81c"))
 		b.lit = l
+	more_b.visible = inside
+	more_b.size = Vector2(w, 122)
+	more_b.position = Vector2(a + 5 * (w + 8), y).round()
+	more_b.lit = open or (inside and KEYS.slice(5).any(lit))
+	hand_b.on = hand
+	hand_b.size = Vector2(212, 92)
+	hand_b.position = m.pad.lever().position + Vector2(30, -128)
+	var d := Rect2(a - 18, y - 12 - (134 if open else 0), w * per + (per - 1) * 8 + 36, 146 + (134 if open else 0))
+	if d != dock:
+		dock = d
+		queue_redraw()
 	start_b.visible = not on and crank <= 0
 	start_b.size = Vector2(300, 226)
-	start_b.position = Vector2(mid - 150, size.y - (516 if inside else 388))
+	start_b.position = Vector2(mid - 150, size.y - 156 - 232 - (134 if open else 0))
 	start_b.lit = fmod(Time.get_ticks_msec() / 1000.0, 1.1) < 0.6
+
+## Orta düğmelerin altındaki cam levha.
+func _draw() -> void:
+	draw_style_box(Pad.panel(), dock)
+	if near[0] + near[1] <= 0.0:
+		return
+	# Park sensörü: arabaya tepeden bakış, dalgalar engel yaklaştıkça dolar.
+	var o := Vector2(m.edge + 494, dock.position.y - 128)
+	draw_style_box(Pad.panel(), Rect2(o - Vector2(62, 112), Vector2(124, 224)))
+	Ciz.line(self, o + Vector2(0, -24), o + Vector2(0, 24), Color("dfe7ec"), 20)
+	Ciz.line(self, o + Vector2(-12, -38), o + Vector2(12, -38), Color("dfe7ec"), 14)
+	Ciz.line(self, o + Vector2(-12, 38), o + Vector2(12, 38), Color("dfe7ec"), 14)
+	for x in [-14, 14]:
+		Ciz.line(self, o + Vector2(x, -38), o + Vector2(x, 38), Color("dfe7ec"), 12)
+	Ciz.line(self, o + Vector2(-11, -15), o + Vector2(11, -15), Color("10202c"), 9)
+	Ciz.line(self, o + Vector2(-10, 20), o + Vector2(10, 20), Color("10202c"), 7)
+	for s in 2:
+		var mid_a := -PI / 2 if s == 0 else PI / 2
+		for i in 3:
+			var lit_ := float(near[s]) > (2 - i) / 3.0
+			var col := [Color("ff3b28"), Color("ffb020"), Color("29a9ff")][i] as Color
+			Ciz.arc(self, o + Vector2(0, -26 if s == 0 else 26), 34 + i * 17, mid_a - 0.62, mid_a + 0.62, 10, col if lit_ else Color(1, 1, 1, 0.14), 7)
+
+func _sensor(dt: float, v: float) -> void:
+	near_t -= dt
+	beep -= dt
+	if near_t <= 0:
+		near_t = 0.12
+		var now := [0.0, 0.0]
+		if v < 14 and m.pad.sel in ["R", "D"] and on:
+			var f := Vector2(cos(m.drive.angle), -sin(m.drive.angle))
+			var r := Vector2(-f.y, f.x) * (float(car.extent.z) - 0.15)
+			for s in 2:
+				for i in 6:
+					var far := 0.3 + i * 0.35
+					var at: Vector2 = m.drive.pos + f * (car.half + far) * (1 if s == 0 else -1)
+					if m._hit(at) or m._hit(at + r) or m._hit(at - r):
+						now[s] = 1.0 - i / 6.0
+						break
+		if now != near:
+			near = now
+			queue_redraw()
+	if m.pad.sel == "R" and near[1] > 0 and beep <= 0 and v > 0.4:
+		beep = lerpf(0.7, 0.12, near[1])
+		say("bip", -12)

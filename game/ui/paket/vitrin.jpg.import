@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://jagl340uq41v"
-path.s3tc="res://.godot/imported/vites.png-8cd5a59454705915e7f6b97e4cbf8cbb.s3tc.ctex"
-path.etc2="res://.godot/imported/vites.png-8cd5a59454705915e7f6b97e4cbf8cbb.etc2.ctex"
+uid="uid://bbp1sn3o1m0e8"
+path.s3tc="res://.godot/imported/vitrin.jpg-bfda69dada92616e20c3c3d2a9c90819.s3tc.ctex"
+path.etc2="res://.godot/imported/vitrin.jpg-bfda69dada92616e20c3c3d2a9c90819.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://ui/vites.png"
-dest_files=["res://.godot/imported/vites.png-8cd5a59454705915e7f6b97e4cbf8cbb.s3tc.ctex", "res://.godot/imported/vites.png-8cd5a59454705915e7f6b97e4cbf8cbb.etc2.ctex"]
+source_file="res://ui/paket/vitrin.jpg"
+dest_files=["res://.godot/imported/vitrin.jpg-bfda69dada92616e20c3c3d2a9c90819.s3tc.ctex", "res://.godot/imported/vitrin.jpg-bfda69dada92616e20c3c3d2a9c90819.etc2.ctex"]
 
 [params]
 

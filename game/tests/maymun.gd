@@ -108,8 +108,18 @@ func trip() -> void:
 		wrong("kayıt", "açınca değişti: %d %d, araba %d %d" % [cash, Game.s.cash, n, Game.s.garage.size()])
 	Game.s = keep
 
+## Telefon ölçümü başladıysa biter: oyuncu o sırada hiçbir yere basamaz.
+func measured() -> void:
+	await frames(1)
+	for o in m.get_children().filter(func(x): return x is Olcum):
+		o.quick = 0.02
+		while is_instance_valid(o):
+			await frames(1)
+
 ## Hangi ekranda olursa olsun geri tuşu sonunda serbest bir yere çıkarır.
 func way_out() -> void:
+	await measured()
+	var depo: bool = not m.auc.is_empty() # mezat bitene dek çıkılmaz
 	for i in 40:
 		if not m.modal.visible and m.screen in ["walk", "room"] and m.ride.is_empty() and m.veil == null:
 			return
@@ -121,10 +131,11 @@ func way_out() -> void:
 				continue
 			if not l.is_empty():
 				l[rng.randi() % l.size()].pressed.emit()
+				await measured()
 		else:
 			m.back()
 		await frames(30 if i < 12 else 120)
-	if not m.auc.is_empty() or m.screen in ["dugun", "race", "bulusma", "job", "visit", "deal"]:
+	if depo or not m.auc.is_empty() or m.screen in ["dugun", "race", "bulusma", "job", "visit", "deal"]:
 		await frames(1500)
 		return
 	wrong("çıkılamayan ekran", "%s %s %s" % [m.screen, m.where, buttons().map(func(b): return b.text).slice(0, 8)])
@@ -154,6 +165,7 @@ func press() -> void:
 	var day: int = Game.s.day
 	var far: bool = m.where == "out" and m.outside.pos.distance_to(Harita.home_pos()) > 25.0 and m.screen != "drive"
 	b.pressed.emit()
+	await measured()
 	var twice := rng.randf() < 0.15 # hızlı çift dokunuş
 	await frames(2)
 	if twice and m.veil == null and is_instance_valid(b) and b.is_visible_in_tree() and not b.disabled and not b.text.begins_with("+"):

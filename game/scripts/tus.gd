@@ -1,6 +1,6 @@
 class_name Tus
 extends Button
-## Sürüşteki yuvarlak düğme: metal halkalı kauçuk taban, üstünde simge, altında adı.
+## Sürüşteki yuvarlak düğme: ince metal çerçeveli koyu cam, üstünde simge, altında adı.
 
 const BASE := preload("res://ui/tus.png")
 var kind := ""
@@ -104,10 +104,12 @@ func _draw() -> void:
 	var o := Vector2(size.x / 2, r)
 	var z := 0.93 if is_pressed() else 1.0
 	if lit:
-		Ciz.circle(self, o, r + 7, Color(col, 0.28))
+		Ciz.circle(self, o, r + 8, Color(col, 0.18))
+		Ciz.circle(self, o, r + 4, Color(col, 0.3))
 	draw_texture_rect(BASE, Rect2(o - Vector2(r, r) * z, Vector2(r, r) * 2 * z), false, Color(0.75, 0.75, 0.75) if is_pressed() else Color.WHITE)
 	if lit:
-		Ciz.arc(self, o, r * 0.84 * z, 0, TAU, 40, col, 5)
+		Ciz.circle(self, o, r * 0.84 * z, Color(col, 0.2))
+		Ciz.arc(self, o, r * 0.91 * z, 0, TAU, 40, col, 4)
 	draw_set_transform(o, 0, Vector2.ONE * z * r / 50.0)
 	_icon(Vector2.ZERO, col.lightened(0.3) if lit else Color("e8eef0"))
 	draw_set_transform(Vector2.ZERO)
@@ -163,6 +165,9 @@ func _icon(o: Vector2, k: Color) -> void:
 			for i in 3:
 				Ciz.arc(self, o + Vector2(0, 20), 20 + i * 9, -PI * (0.62 + i * 0.05), -PI * (0.38 - i * 0.05), 8, k, 4)
 			Ciz.circle(self, o + Vector2(0, 16), 5, k)
+		"more":
+			for i in 3:
+				Ciz.circle(self, o + Vector2(-17 + i * 17, 0), 5.5, k)
 		"horn":
 			draw_colored_polygon(PackedVector2Array([o + Vector2(-22, -6), o + Vector2(-8, -6), o + Vector2(10, -19), o + Vector2(10, 19), o + Vector2(-8, 6), o + Vector2(-22, 6)]), k)
 			Ciz.arc(self, o + Vector2(10, 0), 14, -PI * 0.3, PI * 0.3, 8, k, 4)

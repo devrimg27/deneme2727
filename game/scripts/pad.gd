@@ -24,8 +24,18 @@ static func lean() -> float:
 func track() -> Rect2:
 	return Rect2(edge - 8, size.y - 362, 400, 344)
 
+## Pedal takımının resmi UNIT ölçeğinde çizilir; yer, resimdeki noktadan bulunur.
+const UNIT := 0.78
+func _rig(x: float, y: float) -> Vector2:
+	return Vector2(size.x - edge - (632 - x) * UNIT, size.y - 12 - (618 - y) * UNIT)
+
 func pedal(i: int) -> Rect2:
-	return Rect2(size.x - edge - (2 - i) * 222 + 18, size.y - 340, 204, 310)
+	var at := _rig([78, 430][i], 196)
+	return Rect2(at, _rig([400, 632][i], 596) - at)
+
+func _face(i: int) -> Rect2:
+	var at := _rig([92, 440][i], [160, 174][i])
+	return Rect2(at, _rig([378, 612][i], [410, 494][i]) - at)
 
 ## Otomatik vites: P park, R geri, N boş, D ileri.
 const SEL := ["P", "R", "N", "D"]
@@ -40,7 +50,7 @@ const LOCK := 1.9
 var turn := 0.0
 
 func lever() -> Rect2:
-	return Rect2(size.x - edge - 2 * 222 - 124, size.y - 324, 124, 292)
+	return Rect2(_rig(0, 0).x - 262, size.y - 312, 256, 296)
 
 func choose(k: String) -> void:
 	if k == sel:
@@ -156,51 +166,82 @@ func _process(dt: float) -> void:
 var drawn := []
 
 const WHEEL := preload("res://ui/direksiyon.png")
+const BASE := preload("res://ui/pedal_alt.png")
+const SHIFT := preload("res://ui/vites_alt.png")
+const KNOB := preload("res://ui/topuz.png")
 const PEDALS := [preload("res://ui/fren.png"), preload("res://ui/gaz.png")]
-const GATE := preload("res://ui/vites.png")
-const TOP := preload("res://ui/topuz.png")
+## Vites harflerinin ışığı.
+const GLOW := [Color("57b6ff"), Color("ff5a48"), Color("f5b81c"), Color("4be07a")]
+## Altlıktaki ışık çizgileri: frenin ve gazınki.
+const LED := [[Vector2(70, 521), Vector2(150, 521), Vector2(202, 572)], [Vector2(566, 521), Vector2(480, 521), Vector2(427, 572)]]
+static var glass: StyleBoxFlat
+static var tile: StyleBoxFlat
+
+## Koyu cam levha: direksiyon takımının, vitesin ve orta düğmelerin altlığı.
+static func panel() -> StyleBoxFlat:
+	if glass == null:
+		glass = StyleBoxFlat.new()
+		glass.bg_color = Color(0.035, 0.055, 0.07, 0.72)
+		glass.border_color = Color(1, 1, 1, 0.2)
+		glass.set_border_width_all(2)
+		glass.set_corner_radius_all(30)
+		tile = StyleBoxFlat.new()
+		tile.set_corner_radius_all(18)
+		tile.shadow_size = 16
+	return glass
 
 func _draw() -> void:
 	var f := get_theme_default_font()
 	var t := track()
 	var c := t.get_center()
-	Ciz.circle(self, c + Vector2(0, 8), 160, Color(0, 0, 0, 0.16))
+	Ciz.circle(self, c + Vector2(0, 6), 168, Color(0, 0, 0, 0.2))
 	draw_set_transform(c, turn)
-	draw_texture_rect(WHEEL, Rect2(-176, -176, 352, 352), false, Color(1, 1, 1, 0.95))
+	draw_texture_rect(WHEEL, Rect2(-188, -184, 376, 360), false)
 	draw_set_transform(Vector2.ZERO)
 	if gyro:
 		draw_string_outline(f, t.position + Vector2(0, -14), "Telefonu direksiyon gibi çevir", HORIZONTAL_ALIGNMENT_CENTER, t.size.x, 28, 8, Color(0, 0, 0, 0.6))
 		draw_string(f, t.position + Vector2(0, -14), "Telefonu direksiyon gibi çevir", HORIZONTAL_ALIGNMENT_CENTER, t.size.x, 28, Color.WHITE)
+	draw_texture_rect(BASE, Rect2(_rig(0, 334), Vector2(640, 284) * UNIT), false)
 	for i in 2:
-		press(self, PEDALS[i], pedal(i), brake if i == 0 else gas)
-	# Vites kolu
+		var v: float = brake if i == 0 else gas
+		if v > 0.02:
+			for w in [[20.0, 0.14], [11.0, 0.3], [4.0, 1.0]]:
+				for k in 2:
+					Ciz.line(self, _rig(LED[i][k].x, LED[i][k].y), _rig(LED[i][k + 1].x, LED[i][k + 1].y), Color([Color("ff3b28"), Color("35ff7e")][i].lightened(0.5 if w[1] == 1.0 else 0.0), float(w[1]) * v), w[0])
+		press(self, PEDALS[i], _face(i), v)
+		var q := _face(i)
+		draw_string_outline(f, q.position + Vector2(0, -9), ["FREN", "GAZ"][i], HORIZONTAL_ALIGNMENT_CENTER, q.size.x, 23, 7, Color(0, 0, 0, 0.6))
+		draw_string(f, q.position + Vector2(0, -9), ["FREN", "GAZ"][i], HORIZONTAL_ALIGNMENT_CENTER, q.size.x, 23, Color(1, 1, 1, 0.9))
+	# Vites: deri körüklü kol, yanındaki cam levhada P R N D. Seçilenin altında ışıklı taş kayar, topuz da onunla oynar.
 	var r := lever()
-	draw_texture_rect(GATE, r, false)
+	var g := Rect2(r.position.x, r.position.y + 6, 68, r.size.y - 12)
+	draw_style_box(panel(), g)
+	var at := SEL.find(sel)
+	tile.bg_color = GLOW[at]
+	tile.shadow_color = Color(GLOW[at], 0.45)
+	draw_style_box(tile, Rect2(g.position.x + 7, g.position.y + 8 + 68.0 * knob_y, 54, 64))
 	for i in 4:
-		var y := r.position.y + r.size.y * (0.14 + 0.24 * i)
-		var on: bool = SEL[i] == sel
-		var col := (Color("ff5a48") if i < 2 else Color("4be07a")) if on else Color(1, 1, 1, 0.45)
-		draw_string(f, Vector2(r.position.x + 64, y + 15), SEL[i], HORIZONTAL_ALIGNMENT_CENTER, 48, 46 if on else 34, col)
-	var p := Vector2(r.position.x + 38, r.position.y + r.size.y * (0.14 + 0.24 * knob_y))
-	Ciz.circle(self, p + Vector2(0, 7), 36, Color(0, 0, 0, 0.4))
-	draw_texture_rect(TOP, Rect2(p - Vector2(38, 38), Vector2(76, 76)), false)
+		var near := clampf(1.0 - absf(knob_y - i), 0, 1)
+		var fs := 30 + int(12 * near)
+		draw_string(f, Vector2(g.position.x, g.position.y + 40 + 68 * i + fs * 0.34), SEL[i], HORIZONTAL_ALIGNMENT_CENTER, g.size.x, fs, Color(1, 1, 1, 0.62).lerp(Color("0b1418"), near))
+	var o := Vector2(r.position.x + 72, r.end.y - 194)
+	draw_texture_rect(SHIFT, Rect2(o, Vector2(186, 195)), false)
+	var k := o + Vector2(57, -59 + (knob_y - 1.5) * 9)
+	draw_texture_rect(KNOB, Rect2(k, Vector2(76, 95)), false)
+	draw_string(f, k + Vector2(0, 33), sel, HORIZONTAL_ALIGNMENT_CENTER, 76, 32, GLOW[at].lightened(0.25))
 
-## Pedal basıldıkça içeri yatar: üstü uzaklaşır, kararır, gölgesi kısalır. Yanındaki çubuk ne kadar bastığını gösterir.
+## Pedal basıldıkça içeri yatar: üstü uzaklaşır, kararır, gölgesi kısalır. Resim r'nin içine oranı bozulmadan oturur.
 static func press(on: CanvasItem, tex: Texture2D, r: Rect2, v: float) -> void:
-	var w := r.size.x
-	var h := w * tex.get_height() / tex.get_width()
-	var p := r.position + Vector2(0, (r.size.y - h) / 2)
-	var top := 0.07 * v * w
-	var drop := 0.09 * v * h
+	var s := tex.get_size() * minf(r.size.x / tex.get_width(), r.size.y / tex.get_height())
+	var w := s.x
+	var h := s.y
+	var p := r.position + (r.size - s) / 2
+	var top := 0.06 * v * w
+	var drop := 0.11 * v * h
 	var quad := PackedVector2Array([p + Vector2(top, drop), p + Vector2(w - top, drop), p + Vector2(w, h), p + Vector2(0, h)])
 	var uv := PackedVector2Array([Vector2.ZERO, Vector2(1, 0), Vector2.ONE, Vector2(0, 1)])
 	var dark := PackedVector2Array()
 	for q in quad:
-		dark.append(q + Vector2(0, 14 * (1 - v) + 3))
-	on.draw_colored_polygon(dark, Color(0, 0, 0, 0.35), uv, tex)
-	on.draw_colored_polygon(quad, Color(1, 1, 1).darkened(0.24 * v), uv, tex)
-	var green := tex == PEDALS[1]
-	if v > 0.02:
-		var x := r.end.x + 2.0 if green else r.position.x - 9.0
-		on.draw_rect(Rect2(x, p.y + 12, 7, h - 24), Color(0, 0, 0, 0.5))
-		on.draw_rect(Rect2(x, p.y + 12 + (h - 24) * (1 - v), 7, (h - 24) * v), Color("4be07a") if green else Color("ff5a48"))
+		dark.append(q + Vector2(0, 12 * (1 - v) + 2))
+	on.draw_colored_polygon(dark, Color(0, 0, 0, 0.45), uv, tex)
+	on.draw_colored_polygon(quad, Color(1, 1, 1).darkened(0.25 * v), uv, tex)

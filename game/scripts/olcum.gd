@@ -18,6 +18,8 @@ var card := 0.0
 var cpu := 0.0
 var n := 0
 var note: Label
+var lid: Control
+var spot := {}
 var quick := 1.0 # testlerde kısaltılır
 var before := []
 var trial := -1 # 0 ve üstü: gerçek telefon denemesi (Lab), bu kademede ince ayarlar tek tek denenir
@@ -33,6 +35,8 @@ static func run(main: Node, trial := -1) -> Olcum:
 func _start() -> void:
 	m.modal.visible = false
 	before = [Engine.max_fps, m.level, m.screen]
+	m.keep_place() # bitince oyuncu kaldığı yere döner
+	spot = Game.s.get("yer", {}).duplicate(true)
 	m.set_process(false)
 	m.where = "out"
 	m.set_world("town")
@@ -54,6 +58,9 @@ func _start() -> void:
 	note.add_theme_constant_override("outline_size", 14)
 	note.add_theme_color_override("font_outline_color", Color.BLACK)
 	note.position = Vector2(60, 40)
+	lid = Control.new() # ölçüm sürerken düğmelere basılmasın
+	lid.set_anchors_preset(Control.PRESET_FULL_RECT)
+	m.ui.add_child(lid)
 	m.ui.get_parent().add_child(note)
 	var kind := func(test: Callable) -> Array:
 		var l: Array = m.town.find_children("*", "Node3D", true, false).filter(func(q): return q.visible and test.call(q))
@@ -200,10 +207,14 @@ func _finish() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 	Engine.max_fps = before[0]
 	note.queue_free()
+	lid.queue_free()
 	m.quality(before[1])
 	m.set_process(true)
 	m.where = "in"
 	m.go("room")
+	if not spot.is_empty():
+		Game.s["yer"] = spot
+		m.back_to_place()
 	var say := text()
 	last = say
 	var base: float = got[0][1]

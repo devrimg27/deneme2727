@@ -47,9 +47,13 @@ func apps() -> void:
 			m.set_meta("gal_from", "apps")
 			m.go("gallery")], ["alet", "Aletlerim", "8a5a30", func(): m.go("tools")], ["ruhsat", "Evrak", "1b6b5a", func(): m.go("evrak"), bad], ["terazi", "Mahkeme", "5b4673", func(): m.go("dava"), Game.open_cases().size()]]],
 		["Sen", [["giysi", "Gardırop", "b0417c", m.styler.open_wear], ["dunya", "Çok oyunculu", "3a1d6e", func(): m.go("cokoyuncu")], ["posta", "Bize yaz", "c4402c", Bildir.open.bind(m)], ["ayar", "Ayarlar", "5a6468", m.settings]]]]
-	m.body.add_child(m.gold("Mağaza: özel motorlar ve paketler", func():
+	var shop := PanelContainer.new()
+	shop.add_theme_stylebox_override("panel", _shelf(m.YELLOW))
+	shop.mouse_filter = Control.MOUSE_FILTER_PASS
+	shop.add_child(_lines([_art("hepsi", Vector2(0, 190), Vector4(25, 25, 0, 0)), m.gold("Mağaza: özel motorlar ve paketler", func():
 		m.set_meta("store_from", "apps")
-		m.go("store")))
+		m.go("store"))]))
+	m.body.add_child(shop)
 	var open: Button = m.button("Aç", func(): m.go("reviews"), BEIGE)
 	open.size_flags_horizontal = Control.SIZE_FILL
 	open.custom_minimum_size = Vector2(170, 88)
@@ -908,58 +912,196 @@ func _pick_car(r: Dictionary) -> void:
 	m.ask("Hangi arabayla?", "", list)
 
 # --- Mağaza (gerçek para) ---
+const NIGHT := Color("0f151b") # mağazanın koyu zemini
+const SHELF := Color("1a232c")
+const SOFT := Color("a9b6c2")
+
+## Paketin resmi. corner: sol üst, sağ üst, sağ alt, sol alt yuvarlaklığı.
+func _art(id: String, size: Vector2, corner := Vector4(24, 24, 24, 24), fade := Vector2.ZERO) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = load("res://ui/paket/%s.jpg" % id)
+	t.custom_minimum_size = size
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_SCALE
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var s := ShaderMaterial.new()
+	s.shader = preload("res://scripts/resim_kose.gdshader")
+	s.set_shader_parameter("r", corner)
+	s.set_shader_parameter("col", SHELF)
+	s.set_shader_parameter("fade", fade)
+	t.material = s
+	var fit := func():
+		s.set_shader_parameter("size", t.size)
+		# Resim ezilmesin: fazlası kenarlardan kesilir.
+		var want := t.size.x / maxf(t.size.y, 1)
+		var real := t.texture.get_width() / float(t.texture.get_height())
+		s.set_shader_parameter("part", Vector2(minf(1.0, want / real), minf(1.0, real / want)))
+	t.resized.connect(fit)
+	return t
+
+func _shelf(edge_: Color) -> StyleBoxFlat:
+	var s: StyleBoxFlat = m.style(SHELF, 26, 0)
+	s.border_color = edge_
+	s.set_border_width_all(2)
+	s.set_content_margin_all(2)
+	s.shadow_color = Color(0, 0, 0, 0.35)
+	s.shadow_size = 10
+	return s
+
+## Kartın her yeri basılır; düğme yalnız fiyatı gösterir.
+func _cover(p: Control, id: String) -> void:
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
+	for k in ["normal", "hover", "pressed", "focus"]:
+		b.add_theme_stylebox_override(k, StyleBoxEmpty.new())
+	b.pressed.connect(func():
+		m.play("click")
+		m.open_pack.call_deferred(id))
+	p.add_child(b)
+
+func _price_b(id: String) -> Button:
+	var have := Store.has(id)
+	var t: String = "Senin" if have else (Store.price(id) if Store.prices.has(id) else "İncele")
+	var b: Button = m.button(t, m.open_pack.bind(id), m.GREEN if have else m.YELLOW)
+	b.custom_minimum_size = Vector2(0, 68)
+	b.add_theme_font_size_override("font_size", 31)
+	return b
+
+func _ware(id: String) -> PanelContainer:
+	var q: Dictionary = Store.ITEMS[id]
+	var p := PanelContainer.new()
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p.add_theme_stylebox_override("panel", _shelf(Color(m.GREEN, 0.9) if Store.has(id) else Color(1, 1, 1, 0.13)))
+	p.mouse_filter = Control.MOUSE_FILTER_PASS
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(_art(id, Vector2(0, 204), Vector4(24, 24, 0, 0), Vector2(0, 0.28)))
+	var w := MarginContainer.new()
+	for k in ["left", "right", "bottom"]:
+		w.add_theme_constant_override("margin_" + k, 20)
+	w.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	w.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var air := _gap(12)
+	air.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	w.add_child(_lines([m.label(q.name, 30, m.CREAM, true), m.label(q.kisa, 24, SOFT), air, _price_b(id)]))
+	v.add_child(w)
+	_cover(p, id)
+	p.add_child(v)
+	return p
+
+func _gap(h: float) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size.y = h
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
 func store() -> void:
-	_app("Mağaza", "gerçek para")
+	m.body.add_child(m.row([m.label("Mağaza", 54, m.CREAM, true), m._right(m.label("Bir kere ödersin, hep senin kalır", 29, SOFT))]))
 	_said()
+	# Vitrin: büyük paket en üstte boydan boya.
+	var q: Dictionary = Store.ITEMS.hepsi
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", _shelf(m.YELLOW))
+	p.mouse_filter = Control.MOUSE_FILTER_PASS
+	var w := MarginContainer.new()
+	w.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	w.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	w.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	w.add_theme_constant_override("margin_right", 30)
+	var b := _price_b("hepsi")
+	b.custom_minimum_size.y = 80
+	b.add_theme_font_size_override("font_size", 38)
+	w.add_child(_lines([m.label("HEPSİ BİR ARADA", 23, m.YELLOW, true), m.label(q.name, 44, m.CREAM, true), m.label(q.about, 25, SOFT), _gap(8), b]))
+	w.size_flags_stretch_ratio = 0.62
+	var h: HBoxContainer = m.row([_art("hepsi", Vector2(0, 288), Vector4(24, 0, 0, 24), Vector2(0.16, 0)), w], 20)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cover(p, "hepsi")
+	p.add_child(h)
+	m.body.add_child(p)
+	var g := GridContainer.new()
+	g.columns = 4
+	g.add_theme_constant_override("h_separation", 18)
+	g.add_theme_constant_override("v_separation", 18)
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for id in Store.ITEMS:
-		var q: Dictionary = Store.ITEMS[id]
-		var have := Store.has(id)
-		m.body.add_child(m.card([m.label(("✓ " if have else "") + q.name, 40, m.GREEN if have else m.INK, true), m.label(q.about, 30, m.MUTED),
-			m.button("Senin, içine bak", m.open_pack.bind(id), m.GREEN) if have else m.gold("İçine bak: " + Store.price(id), m.open_pack.bind(id))], m.GOLD_CARD if id in ["motor", "yukseltme", "vitrin", "govde", "efsane", "arazi", "hepsi"] else Color("fffdf7")))
-	m.body.add_child(m.label("Ödemeyi %s alır. Oyun parası gerçek parayla satılmaz." % ("App Store" if OS.get_name() == "iOS" else "Google Play"), 28, m.MUTED))
+		if id != "hepsi":
+			g.add_child(_ware(id))
+	m.body.add_child(g)
+	m.body.add_child(m.label("Ödemeyi %s alır. Oyun parası gerçek parayla satılmaz." % ("App Store" if OS.get_name() == "iOS" else "Google Play"), 26, SOFT))
+	m.foot.add_child(m.button("Geri", m.back, m.PETROL))
 	if Store.bill:
-		m.body.add_child(m.button("Satın aldıklarımı geri yükle", func():
+		m.foot.add_child(m.button("Satın aldıklarımı geri yükle", func():
 			Store.bill.restore()
 			m.toast("Hesabındaki satın alımlar sorgulandı.", 3), BEIGE))
-	m.foot.add_child(m.button("Geri", func(): m.go(m.get_meta("store_from", "apps")), m.PETROL))
 
 func _said() -> void:
 	if Store.said != "":
-		m.body.add_child(m.label(Store.said, 32, m.GREEN if Store.said.begins_with("Teş") or Store.said.begins_with("Den") else m.RED, true))
+		m.body.add_child(m.label(Store.said, 32, Color("6fdc96") if Store.said.begins_with("Teş") or Store.said.begins_with("Den") else Color("ff8a78"), true))
 
-## Satın alma sayfası: paketin içinde ne varsa tek tek yazar, motor ve egzoz dinlenir.
+## Satın alma sayfası: solda resmi ve anlatımı, sağda içindekiler tek tek; motor ve egzoz dinlenir.
 func pack(id: String) -> void:
 	var q: Dictionary = Store.ITEMS[id]
-	_app(q.name, "senin" if Store.has(id) else "gerçek para")
-	_said()
-	m.body.add_child(m.label(q.about, 32))
 	var c: Dictionary = m.cur if m.cur in Game.s.garage else {"id": 1, "model": "ruzgar", "defects": [], "mods": {}}
-	for k in [id] + q.get("gives", []):
-		var list := Store.contents(k)
-		if k != id:
-			m.body.add_child(m.label(("✓ " if Store.has(k) else "") + Store.ITEMS[k].name, 36, Color("9a6a0c"), true))
-			if list.is_empty():
-				m.body.add_child(m.label(Store.ITEMS[k].about, 29, m.MUTED))
-		for x in list:
-			var a := [m.label("★ " + x[2], 35, m.INK, true), m.label(x[3] + (", %d beygir" % Data.ENGINES[x[1]].hp if x[0] == "engine" else ""), 29, m.MUTED)]
-			if x[0] in ["engine", "exhaust"]:
-				m.body.add_child(m.card([m.row([_lines(a), m._small("Dinle", func(): m.voice.demo(Game.with_special(c, x[0], x[1])))])], m.GOLD_CARD))
-			elif x[0] == "car":
-				var g: Dictionary = Data.GIFTS[x[1]].duplicate(true)
-				g.merge({"id": 7000 + Data.MODELS.keys().find(x[1]), "model": x[1], "defects": [], "mods": {}, "air": 0})
-				var p := photo(g, Vector2(300, 192))
-				var rows := [m.row([p, _lines(a)], 22)]
-				if Store.has(k):
-					rows.append(_bring_b(x[1]))
-				m.body.add_child(m.card(rows, m.GOLD_CARD))
-			else:
-				m.body.add_child(m.card(a, m.GOLD_CARD))
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 14)
+	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left.add_child(_art(id, Vector2(0, 470 if id != "hepsi" else 330)))
+	left.add_child(m.row([m.label(q.name, 48, m.CREAM, true), m._right(m.label("senin" if Store.has(id) else "gerçek para", 27, Color("6fdc96") if Store.has(id) else SOFT))]))
+	m.body.add_child(left)
+	_said()
+	for n in m.body.get_children():
+		if n != left:
+			m.body.remove_child(n)
+			left.add_child(n)
+	left.add_child(m.label(q.about, 30, m.CREAM))
 	if id in ["efsane", "arazi"]:
-		m.body.add_child(m.label("Bir kere ödenir, hep senin kalır; oyuna baştan başlasan da silinmez. Aldıktan 4-5 dakika sonra bu modeller ikinci el ilanlarına düşmeye başlar: alır, toplar, satarsın. Yanında hediye gelen modifiyeli araba ise hep senindir, o satılmaz; garajda yer lazımsa koleksiyona kaldırırsın.", 28, m.MUTED))
-	else:
-		m.body.add_child(m.label("Bir kere ödenir, hep senin kalır; oyuna baştan başlasan da silinmez. Özel parçalar arabanın değerini artırır. Her parçanın ilk takılışı bedava, sonraki arabalarında oyun parasıyla takılır; aynı arabada söküp takmak hep bedava. Paketle gelen hediye arabada hiç ücret ödemezsin.", 28, m.MUTED))
+		left.add_child(m.label("Bir kere ödenir, hep senin kalır; oyuna baştan başlasan da silinmez. Aldıktan 4-5 dakika sonra bu modeller ikinci el ilanlarına düşmeye başlar: alır, toplar, satarsın. Yanında hediye gelen modifiyeli araba ise hep senindir, o satılmaz; garajda yer lazımsa koleksiyona kaldırırsın.", 25, SOFT))
+	elif id != "reklamsiz":
+		left.add_child(m.label("Bir kere ödenir, hep senin kalır; oyuna baştan başlasan da silinmez. Özel parçalar arabanın değerini artırır. Her parçanın ilk takılışı bedava, sonraki arabalarında oyun parasıyla takılır; aynı arabada söküp takmak hep bedava. Paketle gelen hediye arabada hiç ücret ödemezsin.", 25, SOFT))
 	if id == "hepsi" and not Store.has(id) and q.gives.any(Store.has):
-		m.body.add_child(m.label("Dikkat: bazı paketler zaten senin. Büyük paketin fiyatından düşülmez.", 30, m.RED, true))
+		left.add_child(m.label("Dikkat: bazı paketler zaten senin. Büyük paketin fiyatından düşülmez.", 29, Color("ff8a78"), true))
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 12)
+	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right.add_child(m.label("Paketin içinde", 34, m.YELLOW, true))
+	for k in q.get("gives", []):
+		var inner := Store.contents(k).filter(func(x): return x[0] != "info" or k == "govde").map(func(x): return x[2])
+		right.add_child(_box([m.row([_thumb_art(k), _lines([m.label(("✓ " if Store.has(k) else "") + Store.ITEMS[k].name, 32, m.CREAM, true), m.label(", ".join(inner) if not inner.is_empty() else Store.ITEMS[k].kisa, 25, SOFT)])], 20)]))
+	var list := Store.contents(id)
+	if list.is_empty() and not q.has("gives"):
+		for x in [["Araya reklam girmez", "Gün sonunda ve satıştan sonra oyun hiç bölünmez."], ["Haklar reklamsız senin", "Reklam izleyince verilen bütün hakları izlemeden alırsın."]]:
+			right.add_child(_box([m.label("★ " + x[0], 33, m.CREAM, true), m.label(x[1], 27, SOFT)]))
+	for x in list:
+		var a := [m.label("★ " + x[2], 33, m.CREAM, true), m.label(x[3] + (", %d beygir" % Data.ENGINES[x[1]].hp if x[0] == "engine" else ""), 27, SOFT)]
+		if x[0] in ["engine", "exhaust"]:
+			right.add_child(_box([m.row([_lines(a), m._small("Dinle", func(): m.voice.demo(Game.with_special(c, x[0], x[1])))])]))
+		elif x[0] == "car":
+			var g: Dictionary = Data.GIFTS[x[1]].duplicate(true)
+			g.merge({"id": 7000 + Data.MODELS.keys().find(x[1]), "model": x[1], "defects": [], "mods": {}, "air": 0})
+			var pic := photo(g, Vector2(270, 172))
+			var s := ShaderMaterial.new()
+			s.shader = preload("res://scripts/resim_kose.gdshader")
+			s.set_shader_parameter("size", pic.custom_minimum_size)
+			s.set_shader_parameter("r", Vector4(14, 14, 14, 14))
+			pic.material = s
+			var rows := [m.row([pic, _lines(a)], 22)]
+			if Store.has(id):
+				rows.append(_bring_b(x[1]))
+			right.add_child(_box(rows))
+		else:
+			right.add_child(_box(a))
+	var two: HBoxContainer = m.row([], 30)
+	two.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	m.body.remove_child(left)
+	two.add_child(left)
+	two.add_child(right)
+	m.body.add_child(two)
 	m.foot.add_child(m.button("Geri", m.back, m.PETROL))
 	if Store.trial():
 		m.foot.add_child(m.button("Denemeyi kapat", Store.trial_set.bind(id, false), BEIGE) if id in Store.owned else m.button("Bedava dene", Store.trial_set.bind(id, true), m.GREEN, not Store.has(id)))
@@ -971,6 +1113,19 @@ func pack(id: String) -> void:
 		m.foot.add_child(m.button("Açılıyor..." if Store.busy else "Satın al: " + Store.price(id), func():
 			Store.buy(id)
 			m.draw_screen(), m.GREEN, not Store.busy))
+
+func _box(items: Array) -> PanelContainer:
+	var p: PanelContainer = m.card(items, SHELF)
+	var s: StyleBoxFlat = m.style(SHELF, 22, 18)
+	s.border_width_left = 6
+	s.border_color = m.YELLOW
+	p.add_theme_stylebox_override("panel", s)
+	return p
+
+func _thumb_art(id: String) -> TextureRect:
+	var t := _art(id, Vector2(216, 120), Vector4(14, 14, 14, 14))
+	t.size_flags_horizontal = Control.SIZE_FILL
+	return t
 
 ## Paketle gelen arabayı garaja getirir ya da nerede olduğunu gösterir.
 func _bring_b(model: String) -> Button:
