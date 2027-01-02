@@ -115,6 +115,7 @@ func _foe() -> void:
 	foe_car = Car.new().build(rival.car)
 	m.world.add_child(foe_car)
 	foe_car.refresh(rival.car)
+	Sofor.seat(foe_car, rival.car)
 	foe = CarPhysics.new().setup(rival.car, foe_car.base)
 	foe_x0 = -foe_car.half
 	foe.pos = Vector2(foe_x0, -2.1)

@@ -1359,6 +1359,8 @@ func _drive(a: Dictionary, i: int, dt: float, me: Vector3) -> void:
 		a.car = Car.new().build(a.c, true)
 		a.car.refresh(a.c)
 		add_child(a.car)
+		if not a.has("alone"):
+			Sofor.seat(a.car, a.c)
 		a["slow"] = false
 		if a.has("kind"):
 			_bar(a.car, a.kind)

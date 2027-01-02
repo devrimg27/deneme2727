@@ -3790,6 +3790,7 @@ func _drive_step(dt: float) -> void:
 		cam.v_offset *= 0.45
 		cam.global_transform = car_node.chassis.global_transform * Transform3D(Basis.IDENTITY, s).looking_at(s + Vector3(1, -0.2 - pad.look.y * 0.5, drive.steer * 0.35).rotated(Vector3.UP, -pad.look.x * 1.9))
 	car_node.cabin_light(cabin and ctl.dome)
+	Sofor.drive(car_node, drive.steer, cabin)
 	ctl.step(dt, cabin)
 	cam.near = 0.12 if cabin else (0.3 if drive.pos.x > 880 else 0.05) # açık arazide uzaktaki yüzeyler titremesin
 	cabin_b.text = "Dışarıdan" if cabin else "İçeriden"

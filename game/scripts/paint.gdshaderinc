@@ -252,7 +252,16 @@ void fragment() {
 		// Alttaki metalik kat rengi taşır, üstteki vernik çevreyi ayna gibi gösterir.
 		vec2 eq = env_uv(reflect(normalize(wp - CAMERA_POSITION_WORLD), nn));
 		vec3 deep = env_lod(eq, 3.85) * ALBEDO * 0.75;
-		vec3 coat_ = env_lod(eq, max(3.5 * matte, 4.0 * pl)) * schlick(nv, 0.05) * mix(1.0, 0.45, matte);
+		vec3 coat_ = env_lod(eq, max(3.5 * matte, 4.0 * pl)) * schlick(nv, 0.075) * mix(1.25, 0.45, matte);
+		// Gümüş ve griler fabrikadan metaliktir: karşıdan parlak, yana dönünce koyulaşır.
+		float en_ = max(ALBEDO.r, max(ALBEDO.g, ALBEDO.b));
+		float az_ = min(ALBEDO.r, min(ALBEDO.g, ALBEDO.b));
+		float metal_ = finish == 0 ? smoothstep(0.1, 0.2, en_) * (1.0 - smoothstep(0.56, 0.68, en_)) * (1.0 - smoothstep(0.18, 0.4, (en_ - az_) / max(en_, 0.01))) * clean * (1.0 - matte) : 0.0;
+		deep *= 1.0 + 1.5 * metal_;
+		// Yere yakın ve aşağı bakan sac daha az gök görür: araba asfalta oturur.
+		float yerlik = mix(0.5, 1.0, smoothstep(0.05, 0.95, p.y + 0.35 * nn.y)) * (0.84 + 0.16 * nn.y);
+		ALBEDO *= mix(1.0, yerlik, t.g) * (1.0 - 0.38 * metal_) * (1.0 - 0.14 * smoothstep(0.55, 0.8, az_));
+		deep *= yerlik;
 		float ao = clamp(t.r * 1.15, 0.0, 1.0);
 		if (finish == 2) {
 			ALBEDO *= 1.0 + 0.45 * (hash(floor(p * 240.0)) - 0.35) * clean * clamp(1.0 - length(fwidth(p)) * 110.0, 0.12, 1.0);

@@ -20,6 +20,7 @@ vec2 env_uv(vec3 d) {
 vec3 env_lod(vec2 q, float lod) {
 	vec3 c = textureLod(car_env, q, lod).rgb;
 	c = mix(c, vec3(dot(c, vec3(0.3, 0.5, 0.2))) * vec3(0.96, 1.0, 1.04), hava.z * 0.8);
+	c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.99, 1.0, 1.02), 0.4); // mor gök boyayı morartmasın
 	return c * c * 4.0 * (car_env_gain * mix(vec3(1.0), vec3(1.05, 0.95, 0.85), lamba) + lam * 0.16);
 }
 

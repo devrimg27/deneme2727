@@ -103,6 +103,13 @@ static func wear(h: Human, q := {}, bare := false) -> Human:
 	return h
 
 static var _gone: ShaderMaterial
+## Çizilmeyen yüzey.
+static func gone() -> ShaderMaterial:
+	if _gone == null:
+		_gone = ShaderMaterial.new()
+		_gone.shader = Shader.new()
+		_gone.shader.code = "shader_type spatial;\nvoid vertex() { VERTEX = vec3(0.0); }\nvoid fragment() { discard; }"
+	return _gone
 static var _flat := {}
 
 static func _solid(c: Color) -> ImageTexture:
@@ -136,10 +143,7 @@ static func swap(h: Human, cuts: Array, tie := "", q := PLAIN) -> void:
 			suit.merge({"alt": suit.ust, "alt2": q.ust2, "alt_desen": q.desen}, true)
 	if tie == "" and h.who != "kadin":
 		suit["ince"] = 0.022
-	if _gone == null:
-		_gone = ShaderMaterial.new()
-		_gone.shader = Shader.new()
-		_gone.shader.code = "shader_type spatial;\nvoid vertex() { VERTEX = vec3(0.0); }\nvoid fragment() { discard; }"
+	gone()
 	for x: MeshInstance3D in h.sk.find_children("*", "MeshInstance3D", true, false):
 		if x.has_meta("giysi"):
 			if x.get_meta("giysi") in cuts + [tie]:

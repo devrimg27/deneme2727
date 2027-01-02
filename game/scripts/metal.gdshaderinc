@@ -37,6 +37,7 @@ varying vec3 op;
 varying vec3 on;
 varying float ro;
 varying vec3 f0;
+varying float los; // kabinin loşluğu
 // 0: zayıf telefon. Kabin ekranın yarısını kaplar; bulanık çevre ışığı orada köşede okunur, noktada okuma yapılmaz.
 global uniform float ince;
 varying vec3 cevre;
@@ -111,6 +112,7 @@ void fragment() {
 	// Tavan döşemesi: kabinin üstünde aşağı bakan yüzler açık bez rengidir.
 	float tavan = gren > 0.5 && gren < 2.5 ? (1.0 - smoothstep(-0.75, -0.35, on.y)) * smoothstep(0.98, 1.08, op.y) : 0.0;
 	c = max(c, vec3(0.2, 0.193, 0.178) * tavan);
+	los = 1.0;
 	float ort = 0.0; // çevreden yumuşak ışık
 	if (gren > 0.0 && m < 0.5) {
 		// Göze çok yakın yüzde (direk, tavan, ayna) pütür kum gibi görünmesin.
@@ -136,8 +138,24 @@ void fragment() {
 	else if (gren > 0.0) ic = env_at(tavan > 0.5 ? normalize(vec3(gn.x, 0.8, gn.z)) : normalize(gn + vec3(0.0, 0.35, 0.0)), 6.3);
 	// Kabine giren gök ışığı döşemeden, camdan, yoldan seke seke ısınır: masmavi kalmaz.
 	if (gren > 1.5 || tavan > 0.5) ic = mix(ic, vec3(dot(ic, vec3(0.3, 0.55, 0.15))) * vec3(1.09, 1.0, 0.9), 0.72) * 1.55 + 0.02 * ic;
+	if (gren > 1.5) {
+		// Gerçek kabin sokaktan çok loştur: ışık yalnız camdan girer, aşağı ve geriye indikçe söner; ön camın dibi aydınlık kalır.
+		float derin = smoothstep(gren > 2.5 ? -0.42 : 0.45, gren > 2.5 ? 0.06 : 1.0, op.y);
+		float ustte = smoothstep(0.2, 0.95, nn.y);
+		los = mix(0.16, 0.5, derin) * mix(0.72, 1.2, ustte);
+		ic *= los;
+		// Dokunun kendi kiri: plastik her yerde aynı tonda olmaz.
+		float leke = textureLod(desen, op.xz * 0.021 + op.y * 0.013, 2.0).r;
+		c *= 0.86 + 0.28 * leke;
+	}
 	vec3 yan = parilti;
 	if (!ucuz || ro < 0.45 || cov > 0.0) yan = env_ref(CAMERA_POSITION_WORLD, gn, max(ro * 0.8, 0.35 * cov));
+	if (gren > 1.5) {
+		// Parlak yerler camdan gelen göğü tutar ama patlamaz.
+		yan = min(yan, vec3(1.1)) * mix(0.55, 0.8, clamp(los * 2.0, 0.0, 1.0)) * mix(1.0, 0.5, m);
+		ALBEDO *= 1.0 - 0.75 * m;
+		f = mix(f, f + vec3(0.05) * pow(1.0 - nv, 3.0), 1.0 - m);
+	}
 	EMISSION = yan * f * shine * mix(1.0, 0.35, ro * (1.0 - m)) + (gren > 0.0 ? c * ic * ort * (gren > 1.5 ? 1.3 : 0.55) + c * fill * 0.25 : c * fill * (0.7 + 0.3 * nn.y)) + c * (ox > 0.0 || glow.r > 0.0 && glow_back.r == 0.0 ? glow : glow_back) + c * neon * step(0.3, c.b - c.r);
 	EMISSION += ALBEDO * lam * 0.7;
 	// Gece kabin loştur: sokak lambasının ışığı tavanın altına az girer, göstergeler öne çıkar.
@@ -157,7 +175,7 @@ void fragment() {
 }
 
 void light() {
-	float nl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	float nl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * (gren > 1.5 ? 0.55 : 1.0);
 	float nh = clamp(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0, 1.0);
 	DIFFUSE_LIGHT += nl * ATTENUATION * LIGHT_COLOR / PI;
 	SPECULAR_LIGHT += min(ggx(nh, max(ro * ro, 0.03)), 40.0) * 0.25 * f0 * shine * nl * ATTENUATION * LIGHT_COLOR;

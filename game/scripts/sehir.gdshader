@@ -74,6 +74,49 @@ vec3 lamba(vec3 p) {
 	return vec3(1.0, 0.98, 0.92) * step(1002.0, p.x) * smoothstep(1445.0, 1400.0, p.x) + vec3(1.15, 0.92, 0.6) * isik;
 }
 
+float kare_(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+
+// Yıllanmış yol: tekerlerin geçtiği yerler cilalanıp koyulaşır, şeridin ortasına yağ damlar, kenarda toz toplanır;
+// belediye boru için kazdığı yeri başka tonda asfaltla kapatır, etrafını katranlar.
+vec3 eskime(vec3 c, vec2 w, float p, float o) {
+	vec2 kq = (w + MAP0) / 14.0;
+	vec3 kc = texelFetch(yollar, ivec2(kq), 0).rgb;
+	vec2 kf = (fract(kq) - 0.5) * 14.0;
+	float duz = 1.0 - step(1.5, kc.x + kc.y); // kavşakta izler dağılır
+	bool db = kc.x > 0.5;
+	float en = db ? kf.y : kf.x; // yolun ortasından uzaklık
+	float boy = db ? w.x : w.y;
+	float yal = 0.16 * sin(boy * 0.19) + 0.07 * sin(boy * 0.53);
+	float ser = abs(en + yal) - 1.85;
+	float iz = 1.0 - smoothstep(0.1, 0.48, abs(abs(ser) - 0.74));
+	float yag = (1.0 - smoothstep(0.05, 0.38, abs(ser))) * (0.35 + 0.65 * smoothstep(0.5, 0.1, o));
+	float g = mix(0.3, 1.0, duz);
+	c *= 1.0 - 0.38 * iz * g * (0.6 + 0.4 * p);
+	c *= 1.0 - 0.26 * yag * g;
+	// Kenar tozu: bordüre doğru açılan, rüzgârın topladığı ince kum.
+	float toz = smoothstep(3.3, 5.2, abs(en) + 0.9 * (p - 0.3)) * duz;
+	c = mix(c, vec3(0.2, 0.182, 0.155), toz * 0.42);
+	// Yamalar: karo başına en çok bir, uzun boru kazısı ya da kare yama.
+	vec2 id = floor(kq);
+	float h = kare_(id + 3.0);
+	if (h < 0.42 && duz > 0.5) {
+		float h2 = kare_(id + 17.0);
+		float h3 = kare_(id + 41.0);
+		vec2 q = db ? kf : kf.yx; // x: yol boyunca, y: enine
+		vec2 yari = h < 0.16 ? vec2(0.42, 4.1) : vec2(0.9 + 1.5 * h2, 0.5 + 0.75 * h3);
+		vec2 mer = h < 0.16 ? vec2((h2 - 0.5) * 8.0, 0.0) : vec2((h2 - 0.5) * 7.0, (h3 < 0.5 ? -1.0 : 1.0) * (1.2 + 1.3 * h2));
+		vec2 d2 = abs(q - mer + 0.022 * vec2(sin(q.y * 3.1), sin(q.x * 2.3))) - yari;
+		float d = max(d2.x, d2.y);
+		float fw = max(fwidth(d), 0.01);
+		float ic = 1.0 - smoothstep(-fw, fw, d);
+		float ton = mix(0.58, 1.32, step(0.45, h3));
+		c = mix(c, mix(vec3(dot(c, vec3(0.33))), c, 0.4) * ton, ic * 0.85);
+		float katran = (1.0 - smoothstep(0.035, 0.05 + fw, abs(d + 0.02 * sin(q.x * 9.0 + q.y * 7.0)))) / (1.0 + fw * 12.0);
+		c = mix(c, vec3(0.022), katran * 0.75);
+	}
+	return c;
+}
+
 void fragment() {
 	FOG = ground ? fog_at(wp, CAMERA_POSITION_WORLD) : sis; // zeminin üçgenleri büyük: köşeden hesap tutmaz
 	bool sac = k.x > 16.5 && k.x < 17.5;
@@ -199,6 +242,7 @@ void fragment() {
 			float kw = 0.006 + 0.02 * p * p;
 			float kat_ = max(1.0 - smoothstep(kw, kw + 0.012 + kg, kh.x), 1.0 - smoothstep(kw, kw + 0.012 + kg, kh.y)) * smoothstep(0.1, 0.5, sin(wp.x * 0.091 + 2.0) * sin(wp.z * 0.083)) * smoothstep(0.16, 0.4, o + 0.25 * p) * (1.0 - smoothstep(0.12, 0.6, kg));
 			c = mix(c, vec3(0.04, 0.04, 0.042), kat_ * 0.34);
+			if (!acik) c = eskime(c, wp.xz, p, o);
 			}
 			// Asfalt yandan bakınca göğü yansıtır; aşınmış yerler daha parlaktır.
 			vec3 eye = normalize(CAMERA_POSITION_WORLD - wp);
