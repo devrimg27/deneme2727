@@ -82,3 +82,5 @@ Telefon ve harita simgeleri (`ikon.png`, `tools/make_ikon.py`): Fluent Emoji, Co
 Sokak ağaçları (`sehir/agac.glb`, `agac2.glb`, `agac_u.glb`) ve yaprak öbekleri (`sehir/yaprak.png`): Poly Haven "tree_small_02" (CC0, https://polyhaven.com/a/tree_small_02) modelinden `tools/make_agac.py` ile sadeleştirildi.
 
 Yol yamaları (`sehir/yuzey.jpg` 16. katman): `tools/yol_yamasi.py`.
+
+Park etmiş motosiklet (`sehir/motor.glb`) ve scooter (`sehir/skuter.glb`, kırmızısı `skuter2.jpg`): Mint ücretsiz modelleri (CC0, https://mint.gg/free-cc0-3d-models), `tools/make_motor.py` ile sadeleştirildi.

@@ -7,6 +7,7 @@ extends Node3D
 const KINDS := {
 	"cop": [9.0, 0.25, 0.5, "silindir", false], "poset": [5.0, 0.05, 0.8, "kutu", true], "lastik": [8.0, 0.45, 0.8, "kutu", false],
 	"masa": [26.0, 0.2, 0.5, "kutu", false], "bank": [70.0, 0.08, 0.6, "kutu", false], "kutu": [95.0, 0.08, 0.6, "kutu", false],
+	"motor": [135.0, 0.06, 0.5, "kutu", false], "skuter": [110.0, 0.06, 0.5, "kutu", false], "skuter2": [110.0, 0.06, 0.5, "kutu", false],
 	"koli": [2.5, 0.08, 0.6, "kutu", true], "duba": [3.2, 0.3, 0.7, "kutu", true], "top": [0.43, 0.68, 0.5, "top", true], "sandalye": [3.0, 0.2, 0.6, "kutu", true], "tabure": [4.0, 0.2, 0.6, "kutu", true], "varil": [16.0, 0.25, 0.5, "silindir", false]}
 const MOST := 26
 const FAR := 75.0

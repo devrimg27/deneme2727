@@ -198,7 +198,7 @@ void fragment() {
 			float kg = fwidth(ky.x) + fwidth(ky.y);
 			float kw = 0.006 + 0.02 * p * p;
 			float kat_ = max(1.0 - smoothstep(kw, kw + 0.012 + kg, kh.x), 1.0 - smoothstep(kw, kw + 0.012 + kg, kh.y)) * smoothstep(0.1, 0.5, sin(wp.x * 0.091 + 2.0) * sin(wp.z * 0.083)) * smoothstep(0.16, 0.4, o + 0.25 * p) * (1.0 - smoothstep(0.12, 0.6, kg));
-			c = mix(c, vec3(0.036, 0.036, 0.038), kat_ * 0.5);
+			c = mix(c, vec3(0.04, 0.04, 0.042), kat_ * 0.34);
 			}
 			// Asfalt yandan bakınca göğü yansıtır; aşınmış yerler daha parlaktır.
 			vec3 eye = normalize(CAMERA_POSITION_WORLD - wp);
@@ -217,6 +217,8 @@ void fragment() {
 	} else {
 		e = baked(COLOR.rgb);
 		sun = COLOR.a;
+		// Güneşli yoldan seken sıcak ışık: gölgedeki cephe kapkara kalmaz, alt katlar daha çok alır.
+		if (upright) e += vec3(0.52, 0.46, 0.38) * (1.0 - 0.85 * sun) * (0.35 + COLOR.g) * (0.45 + 0.55 * exp(-max(wp.y, 0.0) * 0.07)) * (1.0 - night) * (1.0 - 0.7 * hava.z);
 		if (k.y > 29.5) { // bordürün yanı: ışığı önündeki asfaltınkidir
 			vec2 g = mapuv(wp.xz + n.xz * 0.3);
 			e = baked(textureLod(glow, g, 0.0).rgb);

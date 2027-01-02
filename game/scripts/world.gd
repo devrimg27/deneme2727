@@ -401,6 +401,12 @@ static func daylight(env: Environment, sun: DirectionalLight3D, night := 0.0, st
 		env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 		env.tonemap_white = 20.0
 		env.tonemap_exposure = _along(LITE_LIGHT, night)
+		# Gündüz: hızlı ton gölgeyi ezer; güneş kısılıp genel aydınlık açılır ki gölgedeki adam simsiyah kalmasın.
+		var gun := 1.0 - smoothstep(0.0, 0.5, night)
+		env.tonemap_exposure *= 1.0 + 0.42 * gun
+		sun.light_energy *= 1.0 - 0.3 * gun
+		env.ambient_light_energy *= 1.0 + 0.45 * gun
+		env.background_energy_multiplier *= 1.0 - 0.16 * gun
 
 ## Bu uzaklıktan sonra binaların sade hâli çizilir (m).
 const DETAIL := 135.0
@@ -440,6 +446,8 @@ func detail(k: float) -> void:
 	# Klima, bank, kutu gibi küçük eşya zayıf telefonda biraz daha yakında belirir.
 	for q in props:
 		q[0].visibility_range_end = q[1] * clampf(k + 0.35, 0.6, 1.0)
+	for q in twins: # uzak hâl, yakınının bittiği yerde başlar
+		q[0].visibility_range_begin = q[1] * clampf(k + 0.35, 0.6, 1.0)
 	for q in trees_mid:
 		q[0].visibility_range_begin = q[1] * near
 	for t in trees_far:
@@ -447,6 +455,7 @@ func detail(k: float) -> void:
 var trees_near := []
 var trees_mid := []
 var props := []
+var twins := []
 var trees_far := []
 const SKIN := "res://models/sehir/"
 
@@ -482,6 +491,8 @@ func town() -> World:
 		if Lunapark.inside(p[0], p[1], 1.5) or Venue.clears(p[0], p[1]) or Dogu.clears(p[0], p[1]) or Dag.clears(p[0], p[1]) or absf(p[0] + 6.0) < 0.5 and absf(p[1] + 38.05) < 0.1: # garajın önündeki eski lastikler kalktı
 			continue
 		_post(Vector3(p[0], p[1], p[2]))
+	for p in MotorData.AT:
+		_post(Vector3(p[1], p[2], 0.5))
 	var top := {"col": "yuzey.jpg", "nor": "yuzey_n.jpg", "glow": "isik.jpg", "shade": "golge.jpg", "leke": "leke.jpg", "yollar": _ways()}
 	var skins := {"yuzey": _skin("sehir", top), "zemin": _skin("sehir", top), "pencere": _skin("resim", {"tex": "pencere.png", "home": 1.0}), "tabela": _skin("resim", {"tex": "tabela.jpg", "lit": 0.12, "lit_night": 0.75}), "levha": _skin("resim", {"tex": "levha.jpg", "lit": 0.1, "lit_night": 0.7}), "kule": _skin("kule"),
 		"raf": _skin("resim", {"tex": "dukkan.jpg", "inside": 0.62}), "vitrin": _skin("cam"), "demir": _skin("demir"), "boya": _skin("boya", top), "isik": Car.mat(Color("d8c49a"), 1.0), "afis": _skin("afis", {"tex": "afis.png"}),
@@ -728,6 +739,10 @@ func _props() -> void:
 			if id in TREES:
 				# Ağacın gölgesini hafif hâli düşürür: yerde fark edilmez, yükü beşte bire iner.
 				shades.get_or_add([TREES[id][0], floori(p[0] / 112), floori(p[2] / 112)], []).append(at)
+	# Kaldırıma park etmiş motosikletler: yan sehpada hafif yatık durur.
+	for p in MotorData.AT:
+		var at := Transform3D(Basis(Vector3.UP, p[3]) * Basis(Vector3.BACK, 0.09), Vector3(p[1], KERB, p[2]))
+		groups.get_or_add([p[0], floori(p[1] / _tile(p[0])), floori(p[2] / _tile(p[0]))], []).append(at)
 	for p in DoguData.TREES:
 		var at := Transform3D(Basis(Vector3.UP, p[2]).scaled(Vector3.ONE * p[3]), Vector3(p[0], -0.1, p[1]))
 		groups.get_or_add([p[4], floori(p[0] / 56.0), floori(p[1] / 56.0)], []).append(at)
@@ -744,10 +759,15 @@ func _props() -> void:
 			trees_near.append([get_child(-1), TREES[k[0]][1]])
 			far.get_or_add([TREES[k[0]][0], k[1], k[2], TREES[k[0]][1]], []).append_array(groups[k])
 		else:
-			_crowd(_model(k[0], meshes, needle if k[0].get_slice("_", 0) in NEEDLES else leaf, bark), groups[k], 0, {"lamba": 125, "cali": 90, "klima": 70, "masa": 62, "bank": 70}.get(k[0], 78), not k[0] in ["klima", "cali"], _cell(k[1], k[2], _tile(k[0])))
+			_crowd(_model(k[0], meshes, needle if k[0].get_slice("_", 0) in NEEDLES else leaf, bark), groups[k], 0, {"lamba": 125, "cali": 90, "klima": 70, "masa": 62, "bank": 70, "motor": 34, "skuter": 34, "skuter2": 34}.get(k[0], 78), not k[0] in ["klima", "cali"], _cell(k[1], k[2], _tile(k[0])))
 			props.append([get_child(-1), get_child(-1).visibility_range_end])
 			if k[0] in Esya.KINDS:
 				_loosen(k[0], groups[k], get_child(-1))
+			if k[0] in ["motor", "skuter", "skuter2"]:
+				var from: float = props[-1][1]
+				_crowd(_model(k[0] + "_u", meshes, leaf, bark), groups[k], from, 110, false, get_child(-1).position)
+				props.append([get_child(-1), 110.0])
+				twins.append([get_child(-1), from])
 	for k in shades:
 		_crowd(_model(k[0], meshes, needle if k[0].get_slice("_", 0) in NEEDLES else leaf, bark), shades[k], 0, 90, true, _cell(k[1], k[2], 112), true)
 	# Uzak ağaçlar: 200 metreye kadar bölge bölge, sonrası dokuz bölgelik kümeler hâlinde çizilir.
@@ -909,6 +929,17 @@ func _model(id: String, meshes: Dictionary, leaf: Material, bark: Material) -> M
 		var pile := st.commit()
 		pile.surface_set_material(0, _bit("old_tyre").surface_get_material(0))
 		meshes[id] = pile
+	if id in ["skuter2", "motor_u", "skuter_u", "skuter2_u"] and not meshes.has(id):
+		# Uzak hâl yakınınkinin boyasını, kırmızı scooter yeşilin kalıbını kullanır.
+		var kind := id.trim_suffix("_u")
+		var node: Node = load(SKIN + id.replace("2", "") + ".glb").instantiate()
+		var k: Mesh = node.find_children("*", "MeshInstance3D", true, false)[0].mesh.duplicate()
+		node.free()
+		var paint: StandardMaterial3D = _model(kind, meshes, leaf, bark).surface_get_material(0) if id.ends_with("_u") else _model("skuter", meshes, leaf, bark).surface_get_material(0).duplicate()
+		if id == "skuter2":
+			paint.albedo_texture = load(SKIN + "skuter2.jpg")
+		k.surface_set_material(0, paint)
+		meshes[id] = k
 	if not meshes.has(id):
 		var src: Node = load(SKIN + id + ".glb").instantiate()
 		var me: Mesh = src.find_children("*", "MeshInstance3D", true, false)[0].mesh
@@ -917,6 +948,10 @@ func _model(id: String, meshes: Dictionary, leaf: Material, bark: Material) -> M
 			var m := me.surface_get_material(s)
 			if m.resource_name.get_slice(".", 0) == "yaprak":
 				me.surface_set_material(s, leaf)
+			elif id in ["motor", "skuter"]: # boya göğü ayna gibi yansıtmasın, renginde kalsın
+				m.albedo_color = Color(0.78, 0.78, 0.78)
+				m.metallic_specular = 0.35
+				m.metallic = 0.35
 			elif m.resource_name.get_slice(".", 0) == "kabuk":
 				me.surface_set_material(s, bark)
 		me.resource_name = id
@@ -967,7 +1002,7 @@ func _thin(id: String, src: Mesh, meshes: Dictionary) -> Mesh:
 
 static func _tile(id: String) -> float:
 	# Masa takımı ağırdır: küçük bölgelerde durur, uzaktaki bölge kendiliğinden sadeleşir.
-	return {"lamba": 112.0, "masa": 28.0, "bank": 40.0}.get(id, 80.0)
+	return {"lamba": 112.0, "masa": 28.0, "bank": 40.0, "motor": 14.0, "skuter": 14.0, "skuter2": 14.0}.get(id, 80.0)
 
 static func _cell(x: int, z: int, size: float) -> Vector3:
 	return Vector3((x + 0.5) * size, 0, (z + 0.5) * size)

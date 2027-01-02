@@ -24,7 +24,7 @@ void fragment() {
 	vec3 n = texture(nrm, UV).xyz;
 	yag = ten ? texture(isil, UV).r : 0.0;
 	// Baş dokusunda saç ve kaş da var: ten sıcak ve açık olandır.
-	deri = ten ? smoothstep(0.02, 0.10, c.r - c.b) * smoothstep(0.03, 0.12, c.r) : 0.0;
+	deri = ten ? smoothstep(0.05, 0.15, c.r - c.b) * smoothstep(0.08, 0.2, c.r) : 0.0;
 	float yakin = clamp(1.7 - length(VERTEX) * 0.55, 0.0, 1.0);
 	if (yakin > 0.0) {
 		vec2 q = UV * (ten ? 1100.0 : 1500.0) / 256.0;
@@ -33,6 +33,8 @@ void fragment() {
 		n.xy += e * yakin * (ten ? 0.10 * deri : 0.16);
 		c *= 1.0 + (h - 0.5) * yakin * (ten ? 0.10 * deri : 0.18);
 	}
+	// Ten güneşte turuncuya kaçmasın: rengi biraz durulur; saç ten sanılıp kızarmaz.
+	if (ten) c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(1.1, 0.99, 0.9), 0.12) * mix(vec3(1.0), vec3(1.05, 0.985, 0.9), deri);
 	renk = c;
 	ALBEDO = c;
 	NORMAL_MAP = n;
@@ -41,7 +43,7 @@ void fragment() {
 	float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	RIM = 0.0;
 	// Kenarda ince tüy ve derinin altından gelen sıcaklık.
-	EMISSION = c * pow(1.0 - nv, 3.0) * (ten ? vec3(0.07, 0.035, 0.025) * deri : vec3(0.05)) + c * lam * 0.6;
+	EMISSION = c * pow(1.0 - nv, 3.0) * (ten ? vec3(0.05, 0.034, 0.026) * deri : vec3(0.05)) + c * lam * 0.6;
 }
 
 float ggx(float nh, float a) {
@@ -52,7 +54,7 @@ float ggx(float nh, float a) {
 
 void light() {
 	float nl = dot(NORMAL, LIGHT);
-	vec3 w = vec3(0.42, 0.16, 0.09) * deri;
+	vec3 w = vec3(0.19, 0.11, 0.08) * deri;
 	vec3 d = clamp((vec3(nl) + w) / ((1.0 + w) * (1.0 + w)), 0.0, 1.0);
 	DIFFUSE_LIGHT += d * ATTENUATION * LIGHT_COLOR / PI;
 	vec3 h = normalize(LIGHT + VIEW);
