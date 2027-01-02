@@ -91,13 +91,24 @@ func nudge(p: Vector3, v: Vector3) -> void:
 			if heard.is_valid():
 				heard.call(q.kind, 1.5)
 
-func loosen(q: Dictionary, v: Vector3) -> RigidBody3D:
-	_land(q.at.origin)
+func _lift(q: Dictionary) -> void:
 	q.out = true
 	(q.mm as MultiMesh).set_instance_transform(q.i, Transform3D(Basis.from_scale(Vector3.ZERO), q.local.origin))
 	if q.post != null:
 		for k in world._near:
 			world._near[k].erase(q.post)
+
+## Sokak yeniden kurulunca: üstünde araban duran eşya baştan kaldırılmış olur.
+func settle() -> void:
+	for c in Game.s.garage:
+		if c.has("out"):
+			for q in near(Vector3(c.out[0], 0, c.out[1])):
+				if not q.out and _taken(q):
+					_lift(q)
+
+func loosen(q: Dictionary, v: Vector3) -> RigidBody3D:
+	_land(q.at.origin)
+	_lift(q)
 	var k: Array = KINDS[q.kind]
 	var body := RigidBody3D.new()
 	body.mass = k[0]
@@ -134,8 +145,15 @@ func loosen(q: Dictionary, v: Vector3) -> RigidBody3D:
 	body.linear_velocity = v
 	free_.append({"item": q, "body": body})
 	if free_.size() > MOST:
-		_back(free_[0])
+		for f in free_:
+			if not _taken(f.item):
+				_back(f)
+				break
 	return body
+
+## Devirdiği eşyanın yerine araba park ettiysen eşya arabanın içine geri dönmez.
+func _taken(q: Dictionary) -> bool:
+	return Game.s.garage.any(func(c): return c.has("out") and Vector2(c.out[0] - q.at.origin.x, c.out[1] - q.at.origin.z).length() < 2.4)
 
 ## Eşyayı yerine geri koyar.
 func _back(f: Dictionary) -> void:
@@ -155,7 +173,7 @@ func _back(f: Dictionary) -> void:
 
 func step(p: Vector3, cars: Array) -> void:
 	for f in free_.duplicate():
-		if f.body.global_position.distance_to(p) > FAR or f.body.global_position.y < -4:
+		if (f.body.global_position.distance_to(p) > FAR or f.body.global_position.y < -4) and not _taken(f.item):
 			_back(f)
 	if rolling:
 		_land(p)

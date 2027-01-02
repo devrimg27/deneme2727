@@ -183,9 +183,11 @@ func _tested(tip: float) -> void:
 	m.drive.tipv = tip
 	var n := 0
 	var fast := 0.0
-	while not m.modal.visible and n < 900 and (m.takla or n < 60):
+	while not (m.modal.visible and m.takla) and n < 900 and (m.takla or n < 60):
 		await get_tree().process_frame
 		n += 1
+		if m.takla == null:
+			m.modal.visible = false # ipucu gibi araya giren pencere
 		if m.takla:
 			fast = maxf(fast, m.takla.linear_velocity.length())
 	if m.takla == null:
@@ -198,6 +200,13 @@ func _tested(tip: float) -> void:
 			await get_tree().process_frame
 			n += 1
 	expect(fast < 25.0, "devrilen arabayı hiçbir şey fırlatmaz: en çok %.0f km/s" % (fast * 3.6))
+	# Araya giren başka pencere soruyu silerse, o kapanınca soru yeniden gelir.
+	m.ask("Araya giren", "Deneme", [["Tamam", Callable()]])
+	m.modal.visible = false
+	for i in 120:
+		if m.modal.visible:
+			break
+		await get_tree().process_frame
 	expect(m.modal.visible, "ters kalan deneme arabasında ödeme sorulur (%s)" % c.model)
 	var cash: int = Game.s.cash
 	var due: int = Game.tow_cost(c) + Game.crane_cost(c)

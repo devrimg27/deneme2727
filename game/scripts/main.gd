@@ -789,6 +789,7 @@ func set_world(kind: String) -> void:
 		town.visible = true
 		town.front()
 		town.loose.heard = thud
+		town.loose.settle()
 		world = town
 	else:
 		world = World.new()
@@ -4283,6 +4284,7 @@ func _thrown(q: Vector2, n: Vector2, into: float, f: Vector2, r: Vector2) -> voi
 var takla: Takla
 var kerbed := false
 var upside_t := 0.0
+var lying := false # araba ters kaldı, çekici sorusu cevap bekliyor
 
 ## Yana kayarak bordüre vuran tekerler takılır, araba o yana devrilmek ister.
 func _kerb() -> void:
@@ -4318,6 +4320,7 @@ func _roll_over() -> void:
 	play("kaza2")
 
 func _takla_end() -> void:
+	lying = false
 	if takla and is_instance_valid(takla):
 		takla.queue_free()
 	takla = null
@@ -4349,9 +4352,12 @@ func _takla_step(dt: float) -> void:
 		x.modulate.a = 0.0
 	ctl.on = false
 	if upside_t > 0.0:
-		upside_t -= dt
-		if upside_t <= 0.0:
-			_upside()
+		if not modal.visible: # araya başka pencere girdiyse önce o kapansın
+			upside_t -= dt
+			if upside_t <= 0.0:
+				_upside()
+	elif lying and not modal.visible: # soru başka bir pencereyle silindiyse yeniden sorulur, yoksa oyuncu orada kalır
+		upside_t = 0.4
 	dials.kmh = 0.0
 	dials.rpm = 0.0
 	dials.queue_redraw()
@@ -4398,6 +4404,7 @@ func _takla_rest(on_wheels: bool) -> void:
 	car_node.behind = false
 	if not on_wheels:
 		upside_t = 1.6 # önce arabanın hâli görülsün
+		lying = true
 		return
 	var f := takla.global_basis.x
 	var v := takla.linear_velocity

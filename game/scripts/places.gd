@@ -424,8 +424,9 @@ func workshop() -> void:
 			var bar: ProgressBar = m._bar(m.YELLOW, 20)
 			bar.value = clampf(inverse_lerp(t.t0, t.ready, Game.now()), 0.02, 1.0)
 			rows.append(bar)
-			rows.append(m.button("Acelem var, şimdi bitir: " + Data.money(Tamir.rush_cost(c)), func():
-				if not Tamir.rush(c):
+			var fee := Tamir.rush_cost(c)
+			rows.append(m.button("Acelem var, şimdi bitir: " + Data.money(fee), func():
+				if not Tamir.rush(c, fee):
 					m.toast("Paran yetmiyor.")
 					return
 				m.play("ratchet")
@@ -768,7 +769,7 @@ func scrap() -> void:
 		note("Bugünlük pert araba kalmadı.")
 	for c in Game.s.wrecks:
 		m.body.add_child(m.card([m.row([m.phone.photo(c, Vector2(300, 192)), m.phone._lines([m.label(m.model_name(c), 38, m.INK, true), m.label("Pert kayıtlı. " + Game.names(c.known.filter(func(d): return d != "heavy")), 27, m.RED), m.label(Data.money(c.ask), 42, m.INK, true)])], 22),
-			m.button("Al, çekici garaja götürsün", _wreck.bind(c), m.PETROL)]))
+			m.button("Al, çekici garaja götürsün: %s" % Data.money(c.ask), _wreck.bind(c), m.PETROL)]))
 	_wanted()
 	_shelf()
 	var home: Array = Game.s.garage.filter(Hurda.can_sell)

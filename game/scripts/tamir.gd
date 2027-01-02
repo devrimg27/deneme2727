@@ -236,8 +236,9 @@ static func rush_cost(c: Dictionary) -> int:
 		n += Game.fix_cost(c, d) * (EXPRESS[weight([d])] - 1.0)
 	return Game._round(n * clampf((c.tamir.ready - Game.now()) / maxf(1.0, c.tamir.ready - c.tamir.t0), 0.3, 1.0), 100)
 
-static func rush(c: Dictionary) -> bool:
-	if not working(c) or not _take(c, rush_cost(c)):
+## Düğmede yazan para alınır: okurken geçen dakikalar fiyatı değiştirmez.
+static func rush(c: Dictionary, price := -1) -> bool:
+	if not working(c) or not _take(c, price if price >= 0 else rush_cost(c)):
 		return false
 	c.tamir.ready = Game.now()
 	c.tamir.asked = true

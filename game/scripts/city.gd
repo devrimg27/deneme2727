@@ -1600,10 +1600,20 @@ func shove(q: Dictionary, push: Vector3, hit: Vector3, into: float) -> void:
 		for c in claims.values():
 			c.erase(q)
 	for k in [1.0, 0.6, 0.3]:
-		if not world.blocked(q.pos + push * k + push.normalized() * 1.2):
+		if _fits(q, q.pos + push * k):
 			shoved.append({"q": q, "from": q.pos, "push": push * k, "t": 0.0, "moving": moving})
 			return
 	shoved.append({"q": q, "from": q.pos, "push": Vector3.ZERO, "t": 0.0, "moving": moving})
+
+## Arabanın gövdesi orada duvara ya da direğe girmeden durur mu? Zaten değdiği yer sayılmaz.
+func _fits(q: Dictionary, to: Vector3) -> bool:
+	var b: Basis = q.car.global_basis
+	for i in 9:
+		for s in [-1.0, 0.0, 1.0]:
+			var o: Vector3 = b * Vector3(lerpf(-q.car.half, q.car.half, i / 8.0), 0, s * q.car.extent.z)
+			if world.blocked(to + o, 0.2) and not world.blocked(q.pos + o, 0.2):
+				return false
+	return true
 
 func _shoves(dt: float) -> void:
 	for w in shoved.duplicate():
