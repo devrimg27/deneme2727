@@ -367,19 +367,21 @@ static func daylight(env: Environment, sun: DirectionalLight3D, night := 0.0, st
 	RenderingServer.global_shader_parameter_set("lamba", night if street else 0.0)
 	RenderingServer.global_shader_parameter_set("car_env_gain", lerpf(1.0, 0.16 if street else 0.3, night))
 	sun.basis = Basis.looking_at(Vector3(0.52, -0.72, -0.46))
-	sun.light_energy = lerpf(2.3, 0.16, smoothstep(0.0, 1.0, night))
+	sun.light_energy = lerpf(2.6, 0.16, smoothstep(0.0, 1.0, night))
 	# Akşamüstü güneş kızarır, gece ay ışığı mavidir.
 	sun.light_color = Color("ffe9c8").lerp(Color("ff9a55"), sin(night * PI)).lerp(Color("b4bfdc"), smoothstep(0.6, 1.0, night))
 	env.sky_rotation = Vector3(0, 2.894, 0)
 	env.background_energy_multiplier = lerpf(1.5, 0.17, sqrt(night))
-	env.ambient_light_energy = lerpf(0.95, 1.15, night)
+	env.ambient_light_energy = lerpf(1.8, 1.15, smoothstep(0.0, 0.5, night))
 	# Canlı renk: sinema tonu, az doygunluk ve kontrast. Parlamayı main.quality() telefona göre açar.
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = lerpf(1.34, 2.9, sqrt(night))
+	# Gündüz sayıları on gerçek sokak fotoğrafının parlaklık dağılımına göre seçildi: gölgede kalan simsiyah olmaz.
+	env.tonemap_exposure = lerpf(2.05, 2.9, sqrt(night))
+	env.tonemap_agx_contrast = lerpf(1.13, 1.25, smoothstep(0.0, 0.4, night))
 	env.adjustment_enabled = true
 	# Gündüz renkler fotoğraftaki gibi ölçülüdür; gece ışıklar canlı kalır.
-	env.adjustment_saturation = lerpf(1.04, 1.08, night)
-	env.adjustment_contrast = lerpf(1.1, 1.06, night)
+	env.adjustment_saturation = lerpf(1.22, 1.08, night)
+	env.adjustment_contrast = lerpf(1.02, 1.06, night)
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_depth_begin = 35

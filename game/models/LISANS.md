@@ -78,3 +78,5 @@ Ambulans sireni (`../audio/loop_siren.wav`, `tools/make_siren.py`): "Wail and Ye
 Araç dövmeleri (`sticker/dovmeler.png`, `sticker/dovme_menu.png`, `tools/make_dovme.js`): game-icons.net (Lorc, Delapouite, Skoll, Sbed ve öteki çizerler), CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://github.com/game-icons/icons; 24 çizim tek resimde birleştirildi, kenarları uzaklık alanına çevrildi.
 
 Telefon ve harita simgeleri (`ikon.png`, `tools/make_ikon.py`): Fluent Emoji, Copyright (c) Microsoft Corporation, MIT lisansı, https://github.com/microsoft/fluentui-emoji; npm paketi @lobehub/fluent-emoji-3d 1.1.0'dan 71 simge seçilip tek resimde birleştirildi.
+
+Sokak ağaçları (`sehir/agac.glb`, `agac2.glb`, `agac_u.glb`) ve yaprak öbekleri (`sehir/yaprak.png`): Poly Haven "tree_small_02" (CC0, https://polyhaven.com/a/tree_small_02) modelinden `tools/make_agac.py` ile sadeleştirildi.
